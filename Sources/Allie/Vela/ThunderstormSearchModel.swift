@@ -1865,17 +1865,9 @@ final class ThunderstormSearchModel: ObservableObject {
     var appMenuItems: [ThunderstormMenuItem] {
         var items: [ThunderstormMenuItem] = []
         items.append(ThunderstormMenuItem(
-            id: "droplets",
-            title: String(localized: "Droplets"),
-            symbolName: "drop"
-        ) { [weak self] in
-            self?.presentDropletsLibrary()
-        })
-        items.append(ThunderstormMenuItem(
             id: "thunderstormSettings",
             title: String(localized: "Vela Settings…"),
-            symbolName: "slider.horizontal.3",
-            startsSection: true
+            symbolName: "slider.horizontal.3"
         ) { [weak self] in
             self?.presentIntegration(id: "settings:thunderstorm")
         })
