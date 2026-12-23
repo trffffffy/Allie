@@ -1,0 +1,416 @@
+[
+  {
+    "id": "hero",
+    "slot": "hero",
+    "kind": "hero",
+    "sources": []
+  },
+  {
+    "id": "l1",
+    "slot": "l1",
+    "kind": "wall-float",
+    "label": "General",
+    "sources": [
+      {
+        "image": "../Settings/general-page.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "carousel": false,
+    "bg": {
+      "image": "../Wallpapers/studio-horizon.png"
+    },
+    "label_color": "#30251A"
+  },
+  {
+    "id": "l2",
+    "slot": "l2",
+    "kind": "render-float",
+    "label": "Appearance",
+    "sources": [
+      {
+        "image": "../Settings/appearance-wide.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "carousel": false
+  },
+  {
+    "id": "l3",
+    "slot": "l3",
+    "kind": "render-float",
+    "label": "Pages",
+    "sources": [
+      {
+        "image": "../Settings/pages-header.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "carousel": false
+  },
+  {
+    "id": "l4",
+    "slot": "l4",
+    "kind": "render-float",
+    "label": "Activities",
+    "sources": [
+      {
+        "image": "../Settings/activities-header.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "carousel": false
+  },
+  {
+    "id": "l5",
+    "slot": "l5",
+    "kind": "render-float",
+    "label": "Shelf",
+    "sources": [
+      {
+        "image": "../Settings/shelf-row.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "carousel": false
+  },
+  {
+    "id": "c1",
+    "slot": "c1",
+    "kind": "wall-float",
+    "label": "Timer",
+    "sources": [
+      {
+        "image": "../Settings/timer-row.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "carousel": false,
+    "bg": {
+      "image": "../Wallpapers/silk.png"
+    },
+    "label_color": "#30251A"
+  },
+  {
+    "id": "c2",
+    "slot": "c2",
+    "kind": "render-float",
+    "label": "Now Playing",
+    "sources": [
+      {
+        "image": "../Settings/nowPlaying-row.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "carousel": false
+  },
+  {
+    "id": "c3",
+    "slot": "c3",
+    "kind": "render-float",
+    "label": "Lyrics",
+    "sources": [
+      {
+        "image": "../Settings/lyrics-row.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "carousel": false
+  },
+  {
+    "id": "c4",
+    "slot": "c4",
+    "kind": "render-float",
+    "label": "System HUD",
+    "sources": [
+      {
+        "image": "../Settings/hud-row.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "carousel": false
+  },
+  {
+    "id": "r1",
+    "slot": "r1",
+    "kind": "wall-float",
+    "label": "System Status",
+    "sources": [
+      {
+        "image": "../Settings/systemStatus-page.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "carousel": false,
+    "bg": {
+      "image": "../Wallpapers/glass-folds.png"
+    },
+    "label_color": "#FFFFFF"
+  },
+  {
+    "id": "r2",
+    "slot": "r2",
+    "kind": "render-float",
+    "label": "Downloads",
+    "sources": [
+      {
+        "image": "../Settings/downloads-wide.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "carousel": false
+  },
+  {
+    "id": "r3",
+    "slot": "r3",
+    "kind": "render-float",
+    "label": "Bluetooth",
+    "sources": [
+      {
+        "image": "../Settings/bluetooth-header.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "carousel": false
+  },
+  {
+    "id": "r4",
+    "slot": "r4",
+    "kind": "wall-float",
+    "label": "Calendar",
+    "sources": [
+      {
+        "image": "../Settings/calendar-header.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "carousel": false,
+    "bg": {
+      "image": "../Wallpapers/dusk-bloom.png"
+    },
+    "label_color": "#FFFFFF"
+  },
+  {
+    "id": "r5",
+    "slot": "r5",
+    "kind": "render-float",
+    "label": "Features",
+    "sources": [
+      {
+        "image": "../Settings/featurePage-row.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "carousel": false
+  },
+  {
+    "id": "social-lockup",
+    "carousel_slot": "lockup",
+    "kind": "version-lockup",
+    "label": "Allie",
+    "sources": [
+      {
+        "image": "../Artwork/Allie-lockup.png",
+        "min_text_pt": 0
+      }
+    ],
+    "bento": false
+  },
+  {
+    "id": "social-p1-small",
+    "carousel_slot": "p1-small",
+    "kind": "render-float",
+    "label": "Lyrics",
+    "sources": [
+      {
+        "image": "../Settings/lyrics-title.png",
+        "render_scale": 2,
+        "min_text_pt": 20,
+        "native": true
+      }
+    ],
+    "bento": false
+  },
+  {
+    "id": "social-cards-s1",
+    "carousel_slot": "cards-s1",
+    "kind": "card-sequence",
+    "label": "Settings",
+    "sources": [
+      {
+        "image": "../Settings/general-header.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      },
+      {
+        "image": "../Settings/appearance-header.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "bento": false
+  },
+  {
+    "id": "social-p2-top",
+    "carousel_slot": "p2-top",
+    "kind": "wall-float",
+    "label": "General",
+    "sources": [
+      {
+        "image": "../Settings/general-page.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "bento": false,
+    "bg": {
+      "image": "../Wallpapers/Portal.jpg"
+    },
+    "label_color": "#30251A"
+  },
+  {
+    "id": "social-p2-tall",
+    "carousel_slot": "p2-tall",
+    "kind": "full-bleed",
+    "label": "Glass folds",
+    "sources": [
+      {
+        "image": "../Wallpapers/glass-folds.png",
+        "min_text_pt": 0
+      }
+    ],
+    "bento": false,
+    "peek": "top",
+    "label_color": "#FFFFFF",
+    "scrim": true
+  },
+  {
+    "id": "social-p3-big",
+    "carousel_slot": "p3-big",
+    "kind": "wall-float",
+    "label": "Now Playing",
+    "sources": [
+      {
+        "image": "../Settings/nowPlaying-page.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "bento": false,
+    "bg": "#FFFFFF",
+    "label_color": "#30251A"
+  },
+  {
+    "id": "social-p3-square",
+    "carousel_slot": "p3-square",
+    "kind": "render-float",
+    "label": "Timer",
+    "sources": [
+      {
+        "image": "../Settings/timer-header.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "bento": false
+  },
+  {
+    "id": "social-wall-s3",
+    "carousel_slot": "wall-s3",
+    "kind": "wall-float",
+    "label": "System HUD",
+    "sources": [
+      {
+        "image": "../Settings/hud-preview.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "bento": false,
+    "bg": {
+      "image": "../Wallpapers/dusk-bloom.png"
+    }
+  },
+  {
+    "id": "social-p4-wide",
+    "carousel_slot": "p4-wide",
+    "kind": "wall-float",
+    "label": "Shortcuts",
+    "sources": [
+      {
+        "image": "../Settings/shortcuts-row.png",
+        "render_scale": 2,
+        "min_text_pt": 14,
+        "native": true
+      }
+    ],
+    "bento": false,
+    "bg": "#FFFFFF",
+    "label_color": "#30251A"
+  },
+  {
+    "id": "social-p4-small",
+    "carousel_slot": "p4-small",
+    "kind": "render-float",
+    "label": "Extensions",
+    "sources": [
+      {
+        "image": "../Settings/extensions-title.png",
+        "render_scale": 2,
+        "min_text_pt": 20,
+        "native": true
+      }
+    ],
+    "bento": false
+  },
+  {
+    "id": "social-p4-tall",
+    "carousel_slot": "p4-tall",
+    "kind": "full-bleed",
+    "label": "Studio horizon",
+    "sources": [
+      {
+        "image": "../Wallpapers/studio-horizon.png",
+        "min_text_pt": 0
+      }
+    ],
+    "bento": false,
+    "peek": "top",
+    "label_color": "#FFFFFF",
+    "scrim": true
+  }
+]

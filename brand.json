@@ -1,0 +1,43 @@
+{
+  "name": "Allie",
+  "hero_word": "Allie",
+  "version": "1.0",
+  "channel": "release",
+  "colors": {
+    "primary": "#F5A623",
+    "secondary": "#25211D",
+    "accent_gradient": [
+      "#F5A623",
+      "#D97706"
+    ],
+    "field": "#F4F1EB",
+    "surface_light": "#FFFFFF",
+    "surface_dark": "#1C1916",
+    "sidebar_light": "#F4F1EB",
+    "sidebar_dark": "#25211D",
+    "tile_light": "#EAE5DC",
+    "tile_dark": "#302A24",
+    "ink_light": "#25211D",
+    "ink_dark": "#F7F3EC",
+    "secondary_ink_light": "#77716A",
+    "secondary_ink_dark": "#B6ADA2",
+    "selected_text": "#2B2118"
+  },
+  "typography": {
+    "display": "SF Pro",
+    "label_weight": "medium",
+    "hero_weight": "semibold"
+  },
+  "assets": {
+    "icon": "Resources/icon-512@2x.png",
+    "app_icon": "Resources/AppIcon.icns",
+    "feature_icons": "Resources/FeatureIcons/Rendered",
+    "settings_icons": "Resources/SettingsIcons/Rendered"
+  },
+  "proper_nouns": [
+    "Allie",
+    "Floating Dock",
+    "Now Playing",
+    "Shelf"
+  ]
+}

@@ -1,0 +1,728 @@
+{
+  "canvas_version" : 3,
+  "composer" : "apple-bento compose v3",
+  "legibility" : {
+    "layers" : [
+      {
+        "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Artwork\/Allie-lockup.png",
+        "min_ui_text_px" : 25,
+        "status" : "no_text",
+        "tile" : "social-lockup"
+      },
+      {
+        "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/lyrics-title.png",
+        "min_text_pt" : 20,
+        "min_text_px" : 25.7348,
+        "min_ui_text_px" : 25,
+        "render_scale" : 2,
+        "scale" : 0.64337,
+        "status" : "ok",
+        "tile" : "social-p1-small"
+      },
+      {
+        "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/general-header.png",
+        "min_text_pt" : 14,
+        "min_text_px" : 28,
+        "min_ui_text_px" : 25,
+        "render_scale" : 2,
+        "scale" : 1,
+        "status" : "ok",
+        "tile" : "social-cards-s1"
+      },
+      {
+        "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/appearance-header.png",
+        "min_text_pt" : 14,
+        "min_text_px" : 28,
+        "min_ui_text_px" : 25,
+        "render_scale" : 2,
+        "scale" : 1,
+        "status" : "ok",
+        "tile" : "social-cards-s1"
+      },
+      {
+        "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/general-page.png",
+        "min_text_pt" : 14,
+        "min_text_px" : 25.000080000000001,
+        "min_ui_text_px" : 25,
+        "render_scale" : 2,
+        "scale" : 0.89285999999999999,
+        "status" : "ok",
+        "tile" : "social-p2-top"
+      },
+      {
+        "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/nowPlaying-page.png",
+        "min_text_pt" : 14,
+        "min_text_px" : 25.000080000000001,
+        "min_ui_text_px" : 25,
+        "render_scale" : 2,
+        "scale" : 0.89285999999999999,
+        "status" : "ok",
+        "tile" : "social-p3-big"
+      },
+      {
+        "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/timer-header.png",
+        "min_text_pt" : 14,
+        "min_text_px" : 28,
+        "min_ui_text_px" : 25,
+        "render_scale" : 2,
+        "scale" : 1,
+        "status" : "ok",
+        "tile" : "social-p3-square"
+      },
+      {
+        "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/hud-preview.png",
+        "min_text_pt" : 14,
+        "min_text_px" : 25.000080000000001,
+        "min_ui_text_px" : 25,
+        "render_scale" : 2,
+        "scale" : 0.89285999999999999,
+        "status" : "ok",
+        "tile" : "social-wall-s3"
+      },
+      {
+        "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/shortcuts-row.png",
+        "min_text_pt" : 14,
+        "min_text_px" : 25.329360000000001,
+        "min_ui_text_px" : 25,
+        "render_scale" : 2,
+        "scale" : 0.90461999999999998,
+        "status" : "ok",
+        "tile" : "social-p4-wide"
+      },
+      {
+        "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/extensions-title.png",
+        "min_text_pt" : 20,
+        "min_text_px" : 25.8916,
+        "min_ui_text_px" : 25,
+        "render_scale" : 2,
+        "scale" : 0.64729000000000003,
+        "status" : "ok",
+        "tile" : "social-p4-small"
+      }
+    ],
+    "min_ui_text_px" : 25,
+    "no_text" : 1,
+    "ok" : 9,
+    "undeclared" : 0
+  },
+  "output" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Exports\/Carousel\/carousel-canvas-4800x1500.png",
+  "sha256" : "4013f34f8de6f29b75a24d458cf147285136d9afa86a2d8c6a9ac7a270cc4d1f",
+  "size" : [
+    4800,
+    1500
+  ],
+  "tiles" : [
+    {
+      "id" : "hero",
+      "kind" : "hero",
+      "rect" : [
+        36,
+        40,
+        1148,
+        694
+      ],
+      "sources" : [
+        {
+          "crop" : [
+            0,
+            0,
+            1148,
+            694
+          ],
+          "file" : "\/tmp\/allie-design\/work\/work-carousel\/hero.png",
+          "role" : "background",
+          "scale" : 1,
+          "sha256" : "b5e8cb3e4266370b3710943d1168faa3cf6e9ffb8336c51e450d7fdd88269e5a"
+        }
+      ],
+      "text" : [
+
+      ]
+    },
+    {
+      "id" : "social-lockup",
+      "kind" : "version-lockup",
+      "rect" : [
+        36,
+        766,
+        558,
+        331
+      ],
+      "sources" : [
+        {
+          "at" : [
+            95.640000000000001,
+            81.799999999999997
+          ],
+          "crop" : [
+            0,
+            0,
+            1088,
+            1088
+          ],
+          "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Artwork\/Allie-lockup.png",
+          "legibility" : "no_text",
+          "min_text_px" : null,
+          "note" : "",
+          "placed_px" : [
+            167.39967999999999,
+            167.39967999999999
+          ],
+          "render_scale" : null,
+          "role" : "element",
+          "scale" : 0.15386,
+          "sha256" : "4f665cc5bc86161ddc16636b16764277db7847b3bbbb7ef4681a363c967faa39"
+        }
+      ],
+      "text" : [
+        {
+          "first_baseline" : 186.933623046875,
+          "gradient_dir" : "horizontal",
+          "ink" : [
+            295.8123828125,
+            142.81868164062499,
+            113.76422935009003,
+            44.768496093750002
+          ],
+          "key" : "headline",
+          "text" : "Allie",
+          "wrapped" : false
+        }
+      ]
+    },
+    {
+      "id" : "social-p1-small",
+      "kind" : "tile",
+      "rect" : [
+        36,
+        1129,
+        558,
+        331
+      ],
+      "sources" : [
+        {
+          "at" : [
+            129.09,
+            38.57
+          ],
+          "crop" : [
+            0,
+            0,
+            466,
+            235
+          ],
+          "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/lyrics-title.png",
+          "legibility" : "ok",
+          "min_text_px" : 25.7348,
+          "note" : "",
+          "placed_px" : [
+            299.81042000000002,
+            151.19194999999999
+          ],
+          "render_scale" : 2,
+          "role" : "element",
+          "scale" : 0.64337,
+          "sha256" : "c71e139ee92c6dd8423015e585cea444c292fe8d1210f929dcca0f94fd28fb83"
+        }
+      ],
+      "text" : [
+        {
+          "first_baseline" : 283,
+          "gradient_dir" : "none",
+          "ink" : [
+            214.68537330627441,
+            245.828125,
+            128.62925338745117,
+            46.109375
+          ],
+          "key" : "label",
+          "text" : "Lyrics",
+          "wrapped" : false
+        }
+      ]
+    },
+    {
+      "id" : "social-cards-s1",
+      "kind" : "tile",
+      "rect" : [
+        626,
+        766,
+        1158,
+        694
+      ],
+      "sources" : [
+        {
+          "at" : [
+            75,
+            144.66999999999999
+          ],
+          "crop" : [
+            0,
+            0,
+            464,
+            298
+          ],
+          "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/general-header.png",
+          "legibility" : "ok",
+          "min_text_px" : 28,
+          "note" : "",
+          "placed_px" : [
+            464,
+            298
+          ],
+          "render_scale" : 2,
+          "role" : "element",
+          "scale" : 1,
+          "sha256" : "c724396dc40acae0a3e5f5d62f5a0ab1e1b44adf501c08d86186073c6b3323a1"
+        },
+        {
+          "at" : [
+            609,
+            144.66999999999999
+          ],
+          "crop" : [
+            0,
+            0,
+            464,
+            298
+          ],
+          "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/appearance-header.png",
+          "legibility" : "ok",
+          "min_text_px" : 28,
+          "note" : "",
+          "placed_px" : [
+            464,
+            298
+          ],
+          "render_scale" : 2,
+          "role" : "element",
+          "scale" : 1,
+          "sha256" : "29a136238ff5bd085e93d2a49b1afb9f89d07bb8bff24d0e4fa949e3728fd5a6"
+        }
+      ],
+      "text" : [
+        {
+          "first_baseline" : 646,
+          "gradient_dir" : "none",
+          "ink" : [
+            186.15129470825195,
+            608.7265625,
+            185.69741058349609,
+            46.693359375
+          ],
+          "key" : "label",
+          "text" : "Settings",
+          "wrapped" : false
+        }
+      ]
+    },
+    {
+      "id" : "social-p2-top",
+      "kind" : "tile",
+      "rect" : [
+        1216,
+        40,
+        1168,
+        694
+      ],
+      "sources" : [
+        {
+          "crop" : [
+            34.119999999999997,
+            0,
+            1211.76,
+            720
+          ],
+          "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Wallpapers\/Portal.jpg",
+          "role" : "background",
+          "scale" : 0.96388723839704238,
+          "sha256" : "424002183e4eec39cde7cf3fc42b53415d445ed8ab02918da578bcfa89df4486"
+        },
+        {
+          "at" : [
+            72.390000000000001,
+            21.559999999999999
+          ],
+          "crop" : [
+            0,
+            0,
+            1146,
+            614
+          ],
+          "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/general-page.png",
+          "legibility" : "ok",
+          "min_text_px" : 25.000080000000001,
+          "note" : "",
+          "placed_px" : [
+            1023.2175599999999,
+            548.21604000000002
+          ],
+          "render_scale" : 2,
+          "role" : "element",
+          "scale" : 0.89285999999999999,
+          "sha256" : "6157c6a15e7b129f13f39ed852dba766ca13633d78db0eb392a27cc96bd99df0"
+        }
+      ],
+      "text" : [
+        {
+          "first_baseline" : 646,
+          "gradient_dir" : "none",
+          "ink" : [
+            497.88599991798401,
+            608.7265625,
+            172.22800016403198,
+            37.908203125
+          ],
+          "key" : "label",
+          "text" : "General",
+          "wrapped" : false
+        }
+      ]
+    },
+    {
+      "id" : "social-p2-tall",
+      "kind" : "tile",
+      "rect" : [
+        1816,
+        766,
+        568,
+        694
+      ],
+      "sources" : [
+        {
+          "crop" : [
+            1036.0799999999999,
+            0,
+            1767.8399999999999,
+            2160
+          ],
+          "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Wallpapers\/glass-folds.png",
+          "role" : "background",
+          "scale" : 0.32129604489094038,
+          "sha256" : "bb07231ff71d412cfff2f5960176f83445ddf44ff70aca24b961e7b302e7a7f3"
+        }
+      ],
+      "text" : [
+        {
+          "first_baseline" : 646,
+          "gradient_dir" : "none",
+          "ink" : [
+            161.54069328308105,
+            608.7265625,
+            244.91861343383789,
+            37.908203125
+          ],
+          "key" : "label",
+          "text" : "Glass folds",
+          "wrapped" : false
+        }
+      ]
+    },
+    {
+      "id" : "social-p3-big",
+      "kind" : "tile",
+      "rect" : [
+        2416,
+        40,
+        1168,
+        876
+      ],
+      "sources" : [
+        {
+          "at" : [
+            72.390000000000001,
+            112.56
+          ],
+          "crop" : [
+            0,
+            0,
+            1146,
+            614
+          ],
+          "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/nowPlaying-page.png",
+          "legibility" : "ok",
+          "min_text_px" : 25.000080000000001,
+          "note" : "",
+          "placed_px" : [
+            1023.2175599999999,
+            548.21604000000002
+          ],
+          "render_scale" : 2,
+          "role" : "element",
+          "scale" : 0.89285999999999999,
+          "sha256" : "7f99b7b6c2d89dc32a00d595d7925e06d93790d86cb0a056ad4c5176a4453cbb"
+        }
+      ],
+      "text" : [
+        {
+          "first_baseline" : 828,
+          "gradient_dir" : "none",
+          "ink" : [
+            446.09431028366089,
+            790.828125,
+            275.81137943267822,
+            46.591796875
+          ],
+          "key" : "label",
+          "text" : "Now Playing",
+          "wrapped" : false
+        }
+      ]
+    },
+    {
+      "id" : "social-p3-square",
+      "kind" : "tile",
+      "rect" : [
+        2416,
+        948,
+        568,
+        512
+      ],
+      "sources" : [
+        {
+          "at" : [
+            52,
+            55.670000000000002
+          ],
+          "crop" : [
+            0,
+            0,
+            464,
+            298
+          ],
+          "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/timer-header.png",
+          "legibility" : "ok",
+          "min_text_px" : 28,
+          "note" : "",
+          "placed_px" : [
+            464,
+            298
+          ],
+          "render_scale" : 2,
+          "role" : "element",
+          "scale" : 1,
+          "sha256" : "70b407860e80fccdabbb789ba915a8eea37314322251c0d98c9faf489462bb58"
+        }
+      ],
+      "text" : [
+        {
+          "first_baseline" : 464,
+          "gradient_dir" : "none",
+          "ink" : [
+            220.18751072883606,
+            426.828125,
+            127.62497854232788,
+            37.705078125
+          ],
+          "key" : "label",
+          "text" : "Timer",
+          "wrapped" : false
+        }
+      ]
+    },
+    {
+      "id" : "social-wall-s3",
+      "kind" : "tile",
+      "rect" : [
+        3016,
+        948,
+        1158,
+        512
+      ],
+      "sources" : [
+        {
+          "crop" : [
+            0,
+            231.09,
+            3840,
+            1697.8199999999999
+          ],
+          "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Wallpapers\/dusk-bloom.png",
+          "role" : "background",
+          "scale" : 0.30156250000000001,
+          "sha256" : "4d0a29d96baf8d9618e5bdc747e1bdc0412ee122b22e6254f36ea4573489be63"
+        },
+        {
+          "at" : [
+            619.12,
+            128.33000000000001
+          ],
+          "crop" : [
+            0,
+            0,
+            581,
+            171
+          ],
+          "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/hud-preview.png",
+          "legibility" : "ok",
+          "min_text_px" : 25.000080000000001,
+          "note" : "",
+          "placed_px" : [
+            518.75166000000002,
+            152.67905999999999
+          ],
+          "render_scale" : 2,
+          "role" : "element",
+          "scale" : 0.89285999999999999,
+          "sha256" : "7419994327c18e68d238372c5861b9633f0df061dd754a4a1434520a769eaa40"
+        }
+      ],
+      "text" : [
+        {
+          "first_baseline" : 464,
+          "gradient_dir" : "none",
+          "ink" : [
+            734.90918874740601,
+            426.7265625,
+            288.18162250518799,
+            46.2109375
+          ],
+          "key" : "label",
+          "text" : "System HUD",
+          "wrapped" : false
+        }
+      ]
+    },
+    {
+      "id" : "social-p4-wide",
+      "kind" : "tile",
+      "rect" : [
+        3616,
+        40,
+        1148,
+        512
+      ],
+      "sources" : [
+        {
+          "at" : [
+            91.840000000000003,
+            134.11000000000001
+          ],
+          "crop" : [
+            0,
+            0,
+            1066,
+            156
+          ],
+          "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/shortcuts-row.png",
+          "legibility" : "ok",
+          "min_text_px" : 25.329360000000001,
+          "note" : "",
+          "placed_px" : [
+            964.32492000000002,
+            141.12072000000001
+          ],
+          "render_scale" : 2,
+          "role" : "element",
+          "scale" : 0.90461999999999998,
+          "sha256" : "4d1a967f4e3f4913ef9067cfa36d7165ec450bf54ae3c1e8ed1b86b9c6729e9a"
+        }
+      ],
+      "text" : [
+        {
+          "first_baseline" : 464,
+          "gradient_dir" : "none",
+          "ink" : [
+            464.18268299102783,
+            426.7265625,
+            219.63463401794434,
+            37.908203125
+          ],
+          "key" : "label",
+          "text" : "Shortcuts",
+          "wrapped" : false
+        }
+      ]
+    },
+    {
+      "id" : "social-p4-small",
+      "kind" : "tile",
+      "rect" : [
+        3616,
+        584,
+        558,
+        332
+      ],
+      "sources" : [
+        {
+          "at" : [
+            128.18000000000001,
+            38.609999999999999
+          ],
+          "crop" : [
+            0,
+            0,
+            466,
+            235
+          ],
+          "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Settings\/extensions-title.png",
+          "legibility" : "ok",
+          "min_text_px" : 25.8916,
+          "note" : "",
+          "placed_px" : [
+            301.63713999999999,
+            152.11315000000002
+          ],
+          "render_scale" : 2,
+          "role" : "element",
+          "scale" : 0.64729000000000003,
+          "sha256" : "99d6b38812ac4fd377b47b4b26e7c04d917194943c3cda0bf745c4bf63bf9199"
+        }
+      ],
+      "text" : [
+        {
+          "first_baseline" : 284,
+          "gradient_dir" : "none",
+          "ink" : [
+            157.53682899475098,
+            246.828125,
+            242.92634201049805,
+            37.705078125
+          ],
+          "key" : "label",
+          "text" : "Extensions",
+          "wrapped" : false
+        }
+      ]
+    },
+    {
+      "id" : "social-p4-tall",
+      "kind" : "tile",
+      "rect" : [
+        4206,
+        584,
+        558,
+        876
+      ],
+      "sources" : [
+        {
+          "crop" : [
+            1232.05,
+            0,
+            1375.8900000000001,
+            2160
+          ],
+          "file" : "\/Users\/marwan\/Documents\/Allie\/Resources\/BentoKit\/Wallpapers\/studio-horizon.png",
+          "role" : "background",
+          "scale" : 0.40555567668927017,
+          "sha256" : "cd8ec8749f71d479a0899b58665674068eb99dbe1dc893148ea8896c855291c0"
+        }
+      ],
+      "text" : [
+        {
+          "first_baseline" : 828,
+          "gradient_dir" : "none",
+          "ink" : [
+            117.40854549407959,
+            790.7265625,
+            323.18290901184082,
+            37.908203125
+          ],
+          "key" : "label",
+          "text" : "Studio horizon",
+          "wrapped" : false
+        }
+      ]
+    }
+  ]
+}

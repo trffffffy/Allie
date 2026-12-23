@@ -1,0 +1,75 @@
+# Allie License
+
+Copyright (c) 2026 Allie Contributors
+
+Allie is intended to be licensed under the **GNU General Public License v3.0 only (GPL-3.0-only)**.
+
+The full terms of the GNU GPL v3.0 apply to all original Allie code explicitly covered by this license.
+
+Official license text:
+https://www.gnu.org/licenses/gpl-3.0.html
+
+## Your Rights
+
+Under the GNU GPL v3.0, you are free to:
+
+- Use Allie for personal or commercial purposes.
+- Study how Allie works and inspect its source code.
+- Modify the source code for your own needs.
+- Redistribute original or modified copies.
+- Distribute your modifications under the same GPL v3.0 terms.
+
+## Your Obligations
+
+When redistributing Allie or a derivative work covered by this license, you must:
+
+1. Provide the complete corresponding source code under the applicable GPL terms.
+2. Preserve copyright notices and license notices.
+3. Include a copy of the GNU GPL v3.0 license.
+4. Clearly document significant modifications.
+5. License modifications to GPL-covered code under GPL v3.0.
+6. Not impose additional restrictions that limit the rights granted by the GPL.
+7. Preserve recipients' ability to exercise their GPL rights.
+8. Comply with the applicable source-code and installation-information requirements of GPL v3.0.
+
+## No Proprietary Restrictions on GPL-Covered Code
+
+You may not take GPL-covered Allie code, distribute a modified version of it, and impose proprietary restrictions that contradict the GPL.
+
+You may not prevent recipients from exercising the rights granted by the GPL through additional contractual, technical, or licensing restrictions.
+
+## Third-Party Components
+
+Allie may interact with, integrate, or use third-party projects, extensions, libraries, and services.
+
+Third-party components remain subject to their respective licenses and copyright notices.
+
+This license does not override or replace the license of any third-party component.
+
+Where a third-party component has additional restrictions, those restrictions must be respected.
+
+## Trademarks and Branding
+
+The Allie name, logo, and branding are not automatically granted for unrestricted use by this software license.
+
+You may redistribute the software in accordance with its license, but you may not falsely claim that your modified version is the official Allie release or use the branding to mislead users.
+
+## Disclaimer
+
+Allie is provided "AS IS", without warranty of any kind, express or implied, to the extent permitted by applicable law.
+
+See the GNU GPL v3.0 for the complete terms and conditions.
+
+---
+
+## Acknowledgements
+
+Allie would not exist in its current form without the inspiration and contributions of the open-source macOS development community.
+
+Special thanks to:
+
+- **Droppy** and its creator for the inspiration, ideas, and contribution to the macOS ecosystem.
+- **Thunderstorm** and its contributors for their work and the technology that helped inform Allie's development.
+- All open-source developers and contributors whose work helps make projects like Allie possible.
+
+All third-party projects retain their original copyrights and licenses.

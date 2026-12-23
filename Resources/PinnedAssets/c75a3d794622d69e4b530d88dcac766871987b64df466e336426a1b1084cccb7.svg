@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <!-- Cursor on a light shell: Cursor's own light mark, a dark cube with a light arrow face. Same motion as the dark-shell cube. -->
+  <path id="face-top" d="M12 3L19.8 7.5L12 12L4.2 7.5Z" fill="#1C1C1E" opacity="0.62">
+    <animate attributeName="opacity" values="0.62;0.94;0.78;0.62" keyTimes="0;0.333;0.667;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1" dur="3s" repeatCount="indefinite"/>
+  </path>
+  <path id="face-right" d="M12 12L19.8 7.5L19.8 16.5L12 21Z" fill="#1C1C1E" opacity="0.94">
+    <animate attributeName="opacity" values="0.94;0.78;0.62;0.94" keyTimes="0;0.333;0.667;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1" dur="3s" repeatCount="indefinite"/>
+  </path>
+  <path id="face-left" d="M4.2 7.5L12 12L12 21L4.2 16.5Z" fill="#1C1C1E" opacity="0.78">
+    <animate attributeName="opacity" values="0.78;0.62;0.94;0.78" keyTimes="0;0.333;0.667;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1" dur="3s" repeatCount="indefinite"/>
+  </path>
+  <path id="arrow" d="M5.3 8.1L18.7 8.1L12 19.7Z" fill="#F2F2F4" transform-origin="12 12">
+    <animateTransform attributeName="transform" type="scale" values="1;1;0.86;1" keyTimes="0;0.78;0.86;1" calcMode="spline" keySplines="0 0 1 1;0.5 0 0.5 1;0.3 0 0.2 1" dur="3s" repeatCount="indefinite"/>
+  </path>
+</svg>

@@ -1,0 +1,584 @@
+{
+ "canvas": {
+  "w": 4800,
+  "h": 1500,
+  "field": "#F4F1EB",
+  "version": 3
+ },
+ "radius": 72.0,
+ "defaults": {
+  "label_px": 52.0,
+  "label_inset": 48.0,
+  "label_weight": "medium",
+  "label_color": "#25211D",
+  "gradient_dir": "horizontal",
+  "brand_gradient": [
+   "#F5A623",
+   "#D97706"
+  ],
+  "label_inset_x": 36,
+  "font_family": "SF Pro",
+  "headline_px": 84.0
+ },
+ "meta": {
+  "template": "carousel-b",
+  "skeleton": "carousel-v3",
+  "grid": {
+   "W": 4800,
+   "H": 1500,
+   "margin": [
+    36.0,
+    40.0
+   ],
+   "gutter": 32.0,
+   "radius": 72.0,
+   "label_px": 52.0,
+   "label_inset": 48.0,
+   "seams": [
+    1200.0,
+    2400.0,
+    3600.0
+   ],
+   "panels": [
+    [
+     36.0,
+     1148.0
+    ],
+    [
+     1216.0,
+     1168.0
+    ],
+    [
+     2416.0,
+     1168.0
+    ],
+    [
+     3616.0,
+     1148.0
+    ]
+   ],
+   "module": {
+    "cols": 24,
+    "rows": 8,
+    "gutter": 32.0,
+    "col_pitch": [
+     196.667,
+     200.0
+    ],
+    "row_pitch": 181.5
+   }
+  },
+  "profile": "carousel",
+  "type": "carousel",
+  "notes": [
+   "social-cards-s1: general-header.png is smaller than its slot wants (1.70x); kept at 1:1",
+   "social-cards-s1: appearance-header.png is smaller than its slot wants (1.70x); kept at 1:1",
+   "social-p2-top: grew general-page.png from 0.790 to 0.893 to keep 14 pt text at 25 px",
+   "social-p3-big: grew nowPlaying-page.png from 0.856 to 0.893 to keep 14 pt text at 25 px",
+   "social-p3-square: timer-header.png is smaller than its slot wants (1.03x); kept at 1:1",
+   "social-wall-s3: grew hud-preview.png from 0.808 to 0.893 to keep 14 pt text at 25 px"
+  ]
+ },
+ "tiles": [
+  {
+   "id": "hero",
+   "rect": [
+    36,
+    40,
+    1148,
+    694
+   ],
+   "slot": "hero",
+   "kind": "hero",
+   "bg": {
+    "image": "/tmp/allie-design/work/work-carousel/hero.png",
+    "crop": [
+     0,
+     0,
+     1148,
+     694
+    ]
+   }
+  },
+  {
+   "id": "social-lockup",
+   "rect": [
+    36,
+    766,
+    558,
+    331
+   ],
+   "slot": "lockup",
+   "bg": "#FFFFFF",
+   "kind": "version-lockup",
+   "layers": [
+    {
+     "image": "/Users/marwan/Documents/Allie/Resources/BentoKit/Artwork/Allie-lockup.png",
+     "min_text_pt": 0,
+     "crop": [
+      0,
+      0,
+      1088,
+      1088
+     ],
+     "scale": 0.15386,
+     "at": [
+      95.64,
+      81.8
+     ],
+     "shadow": {
+      "y": 7,
+      "blur": 20,
+      "alpha": 0.16
+     }
+    }
+   ],
+   "headline": {
+    "lines": [
+     {
+      "text": "Allie",
+      "px": 60.84,
+      "weight": "semibold",
+      "gradient": [
+       "#F5A623",
+       "#D97706"
+      ]
+     }
+    ],
+    "leading": 1.18,
+    "align": "left",
+    "pos": "center",
+    "box": [
+     295.04,
+     0,
+     232.96,
+     331
+    ]
+   },
+   "content_kind": "version-lockup"
+  },
+  {
+   "id": "social-p1-small",
+   "rect": [
+    36,
+    1129,
+    558,
+    331
+   ],
+   "slot": "p1-small",
+   "bg": "#FFFFFF",
+   "layers": [
+    {
+     "image": "/Users/marwan/Documents/Allie/Resources/BentoKit/Settings/lyrics-title.png",
+     "render_scale": 2,
+     "min_text_pt": 20,
+     "native": true,
+     "crop": [
+      0,
+      0,
+      466,
+      235
+     ],
+     "scale": 0.64337,
+     "at": [
+      129.09,
+      38.57
+     ]
+    }
+   ],
+   "label": {
+    "text": "Lyrics",
+    "pos": "bottom",
+    "color": "#25211D"
+   },
+   "content_kind": "render-float"
+  },
+  {
+   "id": "social-cards-s1",
+   "rect": [
+    626,
+    766,
+    1158,
+    694
+   ],
+   "slot": "cards-s1",
+   "seam_bridge": true,
+   "layers": [
+    {
+     "image": "/Users/marwan/Documents/Allie/Resources/BentoKit/Settings/general-header.png",
+     "render_scale": 2,
+     "min_text_pt": 14,
+     "native": true,
+     "crop": [
+      0,
+      0,
+      464,
+      298
+     ],
+     "scale": 1.0,
+     "at": [
+      75.0,
+      144.67
+     ]
+    },
+    {
+     "image": "/Users/marwan/Documents/Allie/Resources/BentoKit/Settings/appearance-header.png",
+     "render_scale": 2,
+     "min_text_pt": 14,
+     "native": true,
+     "crop": [
+      0,
+      0,
+      464,
+      298
+     ],
+     "scale": 1.0,
+     "at": [
+      609.0,
+      144.67
+     ]
+    }
+   ],
+   "bg": "#FFFFFF",
+   "label": {
+    "text": "Settings",
+    "pos": "bottom",
+    "color": "#25211D",
+    "box": [
+     36.0,
+     0,
+     486.0,
+     694
+    ]
+   },
+   "content_kind": "card-sequence"
+  },
+  {
+   "id": "social-p2-top",
+   "rect": [
+    1216,
+    40,
+    1168,
+    694
+   ],
+   "slot": "p2-top",
+   "bg": {
+    "image": "/Users/marwan/Documents/Allie/Resources/BentoKit/Wallpapers/Portal.jpg",
+    "crop": [
+     34.12,
+     0.0,
+     1211.76,
+     720.0
+    ]
+   },
+   "layers": [
+    {
+     "image": "/Users/marwan/Documents/Allie/Resources/BentoKit/Settings/general-page.png",
+     "render_scale": 2,
+     "min_text_pt": 14,
+     "native": true,
+     "crop": [
+      0,
+      0,
+      1146,
+      614
+     ],
+     "scale": 0.89286,
+     "at": [
+      72.39,
+      21.56
+     ],
+     "shadow": {
+      "y": 14,
+      "blur": 32,
+      "alpha": 0.22
+     }
+    }
+   ],
+   "label": {
+    "text": "General",
+    "pos": "bottom",
+    "color": "#30251A"
+   },
+   "content_kind": "wall-float"
+  },
+  {
+   "id": "social-p2-tall",
+   "rect": [
+    1816,
+    766,
+    568,
+    694
+   ],
+   "slot": "p2-tall",
+   "bg": {
+    "image": "/Users/marwan/Documents/Allie/Resources/BentoKit/Wallpapers/glass-folds.png",
+    "crop": [
+     1036.08,
+     0,
+     1767.84,
+     2160.0
+    ],
+    "scrim": {
+     "colors": [
+      "#00000000",
+      "#00000078"
+     ],
+     "y0": 0.65,
+     "y1": 1.0
+    }
+   },
+   "bg_is_visual": true,
+   "label": {
+    "text": "Glass folds",
+    "pos": "bottom",
+    "color": "#FFFFFF"
+   },
+   "content_kind": "full-bleed"
+  },
+  {
+   "id": "social-p3-big",
+   "rect": [
+    2416,
+    40,
+    1168,
+    876
+   ],
+   "slot": "p3-big",
+   "bg": "#FFFFFF",
+   "layers": [
+    {
+     "image": "/Users/marwan/Documents/Allie/Resources/BentoKit/Settings/nowPlaying-page.png",
+     "render_scale": 2,
+     "min_text_pt": 14,
+     "native": true,
+     "crop": [
+      0,
+      0,
+      1146,
+      614
+     ],
+     "scale": 0.89286,
+     "at": [
+      72.39,
+      112.56
+     ],
+     "shadow": {
+      "y": 14,
+      "blur": 32,
+      "alpha": 0.22
+     }
+    }
+   ],
+   "label": {
+    "text": "Now Playing",
+    "pos": "bottom",
+    "color": "#30251A"
+   },
+   "content_kind": "wall-float"
+  },
+  {
+   "id": "social-p3-square",
+   "rect": [
+    2416,
+    948,
+    568,
+    512
+   ],
+   "slot": "p3-square",
+   "bg": "#FFFFFF",
+   "layers": [
+    {
+     "image": "/Users/marwan/Documents/Allie/Resources/BentoKit/Settings/timer-header.png",
+     "render_scale": 2,
+     "min_text_pt": 14,
+     "native": true,
+     "crop": [
+      0,
+      0,
+      464,
+      298
+     ],
+     "scale": 1.0,
+     "at": [
+      52.0,
+      55.67
+     ]
+    }
+   ],
+   "label": {
+    "text": "Timer",
+    "pos": "bottom",
+    "color": "#25211D"
+   },
+   "content_kind": "render-float"
+  },
+  {
+   "id": "social-wall-s3",
+   "rect": [
+    3016,
+    948,
+    1158,
+    512
+   ],
+   "slot": "wall-s3",
+   "seam_bridge": true,
+   "bg": {
+    "image": "/Users/marwan/Documents/Allie/Resources/BentoKit/Wallpapers/dusk-bloom.png",
+    "crop": [
+     0.0,
+     231.09,
+     3840.0,
+     1697.82
+    ]
+   },
+   "layers": [
+    {
+     "image": "/Users/marwan/Documents/Allie/Resources/BentoKit/Settings/hud-preview.png",
+     "render_scale": 2,
+     "min_text_pt": 14,
+     "native": true,
+     "crop": [
+      0,
+      0,
+      581,
+      171
+     ],
+     "scale": 0.89286,
+     "at": [
+      619.12,
+      128.33
+     ],
+     "shadow": {
+      "y": 14,
+      "blur": 32,
+      "alpha": 0.22
+     }
+    }
+   ],
+   "label": {
+    "text": "System HUD",
+    "pos": "bottom",
+    "color": "#F7F3EC",
+    "box": [
+     636.0,
+     0,
+     486.0,
+     512
+    ]
+   },
+   "content_kind": "wall-float"
+  },
+  {
+   "id": "social-p4-wide",
+   "rect": [
+    3616,
+    40,
+    1148,
+    512
+   ],
+   "slot": "p4-wide",
+   "bg": "#FFFFFF",
+   "layers": [
+    {
+     "image": "/Users/marwan/Documents/Allie/Resources/BentoKit/Settings/shortcuts-row.png",
+     "render_scale": 2,
+     "min_text_pt": 14,
+     "native": true,
+     "crop": [
+      0,
+      0,
+      1066,
+      156
+     ],
+     "scale": 0.90462,
+     "at": [
+      91.84,
+      134.11
+     ],
+     "shadow": {
+      "y": 14,
+      "blur": 32,
+      "alpha": 0.22
+     }
+    }
+   ],
+   "label": {
+    "text": "Shortcuts",
+    "pos": "bottom",
+    "color": "#30251A"
+   },
+   "content_kind": "wall-float"
+  },
+  {
+   "id": "social-p4-small",
+   "rect": [
+    3616,
+    584,
+    558,
+    332
+   ],
+   "slot": "p4-small",
+   "bg": "#FFFFFF",
+   "layers": [
+    {
+     "image": "/Users/marwan/Documents/Allie/Resources/BentoKit/Settings/extensions-title.png",
+     "render_scale": 2,
+     "min_text_pt": 20,
+     "native": true,
+     "crop": [
+      0,
+      0,
+      466,
+      235
+     ],
+     "scale": 0.64729,
+     "at": [
+      128.18,
+      38.61
+     ]
+    }
+   ],
+   "label": {
+    "text": "Extensions",
+    "pos": "bottom",
+    "color": "#25211D"
+   },
+   "content_kind": "render-float"
+  },
+  {
+   "id": "social-p4-tall",
+   "rect": [
+    4206,
+    584,
+    558,
+    876
+   ],
+   "slot": "p4-tall",
+   "bg": {
+    "image": "/Users/marwan/Documents/Allie/Resources/BentoKit/Wallpapers/studio-horizon.png",
+    "crop": [
+     1232.05,
+     0,
+     1375.89,
+     2160.0
+    ],
+    "scrim": {
+     "colors": [
+      "#00000000",
+      "#00000078"
+     ],
+     "y0": 0.65,
+     "y1": 1.0
+    }
+   },
+   "bg_is_visual": true,
+   "label": {
+    "text": "Studio horizon",
+    "pos": "bottom",
+    "color": "#FFFFFF"
+   },
+   "content_kind": "full-bleed"
+  }
+ ]
+}

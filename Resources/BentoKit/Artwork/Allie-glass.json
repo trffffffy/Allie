@@ -1,0 +1,24 @@
+{
+ "anchor": "cap",
+ "baseline_px": 424.5516313476562,
+ "cap_height_frac": 0.2735465218680246,
+ "cap_middle_frac": 0.495,
+ "font_pt": 130.447,
+ "glass_args": "semibold regular 0 0.50 0 1,1,1 0 -1.482 --anchor cap --capmid 0.495 --font SF Pro",
+ "ink_px": [
+  508.0912083872557,
+  235.4616028747558,
+  471.8175832254887,
+  191.7990489654541
+ ],
+ "ink_width_frac": 0.31708170915691447,
+ "out": "/Users/marwan/Documents/Allie/Resources/BentoKit/Artwork/Allie-glass.png",
+ "px": [
+  1488,
+  672
+ ],
+ "recipe": "glass-milky",
+ "scale": 2,
+ "wall": "studio-horizon.png (focus_y=0.50)",
+ "weight": "semibold"
+}
