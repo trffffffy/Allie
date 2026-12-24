@@ -103,8 +103,9 @@ Every feature below is labeled as **`Built-in`** (ready out of the box) or **`Ex
 - **Emoji Picker** `Built-in` — Built-in categorized emoji catalog with instant search and paste.
 - **Vela Settings & Terminal** `Built-in` — Run shell commands, AppleScript, and configure Vela inside Allie's expanding Settings window (`Settings → Features → Vela`).
 
-### Extensions Ecosystem (AllieKit / DroppyKit)
-- **Extensions Store & Local Importer** `Built-in` — Browse, install, or import local `.droplet` extensions directly from **Settings → Extensions**. Compatible extensions automatically appear on the Island's **Features** page and expose their own Settings pages when needed.
+### Extensions Ecosystem (AllieKit)
+- **AlleiKit** Soon
+- **Features** page and expose their own Settings pages when needed.
 
 Optional community extensions available via the store:
 
