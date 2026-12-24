@@ -3027,24 +3027,9 @@ final class ThunderstormSearchModel: ObservableObject {
     }
 
     private func makeDropletLibraryItems() -> [ThunderstormDropletLibraryItem] {
-        ExtensionType.allCases
-            .filter { extensionType in
-                extensionType != .finderServices &&
-                ExtensionRegistry.shared.definition(for: extensionType.rawValue) != nil
-            }
-            .map { extensionType in
-                ThunderstormDropletLibraryItem(
-                    extensionType: extensionType,
-                    isInstalled: extensionType.isInstalledInSystem && !extensionType.isRemoved
-                )
-            }
-            .sorted { lhs, rhs in
-                if lhs.isInstalled != rhs.isInstalled {
-                    return lhs.isInstalled && !rhs.isInstalled
-                }
-
-                return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
-            }
+        // Fake Droppy droplet stubs are intentionally removed.
+        // Vela now displays real Allie extensions directly from ExtensionManager.shared.
+        []
     }
 
     private func setQuery(_ newValue: String) {

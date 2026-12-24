@@ -191,19 +191,18 @@ final class ThunderstormIntegrationCatalog {
             ThunderstormIntegrationDescriptor(
                 id: "builtin-settings:droplets-library",
                 kind: .settings,
-                title: String(localized: "Show All Droplets"),
-                subtitle: String(localized: "Browse, install, uninstall, and manage droplets"),
-                detail: String(localized: "See every droplet available in Allie without leaving Vela"),
-                symbolName: "square.grid.2x2.fill",
+                title: String(localized: "Extensions"),
+                subtitle: String(localized: "Browse, install, and manage Allie extensions"),
+                detail: String(localized: "See installed and available Allie extensions without leaving Vela"),
+                symbolName: "puzzlepiece.extension.fill",
                 keywords: searchableAliases([
-                    "droplets",
                     "extensions",
-                    "show all droplets",
+                    "all extensions",
                     "show all extensions",
-                    "manage droplets",
                     "manage extensions",
-                    "install droplets",
-                    "install extensions"
+                    "install extensions",
+                    "store",
+                    "market"
                 ]),
                 preferredBodyHeight: builtInSettingsBodyHeight(for: .dropletsLibrary),
                 extensionTypeRaw: nil,
@@ -212,25 +211,6 @@ final class ThunderstormIntegrationCatalog {
                 relatedDescriptorID: nil
             )
         )
-
-        // `allDescriptors()`, not `descriptors`: the latter is Droppy's own
-        // widgets only, which left every installed droplet's shelf widget
-        // unsearchable here however many droplet-widget branches this file
-        // already answers for. The registry's list is the same "every widget"
-        // list the shelf pickers use, and a droplet widget is present in it
-        // exactly while its droplet is running — the same availability rule
-        // `activeDescriptors()` applies below.
-        let widgetDescriptors = ShelfWidgetsRegistry.allDescriptors().map { makeWidgetDescriptor(for: $0) }
-        descriptors.append(contentsOf: widgetDescriptors)
-
-        let extensionTypes = ExtensionType.allCases.filter { extensionType in
-            extensionType != .finderServices &&
-            ExtensionRegistry.shared.definition(for: extensionType.rawValue) != nil
-        }
-
-        for extensionType in extensionTypes {
-            descriptors.append(makeSettingsDescriptor(for: extensionType))
-        }
 
         return descriptors
     }

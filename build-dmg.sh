@@ -1,5 +1,5 @@
 #!/bin/bash
-# Creates a compact, styled release DMG at build/Allie-<version>.dmg.
+# Creates a compact, styled release DMG at build/Allie-<version>.dmg using create-dmg.
 # Layout matches Resources/DMG/background.jpg (736x1024 -> 460x640 Finder window):
 #   - Upper cream shelf (center y ~ 312): Allie.app icon on top, label centered inside shelf.
 #   - Lower cream shelf (center y ~ 557): Applications folder on top, label centered inside shelf.
@@ -10,6 +10,8 @@
 #   ./build-dmg.sh --shrink-wallpapers # Also compress bundled wallpapers inside the DMG copy
 set -euo pipefail
 cd "$(dirname "$0")"
+
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 DO_BUILD=0
 SHRINK_WALLPAPERS=0
@@ -28,16 +30,22 @@ for arg in "$@"; do
     esac
 done
 
+if ! command -v create-dmg >/dev/null 2>&1; then
+    echo "create-dmg not found. Install it with: brew install create-dmg" >&2
+    exit 1
+fi
+
 if [ "$DO_BUILD" -eq 1 ]; then
     ./build.sh
 fi
 
 APP="build/Allie.app"
 BG_SRC="Resources/DMG/background.jpg"
+VOL_ICON="Resources/AppIcon.icns"
 VERSION="$(cat VERSION 2>/dev/null || echo "1.0")"
 VOL_NAME="Allie"
 STAGE="build/.dmg-stage"
-RW_DMG="build/.Allie-rw.dmg"
+BG_PNG="build/dmg-background.png"
 OUT_DMG="build/Allie-${VERSION}.dmg"
 
 if [ ! -d "$APP" ]; then
@@ -51,15 +59,20 @@ fi
 
 echo "==> Original app size: $(du -sh "$APP" | awk '{print $1}')"
 
-# Prepare clean staging directory (never mutates build/Allie.app).
-rm -rf "$STAGE" "$RW_DMG" "$OUT_DMG"
-mkdir -p "$STAGE/.background"
-ditto "$APP" "$STAGE/Allie.app"
-ln -s /Applications "$STAGE/Applications"
+# Detach any previously mounted Allie volume so create-dmg can mount cleanly.
+if [ -d "/Volumes/${VOL_NAME}" ]; then
+    echo "==> Detaching existing /Volumes/${VOL_NAME}..."
+    hdiutil detach "/Volumes/${VOL_NAME}" -force >/dev/null 2>&1 || true
+    sleep 1
+fi
 
-# Scale background to exact Finder window size (keeps 736:1024 aspect ratio).
-cp "$BG_SRC" "$STAGE/.background/background.jpg"
-sips -z 640 460 "$STAGE/.background/background.jpg" >/dev/null
+# Prepare clean staging directory (never mutates build/Allie.app).
+rm -rf "$STAGE" "$BG_PNG" "$OUT_DMG" build/rw.*.dmg
+mkdir -p "$STAGE"
+ditto "$APP" "$STAGE/Allie.app"
+
+# Render background PNG at exact 460x640 Finder window size (keeps 736:1024 aspect ratio).
+sips -z 640 460 -s format png "$BG_SRC" --out "$BG_PNG" >/dev/null
 
 # Strip debug & non-global symbols safely (keeps exported DroppyKit/ObjC symbols intact).
 echo "==> Stripping debug symbols..."
@@ -102,56 +115,30 @@ codesign --verify --deep --strict "$STAGE/Allie.app"
 
 echo "==> Stripped app size: $(du -sh "$STAGE/Allie.app" | awk '{print $1}')"
 
-# Calculate writable DMG size with a small safety buffer.
-STAGE_KB="$(du -sk "$STAGE" | awk '{print $1}')"
-DMG_MB="$(( (STAGE_KB / 1024) + 32 ))"
-
-echo "==> Creating temporary read-write DMG (${DMG_MB} MB)..."
-hdiutil create -srcfolder "$STAGE" -volname "$VOL_NAME" -fs HFS+ \
-    -fsargs "-c c=64,a=16,e=16" -format UDRW -size "${DMG_MB}m" "$RW_DMG" >/dev/null
-
-# Attach without opening automatically so AppleScript can lay it out cleanly.
-MOUNT_POINT="/Volumes/${VOL_NAME}"
-if [ -d "$MOUNT_POINT" ]; then
-    hdiutil detach "$MOUNT_POINT" -force >/dev/null 2>&1 || true
+# Build the DMG with create-dmg.
+echo "==> Building $OUT_DMG with create-dmg..."
+EXTRA_ARGS=()
+if [ -f "$VOL_ICON" ]; then
+    EXTRA_ARGS+=(--volicon "$VOL_ICON")
 fi
-DEVICE="$(hdiutil attach -readwrite -noverify -noautoopen "$RW_DMG" | awk '/\/Volumes\// {print $1; exit}')"
-sleep 1
 
-echo "==> Styling Finder window..."
-osascript <<APPLESCRIPT
-tell application "Finder"
-    tell disk "${VOL_NAME}"
-        open
-        set current view of container window to icon view
-        set toolbar visible of container window to false
-        set statusbar visible of container window to false
-        -- Window size 460x640 matches Resources/DMG/background.jpg aspect ratio (736x1024).
-        set the bounds of container window to {240, 120, 700, 760}
-        set viewOptions to the icon view options of container window
-        set arrangement of viewOptions to not arranged
-        set icon size of viewOptions to 128
-        set text size of viewOptions to 13
-        set background picture of viewOptions to file ".background:background.jpg"
-        -- Shelf 1 center y=312 -> icon at y=232 puts "Allie" centered on the upper cream shelf.
-        set position of item "Allie.app" of container window to {230, 232}
-        -- Shelf 2 center y=557 -> icon at y=477 puts "Applications" centered on the lower cream shelf.
-        set position of item "Applications" of container window to {230, 477}
-        close
-        open
-        update without registering applications
-        delay 2
-    end tell
-end tell
-APPLESCRIPT
+create-dmg \
+    --volname "$VOL_NAME" \
+    "${EXTRA_ARGS[@]}" \
+    --background "$BG_PNG" \
+    --window-pos 240 120 \
+    --window-size 460 640 \
+    --icon-size 128 \
+    --text-size 13 \
+    --icon "Allie.app" 230 232 \
+    --app-drop-link 230 477 \
+    --hide-extension "Allie.app" \
+    --no-internet-enable \
+    --format ULMO \
+    --hdiutil-retries 5 \
+    "$OUT_DMG" \
+    "$STAGE"
 
-sync
-chmod -Rf go-w "$MOUNT_POINT" >/dev/null 2>&1 || true
-hdiutil detach "$DEVICE" >/dev/null
-
-# Final maximum-compression DMG (ULMO = LZMA, smallest native macOS DMG).
-echo "==> Compressing final DMG with LZMA (ULMO)..."
-hdiutil convert "$RW_DMG" -format ULMO -o "$OUT_DMG" >/dev/null
-rm -rf "$STAGE" "$RW_DMG"
+rm -rf "$STAGE" "$BG_PNG"
 
 echo "==> Done: $OUT_DMG ($(du -sh "$OUT_DMG" | awk '{print $1}'))"

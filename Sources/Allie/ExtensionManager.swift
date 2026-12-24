@@ -102,44 +102,98 @@ final class ExtensionManager {
         return directory
     }
 
+    private var catalogCacheURL: URL {
+        extensionsDirectory.appendingPathComponent("catalog-cache.json")
+    }
+
+    private var iconsCacheDirectory: URL {
+        let dir = extensionsDirectory.appendingPathComponent("icons", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
     private init() {
         // Forget the old editable URL so an outdated preference cannot redirect future syncs.
         UserDefaults.standard.removeObject(forKey: "allie.extensions.githubURL")
+        // Load cached catalog and installed bundles immediately so extensions work offline.
+        loadCachedCatalog()
+        refreshInstalledFromDisk()
         Task { await refreshCatalog() }
     }
 
-    /// The GitHub catalog is the source of truth. Only bundles whose IDs still appear there are
-    /// eligible to load, and a bundle counts as installed only after it activates successfully.
+    private func loadCachedCatalog() {
+        guard let data = try? Data(contentsOf: catalogCacheURL),
+              let cached = try? JSONDecoder().decode([StoreExtensionItem].self, from: data),
+              !cached.isEmpty else { return }
+        catalog = cached.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    private func saveCachedCatalog(_ items: [StoreExtensionItem]) {
+        guard let data = try? JSONEncoder().encode(items) else { return }
+        try? data.write(to: catalogCacheURL, options: .atomic)
+    }
+
+    private func syntheticItem(from bundleURL: URL) -> StoreExtensionItem? {
+        let id = bundleURL.deletingPathExtension().lastPathComponent
+        guard !id.isEmpty else { return nil }
+        let plistURL = bundleURL.appendingPathComponent("Contents/Info.plist")
+        let plist = (try? Data(contentsOf: plistURL)).flatMap {
+            try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any]
+        } ?? [:]
+        let name = (plist["CFBundleDisplayName"] as? String)
+            ?? (plist["CFBundleName"] as? String)
+            ?? id.replacingOccurrences(of: "-", with: " ").capitalized
+        let version = (plist["CFBundleShortVersionString"] as? String) ?? "1.0.0"
+        return StoreExtensionItem(
+            id: id,
+            name: name,
+            version: version,
+            summary: "Installed extension (offline)",
+            description: "Loaded locally from disk.",
+            category: "Extensions",
+            capabilities: [],
+            capabilityReasons: nil,
+            surfaces: [],
+            iconPath: nil,
+            downloadURL: nil,
+            localSourceDir: bundleURL
+        )
+    }
+
+    /// Loads installed extensions directly from disk (works completely offline).
+    /// When the GitHub catalog is available, it also keeps catalog metadata up to date.
     func refreshInstalledFromDisk() {
-        let itemsByID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0) })
-        for id in Array(loadedExtensions.keys) {
-            guard let item = itemsByID[id], let loaded = loadedExtensions[id],
-                  bundleMatchesCatalog(loaded.bundleURL, item: item) else {
-                AppDelegate.dismissExpandedSurfaces(dropletID: id, reason: .hostPolicy)
-                if loadedExtensions[id] != nil { AllieDropletHostFactory.willDeactivate(dropletID: id) }
-                loadedExtensions.removeValue(forKey: id)?.droplet.deactivate()
-                continue
+        var itemsByID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0) })
+        let fileManager = FileManager.default
+
+        // Discover every local .droplet / .bundle on disk so offline extensions always load.
+        if let entries = try? fileManager.contentsOfDirectory(at: extensionsDirectory, includingPropertiesForKeys: nil) {
+            for entry in entries where entry.pathExtension == "droplet" || entry.pathExtension == "bundle" {
+                let id = entry.deletingPathExtension().lastPathComponent
+                if itemsByID[id] == nil, let synthetic = syntheticItem(from: entry) {
+                    itemsByID[id] = synthetic
+                    if !catalog.contains(where: { $0.id == id }) {
+                        catalog.append(synthetic)
+                    }
+                }
             }
         }
 
-        let fileManager = FileManager.default
         var needsInstall: [StoreExtensionItem] = []
-        for item in catalog where loadedExtensions[item.id] == nil {
+        for item in itemsByID.values where loadedExtensions[item.id] == nil {
             let dropletURL = extensionsDirectory.appendingPathComponent("\(item.id).droplet", isDirectory: true)
             let bundleURL = extensionsDirectory.appendingPathComponent("\(item.id).bundle", isDirectory: true)
             let candidates = [dropletURL, bundleURL].filter { fileManager.fileExists(atPath: $0.path) }
             guard !candidates.isEmpty else { continue }
-            let current = candidates.first { bundleMatchesCatalog($0, item: item) }
-            if let current {
-                if !tryLoadInstalledBundle(id: item.id, bundleURL: current, item: item) {
+            let preferred = candidates.first { bundleMatchesCatalog($0, item: item) } ?? candidates[0]
+            if !tryLoadInstalledBundle(id: item.id, bundleURL: preferred, item: item) {
+                if item.downloadURL != nil {
                     needsInstall.append(item)
                 }
-            } else {
-                needsInstall.append(item)
             }
         }
 
-        installedIDs = Set(loadedExtensions.keys).intersection(itemsByID.keys)
+        installedIDs = Set(loadedExtensions.keys)
         for item in needsInstall where restoringExtensionIDs.insert(item.id).inserted {
             pendingRestoreItems.append(item)
         }
@@ -199,17 +253,18 @@ final class ExtensionManager {
 
             catalog = candidates.filter { availableIDs.contains($0.id) }
                 .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            saveCachedCatalog(catalog)
             iconCache.removeAll()
             failedIconIDs.removeAll()
             lastError = nil
             refreshInstalledFromDisk()
         } catch {
-            // Fail closed: don't leave entries visible if the current GitHub catalog or package
-            // checks could not be verified. Loaded extensions remain active until a fresh sync.
-            catalog = []
-            iconCache.removeAll()
-            failedIconIDs.removeAll()
-            lastError = "Could not sync extensions from GitHub: \(error.localizedDescription)"
+            // Stay usable offline: keep cached catalog and already-loaded extensions active.
+            if catalog.isEmpty {
+                loadCachedCatalog()
+            }
+            refreshInstalledFromDisk()
+            lastError = "Offline mode: showing local/cached extensions."
         }
     }
 
@@ -603,6 +658,12 @@ final class ExtensionManager {
             return image
         }
 
+        let cachedIconURL = iconsCacheDirectory.appendingPathComponent("\(item.id).png")
+        if let diskImage = NSImage(contentsOf: cachedIconURL) {
+            iconCache[item.id] = diskImage
+            return diskImage
+        }
+
         if !fetchingIconIDs.contains(item.id), !failedIconIDs.contains(item.id) {
             fetchingIconIDs.insert(item.id)
             let url = Self.storeBaseURL.appendingPathComponent("icons/\(item.id).png")
@@ -615,6 +676,7 @@ final class ExtensionManager {
                         failedIconIDs.insert(item.id)
                         return
                     }
+                    try? data.write(to: cachedIconURL, options: .atomic)
                     iconCache[item.id] = image
                 } catch {
                     failedIconIDs.insert(item.id)
