@@ -38,6 +38,8 @@ Made with ❤️ by **Marwan**
 
 ---
 
+--->> Run `xattr -cr /Applications/Allie.app` to skip the Gatekeeper in mac os after moving ALLIE to Applications folder <<---
+
 ## Why Allie?
 
 I built **Allie** with one simple goal in mind: **make your Mac feel effortless, calmer, and genuinely enjoyable to use every single day.**
