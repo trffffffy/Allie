@@ -38,7 +38,11 @@ Made with ❤️ by **Marwan**
 
 ---
 
---->> Run `xattr -cr /Applications/Allie.app` to skip the Gatekeeper in mac os after moving ALLIE to Applications folder <<---
+> [!IMPORTANT]
+> After moving **Allie** to your **Applications** folder, run this command in Terminal to bypass macOS Gatekeeper:
+> ```bash
+> xattr -cr /Applications/Allie.app
+> ```
 
 ## Why Allie?
 
