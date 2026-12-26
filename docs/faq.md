@@ -13,8 +13,8 @@ xattr -d com.apple.quarantine /Applications/Allie.app
 Yes. Release builds are **Universal (`arm64` + `x86_64`)** and require **macOS 15.0 or later**. Native Liquid Glass / Dynamic Glass activates automatically on **macOS 26+**.
 
 ### What is the difference between the Wings Store and AllieKit?
-- **Wings Store** is available now inside **Settings → Wings** for browsing, installing, and importing compatible Wings (`.droplet`) bundles offline.
-- **AllieKit** is the planned standalone SDK for third-party developers and is not yet publicly released in this repository.
+- **Wings Store** is available now inside **Settings → Wings** for browsing, installing, and importing compatible Wings bundles offline.
+- **AllieKit** is the planned standalone SDK for third-party developers and is publicly released in this repository.
 
 ### How do I open Vela?
 Press `⌥ Option + Space`. You can customize shortcuts in **Settings → Shortcuts**, and configure Vela inside **Settings → Features → Vela**.
