@@ -49,8 +49,8 @@ final class LockScreenPanelManager {
     /// Compact widget dimensions (Dynamic Island-sized, matching reference).
     static let compactSize = NSSize(width: 356, height: 124)
     /// Maximum expanded widget dimensions (stays well inside screen bounds, clear of password UI).
-    static let expandedMaxWidth: CGFloat = 760
-    static let expandedHeight: CGFloat = 356
+    static let expandedMaxWidth: CGFloat = 820
+    static let expandedHeight: CGFloat = 500
     /// Minimum clearance from bottom of screen so the native password field is never covered.
     static let passwordSafeBottomMargin: CGFloat = 210
     /// Minimum clearance from top of screen so the native Lock Screen clock stays unobstructed.
@@ -163,7 +163,7 @@ final class LockScreenPanelManager {
         let maxY = max(minY, sf.maxY - Self.clockSafeTopMargin - size.height)
         let baseY: CGFloat = (state == .compact)
             ? (sf.minY + Self.passwordSafeBottomMargin + 36)
-            : (sf.minY + Self.passwordSafeBottomMargin + max(0, (maxY - minY) * 0.45))
+            : (sf.minY + Self.passwordSafeBottomMargin + max(0, (maxY - minY) * 0.5))
         let y = min(max(baseY + offset, minY), maxY)
         return NSRect(x: x.rounded(), y: y.rounded(), width: size.width.rounded(), height: size.height.rounded())
     }

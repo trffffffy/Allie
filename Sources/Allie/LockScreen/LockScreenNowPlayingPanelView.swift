@@ -386,12 +386,18 @@ struct LockScreenNowPlayingPanelView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: isExpanded ? 28 : 24, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: isExpanded ? 28 : 24, style: .continuous)
-                .strokeBorder(.white.opacity(0.14), lineWidth: 0.9)
-        )
+        .background {
+            if !isExpanded {
+                cardBackground
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: isExpanded ? 0 : 24, style: .continuous))
+        .overlay {
+            if !isExpanded {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .strokeBorder(.white.opacity(0.14), lineWidth: 0.9)
+            }
+        }
         .environment(\.controlActiveState, .active)
         .environment(\.colorScheme, .dark)
         .onAppear { syncVolume() }
@@ -437,27 +443,41 @@ struct LockScreenNowPlayingPanelView: View {
 
             progressRow(compact: true)
 
-            HStack(spacing: 28) {
-                Button { media.previous() } label: {
-                    Image(systemName: "backward.fill").font(.system(size: 16, weight: .semibold))
-                }
-                .buttonStyle(.plain)
+            HStack(spacing: 0) {
+                Color.clear.frame(width: 28)
+                Spacer(minLength: 10)
+                HStack(spacing: 28) {
+                    Button { media.previous() } label: {
+                        Image(systemName: "backward.fill").font(.system(size: 16, weight: .semibold))
+                    }
+                    .buttonStyle(.plain)
 
-                Button { media.togglePlayPause() } label: {
-                    Image(systemName: media.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 20, weight: .semibold))
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .buttonStyle(.plain)
+                    Button { media.togglePlayPause() } label: {
+                        Image(systemName: media.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 20, weight: .semibold))
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .buttonStyle(.plain)
 
-                Button { media.next() } label: {
-                    Image(systemName: "forward.fill").font(.system(size: 16, weight: .semibold))
+                    Button { media.next() } label: {
+                        Image(systemName: "forward.fill").font(.system(size: 16, weight: .semibold))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .foregroundStyle(.white)
+                .disabled(!media.hasMedia)
+                .opacity(media.hasMedia ? 1 : 0.4)
+                Spacer(minLength: 10)
+                Button { media.openSourceApp() } label: {
+                    Image(systemName: "desktopcomputer")
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.68))
+                        .frame(width: 28, height: 24)
                 }
                 .buttonStyle(.plain)
+                .disabled(media.bundleID.isEmpty)
+                .help("Open in player")
             }
-            .foregroundStyle(.white)
-            .disabled(!media.hasMedia)
-            .opacity(media.hasMedia ? 1 : 0.4)
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 12)
@@ -467,88 +487,119 @@ struct LockScreenNowPlayingPanelView: View {
         .accessibilityHint("Click to expand artwork, lyrics, and volume controls")
     }
 
-    // MARK: - Expanded Mode (Floating card with artwork + synced lyrics + volume)
+    // MARK: - Expanded Mode (Matches Reference: Floating Artwork + Synced Lyrics above Compact Player Pill)
 
     private var expandedCard: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text(media.album.isEmpty ? "Now Playing" : media.album)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.65))
-                    .lineLimit(1)
+        VStack(spacing: 26) {
+            // Top area: Large rounded artwork on left + synchronized lyrics on right
+            HStack(alignment: .center, spacing: 44) {
+                artworkView(side: 304, cornerRadius: 24)
+                    .shadow(color: .black.opacity(0.55), radius: 34, y: 16)
+                    .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .onTapGesture { onCollapse() }
+                    .help("Return to Compact Mode")
 
-                Spacer()
+                LockScreenLyricsView(media: media)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 304)
+            }
+            .padding(.horizontal, 18)
 
+            // Bottom floating compact player pill (matches Blinding Lights reference pill)
+            expandedPlayerPill
+                .frame(width: 340)
+        }
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+    }
+
+    private var expandedPlayerPill: some View {
+        VStack(spacing: 9) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(media.hasMedia ? media.title : "Not Playing")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text(media.hasMedia ? media.artist : "")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.62))
+                }
+                .lineLimit(1)
+
+                Spacer(minLength: 8)
+
+                LightweightNowPlayingEqualizerView(
+                    isPlaying: media.isPlaying,
+                    colors: media.equalizerColors,
+                    barHeight: 14,
+                    barWidth: 2
+                )
+                .frame(width: 22, height: 14)
+            }
+
+            progressRow(compact: true)
+
+            HStack(spacing: 0) {
                 Button(action: onCollapse) {
                     Image(systemName: "arrow.down.right.and.arrow.up.left")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.9))
-                        .frame(width: 28, height: 28)
-                        .background(.white.opacity(0.14), in: Circle())
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.72))
+                        .frame(width: 28, height: 24)
                 }
                 .buttonStyle(.plain)
                 .help("Return to Compact Mode")
                 .accessibilityLabel("Collapse to Compact Mode")
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 14)
-            .padding(.bottom, 8)
 
-            HStack(alignment: .center, spacing: 24) {
-                // Left column: artwork, track info, progress, transport, volume
-                VStack(spacing: 12) {
-                    artworkView(side: 164, cornerRadius: 18)
-                        .shadow(color: .black.opacity(0.38), radius: 18, y: 8)
+                Spacer(minLength: 8)
 
-                    VStack(spacing: 2) {
-                        Text(media.hasMedia ? media.title : "Not Playing")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        Text(media.hasMedia ? media.artist : "")
-                            .font(.system(size: 12.5, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.68))
-                            .lineLimit(1)
+                HStack(spacing: 26) {
+                    Button { media.previous() } label: {
+                        Image(systemName: "backward.fill").font(.system(size: 17, weight: .semibold))
                     }
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(.plain)
 
-                    progressRow(compact: false)
-
-                    HStack(spacing: 30) {
-                        Button { media.previous() } label: {
-                            Image(systemName: "backward.fill").font(.system(size: 19, weight: .semibold))
-                        }
-                        .buttonStyle(.plain)
-
-                        Button { media.togglePlayPause() } label: {
-                            Image(systemName: media.isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 26, weight: .semibold))
-                                .contentTransition(.symbolEffect(.replace))
-                        }
-                        .buttonStyle(.plain)
-
-                        Button { media.next() } label: {
-                            Image(systemName: "forward.fill").font(.system(size: 19, weight: .semibold))
-                        }
-                        .buttonStyle(.plain)
+                    Button { media.togglePlayPause() } label: {
+                        Image(systemName: media.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 22, weight: .semibold))
+                            .contentTransition(.symbolEffect(.replace))
                     }
-                    .foregroundStyle(.white)
-                    .disabled(!media.hasMedia)
-                    .opacity(media.hasMedia ? 1 : 0.4)
+                    .buttonStyle(.plain)
 
-                    if supportsVolume {
-                        volumeRow
+                    Button { media.next() } label: {
+                        Image(systemName: "forward.fill").font(.system(size: 17, weight: .semibold))
                     }
+                    .buttonStyle(.plain)
                 }
-                .frame(width: 246)
+                .foregroundStyle(.white)
+                .disabled(!media.hasMedia)
+                .opacity(media.hasMedia ? 1 : 0.4)
 
-                // Right column: synchronized lyrics
-                LockScreenLyricsView(media: media)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Spacer(minLength: 8)
+
+                Button { media.openSourceApp() } label: {
+                    Image(systemName: "headphones")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.72))
+                        .frame(width: 28, height: 24)
+                }
+                .buttonStyle(.plain)
+                .disabled(media.bundleID.isEmpty)
+                .help("Open in player")
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 18)
+
+            if supportsVolume {
+                volumeRow
+            }
         }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .background(cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(.white.opacity(0.14), lineWidth: 0.9)
+        )
+        .shadow(color: .black.opacity(0.42), radius: 22, y: 10)
     }
 
     // MARK: - Subviews
