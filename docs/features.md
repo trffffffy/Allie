@@ -40,8 +40,8 @@ Every feature below is labeled **`Built-in`** (ready out of the box) or **`Exten
 - **Settings & Terminal** `Built-in` — Shell commands, AppleScript, and configuration inside **Settings → Features → Vela**.
 
 ## Wings Store & AllieKit SDK
-- **Wings Store (Available Now)** `Built-in` — Browse, install, or import local **Wings** (`.droplet`) bundles in **Settings → Wings**. Installed Wings work offline and appear automatically on the Island's **Features** page.
-- **AllieKit SDK (Embedded)** `Built-in` — Included locally at `Packages/AllieKit` (with `DroppyKit` compatibility) so the repo builds cleanly with `swift build`.
+- **Wings Store (Available Now)** `Built-in` — Browse, install, or import local **Wings** bundles in **Settings → Wings**. Installed Wings work offline and appear automatically on the Island's **Features** page.
+- **AllieKit SDK (Embedded)** `Built-in` — Included locally at `Packages/AllieKit` so the repo builds cleanly with `swift build`.
 
 Optional community extensions available via the store include:
 
