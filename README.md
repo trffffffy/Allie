@@ -64,7 +64,7 @@ xattr -d com.apple.quarantine /Applications/Allie.app
 
 ## Building from Source
 
-`AllieKit` (and its `DroppyKit` compatibility product) is embedded locally at `Packages/AllieKit`, so a fresh clone builds with zero external setup:
+`AllieKit` is embedded locally at `Packages/AllieKit`, so a fresh clone builds with zero external setup:
 
 ```bash
 swift build
