@@ -106,6 +106,10 @@ struct IslandRootView: View {
     let calendar: CalendarMonitor
     let timer: NotchTimer
 
+    @State private var bubbleExtraWidth: CGFloat = 0
+    @State private var bubbleShiftX: CGFloat = 0
+    @State private var bubblePressScale: CGFloat = 1.0
+
     private static func spec(for content: NotchContent, model: IslandModel, lift: CGFloat) -> NotchSpec {
         var spec = content.spec(in: model.geometry, model: model)
             .shortened(by: lift, to: model.geometry.closedHeight)
@@ -249,6 +253,39 @@ struct IslandRootView: View {
             )
         }
         .clipShape(shape)
+        .background(alignment: .trailing) {
+            if !model.isExpanded, let secondary = model.minimalLiveActivities.first {
+                let circleSize = min(spec.body.height, 34)
+                let spacing: CGFloat = 8
+                LiveActivityMinimalBubbleView(
+                    activity: secondary,
+                    baseSize: circleSize,
+                    onFocus: { model.focusLiveActivity(secondary.id) },
+                    onMotionChanged: { extraW, shiftX, scale in
+                        bubbleExtraWidth = extraW
+                        bubbleShiftX = shiftX
+                        bubblePressScale = scale
+                        model.bubbleDragOffset = shiftX
+                        let gap = spacing + shiftX - extraW * 0.5
+                        model.bubbleMergeProgress = Double(max(0, min(1, (10 - gap) / 10)))
+                    }
+                )
+                .offset(x: circleSize + spacing)
+                .transition(.scale.combined(with: .opacity).animation(reduced ? nil : Motion.compact))
+            }
+        }
+        .background(alignment: .topLeading) {
+            if !model.isExpanded, model.minimalLiveActivities.first != nil {
+                LiveActivityMetaballBridge(
+                    mainSize: CGSize(width: spec.body.width + 2 * spec.ear.width, height: spec.body.height),
+                    mainShape: shape,
+                    circleSize: min(spec.body.height, 34),
+                    extraWidth: bubbleExtraWidth,
+                    shiftX: bubbleShiftX,
+                    spacing: 8
+                )
+            }
+        }
         .shadow(color: .black.opacity(model.isExpanded && GlassEnvironmentObserver.shared.effectiveStyle(for: AppSettings.shared.glassAppearance.dynamicGlass.materialStyle) != .black ? 0.15 : 0.38),
                 radius: model.isExpanded ? 14 : 6, y: model.isExpanded ? 5 : 2)
         // Hidden with nothing to show, if asked (a camera housing is there regardless); pointing at
@@ -489,9 +526,16 @@ private struct MusicCompact: View {
     var body: some View {
         HStack(spacing: 0) {
             ArtworkView(image: media.artwork, key: media.artworkKey,
-                        size: geometry.compactArt, radius: Metrics.compactArtRadius)
+                        size: geometry.compactArt, radius: Metrics.compactArtRadius,
+                        palette: media.artworkPalette,
+                        isPlaying: media.hasMedia ? media.isPlaying : nil)
             Spacer(minLength: 0)
-            Waveform(isPlaying: media.isPlaying, colors: media.waveformColors, spec: Metrics.compactBars)
+            LightweightNowPlayingEqualizerView(isPlaying: media.isPlaying, colors: media.equalizerColors,
+                                               barHeight: Metrics.compactBars.height,
+                                               barWidth: Metrics.compactBars.width)
+                .frame(width: 6 * Metrics.compactBars.width + 5 * 1.8,
+                       height: Metrics.compactBars.height)
+                .opacity(media.hasMedia ? 1 : 0)
         }
         .padding(.horizontal, geometry.compactInset)
     }
@@ -1216,7 +1260,9 @@ private struct LockMusicBanner: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ArtworkView(image: media.artwork, key: media.artworkKey, size: 38, radius: 8)
+            ArtworkView(image: media.artwork, key: media.artworkKey, size: 38, radius: 8,
+                        palette: media.artworkPalette,
+                        isPlaying: media.hasMedia ? media.isPlaying : nil)
             VStack(alignment: .leading, spacing: 1) {
                 Text(media.title)
                     .font(.system(size: 13, weight: .semibold))
@@ -3031,7 +3077,9 @@ struct PlayerSection: View {
         ZStack(alignment: .topLeading) {
             HStack(spacing: Metrics.artTextGap) {
                 ArtworkView(image: media.artwork, key: media.artworkKey,
-                            size: Metrics.art, radius: Metrics.innerRadius)
+                            size: Metrics.art, radius: Metrics.innerRadius,
+                            palette: media.artworkPalette,
+                            isPlaying: media.hasMedia ? media.isPlaying : nil)
                     .onTapGesture { media.openSourceApp() }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(media.hasMedia ? media.title : "Not Playing")
@@ -3046,9 +3094,12 @@ struct PlayerSection: View {
             }
             .frame(width: width - Metrics.bars.totalWidth - 12, height: Metrics.art, alignment: .leading)
 
-            Waveform(isPlaying: media.isPlaying, colors: media.waveformColors, spec: Metrics.bars)
+            LightweightNowPlayingEqualizerView(isPlaying: media.isPlaying, colors: media.equalizerColors,
+                                               barHeight: Metrics.bars.height,
+                                               barWidth: Metrics.bars.width)
+                .frame(width: 6 * Metrics.bars.width + 5 * 1.8, height: Metrics.bars.height)
                 .opacity(media.hasMedia ? 1 : 0)
-                .position(x: width - Metrics.bars.totalWidth / 2, y: Metrics.art / 2)
+                .position(x: width - (6 * Metrics.bars.width + 5 * 1.8) / 2, y: Metrics.art / 2)
 
             ProgressRow(model: model, media: media, isActive: isOverScrubber)
                 .frame(width: width, height: 24)
@@ -3109,20 +3160,37 @@ private struct ProgressRow: View {
     let media: MediaController
     let isActive: Bool
     @Environment(\.islandPageActive) private var isPageActive
+    /// Keeps the committed position on screen for a moment while the source app reports its new
+    /// elapsed time, so scrubbing never snaps back visually.
+    @State private var heldFraction: Double?
+    @State private var holdTask: Task<Void, Never>?
 
     var body: some View {
-        if isPageActive && media.isPlaying && model.scrubFraction == nil {
-            TimelineView(.periodic(from: .now, by: 0.5)) { context in
-                progress(at: context.date)
+        Group {
+            if isPageActive && media.isPlaying && model.scrubFraction == nil {
+                TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                    progress(at: context.date)
+                }
+            } else {
+                progress(at: .now)
             }
-        } else {
-            progress(at: .now)
+        }
+        .onChange(of: media.trackKey) { _, _ in
+            holdTask?.cancel()
+            holdTask = nil
+            heldFraction = nil
+        }
+        .onDisappear {
+            holdTask?.cancel()
+            holdTask = nil
         }
     }
 
     private func progress(at date: Date) -> some View {
         let duration = max(media.duration, 0)
-        let elapsed = model.scrubFraction.map { $0 * duration } ?? media.elapsed(at: date)
+        let elapsed = model.scrubFraction.map { $0 * duration }
+            ?? heldFraction.map { $0 * duration }
+            ?? media.elapsed(at: date)
         let fraction = duration > 0 ? elapsed / duration : 0
 
         return HStack(spacing: Metrics.timeGap) {
@@ -3130,13 +3198,29 @@ private struct ProgressRow: View {
                 .frame(minWidth: 30, alignment: .leading)
             ScrubBar(fraction: fraction, scrubFraction: model.scrubFraction, isActive: isActive,
                      onScrub: { model.scrubFraction = $0 },
-                     onCommit: { media.seek(to: $0 * duration) })
+                     onCommit: { fraction in
+                         model.scrubFraction = nil
+                         media.seek(to: fraction * duration)
+                         hold(fraction)
+                     })
             Text("-" + Self.format(max(duration - elapsed, 0)))
                 .frame(minWidth: 34, alignment: .trailing)
         }
         .font(.system(size: 11, weight: .medium).monospacedDigit())
         .foregroundStyle(.white.opacity(isActive ? 0.9 : 0.5))
         .animation(.smooth(duration: 0.2), value: isActive)
+    }
+
+    private func hold(_ fraction: Double) {
+        heldFraction = fraction
+        holdTask?.cancel()
+        holdTask = Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                if let held = heldFraction, abs(held - fraction) < 0.0001 { heldFraction = nil }
+            }
+        }
     }
 
     static func format(_ seconds: Double) -> String {

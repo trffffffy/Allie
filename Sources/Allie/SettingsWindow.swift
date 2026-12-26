@@ -5,7 +5,7 @@ import ServiceManagement
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, appearance, pages, activities, nowPlaying, notifications, calendar, shelf, timer, hud, systemStatus, downloads, bluetooth, featurePage, vela, shortcuts, permissions, extensions, about
+    case general, appearance, pages, activities, nowPlaying, stage, lockScreen, notifications, calendar, shelf, timer, hud, systemStatus, downloads, bluetooth, featurePage, vela, shortcuts, permissions, extensions, about
 
     var id: Self { self }
 
@@ -16,6 +16,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .pages: "Pages"
         case .activities: "Activities"
         case .nowPlaying: "Now Playing"
+        case .stage: "Stage"
+        case .lockScreen: "Lock Screen"
         case .notifications: "Notifications"
         case .calendar: "Calendar"
         case .shelf: "Shelf"
@@ -28,7 +30,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .vela: "Vela"
         case .shortcuts: "Shortcuts"
         case .permissions: "Permissions"
-        case .extensions: "Extensions"
+        case .extensions: "Wings"
         case .about: "About"
         }
     }
@@ -40,6 +42,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .pages: "square.stack.fill"
         case .activities: "bolt.fill"
         case .nowPlaying: "waveform"
+        case .stage: "music.note.tv.fill"
+        case .lockScreen: "lock.fill"
         case .notifications: "bell.badge.fill"
         case .calendar: "calendar"
         case .shelf: "tray.full.fill"
@@ -64,6 +68,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .pages: "Arrange the pages and controls in your Floating Dock."
         case .activities: "Choose which live activities Allie can show."
         case .nowPlaying: "Set up music controls and playback details."
+        case .stage: "Echo companion with synced lyrics, desktop player, scrobbling, and fullscreen artwork."
+        case .lockScreen: "Control Dynamic Island and Stage Lock Screen overlays, sounds, and clock."
         case .notifications: "Choose which alerts appear in Allie."
         case .calendar: "Connect your calendar and choose which events appear."
         case .shelf: "Choose what to keep in the Shelf and how it behaves."
@@ -76,7 +82,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .vela: "Search apps, files, settings and the web from one keyboard-first launcher."
         case .shortcuts: "Set keyboard shortcuts for built-in features and extensions."
         case .permissions: "See what Allie and your installed extensions can access on this Mac."
-        case .extensions: "Browse, install, and manage AllieKit extensions from GitHub."
+        case .extensions: "Browse, install, and manage AllieKit Wings from GitHub."
         case .about: "Version information, credits, and ways to get help."
         }
     }
@@ -88,6 +94,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .pages: "dock floating position size page order swipe preview"
         case .activities: "timer reminders weather focus now playing live"
         case .nowPlaying: "music audio player artwork controls progress lyrics words songs synchronized lrclib"
+        case .stage: "stage echo musique spotify apple music lyrics lastfm scrobble desktop player glass bar fullscreen artwork webhooks"
+        case .lockScreen: "lock screen loginwindow clock blur wallpaper sounds lyrics overlay"
         case .notifications: "alerts banners focus modes permissions"
         case .calendar: "events schedule access permissions"
         case .shelf: "tray files clipboard drag drop"
@@ -100,7 +108,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .vela: "vela launcher search spotlight quicklinks snippets scripts clipboard calculator conversions files windows ai web"
         case .shortcuts: "keyboard hotkeys bindings shortcuts extensions features record"
         case .permissions: "privacy access accessibility screen recording microphone calendar reminders location extensions"
-        case .extensions: "extensions droplets marketplace github plugins store"
+        case .extensions: "wings extensions addons marketplace github plugins store alliekit"
         case .about: "version support help credits license"
         }
     }
@@ -327,7 +335,7 @@ struct SettingsView: View {
     @State private var extensionRefreshID = 0
 
     private let appPanes: [SettingsPane] = [.general, .appearance, .pages, .featurePage, .extensions]
-    private let featurePanes: [SettingsPane] = [.vela, .activities, .nowPlaying, .shelf, .timer, .hud, .systemStatus, .downloads, .bluetooth, .calendar, .notifications]
+    private let featurePanes: [SettingsPane] = [.vela, .activities, .nowPlaying, .stage, .lockScreen, .shelf, .timer, .hud, .systemStatus, .downloads, .bluetooth, .calendar, .notifications]
     private let utilityPanes: [SettingsPane] = [.shortcuts, .permissions, .about]
 
     private var presentation: SettingsPresentation { settings.settingsPresentation }
@@ -503,6 +511,8 @@ struct SettingsView: View {
             case .pages: PagesPane(settings: settings, calendar: calendar)
             case .activities: ActivitiesPane(settings: settings)
             case .nowPlaying: NowPlayingPane(settings: settings)
+            case .stage: StagePane(settings: settings)
+            case .lockScreen: LockScreenPane(settings: settings)
             case .notifications: NotificationsPane(settings: settings, watcher: .shared)
             case .calendar: CalendarPane(settings: settings, calendar: calendar)
             case .shelf: ShelfPane(settings: settings, shelf: shelf)
@@ -705,7 +715,7 @@ private struct SettingsNavigationRow: View {
 }
 
 /// A scrolling page of native controls, grouped into the same cards across panes.
-private struct SettingsPage<Content: View>: View {
+struct SettingsPage<Content: View>: View {
     @Environment(SettingsNavigation.self) private var navigation
     @Environment(AppSettings.self) private var settings
     @ViewBuilder let content: Content
@@ -775,7 +785,7 @@ private struct SettingsToggleStyle: ToggleStyle {
 }
 
 /// Keeps headings and explanatory text outside the card; controls retain their native styles.
-private struct SettingsSection<Content: View, Header: View, Footer: View>: View {
+struct SettingsSection<Content: View, Header: View, Footer: View>: View {
     @ViewBuilder let content: Content
     @ViewBuilder let header: Header
     @ViewBuilder let footer: Footer
@@ -839,31 +849,31 @@ private struct SettingsSection<Content: View, Header: View, Footer: View>: View 
     }
 }
 
-private extension SettingsSection where Header == EmptyView, Footer == EmptyView {
+extension SettingsSection where Header == EmptyView, Footer == EmptyView {
     init(@ViewBuilder content: () -> Content) {
         self.init(content: content(), header: EmptyView(), footer: EmptyView())
     }
 }
 
-private extension SettingsSection where Header == Text, Footer == EmptyView {
+extension SettingsSection where Header == Text, Footer == EmptyView {
     init(_ title: String, @ViewBuilder content: () -> Content) {
         self.init(content: content(), header: Text(title), footer: EmptyView())
     }
 }
 
-private extension SettingsSection where Footer == EmptyView {
+extension SettingsSection where Footer == EmptyView {
     init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
         self.init(content: content(), header: header(), footer: EmptyView())
     }
 }
 
-private extension SettingsSection where Header == EmptyView {
+extension SettingsSection where Header == EmptyView {
     init(@ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
         self.init(content: content(), header: EmptyView(), footer: footer())
     }
 }
 
-private extension SettingsSection {
+extension SettingsSection {
     init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
         self.init(content: content(), header: header(), footer: footer())
     }
@@ -901,6 +911,8 @@ private struct SettingsIcon: View {
             
             .activities: ("LiveActivity", "webp", "SettingsIcons"),
             .nowPlaying: ("Playing", "webp", "SettingsIcons"),
+            .stage: ("Stage", "webp", "SettingsIcons"),
+            .lockScreen: ("Lockscreen", "webp", "SettingsIcons"),
             .calendar: ("Calendar", "webp", "SettingsIcons"),
             .shelf: ("Shelf", "webp", "SettingsIcons"),
             .timer: ("Timer-Settings", "webp", "SettingsIcons"),
@@ -912,7 +924,7 @@ private struct SettingsIcon: View {
             .vela: ("Vela", "webp", "SettingsIcons"),
             .shortcuts: ("Shortcuts", "webp", "SettingsIcons"),
             .permissions: ("Permissiones", "webp", "SettingsIcons"),
-            .extensions: ("Extensions", "webp", "SettingsIcons"),
+            .extensions: ("Wings", "webp", "SettingsIcons"),
             .notifications: ("Notifications", "webp", "SettingsIcons"),
             .about: ("About", "webp", "SettingsIcons"),
         ]
@@ -932,6 +944,8 @@ private extension SettingsPane {
         case .appearance: .pink
         case .extensions, .activities: .purple
         case .nowPlaying, .timer: .orange
+        case .stage: .pink
+        case .lockScreen: .indigo
         case .notifications: .red
         case .calendar: .red
         case .shelf: .orange
@@ -947,6 +961,7 @@ private extension SettingsPane {
 
 private struct GeneralPane: View {
     @Bindable var settings: AppSettings
+    @State private var updater = AppUpdater.shared
 
     var body: some View {
         SettingsPage {
@@ -994,6 +1009,48 @@ private struct GeneralPane: View {
                      : "Click the notch to open it. Haptic feedback is felt on Force Touch trackpads.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            }
+
+            SettingsSection {
+                Toggle("Show snow particles", isOn: $settings.showSnowParticles)
+            } header: {
+                Text("Effects")
+            } footer: {
+                Text("Gentle CoreAnimation snow overlay across your screen. Automatically paused when Reduce Motion is enabled.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            SettingsSection {
+                Toggle("Automatically check for updates", isOn: $settings.autoCheckForUpdates)
+                HStack(spacing: 10) {
+                    Text(updater.statusText)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                    Spacer()
+                    if let update = updater.availableUpdate {
+                        Button(update.downloadURL != nil ? "Install v\(update.version)" : "Open Release") {
+                            Task { await updater.downloadAndInstall(update) }
+                        }
+                        .disabled(updater.isBusy)
+                    } else {
+                        Button("Check for Updates…") {
+                            Task { await updater.checkForUpdates(silent: false) }
+                        }
+                        .disabled(updater.isBusy)
+                    }
+                }
+            } header: {
+                Text("Updates")
+            } footer: {
+                HStack(spacing: 4) {
+                    Text("Updates are checked directly from")
+                    Button("GitHub Releases") { updater.openReleasesPage() }
+                        .buttonStyle(.link)
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
         }
     }
@@ -1275,13 +1332,10 @@ private struct AppearancePane: View {
             SettingsSection {
                 Toggle("Hide when there's nothing to show", isOn: $settings.hideWhenIdle)
                 Toggle("Hide when an app is full screen", isOn: $settings.hideInFullscreen)
-                Toggle("Show on the lock screen", isOn: $settings.showOnLockScreen)
-                Toggle("Show music on the lock screen", isOn: $settings.lockScreenMusic)
-                    .disabled(!settings.showOnLockScreen)
             } header: {
                 Text("Visibility")
             } footer: {
-                Text("Hidden with nothing to show, it appears with music, a timer or an alert, and pointing where it sits still opens it. On the lock screen, a padlock closes as your Mac locks and opens as you unlock it.")
+                Text("Lock Screen controls have moved to Settings → Lock Screen.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -1469,6 +1523,22 @@ private struct ActivitiesPane: View {
                 }
             } footer: {
                 Text("Alerts and notifications appear on one display: the one with the pointer, or always the main one.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            SettingsSection {
+                Toggle("Minimal Live Activity bubbles", isOn: $settings.liveActivitySettings.showsMinimalBubbles)
+                Toggle("Drag stretch & metaball merge", isOn: $settings.liveActivitySettings.swipeStretch)
+                    .disabled(!settings.liveActivitySettings.showsMinimalBubbles)
+                Toggle("Expand bubble on click", isOn: $settings.liveActivitySettings.clickExpands)
+                    .disabled(!settings.liveActivitySettings.showsMinimalBubbles)
+                Toggle("Expand bubble on hover", isOn: $settings.liveActivitySettings.hoverExpands)
+                    .disabled(!settings.liveActivitySettings.showsMinimalBubbles)
+            } header: {
+                Text("Live Activity Bubbles")
+            } footer: {
+                Text("When multiple Live Activities run simultaneously, secondary activities appear as detached bubbles beside the notch. Drag a bubble toward the notch to merge it with the liquid metaball bridge.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -2725,7 +2795,7 @@ private struct ExtensionsPane: View {
         let loaded = manager.loadedExtensions[item.id]
         SettingsSection {
             Button { navigation.select(.extensions) } label: {
-                Label("Extensions", systemImage: "chevron.left")
+                Label("Wings", systemImage: "chevron.left")
             }
             HStack(spacing: 12) {
                 ExtensionSettingsIcon(item: item, manager: manager, size: 48)

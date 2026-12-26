@@ -56,6 +56,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         media.start()
+        LockScreenManager.shared.startMonitoring()
+        LockScreenPanelManager.shared.start(media: media)
+        MusiqueFeatureController.shared.onOpenSettings = { [weak self] in
+            self?.settingsWindow.show(.stage)
+        }
+        MusiqueFeatureController.shared.syncEnabled(settings.musiqueEnabled)
         battery?.onAlert = { [weak self] alert in self?.activeIsland?.showBatteryAlert(alert) }
         outputs.onConnect = { [weak self] device in
             guard self?.settings.deviceActivity == true else { return }
@@ -106,6 +112,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.statusItem?.isVisible = self.settings.showMenuBarIcon
         }
+        trackChanges { [weak self] in
+            guard let self else { return }
+            SnowOverlayController.shared.setEnabled(self.settings.showSnowParticles)
+        }
+        trackChanges { [weak self] in
+            guard let self else { return }
+            MusiqueFeatureController.shared.syncEnabled(self.settings.musiqueEnabled)
+        }
+        if settings.autoCheckForUpdates {
+            Task { @MainActor in
+                await AppUpdater.shared.checkForUpdates(silent: true)
+            }
+        }
     }
 
     /// A notch on every display it's turned on for in Settings, added and removed as displays come
@@ -115,12 +134,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let screens = NSScreen.screens.filter { settings.preference(for: $0.displayKey).shown }
         let wanted = Set(screens.map(\.displayID))
         for (id, island) in islands where !wanted.contains(id) {
+            LiveActivityCenter.shared.detach(island.model)
             island.controller.close(reason: .displayChanged)
             islands[id] = nil
         }
         for screen in screens where islands[screen.displayID] == nil {
             let model = IslandModel()
             model.upcomingEvent = upcomingEvent
+            LiveActivityCenter.shared.attach(model)
             let controller = IslandPanelController(model: model, media: media, outputs: outputs, shelf: shelf,
                                                    calendar: calendar, timer: timer, displayID: screen.displayID)
             controller.ejectDrive = { [weak self] drive, completion in self?.drives.eject(drive, completion: completion) }

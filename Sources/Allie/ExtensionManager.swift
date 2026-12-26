@@ -1,3 +1,4 @@
+import AllieKit
 import AppKit
 import Combine
 import DroppyKit
@@ -91,6 +92,7 @@ final class ExtensionManager {
     private var restoringExtensionIDs: Set<String> = []
     private var restoreTask: Task<Void, Never>?
     private var isRestoringExtensions = false
+    private var hasScheduledReconciliation = false
     private var installWaiters: [String: [CheckedContinuation<Void, Never>]] = [:]
     var lastError: String?
     var isFetchingCatalog = false
@@ -115,10 +117,16 @@ final class ExtensionManager {
     private init() {
         // Forget the old editable URL so an outdated preference cannot redirect future syncs.
         UserDefaults.standard.removeObject(forKey: "allie.extensions.githubURL")
-        // Load cached catalog and installed bundles immediately so extensions work offline.
+        // Load cached catalog synchronously; defer disk scanning, bundle activation, and
+        // Widget Shelf reconciliation until after `shared` finishes initializing so callers
+        // that read `ExtensionManager.shared` never re-enter its dispatch_once lock.
         loadCachedCatalog()
-        refreshInstalledFromDisk()
-        Task { await refreshCatalog() }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.refreshInstalledFromDisk(reconcileWidgets: false)
+            self.scheduleWidgetShelfReconciliation()
+            await self.refreshCatalog()
+        }
     }
 
     private func loadCachedCatalog() {
@@ -162,13 +170,13 @@ final class ExtensionManager {
 
     /// Loads installed extensions directly from disk (works completely offline).
     /// When the GitHub catalog is available, it also keeps catalog metadata up to date.
-    func refreshInstalledFromDisk() {
+    func refreshInstalledFromDisk(reconcileWidgets: Bool = true) {
         var itemsByID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0) })
         let fileManager = FileManager.default
 
-        // Discover every local .droplet / .bundle on disk so offline extensions always load.
+        // Discover every local .wing / .droplet / .bundle on disk so offline Wings always load.
         if let entries = try? fileManager.contentsOfDirectory(at: extensionsDirectory, includingPropertiesForKeys: nil) {
-            for entry in entries where entry.pathExtension == "droplet" || entry.pathExtension == "bundle" {
+            for entry in entries where entry.pathExtension == "wing" || entry.pathExtension == "droplet" || entry.pathExtension == "bundle" {
                 let id = entry.deletingPathExtension().lastPathComponent
                 if itemsByID[id] == nil, let synthetic = syntheticItem(from: entry) {
                     itemsByID[id] = synthetic
@@ -181,9 +189,10 @@ final class ExtensionManager {
 
         var needsInstall: [StoreExtensionItem] = []
         for item in itemsByID.values where loadedExtensions[item.id] == nil {
+            let wingURL = extensionsDirectory.appendingPathComponent("\(item.id).wing", isDirectory: true)
             let dropletURL = extensionsDirectory.appendingPathComponent("\(item.id).droplet", isDirectory: true)
             let bundleURL = extensionsDirectory.appendingPathComponent("\(item.id).bundle", isDirectory: true)
-            let candidates = [dropletURL, bundleURL].filter { fileManager.fileExists(atPath: $0.path) }
+            let candidates = [wingURL, dropletURL, bundleURL].filter { fileManager.fileExists(atPath: $0.path) }
             guard !candidates.isEmpty else { continue }
             let preferred = candidates.first { bundleMatchesCatalog($0, item: item) } ?? candidates[0]
             if !tryLoadInstalledBundle(id: item.id, bundleURL: preferred, item: item) {
@@ -198,7 +207,7 @@ final class ExtensionManager {
             pendingRestoreItems.append(item)
         }
         guard !pendingRestoreItems.isEmpty else {
-            reconcileWidgetShelfIfReady()
+            if reconcileWidgets { reconcileWidgetShelfIfReady() }
             return
         }
         guard restoreTask == nil else { return }
@@ -454,7 +463,7 @@ final class ExtensionManager {
         panel.allowsMultipleSelection = false
         panel.treatsFilePackagesAsDirectories = true
         guard panel.runModal() == .OK, let source = panel.url else { return }
-        guard source.pathExtension.lowercased() == "droplet",
+        guard ["wing", "droplet"].contains(source.pathExtension.lowercased()),
               let id = readBundleDropletID(at: source),
               let item = catalog.first(where: { $0.id == id }) else {
             lastError = "Choose a .droplet package whose ID is in the current GitHub Marketplace catalog."
@@ -520,7 +529,7 @@ final class ExtensionManager {
         if loadedExtensions[item.id] != nil { AllieDropletHostFactory.willDeactivate(dropletID: item.id) }
         loadedExtensions.removeValue(forKey: item.id)?.droplet.deactivate()
         let fileManager = FileManager.default
-        for suffix in ["droplet", "bundle"] {
+        for suffix in ["wing", "droplet", "bundle"] {
             let bundle = extensionsDirectory.appendingPathComponent("\(item.id).\(suffix)")
             try? fileManager.removeItem(at: bundle)
         }
@@ -540,7 +549,18 @@ final class ExtensionManager {
 
     private func reconcileWidgetShelfIfReady() {
         guard !isRestoringExtensions else { return }
-        WidgetShelfStore.shared.reconcileInstalledExtensions()
+        scheduleWidgetShelfReconciliation()
+    }
+
+    private func scheduleWidgetShelfReconciliation() {
+        guard !isRestoringExtensions, !hasScheduledReconciliation else { return }
+        hasScheduledReconciliation = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.hasScheduledReconciliation = false
+            guard !self.isRestoringExtensions else { return }
+            WidgetShelfStore.shared.reconcileInstalledExtensions()
+        }
     }
 
     private var savedCapabilityGrants: [String: [String]] {
@@ -622,6 +642,9 @@ final class ExtensionManager {
     }
 
     private func readBundleManifest(at bundleURL: URL) -> DropletManifest? {
+        if let wing = try? WingManifest.load(fromBundleAt: bundleURL) {
+            return wing.asDropletManifest()
+        }
         let manifestURL = bundleURL.appendingPathComponent("Contents/Resources/droplet.json")
         guard let data = try? Data(contentsOf: manifestURL),
               let manifest = try? JSONDecoder().decode(DropletManifest.self, from: data) else { return nil }
@@ -652,10 +675,12 @@ final class ExtensionManager {
             return image
         }
 
-        let installedBundle = extensionsDirectory.appendingPathComponent("\(item.id).droplet", isDirectory: true)
-        if let image = findIconInBundle(installedBundle) {
-            iconCache[item.id] = image
-            return image
+        for ext in ["wing", "droplet"] {
+            let installedBundle = extensionsDirectory.appendingPathComponent("\(item.id).\(ext)", isDirectory: true)
+            if let image = findIconInBundle(installedBundle) {
+                iconCache[item.id] = image
+                return image
+            }
         }
 
         let cachedIconURL = iconsCacheDirectory.appendingPathComponent("\(item.id).png")

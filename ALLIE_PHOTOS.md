@@ -16,12 +16,14 @@ Made with ❤️ by **Marwan**
 
 ## Dynamic Island — Idle & Expanded
 
-Stays pure solid black when idle, and smoothly expands into Dynamic Glass with live widgets and the floating Pill Dock.
+Stays quiet solid black when idle, and smoothly expands into Dynamic Glass with live widgets, minimal activity bubbles, and the floating Pill Dock.
 
 <div align="center">
-  <img src="Resources/Screenshots/allie-idle.jpg" width="760" alt="Allie Idle Dynamic Island" />
+  <img src="Resources/Screenshots/allie-idle.jpg" width="760" alt="Quiet Solid Black (Idle)" />
+  <br /><sub><strong>Quiet Solid Black (Idle)</strong></sub>
   <br /><br />
-  <img src="Resources/Screenshots/allie-expanded.jpg" width="760" alt="Allie Expanded Dynamic Island" />
+  <img src="Resources/Screenshots/allie-expanded.jpg" width="760" alt="Dynamic Glass (Expanded)" />
+  <br /><sub><strong>Dynamic Glass (Expanded)</strong></sub>
 </div>
 
 ---

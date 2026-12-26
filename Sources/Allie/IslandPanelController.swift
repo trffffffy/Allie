@@ -191,6 +191,17 @@ final class IslandPanelController {
                 self?.setTyping(typing)
             }
         })
+        systemObservers.append(NotificationCenter.default.addObserver(
+            forName: Notification.Name("Allie.VelaIslandModeDidChange"), object: nil, queue: .main) { [weak self] note in
+            guard let self, let active = note.object as? Bool else { return }
+            MainActor.assumeIsolated {
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = active ? 0.14 : 0.22
+                    ctx.timingFunction = CAMediaTimingFunction(name: active ? .easeIn : .easeOut)
+                    self.panel.animator().alphaValue = active ? 0 : 1
+                }
+            }
+        })
         // Any open NSMenu (card "..." menus, the output picker…) keeps the island open.
         systemObservers.append(NotificationCenter.default.addObserver(
             forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in

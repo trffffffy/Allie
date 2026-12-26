@@ -67,6 +67,43 @@ struct ShelfSection: View {
                 .buttonStyle(FlatWashButtonStyle())
                 .disabled(isBusy)
                 .help("Zip \(selectedItems.count) selected item\(selectedItems.count == 1 ? "" : "s")")
+
+                if selectedItems.count == 1, let single = selectedItems.first {
+                    let targets = FileConverter.availableTargets(for: [single.url])
+                    if !targets.isEmpty {
+                        Menu {
+                            ForEach(targets) { target in
+                                Button {
+                                    FileConverter.shared.start(items: [single], target: target, shelf: shelf)
+                                    withAnimation(Motion.compact) {
+                                        isSelecting = false
+                                        shelf.clearSelection()
+                                    }
+                                } label: {
+                                    Label("Convert to \(target.title)", systemImage: target.systemImage)
+                                }
+                            }
+                        } label: {
+                            Group {
+                                if FileConverter.shared.isConverting {
+                                    ProgressView().controlSize(.mini).tint(.white)
+                                } else {
+                                    Image(systemName: "arrow.triangle.2.circlepath")
+                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                            .frame(width: 28, height: 28)
+                            .background(DesignTokens.Palette.controlWash, in: Circle())
+                            .contentShape(Circle())
+                        }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .disabled(FileConverter.shared.isConverting)
+                        .help("Convert \(single.name)")
+                    }
+                }
             }
 
             // Select mode / clear selection pill

@@ -1,14 +1,38 @@
 # Third-Party Notices
 
-This file acknowledges the original authors and projects in the Droppy ecosystem that Allie references or is designed to work alongside.
+This file documents third-party projects, dependencies, and community extensions associated with Allie.
 
-**Important:** The projects listed below are independently maintained third-party projects. Allie does not claim ownership of them. Their source code and binaries are not included in, bundled with, or redistributed by the Allie repository.
+Each third-party component remains governed by its own license. Nothing in this file relicenses third-party code, transfers ownership, or overrides original license terms.
 
-Each project remains governed by its own license. Listing a project here does not grant Allie or its users any additional rights to redistribute it.
+---
 
-## Droppy Community Droplets
+## 1. Integrated / Referenced Code in This Repository
 
-The following projects are published in the official Droppy Droplet Store repository.
+### Thunderstorm (`Sources/Allie/Vela/`)
+- **Project:** [Thunderstorm](https://gitlab.com/droppyformac1/thunderstorm)
+- **Original Author:** [Jordy Spruit](https://getdroppy.app)
+- **Upstream License:** GNU GPL v3.0 with **Commons Clause 1.0** (`https://gitlab.com/droppyformac1/thunderstorm/-/blob/main/LICENSE`)
+
+> **Important License Notice & Audit Status:**
+> This repository currently contains adapted/integrated source files under `Sources/Allie/Vela/` carrying Thunderstorm filenames (e.g., `ThunderstormSearchModel.swift`, `ThunderstormView.swift`, `ThunderstormSearchService.swift`, `ThunderstormWindowController.swift`, `ThunderstormExtensionSession.swift`).
+>
+> Because Thunderstorm's upstream license combines GPL v3.0 with the **Commons Clause 1.0** restriction, **it is NOT equivalent to an unrestricted `GPL-3.0-only` license**. Original Allie code is intended under `GPL-3.0-only`, while any code derived from Thunderstorm remains subject to its upstream terms and requires full legal/licensing review and attribution reconciliation.
+>
+> All rights to Thunderstorm remain with its original author and contributors.
+
+---
+
+## 2. Build Dependencies (Not Redistributed Here)
+
+### DroppyKit / AllieKit SDK
+- `Package.swift` references the embedded local SDK package at `Packages/AllieKit` (providing `AllieKit` and `DroppyKit`).
+- The upstream DroppyKit SDK is **not bundled in this repository** and carries its own separate license terms. Contributors must supply an authorized SDK source via `scripts/bootstrap.sh` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+
+---
+
+## 3. Droppy Community Droplets (External Extensions)
+
+The community extensions listed below are independently maintained third-party projects published in the official [Droppy Droplet Store](https://gitlab.com/droppyformac1/droplets). Their source code is **not** included in this repository. Each extension retains its own declared license (note that several are **Proprietary**).
 
 | Droplet | Original Author | Source Repository | Declared License |
 | --- | --- | --- | --- |
@@ -34,42 +58,13 @@ The following projects are published in the official Droppy Droplet Store reposi
 | Teleprompter | [Droppy](https://getdroppy.app) | [Source](https://gitlab.com/droppyformac1/droplets/-/tree/main/droplets/teleprompter) | Proprietary |
 | Thaw | [Toni Förster / @thaw-app](https://github.com/thaw-app/Thaw) | [Source](https://gitlab.com/droppyformac1/droplets/-/tree/main/droplets/thaw) | Proprietary |
 
-The license information above reflects the `source.license` field in each published Droplet manifest at the time this notice was prepared. Always consult the original repository and license file for the exact applicable terms.
+*Declared licenses reflect each Droplet manifest's `source.license` field at the time of writing. Always consult each extension's original repository for exact terms.*
 
-Official Droplet Store:
-https://gitlab.com/droppyformac1/droplets
-
-## Thunderstorm
-
-Special thanks to **Jordy Spruit**, the creator of Droppy and Thunderstorm, for his work and for making Thunderstorm's source available for inspection.
-
-- **Project:** [Thunderstorm](https://gitlab.com/droppyformac1/thunderstorm)
-- **Creator:** [Jordy Spruit](https://getdroppy.app)
-- **License:** GNU GPL v3.0 with Commons Clause 1.0
-
-Thunderstorm's license includes an additional Commons Clause restriction. It is not equivalent to an unrestricted GPL-3.0 license.
-
-All rights to Thunderstorm remain with its original author and contributors. This acknowledgement does not imply that Thunderstorm's code is included in or redistributed with Allie.
-
-Please read the original license before using, modifying, or redistributing Thunderstorm:
-https://gitlab.com/droppyformac1/thunderstorm/-/blob/main/LICENSE
+---
 
 ## Special Thanks
 
-We would like to express our sincere appreciation to:
-
-- **Jordy Spruit** — for creating Droppy, Thunderstorm, DroppyKit, and contributing to the macOS developer ecosystem.
-- **All Droplet creators** — for sharing their work, ideas, and creativity with the community.
-- **All open-source developers** — whose projects, contributions, and generosity help make independent software development possible.
-
-Thank you for making the macOS ecosystem a better place for developers and users.
-
-## License Independence
-
-Allie is a separate project.
-
-The Allie license applies only to original Allie code that Allie is legally entitled to license.
-
-Nothing in this document relicenses third-party projects, transfers ownership, or changes their original license terms.
+- **Jordy Spruit** — creator of Droppy, Thunderstorm, and DroppyKit.
+- **All Droplet creators** and the open-source macOS developer community.
 
 Third-party names, trademarks, and copyrights remain the property of their respective owners.

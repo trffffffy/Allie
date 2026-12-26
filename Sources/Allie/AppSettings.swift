@@ -81,6 +81,9 @@ final class AppSettings {
         didSet { Store.set(hasCompletedOnboarding, .hasCompletedOnboarding) }
     }
     var showMenuBarIcon = Store.bool(.menuBarIcon, default: true) { didSet { Store.set(showMenuBarIcon, .menuBarIcon) } }
+    var showSnowParticles = Store.bool(.showSnowParticles, default: true) { didSet { Store.set(showSnowParticles, .showSnowParticles) } }
+    var autoCheckForUpdates = Store.bool(.autoCheckForUpdates, default: true) { didSet { Store.set(autoCheckForUpdates, .autoCheckForUpdates) } }
+    var musiqueEnabled = Store.bool(.musiqueEnabled, default: false) { didSet { Store.set(musiqueEnabled, .musiqueEnabled) } }
     var openOnHover = Store.bool(.openOnHover, default: true) { didSet { Store.set(openOnHover, .openOnHover) } }
     var hoverDelay = Store.value(.hoverDelay, default: HoverDelay.short) { didSet { Store.set(hoverDelay.rawValue, .hoverDelay) } }
     var haptics = Store.bool(.haptics, default: true) { didSet { Store.set(haptics, .haptics) } }
@@ -111,6 +114,12 @@ final class AppSettings {
     }
     var timerSettings: TimerSettings = Store.decoded(.timerSettings) ?? TimerSettings() {
         didSet { Store.encode(timerSettings, .timerSettings) }
+    }
+    var lockScreenSettings: LockScreenSettings = Store.decoded(.lockScreenSettings) ?? LockScreenSettings() {
+        didSet { Store.encode(lockScreenSettings, .lockScreenSettings) }
+    }
+    var liveActivitySettings: LiveActivitySettings = Store.decoded(.liveActivitySettings) ?? LiveActivitySettings() {
+        didSet { Store.encode(liveActivitySettings, .liveActivitySettings) }
     }
     var launchpadEntries: [LaunchpadEntry] = Store.decoded(.launchpadEntries) ?? [] {
         didSet { Store.encode(launchpadEntries, .launchpadEntries) }
@@ -309,8 +318,8 @@ final class AppSettings {
 enum Store {
     enum Key: String {
         case hasCompletedOnboarding
-        case menuBarIcon, openOnHover, hoverDelay, haptics, solidSettingsBackground, settingsPresentation
-        case notchStyle, displays, hideWhenIdle, notchWidth, alertDisplay, pageOrder, dockPageOrder, dockScale, dockOffsetX, dockOffsetY, notchHeightMode, customNotchHeight, glassAppearance, hudSettings, systemStatusSettings, downloadsSettings, bluetoothSettings, timerSettings, launchpadEntries
+        case menuBarIcon, showSnowParticles, autoCheckForUpdates, musiqueEnabled, openOnHover, hoverDelay, haptics, solidSettingsBackground, settingsPresentation
+        case notchStyle, displays, hideWhenIdle, notchWidth, alertDisplay, pageOrder, dockPageOrder, dockScale, dockOffsetX, dockOffsetY, notchHeightMode, customNotchHeight, glassAppearance, hudSettings, systemStatusSettings, downloadsSettings, bluetoothSettings, timerSettings, lockScreenSettings, liveActivitySettings, launchpadEntries
         case showExtensionsInFeaturePage, showFeatureLabels, featureIconScale
         case hideInFullscreen, showOnLockScreen, lockScreenMusic, musicWhenClosed, waveformColor, shelf, airDropTarget, deleteAfterZip, deleteAfterUnzip
         case chargingActivity, lowBatteryActivity, deviceActivity, capsLockActivity, driveActivity, touchIDActivity, agentActivity, focusActivity, notifications, calendarActivity, calendarLead, calendarPage, remindersPage, weatherPage, weatherCity, timerPage, systemPage

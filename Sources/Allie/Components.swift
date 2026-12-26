@@ -6,23 +6,61 @@ struct ArtworkView: View {
     let key: String
     let size: CGFloat
     let radius: CGFloat
+    /// Artwork tones; used for the subtle dark veil over very bright covers.
+    var palette: ArtworkPalette = .fallback
+    /// When known, paused playback rests smaller and dimmer, like iPhone.
+    var isPlaying: Bool? = nil
+
+    @State private var resizedCache: ResizedArtwork?
+    @State private var flipAngle: Double = 0
+    @State private var revealBlur: Double = 0
+    @State private var revealTask: Task<Void, Never>?
+
+    private struct ResizedArtwork {
+        let key: String
+        let size: CGFloat
+        let sourceID: ObjectIdentifier
+        let image: NSImage
+    }
 
     var body: some View {
         ZStack {
-            artwork
+            displayedArtwork
                 .frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-                .id(key)
-                .transition(.squash)
+                .overlay(Color.black.opacity(darknessOverlayOpacity))
+                .blur(radius: revealBlur)
+                .rotation3DEffect(.degrees(flipAngle), axis: (x: 0, y: 1, z: 0),
+                                  anchor: .center, anchorZ: 0, perspective: 0.5)
+                .scaleEffect(x: flipSign(for: flipAngle), y: 1)
+                .opacity(artworkOpacity)
+                .scaleEffect(artworkScale)
+                .animation(.easeInOut(duration: 0.25), value: artworkOpacity)
+                .animation(.easeInOut(duration: 0.25), value: darknessOverlayOpacity)
+                .animation(.spring(response: 0.5, dampingFraction: 0.7), value: artworkScale)
         }
         .frame(width: size, height: size)
-        .animation(ReduceMotionObserver.shared.isReduced ? nil : Motion.open, value: key)
+        .onAppear { updateCachedImage() }
+        .onChange(of: key) { _, _ in
+            updateCachedImage()
+            triggerFlip()
+        }
+        .onChange(of: image == nil) { _, _ in updateCachedImage() }
+        .onDisappear {
+            revealTask?.cancel()
+            revealTask = nil
+        }
     }
 
-    @ViewBuilder private var artwork: some View {
-        if let image {
-            Image(nsImage: image)
+    @ViewBuilder private var displayedArtwork: some View {
+        if let source = image {
+            let shown = resizedCache?.key == key && resizedCache?.size == size
+                && resizedCache?.sourceID == ObjectIdentifier(source)
+                ? resizedCache?.image ?? source : source
+            Image(nsImage: shown)
                 .resizable()
+                .interpolation(.high)
+                .antialiased(true)
                 .aspectRatio(contentMode: .fill)
         } else {
             Rectangle()
@@ -33,6 +71,77 @@ struct ArtworkView: View {
                         .foregroundStyle(.white.opacity(0.5))
                 }
         }
+    }
+
+    private var artworkScale: CGFloat {
+        guard let isPlaying else { return 1 }
+        return isPlaying ? 1 : 0.84
+    }
+
+    private var artworkOpacity: Double {
+        guard let isPlaying else { return 1 }
+        return isPlaying ? 1 : 0.3
+    }
+
+    private var darknessOverlayOpacity: Double {
+        let luminance = palette.luminance
+        guard luminance < 1 else { return 0 }
+        return (1 - luminance) * 0.2
+    }
+
+    private func flipSign(for degrees: Double) -> CGFloat {
+        let cosine = cos(degrees * .pi / 180)
+        if cosine > 0.001 { return 1 }
+        if cosine < -0.001 { return -1 }
+        return degrees.truncatingRemainder(dividingBy: 360) >= 0 ? -1 : 1
+    }
+
+    private func triggerFlip() {
+        guard !ReduceMotionObserver.shared.isReduced else { return }
+        withAnimation(.easeInOut(duration: 0.5)) { flipAngle += 180 }
+        triggerRevealAnimation()
+    }
+
+    private func triggerRevealAnimation() {
+        guard !ReduceMotionObserver.shared.isReduced else {
+            revealBlur = 0
+            return
+        }
+        revealTask?.cancel()
+        revealTask = Task {
+            try? await Task.sleep(nanoseconds: 30_000_000)
+            guard !Task.isCancelled else { return }
+            await MainActor.run { revealBlur = 10 }
+            withAnimation(.easeInOut(duration: 0.5)) { revealBlur = 0 }
+        }
+    }
+
+    /// Resize once to the rendered pixel size, so the compositor never scales a full-resolution
+    /// cover every frame (especially while the 3D flip animates).
+    private func updateCachedImage() {
+        guard let image else {
+            resizedCache = nil
+            return
+        }
+        let sourceID = ObjectIdentifier(image)
+        if resizedCache?.key == key, resizedCache?.size == size, resizedCache?.sourceID == sourceID {
+            return
+        }
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        let target = NSSize(width: max(1, size * scale), height: max(1, size * scale))
+        let resized = NSImage(size: target)
+        resized.lockFocus()
+        if let context = NSGraphicsContext.current {
+            context.imageInterpolation = .high
+            context.shouldAntialias = true
+        }
+        let side = max(image.size.width, image.size.height)
+        let source = NSRect(x: (image.size.width - side) / 2, y: (image.size.height - side) / 2,
+                            width: side, height: side)
+        image.draw(in: NSRect(origin: .zero, size: target), from: source,
+                   operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        resized.unlockFocus()
+        resizedCache = ResizedArtwork(key: key, size: size, sourceID: sourceID, image: resized)
     }
 }
 

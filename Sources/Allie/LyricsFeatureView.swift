@@ -154,27 +154,28 @@ struct LyricsFeatureView: View {
     private func lyricsContent(active: Int) -> some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical) {
-                LazyVStack(alignment: .leading, spacing: 20) {
+                LazyVStack(alignment: .leading, spacing: 18) {
                     ForEach(Array(lyricLines.enumerated()), id: \.element.id) { index, line in
+                        let distance = abs(index - active)
                         Text(line.text)
-                            .font(.system(size: CGFloat(min(32, max(16, fontSize))) + (index == active ? 4 : 0),
+                            .font(.system(size: lineSize(for: index, active: active),
                                           weight: index == active ? .bold : .semibold,
                                           design: .rounded))
                             .foregroundStyle(.white.opacity(opacity(for: index, active: active)))
-                            .blur(radius: min(2.5, CGFloat(abs(index - active)) * 0.45))
+                            .blur(radius: min(1.8, CGFloat(distance) * 0.32))
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .id(line.id)
-                            .contentTransition(.opacity)
                     }
                 }
-                .padding(.vertical, 70)
+                .padding(.vertical, 90)
+                .padding(.horizontal, 2)
             }
             .scrollIndicators(.hidden)
             .mask(LinearGradient(stops: [
                 .init(color: .clear, location: 0),
-                .init(color: .white.opacity(0.48), location: 0.12),
-                .init(color: .white, location: 0.32),
+                .init(color: .white.opacity(0.5), location: 0.14),
+                .init(color: .white, location: 0.34),
                 .init(color: .white, location: 0.72),
                 .init(color: .white.opacity(0.45), location: 0.9),
                 .init(color: .clear, location: 1),
@@ -193,10 +194,17 @@ struct LyricsFeatureView: View {
         }
     }
 
+    private func lineSize(for index: Int, active: Int) -> CGFloat {
+        let base = CGFloat(min(32, max(16, fontSize)))
+        return base + (index == active ? 5 : 0)
+    }
+
     private func activeLine(at seconds: Double) -> Int {
-        lyricLines.lastIndex(where: { line in
+        // Slight lookahead so the highlight moves as the line starts being sung.
+        let t = seconds + 0.18
+        return lyricLines.lastIndex(where: { line in
             guard let time = line.time else { return false }
-            return time <= seconds
+            return time <= t
         }) ?? 0
     }
 
@@ -205,37 +213,56 @@ struct LyricsFeatureView: View {
         return distance == 0 ? 1 : max(0.24, 0.72 - Double(distance) * 0.16)
     }
 
+    /// Network retries with exponential backoff (1.5s, 4s, 8s); user searches stay single-shot.
+    private static let retryDelays: [TimeInterval] = [1.5, 4, 8]
+
     @MainActor
     private func loadCurrentTrack() async {
         let token = UUID()
         requestToken = token
         isLoading = true
-        status = "Looking up lyrics…"
+        var attempt = 0
         defer { if requestToken == token { isLoading = false } }
 
-        do {
-            var components = URLComponents(string: "https://lrclib.net/api/get")!
-            components.queryItems = [
-                URLQueryItem(name: "track_name", value: media.title),
-                URLQueryItem(name: "artist_name", value: media.artist),
-                URLQueryItem(name: "album_name", value: media.album),
-                URLQueryItem(name: "duration", value: String(media.duration)),
-            ]
-            if let url = components.url, let exact = try? await fetchRecord(url: url), exact.text != nil {
-                guard !Task.isCancelled, requestToken == token else { return }
-                setRecord(exact)
-                status = nil
+        while !Task.isCancelled, requestToken == token {
+            do {
+                status = attempt == 0 ? "Looking up lyrics…" : "Retrying…"
+                try await lookupCurrentTrack(token: token)
                 return
+            } catch {
+                guard !Task.isCancelled, requestToken == token else { return }
+                guard attempt < Self.retryDelays.count else {
+                    setRecord(nil)
+                    status = "Could not connect to the lyrics catalog."
+                    return
+                }
+                status = "Retrying…"
+                let delay = Self.retryDelays[attempt]
+                attempt += 1
+                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             }
-            let found = try await searchRecords("\(media.title) \(media.artist)")
-            guard !Task.isCancelled, requestToken == token else { return }
-            setRecord(found.first(where: { $0.text != nil }))
-            status = record == nil ? "No lyrics found for this song." : nil
-        } catch {
-            guard !Task.isCancelled, requestToken == token else { return }
-            setRecord(nil)
-            status = "Could not connect to the lyrics catalog."
         }
+    }
+
+    @MainActor
+    private func lookupCurrentTrack(token: UUID) async throws {
+        var components = URLComponents(string: "https://lrclib.net/api/get")!
+        components.queryItems = [
+            URLQueryItem(name: "track_name", value: media.title),
+            URLQueryItem(name: "artist_name", value: media.artist),
+            URLQueryItem(name: "album_name", value: media.album),
+            URLQueryItem(name: "duration", value: String(media.duration)),
+        ]
+        if let url = components.url, let exact = try await fetchRecord(url: url), exact.text != nil {
+            guard !Task.isCancelled, requestToken == token else { return }
+            setRecord(exact)
+            status = nil
+            return
+        }
+        let found = try await searchRecords("\(media.title) \(media.artist)")
+        guard !Task.isCancelled, requestToken == token else { return }
+        setRecord(found.first(where: { $0.text != nil }))
+        status = record == nil ? "No lyrics found for this song." : nil
     }
 
     @MainActor
@@ -265,15 +292,17 @@ struct LyricsFeatureView: View {
         guard let url = components.url else { return [] }
         let request = makeRequest(url)
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if http.statusCode == 404 { return [] }
+        guard (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
         return (try? JSONDecoder().decode([LyricsRecord].self, from: data)) ?? []
     }
 
-    private func fetchRecord(url: URL) async throws -> LyricsRecord {
+    private func fetchRecord(url: URL) async throws -> LyricsRecord? {
         let (data, response) = try await URLSession.shared.data(for: makeRequest(url))
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw URLError(.badServerResponse)
-        }
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if http.statusCode == 404 { return nil }
+        guard (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(LyricsRecord.self, from: data)
     }
 

@@ -181,6 +181,19 @@ final class IslandModel {
     var focusedWidgetID: String?
     /// The compact live activity an extension currently owns.
     var extensionLiveActivity: ExtensionLiveActivityPresentation?
+    /// All live activities (Allie features, extensions, temporary results), mirrored from
+    /// `LiveActivityCenter`; secondary ones become detached minimal bubbles.
+    var liveActivities: [NotchLiveActivity] = []
+    var dismissedLiveActivityIDs: Set<String> = []
+    var temporaryLiveActivity: NotchLiveActivity?
+    /// Pulled into the main capsule by clicking/holding/dragging its minimal bubble.
+    var focusedLiveActivityID: String?
+    /// Horizontal stretch (points) of the minimal bubble while dragged; negative is toward the notch.
+    var bubbleDragOffset: CGFloat = 0
+    /// 0...1 proximity used by the metaball bridge while a bubble is pulled into the capsule.
+    var bubbleMergeProgress: Double = 0
+    /// Set by the panel controller: a bubble asks to expand the notch on its activity.
+    @ObservationIgnored var onRequestExpand: ((String) -> Void)?
     /// Lock screen status entries published by extensions.
     var extensionLockStatus: [LockScreenStatusEntry] = []
     /// The folder widget opened inside Home (folder contents page); back returns to Home.

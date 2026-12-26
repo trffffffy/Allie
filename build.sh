@@ -16,19 +16,9 @@ mkdir -p "$STAGING/Contents/Resources/Wallpapers"
 mkdir -p "$STAGING/Contents/Resources/Onboarding"
 mkdir -p "$STAGING/Contents/Resources/PinnedAssets"
 
-# Stage resilient DroppyKit.framework so Allie and all .droplet bundles share one DroppyKit.
-KIT_FW="/tmp/allie-ext-build/ai-receipt/.build/droplet/Frameworks/DroppyKit.framework"
-# A cached framework directory can exist with a missing binary.
-if ! lipo "$KIT_FW/DroppyKit" -verify_arch x86_64 arm64 2>/dev/null &&
-   lipo "$APP/Contents/Frameworks/DroppyKit.framework/DroppyKit" -verify_arch x86_64 arm64 2>/dev/null; then
-    KIT_FW="$APP/Contents/Frameworks/DroppyKit.framework"
-fi
-if ! lipo "$KIT_FW/DroppyKit" -verify_arch x86_64 arm64 2>/dev/null; then
-    echo "Building resilient DroppyKit.framework..."
-    (cd Extentiones/Extentiones-main/Extentiones-files/ai-receipt && \
-        bash "$PWD/../../../Alliekit-main/Scripts/build-droplet.sh" --arch universal) || true
-fi
-lipo "$KIT_FW/DroppyKit" -verify_arch x86_64 arm64
+# Build the shared SDK framework from the prepared checkout.
+bash scripts/build-sdk-framework.sh
+KIT_FW="build/SDK/DroppyKit.framework"
 cp -a "$KIT_FW" "$STAGING/Contents/Frameworks/"
 mkdir -p "$STAGING/Contents/Frameworks/DroppyKit.framework/Versions/A/Resources"
 ln -sfn Versions/Current/Resources "$STAGING/Contents/Frameworks/DroppyKit.framework/Resources"
@@ -54,6 +44,23 @@ build_arch() {
     local bin_dir
     bin_dir="$(swift build -c release --show-bin-path --triple "$triple" --scratch-path "$scratch")"
     local out_bin="build/Allie-$arch"
+    local link_list="$bin_dir/Allie.product/Objects.LinkFileList"
+    local objs=()
+    if [ -f "$link_list" ]; then
+        # Use SwiftPM's exact LinkFileList (excluding DroppyKit.build, which is linked via -framework DroppyKit)
+        # so renamed/deleted source files never leave stale .o files in the final link.
+        while IFS= read -r obj; do
+            case "$obj" in
+                */DroppyKit.build/*|"") ;;
+                *) objs+=("$obj") ;;
+            esac
+        done < "$link_list"
+    else
+        while IFS= read -r obj; do objs+=("$obj"); done < <(find "$bin_dir/Allie.build" -type f -name '*.o' | sort)
+        if [ -d "$bin_dir/AllieKit.build" ]; then
+            while IFS= read -r obj; do objs+=("$obj"); done < <(find "$bin_dir/AllieKit.build" -type f -name '*.o' | sort)
+        fi
+    fi
     xcrun -sdk macosx swiftc \
         -target "$triple" \
         -F "$STAGING/Contents/Frameworks" \
@@ -61,7 +68,7 @@ build_arch() {
         -Xlinker -alias -Xlinker _Allie_main -Xlinker _main \
         -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
         -o "$out_bin" \
-        "$bin_dir/Allie.build"/*.o >&2 || return $?
+        "${objs[@]}" >&2 || return $?
     echo "$out_bin"
 }
 
@@ -70,13 +77,18 @@ ARM_BIN="$(build_arch arm64 arm64-apple-macosx15.0)"
 lipo -create "$X86_BIN" "$ARM_BIN" -output "$STAGING/Contents/MacOS/Allie"
 rm -f "$X86_BIN" "$ARM_BIN"
 cp Resources/AppIcon.icns "$STAGING/Contents/Resources/AppIcon.icns"
+mkdir -p "$STAGING/Contents/Resources/Sounds"
+cp Resources/Sounds/*.caf "$STAGING/Contents/Resources/Sounds/" 2>/dev/null || true
 cp Resources/MenuBarIcon/*.png "$STAGING/Contents/Resources/"
 find Resources/FeatureIcons -maxdepth 1 -type f \( -name "*.png" -o -name "*.webp" -o -name "*.icns" \) -exec cp {} "$STAGING/Contents/Resources/FeatureIcons/" \;
 find Resources/SettingsIcons -maxdepth 1 -type f \( -name "*.png" -o -name "*.webp" -o -name "*.icns" \) -exec cp {} "$STAGING/Contents/Resources/SettingsIcons/" \;
 find Resources/BentoKit/Wallpapers -maxdepth 1 -type f \( -name "*.jpg" -o -name "*.png" \) -exec cp {} "$STAGING/Contents/Resources/Wallpapers/" \;
 find Resources/Onboarding -maxdepth 1 -type f \( -name "*.mp4" -o -name "*.jpg" \) -exec cp {} "$STAGING/Contents/Resources/Onboarding/" \;
 find Resources/PinnedAssets -maxdepth 1 -type f -name "*.svg" -exec cp {} "$STAGING/Contents/Resources/PinnedAssets/" \;
-cp -a "Extentiones/Extentiones-main/Extentiones-files/devly/Devly.icon" "$STAGING/Contents/Resources/FeatureIcons/"
+# Optional local artwork; the public build does not require the community store.
+if [ -d "Extentiones/Extentiones-main/Extentiones-files/devly/Devly.icon" ]; then
+    cp -a "Extentiones/Extentiones-main/Extentiones-files/devly/Devly.icon" "$STAGING/Contents/Resources/FeatureIcons/"
+fi
 clang -dynamiclib -arch x86_64 -arch arm64 -mmacosx-version-min=15.0 -fobjc-arc -O2 \
     -framework Foundation Helper/AllieMedia.m \
     -o "$STAGING/Contents/Resources/liballiemedia.dylib"
@@ -104,7 +116,9 @@ cat > "$STAGING/Contents/Info.plist" <<PLIST
         </dict>
     </array>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
-    <key>NSAppleEventsUsageDescription</key><string>Allie lets an installed extension control the specific apps it needs to work with.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Allie lets Echo and installed extensions control Apple Music, Spotify, and the specific apps they need to work with.</string>
+    <key>NSAppleMusicUsageDescription</key><string>Allie uses Apple Music to read the currently playing track and fetch synchronized lyrics for Echo and Stage.</string>
+    <key>NSAudioCaptureUsageDescription</key><string>Allie captures playback audio to render the live music waveform equalizer.</string>
     <key>NSCameraUsageDescription</key><string>An installed extension can use the camera only for the feature you choose.</string>
     <key>LSUIElement</key><true/>
     <key>NSCalendarsFullAccessUsageDescription</key><string>Allie shows your next event in the notch a few minutes before it starts.</string>

@@ -15,7 +15,10 @@ final class MediaController {
     /// The artwork's colors, top and bottom, lifted to read well on black; the waveform fades from
     /// one to the other, as on iPhone. White without artwork.
     private(set) var accentColors = MediaController.plainColors
+    /// Tones derived from the artwork for the Core Animation equalizer.
+    private(set) var artworkPalette: ArtworkPalette = .fallback
     private(set) var bundleID = ""
+    private var lastArtworkData: Data?
 
     /// Elapsed time at `anchorDate`; while playing, time advances from there at `rate`.
     private var elapsedAnchor: Double = 0
@@ -33,6 +36,7 @@ final class MediaController {
         AppSettings.shared.waveformColor == .artwork ? accentColors : Self.plainColors
     }
     static let plainColors = [Color.white.opacity(0.85), Color.white.opacity(0.85)]
+    var equalizerColors: [NSColor] { artworkPalette.equalizerColors }
     var trackKey: String { "\(title)\u{1F}\(artist)\u{1F}\(album)" }
 
     func elapsed(at date: Date) -> Double {
@@ -158,9 +162,22 @@ final class MediaController {
         anchorDate = timestamp > 0 ? Date(timeIntervalSince1970: timestamp) : Date()
 
         if let encoded = state["artwork"] as? String {
-            artwork = Data(base64Encoded: encoded).flatMap(NSImage.init(data:))
-            artworkKey = state["artworkKey"] as? String ?? ""
-            accentColors = artwork.flatMap(Self.accents(of:)) ?? Self.plainColors
+            let data = Data(base64Encoded: encoded)
+            let newKey = state["artworkKey"] as? String ?? ""
+            // Artwork is re-sent with state updates; only decode and extract when it's new.
+            if artworkKey != newKey || data != lastArtworkData || (artwork == nil && data != nil) {
+                lastArtworkData = data
+                artwork = data.flatMap(NSImage.init(data:))
+                artworkKey = newKey
+                accentColors = artwork.flatMap(Self.accents(of:)) ?? Self.plainColors
+                artworkPalette = ArtworkPaletteExtractor.extract(from: artwork)
+            }
+        } else if !artworkKey.isEmpty {
+            artwork = nil
+            artworkKey = ""
+            lastArtworkData = nil
+            accentColors = Self.plainColors
+            artworkPalette = .fallback
         }
     }
 
@@ -246,6 +263,7 @@ final class MediaController {
         }
         artwork = cover
         accentColors = Self.accents(of: cover) ?? Self.plainColors
+        artworkPalette = ArtworkPaletteExtractor.extract(from: cover)
     }
 
     private func reanchor() {

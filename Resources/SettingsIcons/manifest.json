@@ -1,0 +1,27 @@
+{
+  "style": "settings-glass",
+  "width": 256,
+  "pad": 0,
+  "webp": true,
+  "icons": [
+    {"name": "General", "symbol": "gearshape.fill"},
+    {"name": "Appearance", "symbol": "macbook"},
+    {"name": "FeaturesPage", "symbol": "square.grid.2x2.fill"},
+    {"name": "LiveActivity", "symbol": "bolt.fill"},
+    {"name": "Playing", "symbol": "waveform"},
+    {"name": "Stage", "symbol": "music.note.tv.fill"},
+    {"name": "Notifications", "symbol": "bell.badge.fill"},
+    {"name": "Calendar", "symbol": "calendar"},
+    {"name": "Shelf", "symbol": "tray.full.fill"},
+    {"name": "Timer-Settings", "symbol": "timer"},
+    {"name": "Hud", "symbol": "sun.max.fill"},
+    {"name": "SystemsStats", "symbol": "cpu.fill"},
+    {"name": "Downloads", "symbol": "arrow.down.circle.fill"},
+    {"name": "Bluetooth", "symbol": "wave.3.right.circle.fill"},
+    {"name": "Vela", "symbol": "paperplane.fill"},
+    {"name": "Shortcuts", "symbol": "keyboard"},
+    {"name": "Permissiones", "symbol": "hand.raised.fill"},
+    {"name": "Wings", "symbol": "puzzlepiece.extension.fill"},
+    {"name": "About", "symbol": "info"}
+  ]
+}

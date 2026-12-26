@@ -1,0 +1,112 @@
+import AppKit
+import AVFoundation
+import Foundation
+
+protocol LockScreenSoundPlaying: AnyObject {
+    func playLock()
+    func playUnlock()
+}
+
+final class InactiveLockScreenSoundPlayer: LockScreenSoundPlaying {
+    func playLock() {}
+    func playUnlock() {}
+}
+
+/// Plays the lock/unlock chimes (copied from DynamicNotch) or a user-chosen audio file.
+final class LockScreenSoundPlayer: LockScreenSoundPlaying {
+    enum Asset: String {
+        case lock = "DynamicNotch_lock"
+        case unlock = "DynamicNotch_unlock"
+
+        var fileName: String { rawValue + ".caf" }
+    }
+
+    private let bundle: Bundle
+    private var players: [Asset: AVAudioPlayer] = [:]
+    private var customPlayers: [Asset: AVAudioPlayer] = [:]
+    private var customPlayerURLs: [Asset: URL] = [:]
+
+    init(bundle: Bundle = .main) {
+        self.bundle = bundle
+    }
+
+    func playLock() { play(.lock) }
+    func playUnlock() { play(.unlock) }
+
+    private func play(_ asset: Asset) {
+        guard let player = customPlayerIfAvailable(for: asset) ?? player(for: asset) else { return }
+        player.stop()
+        player.currentTime = 0
+        player.prepareToPlay()
+        player.play()
+    }
+
+    private func settings() -> LockScreenSettings { AppSettings.shared.lockScreenSettings }
+
+    private func player(for asset: Asset) -> AVAudioPlayer? {
+        if let cached = players[asset] { return cached }
+        guard let url = soundURL(for: asset) else { return nil }
+        do {
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.prepareToPlay()
+            players[asset] = player
+            return player
+        } catch {
+            return nil
+        }
+    }
+
+    private func customPlayerIfAvailable(for asset: Asset) -> AVAudioPlayer? {
+        guard let url = customSoundURL(for: asset) else {
+            customPlayers[asset] = nil
+            customPlayerURLs[asset] = nil
+            return nil
+        }
+        if customPlayerURLs[asset] == url, let cached = customPlayers[asset] { return cached }
+        do {
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.prepareToPlay()
+            customPlayers[asset] = player
+            customPlayerURLs[asset] = url
+            return player
+        } catch {
+            customPlayers[asset] = nil
+            customPlayerURLs[asset] = nil
+            return nil
+        }
+    }
+
+    private func customSoundURL(for asset: Asset) -> URL? {
+        let kind: LockScreenCustomSoundKind = asset == .lock ? .lock : .unlock
+        guard let path = settings().customSoundPath(for: kind) else { return nil }
+        let url = URL(fileURLWithPath: path)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    private func soundURL(for asset: Asset) -> URL? {
+        let subdirectories: [String?] = [nil, "Sounds", "Resources", "Resources/Sounds"]
+        for subdirectory in subdirectories {
+            if let url = bundle.url(forResource: asset.rawValue, withExtension: "caf", subdirectory: subdirectory) {
+                return url
+            }
+        }
+        // Development / SwiftPM runs: look next to the executable and in the source tree.
+        var candidates: [URL] = []
+        if let executable = bundle.executableURL?.deletingLastPathComponent() {
+            candidates.append(executable.appendingPathComponent("Sounds/\(asset.fileName)"))
+            candidates.append(executable.appendingPathComponent(asset.fileName))
+            candidates.append(executable.appendingPathComponent("../Resources/Sounds/\(asset.fileName)"))
+            candidates.append(executable.appendingPathComponent("../../../Resources/Sounds/\(asset.fileName)"))
+        }
+        if let resourceURL = bundle.resourceURL {
+            candidates.append(resourceURL.appendingPathComponent("Sounds/\(asset.fileName)"))
+            candidates.append(resourceURL.appendingPathComponent(asset.fileName))
+        }
+        candidates.append(URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("Resources/Sounds/\(asset.fileName)"))
+        for url in candidates where FileManager.default.fileExists(atPath: url.path) {
+            return url
+        }
+        return nil
+    }
+}
