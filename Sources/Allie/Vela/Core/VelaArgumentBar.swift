@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormArgumentBar.swift
+//  VelaArgumentBar.swift
 //  Droppy
 //
 //  The one place the launcher asks for typed values. When an entry needs
@@ -19,9 +19,9 @@ import DroppyKit
 //  - Typing an entry's alias or keyword and a space opens its bar, and what
 //    follows the space fills the first field.
 //
-//  An entry provides its fields through `ThunderstormArgumentProviding` on its
+//  An entry provides its fields through `VelaArgumentProviding` on its
 //  library provider, or anything can present a request directly with
-//  `ThunderstormWindowController.presentArguments(_:standalone:)`.
+//  `VelaWindowController.presentArguments(_:standalone:)`.
 //
 
 import AppKit
@@ -30,7 +30,7 @@ import SwiftUI
 
 // MARK: - What an entry asks for
 
-struct ThunderstormArgument: Identifiable, Hashable, Sendable {
+struct VelaArgument: Identifiable, Hashable, Sendable {
     enum Kind: Hashable, Sendable {
         case text
         /// Typed as dots, never shown, never logged.
@@ -78,7 +78,7 @@ struct ThunderstormArgument: Identifiable, Hashable, Sendable {
 
 /// The values the bar collected, in field order and by argument id. A
 /// field left empty is an empty string.
-struct ThunderstormArgumentValues: Sendable {
+struct VelaArgumentValues: Sendable {
     let ordered: [String]
     let byID: [String: String]
 
@@ -86,7 +86,7 @@ struct ThunderstormArgumentValues: Sendable {
 }
 
 /// One entry's request for values.
-struct ThunderstormArgumentRequest {
+struct VelaArgumentRequest {
     enum Completion: Sendable {
         /// The panel closes, then the entry runs (it acts on the app
         /// behind: opens a link, pastes, runs a script).
@@ -100,22 +100,22 @@ struct ThunderstormArgumentRequest {
     let title: String
     let symbolName: String
     /// The row whose icon the bar shows, when it has one.
-    var iconSource: ThunderstormSearchResult?
-    let arguments: [ThunderstormArgument]
+    var iconSource: VelaSearchResult?
+    let arguments: [VelaArgument]
     /// The footer's primary button; "Run" when nil.
     var actionTitle: String?
     var completion: Completion = .closesPanel
-    let perform: @MainActor @Sendable (ThunderstormArgumentValues) -> Void
+    let perform: @MainActor @Sendable (VelaArgumentValues) -> Void
 
     init(
         commandID: String,
         title: String,
         symbolName: String,
-        iconSource: ThunderstormSearchResult? = nil,
-        arguments: [ThunderstormArgument],
+        iconSource: VelaSearchResult? = nil,
+        arguments: [VelaArgument],
         actionTitle: String? = nil,
         completion: Completion = .closesPanel,
-        perform: @escaping @MainActor @Sendable (ThunderstormArgumentValues) -> Void
+        perform: @escaping @MainActor @Sendable (VelaArgumentValues) -> Void
     ) {
         self.commandID = commandID
         self.title = title
@@ -130,31 +130,31 @@ struct ThunderstormArgumentRequest {
 
 /// A library provider whose commands take values.
 @MainActor
-protocol ThunderstormArgumentProviding: ThunderstormLibraryProvider {
+protocol VelaArgumentProviding: VelaLibraryProvider {
     /// The request for `commandID`, or nil when it needs no values or the
     /// id already carries them (a row with its argument filled in).
-    func argumentRequest(for commandID: String) -> ThunderstormArgumentRequest?
+    func argumentRequest(for commandID: String) -> VelaArgumentRequest?
 
     /// The command a keyword or alias names, for "keyword, then Space".
     func argumentCommandID(forKeyword keyword: String) -> String?
 }
 
-extension ThunderstormArgumentProviding {
+extension VelaArgumentProviding {
     func argumentCommandID(forKeyword keyword: String) -> String? { nil }
 }
 
 /// Where the launcher looks for a request.
 @MainActor
-enum ThunderstormArguments {
+enum VelaArguments {
     /// Requests for rows that are not a library provider's commands.
-    private static var resolvers: [(ThunderstormSearchResult) -> ThunderstormArgumentRequest?] = []
+    private static var resolvers: [(VelaSearchResult) -> VelaArgumentRequest?] = []
 
-    static func registerResolver(_ resolver: @escaping (ThunderstormSearchResult) -> ThunderstormArgumentRequest?) {
+    static func registerResolver(_ resolver: @escaping (VelaSearchResult) -> VelaArgumentRequest?) {
         resolvers.append(resolver)
     }
 
     /// What `result` needs before it can run, or nil when it runs as it is.
-    static func request(for result: ThunderstormSearchResult) -> ThunderstormArgumentRequest? {
+    static func request(for result: VelaSearchResult) -> VelaArgumentRequest? {
         if let commandID = result.commandID, var request = Self.request(forCommandID: commandID) {
             if request.iconSource == nil { request.iconSource = result }
             return request
@@ -165,32 +165,32 @@ enum ThunderstormArguments {
         return nil
     }
 
-    static func request(forCommandID commandID: String) -> ThunderstormArgumentRequest? {
-        guard let provider = ThunderstormLibrary.provider(for: commandID) as? ThunderstormArgumentProviding,
+    static func request(forCommandID commandID: String) -> VelaArgumentRequest? {
+        guard let provider = VelaLibrary.provider(for: commandID) as? VelaArgumentProviding,
               let request = provider.argumentRequest(for: commandID),
               !request.arguments.isEmpty else { return nil }
         return request
     }
 
-    /// What the entry `entryID` (`ThunderstormEntryID`) needs, when it is a
+    /// What the entry `entryID` (`VelaEntryID`) needs, when it is a
     /// command that takes values.
-    static func request(forEntryID entryID: String) -> ThunderstormArgumentRequest? {
-        guard let commandID = ThunderstormEntryID.commandID(of: entryID) else { return nil }
+    static func request(forEntryID entryID: String) -> VelaArgumentRequest? {
+        guard let commandID = VelaEntryID.commandID(of: entryID) else { return nil }
         return Self.request(forCommandID: commandID)
     }
 
     /// The entry a typed alias (any entry's, from the entry store) or a
     /// provider's keyword names, when that entry takes values.
-    static func request(forKeyword keyword: String) -> ThunderstormArgumentRequest? {
+    static func request(forKeyword keyword: String) -> VelaArgumentRequest? {
         let trimmed = keyword.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, !trimmed.contains(" ") else { return nil }
-        if let entry = ThunderstormEntryStore.shared.aliasArgument(in: trimmed + " "),
-           ThunderstormStringUtilities.normalized(entry.alias) == ThunderstormStringUtilities.normalized(trimmed),
+        if let entry = VelaEntryStore.shared.aliasArgument(in: trimmed + " "),
+           VelaStringUtilities.normalized(entry.alias) == VelaStringUtilities.normalized(trimmed),
            let request = Self.request(forEntryID: entry.entryID) {
             return request
         }
-        for provider in ThunderstormLibrary.providers {
-            guard let provider = provider as? ThunderstormArgumentProviding,
+        for provider in VelaLibrary.providers {
+            guard let provider = provider as? VelaArgumentProviding,
                   let commandID = provider.argumentCommandID(forKeyword: trimmed),
                   let request = Self.request(forCommandID: commandID) else { continue }
             return request
@@ -200,7 +200,7 @@ enum ThunderstormArguments {
 
     /// "keyword rest": the keyword's entry, with the rest for its first
     /// field. Nil unless the first word names an entry that takes values.
-    static func request(forTypedText text: String) -> (request: ThunderstormArgumentRequest, prefill: String)? {
+    static func request(forTypedText text: String) -> (request: VelaArgumentRequest, prefill: String)? {
         let trimmedLeading = String(text.drop(while: { $0 == " " }))
         guard let space = trimmedLeading.firstIndex(of: " ") else { return nil }
         let head = String(trimmedLeading[..<space])
@@ -213,8 +213,8 @@ enum ThunderstormArguments {
 // MARK: - The bar's state
 
 @MainActor
-final class ThunderstormArgumentBarState: ObservableObject {
-    let request: ThunderstormArgumentRequest
+final class VelaArgumentBarState: ObservableObject {
+    let request: VelaArgumentRequest
     /// What each field holds as typed.
     @Published private(set) var texts: [String]
     /// The option each dropdown is set to.
@@ -233,7 +233,7 @@ final class ThunderstormArgumentBarState: ObservableObject {
     let teachesRanking: Bool
 
     init(
-        request: ThunderstormArgumentRequest,
+        request: VelaArgumentRequest,
         prefill: String? = nil,
         restoreQuery: String,
         isStandalone: Bool,
@@ -269,9 +269,9 @@ final class ThunderstormArgumentBarState: ObservableObject {
         focusedIndex = texts.firstIndex(where: \.isEmpty) ?? 0
     }
 
-    var arguments: [ThunderstormArgument] { request.arguments }
+    var arguments: [VelaArgument] { request.arguments }
 
-    var focusedArgument: ThunderstormArgument? {
+    var focusedArgument: VelaArgument? {
         arguments.indices.contains(focusedIndex) ? arguments[focusedIndex] : nil
     }
 
@@ -328,7 +328,7 @@ final class ThunderstormArgumentBarState: ObservableObject {
 
     /// The focused dropdown's options that hold what is typed (all of them
     /// while the text is the chosen option's title, or nothing is typed).
-    var visibleOptions: [ThunderstormArgument.Option] {
+    var visibleOptions: [VelaArgument.Option] {
         guard let argument = focusedArgument, argument.isDropdown else { return [] }
         let typed = text(at: focusedIndex).trimmingCharacters(in: .whitespaces)
         if typed.isEmpty || chosen[focusedIndex] != nil { return argument.options }
@@ -343,7 +343,7 @@ final class ThunderstormArgumentBarState: ObservableObject {
         highlightedOption = (highlightedOption + step + count) % count
     }
 
-    func choose(_ option: ThunderstormArgument.Option) {
+    func choose(_ option: VelaArgument.Option) {
         guard texts.indices.contains(focusedIndex) else { return }
         texts[focusedIndex] = option.title
         chosen[focusedIndex] = option.value
@@ -402,7 +402,7 @@ final class ThunderstormArgumentBarState: ObservableObject {
         return true
     }
 
-    var values: ThunderstormArgumentValues {
+    var values: VelaArgumentValues {
         var ordered: [String] = []
         var byID: [String: String] = [:]
         for index in arguments.indices {
@@ -410,7 +410,7 @@ final class ThunderstormArgumentBarState: ObservableObject {
             ordered.append(value)
             byID[arguments[index].id] = value
         }
-        return ThunderstormArgumentValues(ordered: ordered, byID: byID)
+        return VelaArgumentValues(ordered: ordered, byID: byID)
     }
 
     // MARK: Keys
@@ -462,8 +462,8 @@ final class ThunderstormArgumentBarState: ObservableObject {
         default:
             if modifiers == [.control], showsOptions {
                 // ⌃N ⌃P, as in every list of the launcher.
-                if ThunderstormKeyChord.nextRow.matches(event) { moveHighlight(by: 1); return .handled }
-                if ThunderstormKeyChord.previousRow.matches(event) { moveHighlight(by: -1); return .handled }
+                if VelaKeyChord.nextRow.matches(event) { moveHighlight(by: 1); return .handled }
+                if VelaKeyChord.previousRow.matches(event) { moveHighlight(by: -1); return .handled }
             }
             return .passThrough
         }
@@ -474,10 +474,10 @@ final class ThunderstormArgumentBarState: ObservableObject {
 
 /// The entry's name in a pill, then one field per argument, in the search
 /// bar where the search field was.
-struct ThunderstormArgumentBarView: View {
-    @ObservedObject var state: ThunderstormArgumentBarState
+struct VelaArgumentBarView: View {
+    @ObservedObject var state: VelaArgumentBarState
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     /// How much of a dropdown field's text end its arrows keep clear.
     private static var dropdownArrowRoom: CGFloat { Style.scaled(14) }
@@ -499,7 +499,7 @@ struct ThunderstormArgumentBarView: View {
 
     private var titlePill: some View {
         HStack(spacing: Style.Gap.snug) {
-            ThunderstormArgumentEntryIcon(request: state.request)
+            VelaArgumentEntryIcon(request: state.request)
             Text(verbatim: state.request.title)
                 .font(Style.Fonts.chip)
                 .lineLimit(1)
@@ -516,7 +516,7 @@ struct ThunderstormArgumentBarView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func field(_ argument: ThunderstormArgument, at index: Int) -> some View {
+    private func field(_ argument: VelaArgument, at index: Int) -> some View {
         let isFocused = state.focusedIndex == index
         let showsError = state.showsError(at: index)
         let placeholder = argument.isRequired
@@ -527,7 +527,7 @@ struct ThunderstormArgumentBarView: View {
         // a box drawn around it. A dropdown's arrows sit inside the bezel,
         // where a pop-up keeps them, and the text stops short of them.
         return HStack(spacing: Style.Gap.tight) {
-            ThunderstormInlineField(
+            VelaInlineField(
                 text: state.binding(at: index),
                 placeholder: placeholder,
                 role: .argument,
@@ -558,34 +558,34 @@ struct ThunderstormArgumentBarView: View {
             }
         }
         .frame(minWidth: Style.Metric.argumentFieldMinWidth, maxWidth: Style.Metric.argumentFieldMaxWidth)
-        .animation(.easeOut(duration: ThunderstormStyle.Motion.hoverFade), value: showsError)
+        .animation(.easeOut(duration: VelaStyle.Motion.hoverFade), value: showsError)
     }
 }
 
 /// The entry's own icon when its row has one, its symbol otherwise.
-private struct ThunderstormArgumentEntryIcon: View {
-    let request: ThunderstormArgumentRequest
+private struct VelaArgumentEntryIcon: View {
+    let request: VelaArgumentRequest
 
     @State private var loaded: NSImage?
 
     var body: some View {
         Group {
-            if let image = loaded ?? request.iconSource.flatMap({ ThunderstormIconProvider.shared.iconIfAvailable(for: $0) }) {
+            if let image = loaded ?? request.iconSource.flatMap({ VelaIconProvider.shared.iconIfAvailable(for: $0) }) {
                 Image(nsImage: image)
                     .resizable()
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
             } else {
                 Image(systemName: request.symbolName)
-                    .font(.system(size: ThunderstormStyle.scaled(11), weight: .semibold))
-                    .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                    .font(.system(size: VelaStyle.scaled(11), weight: .semibold))
+                    .foregroundStyle(VelaStyle.Ink.secondary)
             }
         }
-        .frame(width: ThunderstormStyle.scaled(16), height: ThunderstormStyle.scaled(16))
+        .frame(width: VelaStyle.scaled(16), height: VelaStyle.scaled(16))
         .task(id: request.commandID) {
             guard loaded == nil, let source = request.iconSource,
-                  ThunderstormIconProvider.shared.iconIfAvailable(for: source) == nil,
-                  let image = try? await ThunderstormIconProvider.shared.loadIcon(for: source),
+                  VelaIconProvider.shared.iconIfAvailable(for: source) == nil,
+                  let image = try? await VelaIconProvider.shared.loadIcon(for: source),
                   !Task.isCancelled else { return }
             loaded = image
         }
@@ -593,10 +593,10 @@ private struct ThunderstormArgumentEntryIcon: View {
 }
 
 /// The focused dropdown's options, under the bar.
-struct ThunderstormArgumentOptionsList: View {
-    @ObservedObject var state: ThunderstormArgumentBarState
+struct VelaArgumentOptionsList: View {
+    @ObservedObject var state: VelaArgumentBarState
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     /// Height for `count` rows, up to the menu's scrolling limit.
     static func height(for count: Int) -> CGFloat {
@@ -631,7 +631,7 @@ struct ThunderstormArgumentOptionsList: View {
         }
     }
 
-    private func optionRow(_ option: ThunderstormArgument.Option, isHighlighted: Bool) -> some View {
+    private func optionRow(_ option: VelaArgument.Option, isHighlighted: Bool) -> some View {
         HStack(spacing: Style.Gap.standard) {
             Text(verbatim: option.title)
                 .font(Style.Fonts.menuItem)
@@ -658,11 +658,11 @@ struct ThunderstormArgumentOptionsList: View {
 }
 
 /// While no dropdown is open: what the bar is for, under it.
-struct ThunderstormArgumentHint: View {
-    let request: ThunderstormArgumentRequest
+struct VelaArgumentHint: View {
+    let request: VelaArgumentRequest
 
     var body: some View {
-        ThunderstormEmptyResults(
+        VelaEmptyResults(
             text: String(localized: "Fill in the fields, then press Return."),
             symbolName: request.symbolName
         )

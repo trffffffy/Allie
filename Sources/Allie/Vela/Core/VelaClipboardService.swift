@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormClipboardService.swift
+//  VelaClipboardService.swift
 //  Droppy
 //
 //  What Droppy's clipboard entries need beyond the history itself, shared by
@@ -14,7 +14,7 @@ import Foundation
 import UniformTypeIdentifiers
 
 @MainActor
-final class ThunderstormClipboardService {
+final class VelaClipboardService {
     private let manager = ClipboardManager.shared
 
     // MARK: - OCR
@@ -26,7 +26,7 @@ final class ThunderstormClipboardService {
     func performOCRResult(on item: ClipboardItem) async throws -> OCRExtraction {
         guard item.type == .image else {
             throw NSError(
-                domain: "ThunderstormClipboard", code: 1,
+                domain: "VelaClipboard", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: String(localized: "Item is not an image.")]
             )
         }
@@ -42,17 +42,17 @@ final class ThunderstormClipboardService {
             return try await OCRService.shared.extractResult(from: fileURL, options: .userPreferred)
         }
         throw NSError(
-            domain: "ThunderstormClipboard", code: 2,
+            domain: "VelaClipboard", code: 2,
             userInfo: [NSLocalizedDescriptionKey: String(localized: "Could not load image data.")]
         )
     }
 
     /// The colour an entry is: a picked colour, or text that spells one.
-    nonisolated static func colorValue(of item: ClipboardItem) -> ThunderstormColorValue? {
+    nonisolated static func colorValue(of item: ClipboardItem) -> VelaColorValue? {
         if item.type == .color, let content = item.content {
-            return ThunderstormColorValue(parsing: content)
+            return VelaColorValue(parsing: content)
         }
-        return ThunderstormClipboardKind.cssColor(of: item)
+        return VelaClipboardKind.cssColor(of: item)
     }
 
     // MARK: - Background Removal
@@ -181,7 +181,7 @@ final class ThunderstormClipboardService {
     /// One writer per entry for a drag of several, in list order: the same
     /// payload Droppy's clipboard drags out (text as text and as a file, a
     /// picture or a file as a file), each with the icon it travels under.
-    static func dragWriters(for items: [ClipboardItem]) -> [ThunderstormDragWriter] {
+    static func dragWriters(for items: [ClipboardItem]) -> [VelaDragWriter] {
         let resolved = ClipboardSelectionPayload.resolve(
             items.filter { !$0.isConcealed },
             textFlavor: .stringAndFile,
@@ -205,12 +205,12 @@ final class ThunderstormClipboardService {
         }
     }
 
-    static func canDrag(_ result: ThunderstormSearchResult) -> Bool {
+    static func canDrag(_ result: VelaSearchResult) -> Bool {
         guard let url = result.url else { return false }
         return url.isFileURL
     }
 
-    static func dragItemProvider(for result: ThunderstormSearchResult) -> NSItemProvider? {
+    static func dragItemProvider(for result: VelaSearchResult) -> NSItemProvider? {
         guard let url = result.url, url.isFileURL else { return nil }
         return NSItemProvider(object: url as NSURL)
     }

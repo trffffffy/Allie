@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormFuzzyMatch.swift
+//  VelaFuzzyMatch.swift
 //  Droppy
 //
 //  The loose ways a query can still mean an app or a command when no part of
@@ -20,7 +20,7 @@ import DroppyKit
 
 import Foundation
 
-enum ThunderstormFuzzyMatch {
+enum VelaFuzzyMatch {
     /// The shortest query a typo is forgiven in.
     static let minimumTypoQueryLength = 4
 
@@ -58,7 +58,7 @@ enum ThunderstormFuzzyMatch {
             if startsWord { initials.append(character) }
             previous = character
         }
-        return ThunderstormStringUtilities.normalized(initials)
+        return VelaStringUtilities.normalized(initials)
     }
 
     /// Two letters at least, a name of two words or humps at least, and the

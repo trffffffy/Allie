@@ -1,18 +1,18 @@
-import DroppyKit
+import AllieKit
 import AppKit
 import SwiftUI
 
 /// The same single-model effort card as Droppy Code's composer.
-struct ThunderstormAIEffortSliderCard: View {
-    let model: ThunderstormAIModel
-    @Binding var effort: ThunderstormAIReasoningEffort
+struct VelaAIEffortSliderCard: View {
+    let model: VelaAIModel
+    @Binding var effort: VelaAIReasoningEffort
     @Binding var fastMode: Bool
     let onTitleTap: () -> Void
     let onReset: () -> Void
 
     @State private var isTitleHovering = false
 
-    private var efforts: [ThunderstormAIReasoningEffort] { model.reasoningEfforts }
+    private var efforts: [VelaAIReasoningEffort] { model.reasoningEfforts }
 
     private var resolvedIndex: Int {
         if let index = efforts.firstIndex(of: effort) { return index }
@@ -31,14 +31,14 @@ struct ThunderstormAIEffortSliderCard: View {
     }
 
     private var isFast: Bool { model.supportsFastMode && fastMode }
-    private var brand: ThunderstormAIEffortBrand { ThunderstormAIEffortBrand(providerID: model.ref.providerID) }
+    private var brand: VelaAIEffortBrand { VelaAIEffortBrand(providerID: model.ref.providerID) }
 
     private var titleStyle: AnyShapeStyle {
         switch (isMaxEffort, isFast) {
-        case (true, true): return AnyShapeStyle(LinearGradient(colors: [brand.titleColor, ThunderstormAIEffortPalette.fast], startPoint: .leading, endPoint: .trailing))
+        case (true, true): return AnyShapeStyle(LinearGradient(colors: [brand.titleColor, VelaAIEffortPalette.fast], startPoint: .leading, endPoint: .trailing))
         case (true, false): return brand.title
-        case (false, true): return AnyShapeStyle(ThunderstormAIEffortPalette.fast)
-        case (false, false): return AnyShapeStyle(ThunderstormAIEffortPalette.title)
+        case (false, true): return AnyShapeStyle(VelaAIEffortPalette.fast)
+        case (false, false): return AnyShapeStyle(VelaAIEffortPalette.title)
         }
     }
 
@@ -47,10 +47,10 @@ struct ThunderstormAIEffortSliderCard: View {
             ZStack {
                 HStack {
                     if model.supportsFastMode {
-                        ThunderstormAIFastModeButton(isOn: $fastMode)
+                        VelaAIFastModeButton(isOn: $fastMode)
                     }
                     Spacer()
-                    ThunderstormAIEffortRoundIconButton(symbol: "arrow.counterclockwise", help: String(localized: "Reset to default"), action: onReset)
+                    VelaAIEffortRoundIconButton(symbol: "arrow.counterclockwise", help: String(localized: "Reset to default"), action: onReset)
                 }
                 VStack(spacing: 2) {
                     Button(action: onTitleTap) {
@@ -81,7 +81,7 @@ struct ThunderstormAIEffortSliderCard: View {
                     .accessibilityLabel(Text("Choose a model, \(title)"))
 
                     HStack(spacing: 5) {
-                        ThunderstormAIModelIcon(model: model, size: 12)
+                        VelaAIModelIcon(model: model, size: 12)
                         Text(verbatim: model.shortName)
                             .font(.system(.body))
                             .foregroundStyle(Color.primary.opacity(0.7))
@@ -97,9 +97,9 @@ struct ThunderstormAIEffortSliderCard: View {
                 Text("This model has one reasoning level.")
                     .font(.system(.callout))
                     .foregroundStyle(.secondary)
-                    .frame(height: ThunderstormAIEffortSlider.thumbSize)
+                    .frame(height: VelaAIEffortSlider.thumbSize)
             } else {
-                ThunderstormAIEffortSlider(
+                VelaAIEffortSlider(
                     count: efforts.count,
                     index: Binding(
                         get: { resolvedIndex },
@@ -119,7 +119,7 @@ struct ThunderstormAIEffortSliderCard: View {
     }
 }
 
-private struct ThunderstormAIFastModeButton: View {
+private struct VelaAIFastModeButton: View {
     @Binding var isOn: Bool
     @State private var isHovering = false
 
@@ -145,7 +145,7 @@ private struct ThunderstormAIFastModeButton: View {
     }
 }
 
-private struct ThunderstormAIEffortRoundIconButton: View {
+private struct VelaAIEffortRoundIconButton: View {
     let symbol: String
     let help: String
     let action: () -> Void
@@ -171,7 +171,7 @@ private struct ThunderstormAIEffortRoundIconButton: View {
 }
 
 /// A thick capsule track with a dot per level, filled up to a large glass knob that snaps to each level.
-private struct ThunderstormAIEffortSlider: View {
+private struct VelaAIEffortSlider: View {
     static let trackHeight: CGFloat = 34
     static let thumbSize: CGFloat = 42
 
@@ -181,21 +181,21 @@ private struct ThunderstormAIEffortSlider: View {
     /// speed streaks; at maximum effort it fuses with the brand's particles.
     var fastMode = false
     /// The colours maximum effort wears: the provider's brand.
-    var brand: ThunderstormAIEffortBrand = .purple
+    var brand: VelaAIEffortBrand = .purple
     let accessibilityTitle: String
 
     @State private var dragX: CGFloat?
     @AppStorage("performanceMode") private var performanceMode = false
 
-    private var look: ThunderstormAIEffortTrackLook {
+    private var look: VelaAIEffortTrackLook {
         let isMax = count > 1 && index == count - 1
-        let kind: ThunderstormAIEffortTrackLook.Kind = switch (isMax, fastMode) {
+        let kind: VelaAIEffortTrackLook.Kind = switch (isMax, fastMode) {
         case (true, true): .fusion
         case (true, false): .supercharged
         case (false, true): .fast
         case (false, false): .plain
         }
-        return ThunderstormAIEffortTrackLook(kind: kind, brand: brand)
+        return VelaAIEffortTrackLook(kind: kind, brand: brand)
     }
 
     var body: some View {
@@ -220,7 +220,7 @@ private struct ThunderstormAIEffortSlider: View {
                     .frame(width: x + inset, height: Self.trackHeight)
                     .overlay(alignment: .leading) {
                         if !performanceMode && look.kind != .plain {
-                            ThunderstormAIEffortTrackEffect(look: look)
+                            VelaAIEffortTrackEffect(look: look)
                                 .frame(width: x + inset, height: Self.trackHeight)
                                 .clipShape(Capsule(style: .continuous))
                                 .transition(.opacity)
@@ -307,7 +307,7 @@ private struct ThunderstormAIEffortSlider: View {
     }
 }
 
-private enum ThunderstormAIEffortPalette {
+private enum VelaAIEffortPalette {
     static var title: Color { .accentColor }
     static let supercharged = Color(red: 0.74, green: 0.55, blue: 1.0)
     static let superchargedFill = Color(red: 0.55, green: 0.34, blue: 0.97)
@@ -316,7 +316,7 @@ private enum ThunderstormAIEffortPalette {
 }
 
 /// Maximum effort wears the provider's own brand, just as in Droppy Code.
-private enum ThunderstormAIEffortBrand: Hashable {
+private enum VelaAIEffortBrand: Hashable {
     case claude
     case gemini
     case silver
@@ -340,7 +340,7 @@ private enum ThunderstormAIEffortBrand: Hashable {
         case .claude: Color(red: 0.93, green: 0.58, blue: 0.44)
         case .gemini: Color(red: 0.61, green: 0.45, blue: 0.80)
         case .silver: .primary
-        case .purple: ThunderstormAIEffortPalette.supercharged
+        case .purple: VelaAIEffortPalette.supercharged
         }
     }
 
@@ -359,7 +359,7 @@ private enum ThunderstormAIEffortBrand: Hashable {
             colors: [Color.white, Color(red: 0.88, green: 0.88, blue: 0.91)],
             startPoint: .leading, endPoint: .trailing
         ))
-        case .purple: AnyShapeStyle(ThunderstormAIEffortPalette.superchargedFill)
+        case .purple: AnyShapeStyle(VelaAIEffortPalette.superchargedFill)
         }
     }
 
@@ -368,7 +368,7 @@ private enum ThunderstormAIEffortBrand: Hashable {
         case .claude: Color(red: 0.80, green: 0.42, blue: 0.28)
         case .gemini: Color(red: 0.56, green: 0.45, blue: 0.80)
         case .silver: Color(red: 0.92, green: 0.92, blue: 0.94)
-        case .purple: ThunderstormAIEffortPalette.superchargedFill
+        case .purple: VelaAIEffortPalette.superchargedFill
         }
     }
 
@@ -384,7 +384,7 @@ private enum ThunderstormAIEffortBrand: Hashable {
 }
 
 /// The single-model fill and effects follow the same four looks as Droppy Code.
-private struct ThunderstormAIEffortTrackLook: Hashable {
+private struct VelaAIEffortTrackLook: Hashable {
     enum Kind: Hashable {
         case plain
         case supercharged
@@ -393,15 +393,15 @@ private struct ThunderstormAIEffortTrackLook: Hashable {
     }
 
     var kind: Kind
-    var brand: ThunderstormAIEffortBrand
+    var brand: VelaAIEffortBrand
 
     var fill: AnyShapeStyle {
         switch kind {
         case .plain: return AnyShapeStyle(Color.accentColor)
         case .supercharged: return brand.fill
-        case .fast: return AnyShapeStyle(ThunderstormAIEffortPalette.fastFill)
+        case .fast: return AnyShapeStyle(VelaAIEffortPalette.fastFill)
         case .fusion: return AnyShapeStyle(LinearGradient(
-            colors: [brand.fillColor, brand.fillColor, ThunderstormAIEffortPalette.fastFill],
+            colors: [brand.fillColor, brand.fillColor, VelaAIEffortPalette.fastFill],
             startPoint: .leading, endPoint: .trailing
         ))
         }
@@ -411,8 +411,8 @@ private struct ThunderstormAIEffortTrackLook: Hashable {
         switch kind {
         case .plain: return .black.opacity(0.28)
         case .supercharged: return brand.glow
-        case .fast: return ThunderstormAIEffortPalette.fastFill.opacity(0.7)
-        case .fusion: return ThunderstormAIEffortPalette.fast.opacity(0.75)
+        case .fast: return VelaAIEffortPalette.fastFill.opacity(0.7)
+        case .fusion: return VelaAIEffortPalette.fast.opacity(0.75)
         }
     }
 
@@ -432,8 +432,8 @@ private struct ThunderstormAIEffortTrackLook: Hashable {
 /// Each particle's and streak's traits are fixed by its index, so they are worked out once
 /// per fill width (`Traits`) and every frame is arithmetic and fills; six `sin` per element
 /// per frame was most of what a frame cost.
-private struct ThunderstormAIEffortTrackEffect: View {
-    let look: ThunderstormAIEffortTrackLook
+private struct VelaAIEffortTrackEffect: View {
+    let look: VelaAIEffortTrackLook
     @AppStorage("performanceMode") private var performanceMode = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -593,7 +593,7 @@ private struct ThunderstormAIEffortTrackEffect: View {
             bolt.addLine(to: CGPoint(x: x - lean, y: height - 3))
             var glow = context
             glow.addFilter(.blur(radius: 3))
-            glow.stroke(bolt, with: .color(ThunderstormAIEffortPalette.fast.opacity(0.9 * intensity)), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+            glow.stroke(bolt, with: .color(VelaAIEffortPalette.fast.opacity(0.9 * intensity)), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
             context.stroke(bolt, with: .color(.white.opacity(intensity)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
         }
     }

@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionHostScript.swift
+//  VelaExtensionHostScript.swift
 //  Droppy
 //
-//  The JavaScript side of Thunderstorm's extension runtime: Droppy's own
+//  The JavaScript side of Vela's extension runtime: Droppy's own
 //  implementation of the `@raycast/api` module, written from its public
 //  documentation, and a React renderer that turns a command's component tree
 //  into plain objects.
@@ -11,7 +11,7 @@ import DroppyKit
 //  One Node process runs one command. The command's compiled bundle is loaded
 //  with `require`; `@raycast/api` resolves to the object below, `react` to
 //  the copy the runtime installed next to it, and `@raycast/utils`, when the
-//  bundle does not carry its own, to `ThunderstormExtensionUtilsScript`.
+//  bundle does not carry its own, to `VelaExtensionUtilsScript`.
 //  Every committed tree goes to Droppy as one line of JSON on stdout, which
 //  Droppy draws natively (a view in the launcher, a menu bar command's menu
 //  in the menu bar); Droppy answers on stdin with the events (a handler to
@@ -23,11 +23,11 @@ import DroppyKit
 //  so nothing it does can garble the protocol.
 //
 //  Kept as a Swift string so it ships inside the app binary with nothing to
-//  add to the bundle; `ThunderstormExtensionRuntime` writes it next to the
+//  add to the bundle; `VelaExtensionRuntime` writes it next to the
 //  installed runtime whenever its contents change.
 //
 
-enum ThunderstormExtensionHostScript {
+enum VelaExtensionHostScript {
     /// Bumped with every change below, so an installed copy is replaced.
     static let version = 5
 
@@ -652,7 +652,7 @@ function unsupported(name) {
 
 // ---------------------------------------------------------------- AI
 
-// Thunderstorm AI answers, with the models the user set up there, once the
+// Vela AI answers, with the models the user set up there, once the
 // user allowed this extension to ask (a glass dialog the first time). The
 // launch and every answer say whether AI is on and what the user decided:
 // true, false, or null before the first question.
@@ -750,7 +750,7 @@ const environment = {
   isDevelopment: false,
   launchType: "userInitiated",
   theme: "dark",
-  // AI only while Thunderstorm AI is on and the user has not refused this
+  // AI only while Vela AI is on and the user has not refused this
   // extension. What Droppy cannot give an extension yet: the browser
   // extension and window management. Everything else is there.
   canAccess: (feature) => (feature === AI ? aiAvailable() : !(feature === BrowserExtension || feature === WindowManagement)),
@@ -812,7 +812,7 @@ api = {
   launchCommand: (options) => request("launchCommand", serializeValue(options || {})),
   updateCommandMetadata: (metadata) => request("metadata", serializeValue(metadata || {})),
   captureException: (error) => logLine(error),
-  // AI through Thunderstorm AI; the other two are not available in Droppy
+  // AI through Vela AI; the other two are not available in Droppy
   AI, BrowserExtension, WindowManagement,
   OAuth: { RedirectMethod, PKCEClient, TokenSet: class TokenSet {} },
 };

@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import DroppyKit
+import AllieKit
 import SwiftUI
 
 /// The iPhone-style lock sequence: the shackle closes as the screen locks, and opens on unlock
@@ -164,7 +164,7 @@ final class IslandModel {
     /// Content height selected from the extension manifest when its page is opened.
     var featureExtensionContentHeight = Metrics.sectionHeight
     var isExtensionCatalogOpen = false
-    /// An extension temporarily owns the expanded island through DroppyKit's expanded-surface API.
+    /// An extension temporarily owns the expanded island through AllieKit's expanded-surface API.
     var expandedSurfaceMount: AllieExpandedSurfaceMount?
     /// True while the host's open or close spring is in flight.
     var isHostShelfTransitioning = false
@@ -188,6 +188,9 @@ final class IslandModel {
     var temporaryLiveActivity: NotchLiveActivity?
     /// Pulled into the main capsule by clicking/holding/dragging its minimal bubble.
     var focusedLiveActivityID: String?
+    /// Sticky side assignments so secondary bubbles never swap sides needlessly.
+    var lastRightBubbleID: String?
+    var lastLeftBubbleID: String?
     /// Horizontal stretch (points) of the minimal bubble while dragged; negative is toward the notch.
     var bubbleDragOffset: CGFloat = 0
     /// 0...1 proximity used by the metaball bridge while a bubble is pulled into the capsule.

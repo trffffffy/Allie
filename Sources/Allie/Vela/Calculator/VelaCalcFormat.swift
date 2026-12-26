@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCalcFormat.swift
+//  VelaCalcFormat.swift
 //  Droppy
 //
 //  How answers read: in the Mac's number format, rounded to what a
@@ -11,7 +11,7 @@ import DroppyKit
 
 import Foundation
 
-enum ThunderstormCalcFormat {
+enum VelaCalcFormat {
     /// Significant digits an answer keeps.
     static let significantDigits = 12
 
@@ -92,7 +92,7 @@ enum ThunderstormCalcFormat {
     /// An integer in a base: 0xFF, 0b1010, 0o17, or plain digits in any
     /// other base.
     static func integer(_ value: Double, base: Int) -> String? {
-        guard let integer = ThunderstormCalcParser.exactInteger(value) else { return nil }
+        guard let integer = VelaCalcParser.exactInteger(value) else { return nil }
         let sign = integer < 0 ? "-" : ""
         let magnitude = integer.magnitude
         let digits = String(magnitude, radix: base, uppercase: true)
@@ -109,7 +109,7 @@ enum ThunderstormCalcFormat {
     /// The fraction digits a currency is written with (2 for most, 0 for
     /// the yen).
     static func currencyFractionDigits(_ code: String) -> Int {
-        guard !ThunderstormCalcCurrencies.isCrypto(code) else { return 8 }
+        guard !VelaCalcCurrencies.isCrypto(code) else { return 8 }
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
         formatter.currencyCode = code
@@ -141,7 +141,7 @@ enum ThunderstormCalcFormat {
     /// The amount to copy: rounded to the currency's coins (or significant
     /// digits under one), no grouping.
     static func moneyRaw(_ amount: Double, code: String, locale: Locale) -> String {
-        if ThunderstormCalcCurrencies.isCrypto(code) {
+        if VelaCalcCurrencies.isCrypto(code) {
             return crypto(amount, code: code, locale: locale, forCopy: true)
         }
         let digits = currencyFractionDigits(code)

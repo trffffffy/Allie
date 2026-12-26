@@ -1,6 +1,6 @@
 import AppKit
 import Carbon
-import DroppyKit
+import AllieKit
 import Observation
 
 struct AllieShortcut: Identifiable {

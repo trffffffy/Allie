@@ -122,7 +122,8 @@ final class ScrobblerService: ObservableObject {
 
     private func sendScrobble(_ snap: NowPlayingSnapshot, startTs: Date) async {
         let edited = EditHistoryService.shared.apply(snap)
-        guard var (params, secret) = params(for: edited) else { return }
+        guard let (initialParams, secret) = params(for: edited) else { return }
+        var params = initialParams
         params["timestamp"] = String(Int(startTs.timeIntervalSince1970))
         let res = await LastFMClient.call(method: "track.scrobble",
                                           params: params, secret: secret, post: true)

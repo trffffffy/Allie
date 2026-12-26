@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormPointerState.swift
+//  VelaPointerState.swift
 //  Droppy
 //
 //  Whether the launcher's rows may show hover right now, and whether ⌘ is
@@ -10,11 +10,11 @@ import DroppyKit
 //  list scrolled, the keyboard stepped, or the panel opened beneath it. So
 //  hover starts switched off and switches on only when the pointer really
 //  travels, and anything that moves the list instead of the pointer switches
-//  it off again. `ThunderstormPanel.sendEvent` feeds every event in.
+//  it off again. `VelaPanel.sendEvent` feeds every event in.
 //
 //  Rows never observe this object: a list scrolling disarms hover on its
 //  first event, and every row observing it redrew on that. A row's hover
-//  goes through a `ThunderstormHoverTracker`, which is told only while the
+//  goes through a `VelaHoverTracker`, which is told only while the
 //  pointer is inside its row, and ⌘ through `command`, which only the first
 //  ten rows' slots read.
 //
@@ -24,8 +24,8 @@ import Combine
 import SwiftUI
 
 @MainActor
-final class ThunderstormPointerState: ObservableObject {
-    static let shared = ThunderstormPointerState()
+final class VelaPointerState: ObservableObject {
+    static let shared = VelaPointerState()
 
     /// Rows light up on hover only while this is true.
     @Published private(set) var hoverArmed = false {
@@ -34,11 +34,11 @@ final class ThunderstormPointerState: ObservableObject {
     @Published private(set) var commandHeld = false
 
     /// ⌘ alone, for the views that draw it.
-    let command = ThunderstormCommandKeyState()
+    let command = VelaCommandKeyState()
 
     /// The rows the pointer is inside right now, at most a couple: the only
     /// ones whose hover an arming or disarming can change.
-    private let trackersUnderPointer = NSHashTable<ThunderstormHoverTracker>.weakObjects()
+    private let trackersUnderPointer = NSHashTable<VelaHoverTracker>.weakObjects()
 
     /// A launcher menu is up; the panel then routes keys to it.
     var menuOpen = false
@@ -89,11 +89,11 @@ final class ThunderstormPointerState: ObservableObject {
         command.isHeld = held
     }
 
-    func pointerEntered(_ tracker: ThunderstormHoverTracker) {
+    func pointerEntered(_ tracker: VelaHoverTracker) {
         trackersUnderPointer.add(tracker)
     }
 
-    func pointerLeft(_ tracker: ThunderstormHoverTracker) {
+    func pointerLeft(_ tracker: VelaHoverTracker) {
         trackersUnderPointer.remove(tracker)
     }
 
@@ -113,30 +113,30 @@ final class ThunderstormPointerState: ObservableObject {
     }
 
     private func log(_ message: String) {
-        guard ThunderstormDiagnostics.enabled else { return }
-        ThunderstormDiagnostics.log("pointer \(message)")
+        guard VelaDiagnostics.enabled else { return }
+        VelaDiagnostics.log("pointer \(message)")
     }
 }
 
 /// Whether ⌘ is held, on its own: only the views that draw it observe it.
 @MainActor
-final class ThunderstormCommandKeyState: ObservableObject {
+final class VelaCommandKeyState: ObservableObject {
     @Published fileprivate(set) var isHeld = false
 }
 
-/// One row's hover (`thunderstormArmedHover`): whether the pointer is inside
+/// One row's hover (`velaArmedHover`): whether the pointer is inside
 /// the row, combined with whether hover is armed, written to the row's own
 /// state. The pointer state tells it about arming only while the pointer is
 /// inside, so one row redraws for it, not the list.
 @MainActor
-final class ThunderstormHoverTracker {
+final class VelaHoverTracker {
     /// The row's own hover state.
     var hovered: Binding<Bool>?
     private var isInside = false
 
     func pointerInside(_ inside: Bool) {
         isInside = inside
-        let pointer = ThunderstormPointerState.shared
+        let pointer = VelaPointerState.shared
         if inside {
             pointer.pointerEntered(self)
         } else {
@@ -147,7 +147,7 @@ final class ThunderstormHoverTracker {
 
     func refresh() {
         guard let hovered else { return }
-        let shouldHover = isInside && ThunderstormPointerState.shared.hoverArmed
+        let shouldHover = isInside && VelaPointerState.shared.hoverArmed
         if hovered.wrappedValue != shouldHover { hovered.wrappedValue = shouldHover }
     }
 }

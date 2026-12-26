@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormScrolling.swift
+//  VelaScrolling.swift
 //  Droppy
 //
 //  How the launcher's lists scroll. The header and the footer float over a
@@ -25,34 +25,34 @@ import SwiftUI
 // MARK: - Requests
 
 /// What the list should do next.
-enum ThunderstormScrollGoal: Equatable {
+enum VelaScrollGoal: Equatable {
     case resetToTop
     case revealSelection
 }
 
 /// Where the launcher's scroll requests go: the launcher asks, and the list
-/// on screen carries it out (`thunderstormKeepsSelectionInView`). A reference
+/// on screen carries it out (`velaKeepsSelectionInView`). A reference
 /// the view holds, so asking re-renders nothing. Requests used to be fresh
 /// UUID-stamped values among the list's equatable inputs, so every
 /// keystroke's reset made the list, and its ForEach diff, run again although
 /// no row had changed.
 @MainActor
-final class ThunderstormScrollChannel {
+final class VelaScrollChannel {
     /// The last request, which a list that appears later carries out.
-    private(set) var lastGoal: ThunderstormScrollGoal = .resetToTop
+    private(set) var lastGoal: VelaScrollGoal = .resetToTop
     /// The list on screen.
-    fileprivate weak var listDriver: ThunderstormScrollDriver?
+    fileprivate weak var listDriver: VelaScrollDriver?
 
-    func request(_ goal: ThunderstormScrollGoal) {
+    func request(_ goal: VelaScrollGoal) {
         lastGoal = goal
         listDriver?.carryOut(goal)
     }
 
-    fileprivate func attach(_ driver: ThunderstormScrollDriver) {
+    fileprivate func attach(_ driver: VelaScrollDriver) {
         listDriver = driver
     }
 
-    fileprivate func detach(_ driver: ThunderstormScrollDriver) {
+    fileprivate func detach(_ driver: VelaScrollDriver) {
         if listDriver === driver { listDriver = nil }
     }
 }
@@ -62,7 +62,7 @@ final class ThunderstormScrollChannel {
 /// Moves one list's scroll view. The ScrollView-side modifier owns it; the
 /// probes inside the content hand it the scroll view and the selected row.
 @MainActor
-final class ThunderstormScrollDriver {
+final class VelaScrollDriver {
     weak var scrollView: NSScrollView? {
         didSet { if oldValue !== scrollView, pendingReset { resetToTop() } }
     }
@@ -79,11 +79,11 @@ final class ThunderstormScrollDriver {
     private var pendingReset = false
 
     /// Breathing room kept between a revealed row and the bar it came from.
-    private let revealMargin: CGFloat = ThunderstormStyle.Gap.tight
+    private let revealMargin: CGFloat = VelaStyle.Gap.tight
 
     /// Carries out `goal` after this update's layout, so the rows stand
     /// where they will be.
-    fileprivate func carryOut(_ goal: ThunderstormScrollGoal) {
+    fileprivate func carryOut(_ goal: VelaScrollGoal) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             switch goal {
@@ -167,7 +167,7 @@ final class ThunderstormScrollDriver {
         let target = clip.constrainBoundsRect(proposal).origin
         guard abs(target.y - clip.bounds.origin.y) > 0.5 else { return }
         #if DEBUG
-        ThunderstormScrollDiagnostics.shared.noteDriverScroll(
+        VelaScrollDiagnostics.shared.noteDriverScroll(
             scrollView,
             reason: "\(reason)",
             from: clip.bounds.origin.y,
@@ -181,32 +181,32 @@ final class ThunderstormScrollDriver {
 
 // MARK: - Environment
 
-private struct ThunderstormScrollDriverKey: EnvironmentKey {
-    static let defaultValue: ThunderstormScrollDriver? = nil
+private struct VelaScrollDriverKey: EnvironmentKey {
+    static let defaultValue: VelaScrollDriver? = nil
 }
 
-private struct ThunderstormSlimScrollerKey: EnvironmentKey {
+private struct VelaSlimScrollerKey: EnvironmentKey {
     static let defaultValue = false
 }
 
-private struct ThunderstormDissolvesEdgesKey: EnvironmentKey {
+private struct VelaDissolvesEdgesKey: EnvironmentKey {
     static let defaultValue = false
 }
 
 extension EnvironmentValues {
-    fileprivate var thunderstormScrollDriver: ThunderstormScrollDriver? {
-        get { self[ThunderstormScrollDriverKey.self] }
-        set { self[ThunderstormScrollDriverKey.self] = newValue }
+    fileprivate var velaScrollDriver: VelaScrollDriver? {
+        get { self[VelaScrollDriverKey.self] }
+        set { self[VelaScrollDriverKey.self] = newValue }
     }
 
-    fileprivate var thunderstormSlimScroller: Bool {
-        get { self[ThunderstormSlimScrollerKey.self] }
-        set { self[ThunderstormSlimScrollerKey.self] = newValue }
+    fileprivate var velaSlimScroller: Bool {
+        get { self[VelaSlimScrollerKey.self] }
+        set { self[VelaSlimScrollerKey.self] = newValue }
     }
 
-    fileprivate var thunderstormDissolvesEdges: Bool {
-        get { self[ThunderstormDissolvesEdgesKey.self] }
-        set { self[ThunderstormDissolvesEdgesKey.self] = newValue }
+    fileprivate var velaDissolvesEdges: Bool {
+        get { self[VelaDissolvesEdgesKey.self] }
+        set { self[VelaDissolvesEdgesKey.self] = newValue }
     }
 }
 
@@ -214,15 +214,15 @@ extension EnvironmentValues {
 
 extension View {
     /// On a ScrollView: carries out what `channel` is asked (see
-    /// `ThunderstormScrollChannel`). `isFirstRow` sends a reveal of the first
+    /// `VelaScrollChannel`). `isFirstRow` sends a reveal of the first
     /// row back to the very top, so the section header above it shows too.
-    func thunderstormKeepsSelectionInView(
-        _ channel: ThunderstormScrollChannel,
+    func velaKeepsSelectionInView(
+        _ channel: VelaScrollChannel,
         selectedID: String?,
         isFirstRow: Bool,
         proxy: ScrollViewProxy
     ) -> some View {
-        modifier(ThunderstormKeepsSelectionInView(
+        modifier(VelaKeepsSelectionInView(
             channel: channel,
             selectedID: selectedID,
             isFirstRow: isFirstRow,
@@ -231,44 +231,44 @@ extension View {
     }
 
     /// On a row: marks it as the selected one while `isSelected` holds.
-    func thunderstormMeasuresSelection(_ isSelected: Bool) -> some View {
-        background(ThunderstormSelectedRowProbe(isSelected: isSelected))
+    func velaMeasuresSelection(_ isSelected: Bool) -> some View {
+        background(VelaSelectedRowProbe(isSelected: isSelected))
     }
 
     /// On a ScrollView: the slim overlay scroll bar instead of the system's.
-    func thunderstormSlimScrollbar() -> some View {
-        environment(\.thunderstormSlimScroller, true)
+    func velaSlimScrollbar() -> some View {
+        environment(\.velaSlimScroller, true)
     }
 
     /// On a ScrollView: rows fade out under the floating header and footer.
-    func thunderstormEdgeDissolve() -> some View {
-        environment(\.thunderstormDissolvesEdges, true)
+    func velaEdgeDissolve() -> some View {
+        environment(\.velaDissolvesEdges, true)
     }
 
     /// On a ScrollView's content: reaches the scroll view behind it, applying
     /// the scroll bar and edge settings above and handing it to the driver.
-    /// Without `thunderstormSlimScrollbar()` the scroll bar is hidden.
-    func thunderstormSuppressesSystemScrollers() -> some View {
-        background(ThunderstormScrollViewProbe())
+    /// Without `velaSlimScrollbar()` the scroll bar is hidden.
+    func velaSuppressesSystemScrollers() -> some View {
+        background(VelaScrollViewProbe())
     }
 
     /// Hover that only counts once the pointer has really moved (see
-    /// `ThunderstormPointerState`). `hovered` is the row's own state, so a
+    /// `VelaPointerState`). `hovered` is the row's own state, so a
     /// sweep of the pointer repaints just the rows it crosses.
-    func thunderstormArmedHover(_ hovered: Binding<Bool>) -> some View {
-        modifier(ThunderstormArmedHover(hovered: hovered))
+    func velaArmedHover(_ hovered: Binding<Bool>) -> some View {
+        modifier(VelaArmedHover(hovered: hovered))
     }
 }
 
 // MARK: - Selection keeping
 
-private struct ThunderstormKeepsSelectionInView: ViewModifier {
-    let channel: ThunderstormScrollChannel
+private struct VelaKeepsSelectionInView: ViewModifier {
+    let channel: VelaScrollChannel
     let selectedID: String?
     let isFirstRow: Bool
     let proxy: ScrollViewProxy
 
-    @State private var driver = ThunderstormScrollDriver()
+    @State private var driver = VelaScrollDriver()
 
     func body(content: Content) -> some View {
         // Plain reference writes: the driver reads them when a request
@@ -277,7 +277,7 @@ private struct ThunderstormKeepsSelectionInView: ViewModifier {
         driver.isFirstRow = isFirstRow
         driver.proxy = proxy
         return content
-            .environment(\.thunderstormScrollDriver, driver)
+            .environment(\.velaScrollDriver, driver)
             .onAppear {
                 channel.attach(driver)
                 driver.carryOut(channel.lastGoal)
@@ -286,17 +286,17 @@ private struct ThunderstormKeepsSelectionInView: ViewModifier {
     }
 }
 
-private struct ThunderstormSelectedRowProbe: NSViewRepresentable {
+private struct VelaSelectedRowProbe: NSViewRepresentable {
     let isSelected: Bool
 
     func makeNSView(context: Context) -> NSView {
-        let view = ThunderstormPassthroughView()
+        let view = VelaPassthroughView()
         view.setFrameSize(.zero)
         return view
     }
 
     func updateNSView(_ view: NSView, context: Context) {
-        guard let driver = context.environment.thunderstormScrollDriver else { return }
+        guard let driver = context.environment.velaScrollDriver else { return }
         if isSelected {
             driver.selectedRowView = view
         } else if driver.selectedRowView === view {
@@ -312,38 +312,38 @@ private struct ThunderstormSelectedRowProbe: NSViewRepresentable {
 
 // MARK: - Reaching the scroll view
 
-private struct ThunderstormScrollViewProbe: NSViewRepresentable {
-    func makeNSView(context: Context) -> ThunderstormScrollViewProbeView {
-        ThunderstormScrollViewProbeView()
+private struct VelaScrollViewProbe: NSViewRepresentable {
+    func makeNSView(context: Context) -> VelaScrollViewProbeView {
+        VelaScrollViewProbeView()
     }
 
-    func updateNSView(_ view: ThunderstormScrollViewProbeView, context: Context) {
+    func updateNSView(_ view: VelaScrollViewProbeView, context: Context) {
         view.configuration = .init(
-            slimScroller: context.environment.thunderstormSlimScroller,
-            dissolvesEdges: context.environment.thunderstormDissolvesEdges
+            slimScroller: context.environment.velaSlimScroller,
+            dissolvesEdges: context.environment.velaDissolvesEdges
         )
-        view.driver = context.environment.thunderstormScrollDriver
+        view.driver = context.environment.velaScrollDriver
         view.applyToScrollView()
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: ThunderstormScrollViewProbeView, context: Context) -> CGSize? {
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: VelaScrollViewProbeView, context: Context) -> CGSize? {
         DroppyPlatformViewSizing.fill(proposal)
     }
 }
 
 /// Never takes a click: every probe sits behind real content.
-private class ThunderstormPassthroughView: NSView {
+private class VelaPassthroughView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-private final class ThunderstormScrollViewProbeView: ThunderstormPassthroughView {
+private final class VelaScrollViewProbeView: VelaPassthroughView {
     struct Configuration: Equatable {
         var slimScroller = false
         var dissolvesEdges = false
     }
 
     var configuration = Configuration()
-    weak var driver: ThunderstormScrollDriver?
+    weak var driver: VelaScrollDriver?
 
     private weak var configuredScrollView: NSScrollView?
     private var observers: [NSObjectProtocol] = []
@@ -402,8 +402,8 @@ private final class ThunderstormScrollViewProbeView: ThunderstormPassthroughView
         ))
         #if DEBUG
         // The launcher's own lists: every live scroll, logged ([ts-scroll]).
-        if scrollView.window === ThunderstormWindowController.shared.window {
-            observers += ThunderstormScrollDiagnostics.shared.observeLiveScroll(of: scrollView)
+        if scrollView.window === VelaWindowController.shared.window {
+            observers += VelaScrollDiagnostics.shared.observeLiveScroll(of: scrollView)
         }
         #endif
     }
@@ -411,8 +411,8 @@ private final class ThunderstormScrollViewProbeView: ThunderstormPassthroughView
     private func configureScrollers(of scrollView: NSScrollView) {
         scrollView.hasHorizontalScroller = false
         if configuration.slimScroller {
-            if !(scrollView.verticalScroller is ThunderstormSlimScroller) {
-                scrollView.verticalScroller = ThunderstormSlimScroller()
+            if !(scrollView.verticalScroller is VelaSlimScroller) {
+                scrollView.verticalScroller = VelaSlimScroller()
             }
             if scrollView.scrollerStyle != .overlay { scrollView.scrollerStyle = .overlay }
             if !scrollView.hasVerticalScroller { scrollView.hasVerticalScroller = true }
@@ -486,7 +486,7 @@ private final class ThunderstormScrollViewProbeView: ThunderstormPassthroughView
 
 /// A thin rounded thumb with no track, shown while the list scrolls or the
 /// pointer rests on it, then faded away.
-final class ThunderstormSlimScroller: NSScroller {
+final class VelaSlimScroller: NSScroller {
     private static let restingWidth: CGFloat = 5
     private static let hoverWidth: CGFloat = 8
     private static let edgeGap: CGFloat = 3
@@ -605,11 +605,11 @@ final class ThunderstormSlimScroller: NSScroller {
 // MARK: - Armed hover
 
 /// Observes nothing: the row's tracker hears about arming only while the
-/// pointer is inside the row (`ThunderstormHoverTracker`), so a scroll that
+/// pointer is inside the row (`VelaHoverTracker`), so a scroll that
 /// disarms hover redraws at most the row under the pointer.
-private struct ThunderstormArmedHover: ViewModifier {
+private struct VelaArmedHover: ViewModifier {
     @Binding var hovered: Bool
-    @State private var tracker = ThunderstormHoverTracker()
+    @State private var tracker = VelaHoverTracker()
 
     func body(content: Content) -> some View {
         // A plain reference write: the tracker writes through the row's own
@@ -625,7 +625,7 @@ private struct ThunderstormArmedHover: ViewModifier {
 
 #if DEBUG
 /// What the launcher's list did while someone scrolled it, for
-/// thunderstorm-diagnostics.log. Every line starts with "[ts-scroll]" (or
+/// vela-diagnostics.log. Every line starts with "[ts-scroll]" (or
 /// "[ts-open]" for how long an open took to put rows on screen), so one grep
 /// answers whether a gesture reached the list, whether the list could move,
 /// and what moved it back.
@@ -636,12 +636,12 @@ private struct ThunderstormArmedHover: ViewModifier {
 /// bottom of the scroll range, the document and clip heights, the content
 /// insets, how many rows the model holds, whether the surface has arrived,
 /// and the time since the open. Every scroll the launcher makes itself
-/// (`ThunderstormScrollDriver`) is logged with its reason, flagged when it
+/// (`VelaScrollDriver`) is logged with its reason, flagged when it
 /// lands inside a live scroll. The first two seconds after an open also log
 /// any main-thread turn longer than 50 ms.
 @MainActor
-final class ThunderstormScrollDiagnostics {
-    static let shared = ThunderstormScrollDiagnostics()
+final class VelaScrollDiagnostics {
+    static let shared = VelaScrollDiagnostics()
 
     /// When the launcher last opened (`show()`), in `CACurrentMediaTime`.
     private var openedAt: CFTimeInterval?
@@ -652,7 +652,7 @@ final class ThunderstormScrollDiagnostics {
     private weak var launcherScrollView: NSScrollView?
     private var stallObserver: CFRunLoopObserver?
     private var stallObserverExpiry: DispatchWorkItem?
-    private var firstFrameProbe: ThunderstormFirstFrameProbe?
+    private var firstFrameProbe: VelaFirstFrameProbe?
     /// Time from `show()` to the first frame with the panel visible and its
     /// rows laid out, for the last opens; summarised every 20.
     private var firstFrameSamples: [Double] = []
@@ -665,7 +665,7 @@ final class ThunderstormScrollDiagnostics {
     private init() {}
 
     func log(_ message: String) {
-        ThunderstormDiagnostics.log("[ts-scroll] " + message)
+        VelaDiagnostics.log("[ts-scroll] " + message)
     }
 
     /// Milliseconds since the launcher opened, or "-" before the first open.
@@ -677,7 +677,7 @@ final class ThunderstormScrollDiagnostics {
     /// The model's side: how many rows it holds and whether the surface has
     /// arrived.
     func modelState() -> String {
-        guard let model = ThunderstormWindowController.shared.rootSearchModel else { return "rows=- arrived=-" }
+        guard let model = VelaWindowController.shared.rootSearchModel else { return "rows=- arrived=-" }
         return "rows=\(model.results.count) idle=\(model.isShowingIdleListing) arrived=\(model.isSurfaceShown)"
     }
 
@@ -721,7 +721,7 @@ final class ThunderstormScrollDiagnostics {
             center.addObserver(forName: name, object: scrollView, queue: .main) { [weak scrollView] _ in
                 withMainThreadIsolation {
                     guard let scrollView else { return }
-                    ThunderstormScrollDiagnostics.shared.liveScrollEvent(label, scrollView: scrollView)
+                    VelaScrollDiagnostics.shared.liveScrollEvent(label, scrollView: scrollView)
                 }
             }
         }
@@ -749,7 +749,7 @@ final class ThunderstormScrollDiagnostics {
 
     /// A scroll the launcher made itself.
     func noteDriverScroll(_ scrollView: NSScrollView, reason: String, from: CGFloat, to: CGFloat) {
-        guard scrollView.window === ThunderstormWindowController.shared.window else { return }
+        guard scrollView.window === VelaWindowController.shared.window else { return }
         let live = isLiveScrolling(scrollView)
         log(
             "driver \(reason) y=\(Self.format(from))->\(Self.format(to))"
@@ -768,7 +768,7 @@ final class ThunderstormScrollDiagnostics {
         openedAt = startedAt
         watchForStalls(since: startedAt)
         firstFrameProbe?.cancel()
-        let probe = ThunderstormFirstFrameProbe(window: window, startedAt: startedAt) { [weak self] elapsed in
+        let probe = VelaFirstFrameProbe(window: window, startedAt: startedAt) { [weak self] elapsed in
             self?.recordFirstFrame(elapsed)
         }
         firstFrameProbe = probe
@@ -778,23 +778,23 @@ final class ThunderstormScrollDiagnostics {
     /// True once the list the model's rows go in has been laid out (or
     /// there are no rows to lay out).
     func rowsAreLaidOut() -> Bool {
-        guard let model = ThunderstormWindowController.shared.rootSearchModel,
+        guard let model = VelaWindowController.shared.rootSearchModel,
               !model.results.isEmpty else { return true }
         guard let scrollView = launcherScrollView,
-              scrollView.window === ThunderstormWindowController.shared.window else { return false }
+              scrollView.window === VelaWindowController.shared.window else { return false }
         return (scrollView.documentView?.frame.height ?? 0) > 0
     }
 
     private func recordFirstFrame(_ elapsed: CFTimeInterval) {
         firstFrameProbe = nil
         let milliseconds = elapsed * 1000
-        ThunderstormDiagnostics.log("[ts-open] first visible frame with rows after \(Int(milliseconds.rounded()))ms")
+        VelaDiagnostics.log("[ts-open] first visible frame with rows after \(Int(milliseconds.rounded()))ms")
         firstFrameSamples.append(milliseconds)
         guard firstFrameSamples.count >= Self.firstFrameSummaryCount else { return }
         let sorted = firstFrameSamples.sorted()
         let median = sorted[sorted.count / 2]
         let maximum = sorted.last ?? median
-        ThunderstormDiagnostics.log(
+        VelaDiagnostics.log(
             "[ts-open] last \(sorted.count) opens: median \(Int(median.rounded()))ms max \(Int(maximum.rounded()))ms"
         )
         firstFrameSamples.removeAll(keepingCapacity: true)
@@ -824,7 +824,7 @@ final class ThunderstormScrollDiagnostics {
         since startedAt: CFTimeInterval,
         thresholdMilliseconds threshold: Double
     ) -> CFRunLoopObserver? {
-        let clock = ThunderstormStallClock()
+        let clock = VelaStallClock()
         let activities = CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
         let handler: (CFRunLoopObserver?, CFRunLoopActivity) -> Void = { _, activity in
             let now = CACurrentMediaTime()
@@ -836,7 +836,7 @@ final class ThunderstormScrollDiagnostics {
             clock.turnStartedAt = now
             guard busy > threshold else { return }
             let since = Int(((now - startedAt) * 1000).rounded())
-            ThunderstormDiagnostics.log("[ts-scroll] main-thread stall \(Int(busy.rounded()))ms at since=\(since)ms")
+            VelaDiagnostics.log("[ts-scroll] main-thread stall \(Int(busy.rounded()))ms at since=\(since)ms")
         }
         return CFRunLoopObserverCreateWithHandler(kCFAllocatorDefault, activities, true, 0, handler)
     }
@@ -853,14 +853,14 @@ final class ThunderstormScrollDiagnostics {
 
 /// The start of the main run loop's current turn, for the stall watch. Only
 /// ever touched on the main thread, by the run-loop observer.
-private final class ThunderstormStallClock {
+private final class VelaStallClock {
     var turnStartedAt = CACurrentMediaTime()
 }
 
 /// Times one open: from `show()` to the first display frame where the panel
 /// is no longer transparent and the list's rows are laid out.
 @MainActor
-private final class ThunderstormFirstFrameProbe: NSObject {
+private final class VelaFirstFrameProbe: NSObject {
     private weak var window: NSWindow?
     private let startedAt: CFTimeInterval
     private let onFirstFrame: @MainActor (CFTimeInterval) -> Void
@@ -893,7 +893,7 @@ private final class ThunderstormFirstFrameProbe: NSObject {
             cancel()
             return
         }
-        guard window.alphaValue > 0, ThunderstormScrollDiagnostics.shared.rowsAreLaidOut() else { return }
+        guard window.alphaValue > 0, VelaScrollDiagnostics.shared.rowsAreLaidOut() else { return }
         cancel()
         onFirstFrame(elapsed)
     }

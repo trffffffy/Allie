@@ -1,18 +1,18 @@
-import DroppyKit
+import AllieKit
 import SwiftUI
 
-struct ThunderstormIntegrationSurface: View {
-    let descriptor: ThunderstormIntegrationDescriptor
-    let relatedDescriptor: ThunderstormIntegrationDescriptor?
+struct VelaIntegrationSurface: View {
+    let descriptor: VelaIntegrationDescriptor
+    let relatedDescriptor: VelaIntegrationDescriptor?
     let onOpenDescriptor: (String) -> Void
     let onMeasuredHeightChange: (CGFloat) -> Void
-    /// Closes whatever window hosts the surface. Thunderstorm's own panel
+    /// Closes whatever window hosts the surface. Vela's own panel
     /// when nil; a droplet launcher passes its own.
     var onClose: DroppyPanelCloseAction? = nil
 
     var body: some View {
         Group {
-            if descriptor.usesMeasuredThunderstormHeight {
+            if descriptor.usesMeasuredVelaHeight {
                 measuredWidgetLayout
             } else {
                 fillingLayout
@@ -20,16 +20,16 @@ struct ThunderstormIntegrationSurface: View {
         }
         .extensionDetailPresentationMode(.settingsInline)
         .droppyPanelCloseAction(onClose ?? {
-            ThunderstormWindowController.shared.close()
+            VelaWindowController.shared.close()
         })
     }
 
     private var widgetContentInsets: EdgeInsets {
         EdgeInsets(
             top: 4,
-            leading: ThunderstormLayout.integrationContentInset,
+            leading: VelaLayout.integrationContentInset,
             bottom: 8,
-            trailing: ThunderstormLayout.integrationContentInset
+            trailing: VelaLayout.integrationContentInset
         )
     }
 
@@ -40,7 +40,7 @@ struct ThunderstormIntegrationSurface: View {
     /// with the edge dissolve and the thin scrollbar). Nothing here is the
     /// launcher's own; a page has to read as the page the user knows.
     private var settingsPage: some View {
-        let contentWidth = ThunderstormLayout.integrationSettingsContentWidth
+        let contentWidth = VelaLayout.integrationSettingsContentWidth
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
                 // Only the link to the droplet's live widget, when it has one;
@@ -49,24 +49,24 @@ struct ThunderstormIntegrationSurface: View {
                 if relatedDescriptor != nil {
                     header
                 }
-                ThunderstormExtensionDetailFactory.contentView(for: descriptor)
+                VelaExtensionDetailFactory.contentView(for: descriptor)
                     .frame(width: contentWidth, alignment: .topLeading)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     .extensionDetailInlineMaxWidth(contentWidth)
                     // A category link opens its page in the Settings window,
                     // where the page lives; the panel steps aside for it.
                     .builtInDropletPagesOpenInSettingsWindow(for: descriptor.extensionType) {
-                        (onClose ?? { ThunderstormWindowController.shared.close() })()
+                        (onClose ?? { VelaWindowController.shared.close() })()
                     }
             }
             .settingsContentColumn(maxWidth: contentWidth)
             .padding(.horizontal, SettingsContentColumn.horizontalPadding)
             .padding(.top, 16)
             .padding(.bottom, 16)
-            .thunderstormSuppressesSystemScrollers()
+            .velaSuppressesSystemScrollers()
         }
-        .thunderstormEdgeDissolve()
-        .thunderstormSlimScrollbar()
+        .velaEdgeDissolve()
+        .velaSlimScrollbar()
     }
 
     private var measuredWidgetLayout: some View {
@@ -79,12 +79,12 @@ struct ThunderstormIntegrationSurface: View {
         .background(
             GeometryReader { proxy in
                 Color.clear.preference(
-                    key: ThunderstormIntegrationHeightPreferenceKey.self,
+                    key: VelaIntegrationHeightPreferenceKey.self,
                     value: proxy.size.height
                 )
             }
         )
-        .onPreferenceChange(ThunderstormIntegrationHeightPreferenceKey.self) { height in
+        .onPreferenceChange(VelaIntegrationHeightPreferenceKey.self) { height in
             guard height > 0 else { return }
             onMeasuredHeightChange(height)
         }
@@ -107,7 +107,7 @@ struct ThunderstormIntegrationSurface: View {
     }
 
     private var widgetContent: some View {
-        ThunderstormExtensionDetailFactory.contentView(for: descriptor)
+        VelaExtensionDetailFactory.contentView(for: descriptor)
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .padding(widgetContentInsets)
             .fixedSize(horizontal: false, vertical: true)
@@ -116,11 +116,11 @@ struct ThunderstormIntegrationSurface: View {
     @ViewBuilder
     private var nonMeasuredContent: some View {
         if descriptor.kind == .widget {
-            ThunderstormExtensionDetailFactory.contentView(for: descriptor)
+            VelaExtensionDetailFactory.contentView(for: descriptor)
                 .padding(widgetContentInsets)
         } else if descriptor.builtInSettingsKind == .droppyApp {
-            ThunderstormExtensionDetailFactory.contentView(for: descriptor)
-                .padding(.horizontal, ThunderstormLayout.integrationContentInset)
+            VelaExtensionDetailFactory.contentView(for: descriptor)
+                .padding(.horizontal, VelaLayout.integrationContentInset)
         } else {
             settingsPage
         }
@@ -155,7 +155,7 @@ struct ThunderstormIntegrationSurface: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.top, ThunderstormLayout.integrationHeaderTopPadding)
+            .padding(.top, VelaLayout.integrationHeaderTopPadding)
         } else {
             HStack(alignment: .top, spacing: 12) {
                 if let iconSource = descriptor.iconSource {
@@ -207,8 +207,8 @@ struct ThunderstormIntegrationSurface: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, ThunderstormLayout.integrationContentInset)
-            .padding(.top, ThunderstormLayout.integrationHeaderTopPadding)
+            .padding(.horizontal, VelaLayout.integrationContentInset)
+            .padding(.top, VelaLayout.integrationHeaderTopPadding)
         }
     }
 }

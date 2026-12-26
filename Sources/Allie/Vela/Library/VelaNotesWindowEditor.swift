@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormNotesWindowEditor.swift
+//  VelaNotesWindowEditor.swift
 //  Droppy
 //
 //  What the notes window adds on top of Droppy's Markdown editor
@@ -33,11 +33,11 @@ import Foundation
 extension NSAttributedString.Key {
     /// A Markdown marker the notes window revealed on the caret's line, to
     /// hide again when the caret leaves.
-    static let thunderstormNotesRevealedMarker = NSAttributedString.Key("thunderstormNotesRevealedMarker")
+    static let velaNotesRevealedMarker = NSAttributedString.Key("velaNotesRevealedMarker")
 }
 
 /// A style at the caret, as the formatting bar shows it.
-enum ThunderstormNotesStyle: Hashable, Sendable {
+enum VelaNotesStyle: Hashable, Sendable {
     case heading(Int)
     case bold
     case italic
@@ -55,7 +55,7 @@ enum ThunderstormNotesStyle: Hashable, Sendable {
 // MARK: - The augmenter
 
 @MainActor
-final class ThunderstormNotesEditorAugmenter {
+final class VelaNotesEditorAugmenter {
     private(set) weak var textView: NSTextView?
 
     /// Whether the caret's line shows its Markdown.
@@ -67,7 +67,7 @@ final class ThunderstormNotesEditorAugmenter {
     }
 
     /// The styles at the caret, each time they change.
-    var onStylesChange: ((Set<ThunderstormNotesStyle>) -> Void)?
+    var onStylesChange: ((Set<VelaNotesStyle>) -> Void)?
 
     private var observers: [NSObjectProtocol] = []
     private var isApplying = false
@@ -82,7 +82,7 @@ final class ThunderstormNotesEditorAugmenter {
     /// Where the last pass revealed markers (the caret's lines then), grown
     /// with every edit since: the only place hiding them again looks.
     private var revealedRange: NSRange?
-    private var lastStyles: Set<ThunderstormNotesStyle> = []
+    private var lastStyles: Set<VelaNotesStyle> = []
 
     private static let markerFont = NSFont.systemFont(ofSize: 13)
     private static let markerColor = MarkdownEditorVisualStyle.ink(0.32)
@@ -253,7 +253,7 @@ final class ThunderstormNotesEditorAugmenter {
         publish(Self.styles(at: selection, in: text))
     }
 
-    private func publish(_ styles: Set<ThunderstormNotesStyle>) {
+    private func publish(_ styles: Set<VelaNotesStyle>) {
         guard styles != lastStyles else { return }
         lastStyles = styles
         onStylesChange?(styles)
@@ -276,7 +276,7 @@ final class ThunderstormNotesEditorAugmenter {
         if let previous = revealedRange {
             let searched = Self.clamped(previous, toLength: storage.length)
             if searched.length > 0 {
-                storage.enumerateAttribute(.thunderstormNotesRevealedMarker, in: searched) { value, range, _ in
+                storage.enumerateAttribute(.velaNotesRevealedMarker, in: searched) { value, range, _ in
                     guard value != nil else { return }
                     if let caretLines, NSIntersectionRange(range, caretLines).length == range.length { return }
                     toHide.append(range)
@@ -289,7 +289,7 @@ final class ThunderstormNotesEditorAugmenter {
                 .foregroundColor: NSColor.clear,
                 .font: Self.hiddenFont,
             ], range: range)
-            storage.removeAttribute(.thunderstormNotesRevealedMarker, range: range)
+            storage.removeAttribute(.velaNotesRevealedMarker, range: range)
         }
 
         guard let caretLines, caretLines.length > 0, NSMaxRange(caretLines) <= storage.length else { return }
@@ -299,7 +299,7 @@ final class ThunderstormNotesEditorAugmenter {
         // drawing, and a table keeps its grid.
         var toReveal: [NSRange] = []
         storage.enumerateAttributes(in: caretLines) { attributes, range, _ in
-            guard attributes[.thunderstormNotesRevealedMarker] == nil,
+            guard attributes[.velaNotesRevealedMarker] == nil,
                   attributes[.droppyDrawnMarker] == nil,
                   attributes[.droppyRenderedTableRow] == nil,
                   let font = attributes[.font] as? NSFont, font.pointSize <= 1.5,
@@ -311,7 +311,7 @@ final class ThunderstormNotesEditorAugmenter {
             storage.addAttributes([
                 .foregroundColor: Self.markerColor,
                 .font: Self.markerFont,
-                .thunderstormNotesRevealedMarker: true,
+                .velaNotesRevealedMarker: true,
             ], range: range)
         }
     }
@@ -396,7 +396,7 @@ final class ThunderstormNotesEditorAugmenter {
 
     // MARK: Styles at the caret
 
-    private static let inlinePatterns: [(ThunderstormNotesStyle, NSRegularExpression?)] = [
+    private static let inlinePatterns: [(VelaNotesStyle, NSRegularExpression?)] = [
         (.underline, try? NSRegularExpression(pattern: #"<u>(.+?)</u>"#)),
         (.highlight, try? NSRegularExpression(pattern: #"==(.+?)=="#)),
         (.bold, try? NSRegularExpression(pattern: #"\*\*(.+?)\*\*"#)),
@@ -406,8 +406,8 @@ final class ThunderstormNotesEditorAugmenter {
         (.link, try? NSRegularExpression(pattern: #"\[([^\]\n]+)\]\(([^)\s]*)\)"#)),
     ]
 
-    static func styles(at selection: NSRange, in text: NSString) -> Set<ThunderstormNotesStyle> {
-        var styles: Set<ThunderstormNotesStyle> = []
+    static func styles(at selection: NSRange, in text: NSString) -> Set<VelaNotesStyle> {
+        var styles: Set<VelaNotesStyle> = []
         let location = min(max(0, selection.location), text.length)
         let lineRange = text.lineRange(for: NSRange(location: location, length: 0))
         var line = text.substring(with: lineRange)
@@ -447,7 +447,7 @@ final class ThunderstormNotesEditorAugmenter {
 // MARK: - Formatting the editor's commands do not have
 
 @MainActor
-enum ThunderstormNotesFormatting {
+enum VelaNotesFormatting {
     /// Wraps the selection in `open` and `close`, or unwraps it when it
     /// already is; with nothing selected, a pair with the caret inside, or a
     /// step past the closing marker when the caret sits just before it.

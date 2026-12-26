@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMeetingScreens.swift
+//  VelaMeetingScreens.swift
 //  Droppy
 //
 //  The launcher's meeting screens.
@@ -21,8 +21,8 @@ import SwiftUI
 // MARK: - Meetings
 
 @MainActor
-final class ThunderstormMeetingsScreen: ThunderstormScreen {
-    static let screenID = "thunderstorm.meetings"
+final class VelaMeetingsScreen: VelaScreen {
+    static let screenID = "vela.meetings"
 
     @Published var selectedKey: String?
     private var meetingsObserver: AnyCancellable?
@@ -30,24 +30,24 @@ final class ThunderstormMeetingsScreen: ThunderstormScreen {
     init() {
         super.init(
             id: Self.screenID,
-            title: String(localized: "thunderstorm.meetings", defaultValue: "Meetings"),
+            title: String(localized: "vela.meetings", defaultValue: "Meetings"),
             symbolName: "calendar",
             searchPlaceholder: String(localized: "Search meetings…")
         )
-        meetingsObserver = ThunderstormMeetings.shared.objectWillChange
+        meetingsObserver = VelaMeetings.shared.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
     /// The meetings the search field lets through, by start.
-    var items: [ThunderstormMeeting] {
-        let all = ThunderstormMeetings.shared.current()
-        let needle = ThunderstormStringUtilities.normalized(query)
+    var items: [VelaMeeting] {
+        let all = VelaMeetings.shared.current()
+        let needle = VelaStringUtilities.normalized(query)
         guard !needle.isEmpty else { return all }
-        var matches: [ThunderstormMeeting] = []
+        var matches: [VelaMeeting] = []
         for meeting in all {
             let haystacks = [meeting.title, meeting.calendarTitle, meeting.location ?? "", meeting.service?.name ?? ""]
-            for haystack in haystacks where ThunderstormStringUtilities.normalized(haystack).contains(needle) {
+            for haystack in haystacks where VelaStringUtilities.normalized(haystack).contains(needle) {
                 matches.append(meeting)
                 break
             }
@@ -55,7 +55,7 @@ final class ThunderstormMeetingsScreen: ThunderstormScreen {
         return matches
     }
 
-    var current: ThunderstormMeeting? {
+    var current: VelaMeeting? {
         let items = self.items
         if let selectedKey {
             for meeting in items where meeting.key == selectedKey {
@@ -70,14 +70,14 @@ final class ThunderstormMeetingsScreen: ThunderstormScreen {
     }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormMeetingsScreenView(screen: self, meetings: .shared))
+        AnyView(VelaMeetingsScreenView(screen: self, meetings: .shared))
     }
 
     override func handleKey(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         var step = 0
-        if ThunderstormKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) { step = 1 }
-        if ThunderstormKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) { step = -1 }
+        if VelaKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) { step = 1 }
+        if VelaKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) { step = -1 }
         guard step != 0 else { return false }
         let items = self.items
         guard !items.isEmpty else { return true }
@@ -93,65 +93,65 @@ final class ThunderstormMeetingsScreen: ThunderstormScreen {
 
     override var actionsTitle: String? { current?.title }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         guard let meeting = current else { return nil }
-        return ThunderstormMeetingActions.primary(for: meeting)
+        return VelaMeetingActions.primary(for: meeting)
     }
 
-    override var actions: [ThunderstormMenuItem] {
+    override var actions: [VelaMenuItem] {
         guard let meeting = current else { return [] }
-        return ThunderstormMeetingActions.all(for: meeting, showsDetails: true)
+        return VelaMeetingActions.all(for: meeting, showsDetails: true)
     }
 }
 
 /// The same actions on every meeting screen, with the same chords as on a
 /// meeting's row.
 @MainActor
-enum ThunderstormMeetingActions {
-    static func primary(for meeting: ThunderstormMeeting) -> ThunderstormMenuItem {
-        ThunderstormMenuItem(
+enum VelaMeetingActions {
+    static func primary(for meeting: VelaMeeting) -> VelaMenuItem {
+        VelaMenuItem(
             id: "open",
             title: meeting.hasLink ? String(localized: "Join Meeting") : String(localized: "Open in Calendar"),
             symbolName: meeting.hasLink ? "video.fill" : "calendar",
             shortcut: ["↵"]
         ) {
-            ThunderstormWindowController.shared.dismissForExternalAction {
-                ThunderstormMeetingLinks.join(meeting)
+            VelaWindowController.shared.dismissForExternalAction {
+                VelaMeetingLinks.join(meeting)
             }
         }
     }
 
-    static func all(for meeting: ThunderstormMeeting, showsDetails: Bool) -> [ThunderstormMenuItem] {
+    static func all(for meeting: VelaMeeting, showsDetails: Bool) -> [VelaMenuItem] {
         var items = [primary(for: meeting)]
         if meeting.hasLink {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "meetings.copyLink",
                 title: String(localized: "Copy Meeting Link"),
                 symbolName: "link",
-                chord: ThunderstormKeyChord(.returnKey, [.command])
+                chord: VelaKeyChord(.returnKey, [.command])
             ) {
-                ThunderstormMeetingLinks.copyLink(meeting)
+                VelaMeetingLinks.copyLink(meeting)
             })
         }
         if showsDetails {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "meetings.details",
                 title: String(localized: "Show Details"),
                 symbolName: "info.circle",
-                chord: ThunderstormKeyChord("i", [.command])
+                chord: VelaKeyChord("i", [.command])
             ) {
-                ThunderstormWindowController.shared.push(ThunderstormMeetingDetailScreen(meeting: meeting))
+                VelaWindowController.shared.push(VelaMeetingDetailScreen(meeting: meeting))
             })
         }
         if meeting.hasLink {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "meetings.openInCalendar",
                 title: String(localized: "Open in Calendar"),
                 symbolName: "calendar",
-                chord: ThunderstormKeyChord("o", [.command])
+                chord: VelaKeyChord("o", [.command])
             ) {
-                ThunderstormWindowController.shared.dismissForExternalAction {
-                    ThunderstormMeetingLinks.openInCalendar(meeting)
+                VelaWindowController.shared.dismissForExternalAction {
+                    VelaMeetingLinks.openInCalendar(meeting)
                 }
             })
         }
@@ -167,23 +167,23 @@ enum ThunderstormMeetingActions {
     }
 }
 
-private struct ThunderstormMeetingsScreenView: View {
-    @ObservedObject var screen: ThunderstormMeetingsScreen
-    @ObservedObject var meetings: ThunderstormMeetings
+private struct VelaMeetingsScreenView: View {
+    @ObservedObject var screen: VelaMeetingsScreen
+    @ObservedObject var meetings: VelaMeetings
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     private struct Day: Identifiable {
         let id: Date
         let title: String
-        var meetings: [ThunderstormMeeting]
+        var meetings: [VelaMeeting]
     }
 
     var body: some View {
         let items = screen.items
         let selectedKey = screen.current?.key
         if items.isEmpty {
-            ThunderstormEmptyResults(
+            VelaEmptyResults(
                 text: emptyText,
                 symbolName: "calendar"
             )
@@ -193,15 +193,15 @@ private struct ThunderstormMeetingsScreenView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(days(of: items).enumerated()), id: \.element.id) { index, day in
-                            ThunderstormSectionHeader(title: day.title, isFirst: index == 0)
+                            VelaSectionHeader(title: day.title, isFirst: index == 0)
                             ForEach(day.meetings) { meeting in
-                                ThunderstormLauncherRow(
-                                    result: ThunderstormMeetingRow.result(for: meeting),
+                                VelaLauncherRow(
+                                    result: VelaMeetingRow.result(for: meeting),
                                     isSelected: meeting.key == selectedKey
                                 )
                                 .id(meeting.key)
                                 .onTapGesture(count: 2) {
-                                    ThunderstormMeetingActions.primary(for: meeting).action()
+                                    VelaMeetingActions.primary(for: meeting).action()
                                 }
                                 .simultaneousGesture(TapGesture().onEnded { screen.selectedKey = meeting.key })
                             }
@@ -223,14 +223,14 @@ private struct ThunderstormMeetingsScreenView: View {
     private var emptyText: String {
         if !screen.query.isEmpty { return String(localized: "No meetings match.") }
         switch meetings.access {
-        case .denied where !ThunderstormMeetingsAccess.canRead:
+        case .denied where !VelaMeetingsAccess.canRead:
             return String(localized: "Vela can't read your calendars")
         default:
             return String(localized: "No meetings coming up")
         }
     }
 
-    private func days(of items: [ThunderstormMeeting]) -> [Day] {
+    private func days(of items: [VelaMeeting]) -> [Day] {
         let calendar = Calendar.current
         let now = Date()
         var days: [Day] = []
@@ -240,7 +240,7 @@ private struct ThunderstormMeetingsScreenView: View {
             if let last = days.indices.last, days[last].id == day {
                 days[last].meetings.append(meeting)
             } else {
-                days.append(Day(id: day, title: ThunderstormMeetingActions.dayTitle(for: day, now: now), meetings: [meeting]))
+                days.append(Day(id: day, title: VelaMeetingActions.dayTitle(for: day, now: now), meetings: [meeting]))
             }
         }
         return days
@@ -250,56 +250,56 @@ private struct ThunderstormMeetingsScreenView: View {
 // MARK: - Details
 
 @MainActor
-final class ThunderstormMeetingDetailScreen: ThunderstormScreen {
-    static let screenID = "thunderstorm.meetingDetails"
+final class VelaMeetingDetailScreen: VelaScreen {
+    static let screenID = "vela.meetingDetails"
 
     private let key: String?
     /// What the screen opened on, in case the meeting leaves the list (it
     /// ended) while it is showing.
-    private let opened: ThunderstormMeeting?
+    private let opened: VelaMeeting?
     private var meetingsObserver: AnyCancellable?
 
-    init(meeting: ThunderstormMeeting?) {
+    init(meeting: VelaMeeting?) {
         key = meeting?.key
         opened = meeting
         super.init(
             id: Self.screenID,
-            title: meeting?.title ?? String(localized: "thunderstorm.meetings", defaultValue: "Meetings"),
+            title: meeting?.title ?? String(localized: "vela.meetings", defaultValue: "Meetings"),
             symbolName: meeting?.hasLink == true ? "video.fill" : "calendar"
         )
-        meetingsObserver = ThunderstormMeetings.shared.objectWillChange
+        meetingsObserver = VelaMeetings.shared.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
-    var meeting: ThunderstormMeeting? {
-        if let key, let live = ThunderstormMeetings.shared.meeting(forKey: key) { return live }
+    var meeting: VelaMeeting? {
+        if let key, let live = VelaMeetings.shared.meeting(forKey: key) { return live }
         return opened
     }
 
     override var usesSearchField: Bool { false }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormMeetingDetailView(screen: self))
+        AnyView(VelaMeetingDetailView(screen: self))
     }
 
     override var actionsTitle: String? { meeting?.title }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         guard let meeting else { return nil }
-        return ThunderstormMeetingActions.primary(for: meeting)
+        return VelaMeetingActions.primary(for: meeting)
     }
 
-    override var actions: [ThunderstormMenuItem] {
+    override var actions: [VelaMenuItem] {
         guard let meeting else { return [] }
-        return ThunderstormMeetingActions.all(for: meeting, showsDetails: false)
+        return VelaMeetingActions.all(for: meeting, showsDetails: false)
     }
 }
 
-private struct ThunderstormMeetingDetailView: View {
-    @ObservedObject var screen: ThunderstormMeetingDetailScreen
+private struct VelaMeetingDetailView: View {
+    @ObservedObject var screen: VelaMeetingDetailScreen
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
     private static let attendeeLimit = 40
 
     var body: some View {
@@ -351,12 +351,12 @@ private struct ThunderstormMeetingDetailView: View {
             }
             .scrollIndicators(.hidden)
         } else {
-            ThunderstormEmptyResults(text: String(localized: "No meetings coming up"), symbolName: "calendar")
+            VelaEmptyResults(text: String(localized: "No meetings coming up"), symbolName: "calendar")
                 .padding(.bottom, Style.Metric.footerHeight)
         }
     }
 
-    private func header(_ meeting: ThunderstormMeeting) -> some View {
+    private func header(_ meeting: VelaMeeting) -> some View {
         HStack(alignment: .top, spacing: Style.Gap.relaxed) {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(color(of: meeting))
@@ -367,8 +367,8 @@ private struct ThunderstormMeetingDetailView: View {
                     .foregroundStyle(Style.Ink.primary)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: ThunderstormMeetingRow.timeRange(start: meeting.start, end: meeting.end)
-                     + " · " + ThunderstormMeetingRow.countdown(to: meeting.start, end: meeting.end))
+                Text(verbatim: VelaMeetingRow.timeRange(start: meeting.start, end: meeting.end)
+                     + " · " + VelaMeetingRow.countdown(to: meeting.start, end: meeting.end))
                     .font(Style.Fonts.listTitle)
                     .foregroundStyle(Style.Ink.secondary)
                 if !meeting.calendarTitle.isEmpty {
@@ -392,7 +392,7 @@ private struct ThunderstormMeetingDetailView: View {
 
     private func linkRow(_ link: URL) -> some View {
         Button {
-            ThunderstormWindowController.shared.dismissForExternalAction {
+            VelaWindowController.shared.dismissForExternalAction {
                 NSWorkspace.shared.open(link)
             }
         } label: {
@@ -406,7 +406,7 @@ private struct ThunderstormMeetingDetailView: View {
         .help(link.absoluteString)
     }
 
-    private func attendees(_ attendees: [ThunderstormMeeting.Attendee]) -> some View {
+    private func attendees(_ attendees: [VelaMeeting.Attendee]) -> some View {
         VStack(alignment: .leading, spacing: Style.Gap.tight) {
             ForEach(Array(attendees.prefix(Self.attendeeLimit).enumerated()), id: \.offset) { _, attendee in
                 HStack(spacing: Style.Gap.snug) {
@@ -434,11 +434,11 @@ private struct ThunderstormMeetingDetailView: View {
         }
     }
 
-    private func color(of meeting: ThunderstormMeeting) -> Color {
+    private func color(of meeting: VelaMeeting) -> Color {
         meeting.colorHex.flatMap { NSColor(hex: $0) }.map(Color.init(nsColor:)) ?? Color.accentColor
     }
 
-    private func symbol(for status: ThunderstormMeeting.Attendee.Status) -> String {
+    private func symbol(for status: VelaMeeting.Attendee.Status) -> String {
         switch status {
         case .accepted: "checkmark.circle.fill"
         case .declined: "xmark.circle.fill"
@@ -447,7 +447,7 @@ private struct ThunderstormMeetingDetailView: View {
         }
     }
 
-    private func tint(for status: ThunderstormMeeting.Attendee.Status) -> Color {
+    private func tint(for status: VelaMeeting.Attendee.Status) -> Color {
         switch status {
         case .accepted: .green
         case .declined: .red
@@ -456,7 +456,7 @@ private struct ThunderstormMeetingDetailView: View {
         }
     }
 
-    private func statusLabel(for status: ThunderstormMeeting.Attendee.Status) -> String {
+    private func statusLabel(for status: VelaMeeting.Attendee.Status) -> String {
         switch status {
         case .accepted: String(localized: "Going")
         case .declined: String(localized: "Not going")

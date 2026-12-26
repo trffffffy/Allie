@@ -1,7 +1,7 @@
 import AllieKit
 import AppKit
 import Combine
-import DroppyKit
+import AllieKit
 import Foundation
 import SwiftUI
 
@@ -174,9 +174,9 @@ final class ExtensionManager {
         var itemsByID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0) })
         let fileManager = FileManager.default
 
-        // Discover every local .wing / .droplet / .bundle on disk so offline Wings always load.
+        // Discover every local .wings / .wing / .droplet / .bundle on disk so offline Wings always load.
         if let entries = try? fileManager.contentsOfDirectory(at: extensionsDirectory, includingPropertiesForKeys: nil) {
-            for entry in entries where entry.pathExtension == "wing" || entry.pathExtension == "droplet" || entry.pathExtension == "bundle" {
+            for entry in entries where ["wings", "wing", "droplet", "bundle"].contains(entry.pathExtension.lowercased()) {
                 let id = entry.deletingPathExtension().lastPathComponent
                 if itemsByID[id] == nil, let synthetic = syntheticItem(from: entry) {
                     itemsByID[id] = synthetic
@@ -189,10 +189,11 @@ final class ExtensionManager {
 
         var needsInstall: [StoreExtensionItem] = []
         for item in itemsByID.values where loadedExtensions[item.id] == nil {
+            let wingsURL = extensionsDirectory.appendingPathComponent("\(item.id).wings", isDirectory: true)
             let wingURL = extensionsDirectory.appendingPathComponent("\(item.id).wing", isDirectory: true)
             let dropletURL = extensionsDirectory.appendingPathComponent("\(item.id).droplet", isDirectory: true)
             let bundleURL = extensionsDirectory.appendingPathComponent("\(item.id).bundle", isDirectory: true)
-            let candidates = [wingURL, dropletURL, bundleURL].filter { fileManager.fileExists(atPath: $0.path) }
+            let candidates = [wingsURL, wingURL, dropletURL, bundleURL].filter { fileManager.fileExists(atPath: $0.path) }
             guard !candidates.isEmpty else { continue }
             let preferred = candidates.first { bundleMatchesCatalog($0, item: item) } ?? candidates[0]
             if !tryLoadInstalledBundle(id: item.id, bundleURL: preferred, item: item) {
@@ -456,17 +457,17 @@ final class ExtensionManager {
     func importExtensionFromThisMac() {
         let panel = NSOpenPanel()
         panel.title = "Import an Allie Extension"
-        panel.message = "Choose a .droplet package listed in the GitHub Marketplace."
+        panel.message = "Choose a .wings package listed in the GitHub Marketplace."
         panel.prompt = "Import"
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
         panel.treatsFilePackagesAsDirectories = true
         guard panel.runModal() == .OK, let source = panel.url else { return }
-        guard ["wing", "droplet"].contains(source.pathExtension.lowercased()),
+        guard ["wings", "wing", "droplet"].contains(source.pathExtension.lowercased()),
               let id = readBundleDropletID(at: source),
               let item = catalog.first(where: { $0.id == id }) else {
-            lastError = "Choose a .droplet package whose ID is in the current GitHub Marketplace catalog."
+            lastError = "Choose a .wings package whose ID is in the current GitHub Marketplace catalog."
             return
         }
         guard bundleMatchesCatalog(source, item: item) else {
@@ -529,7 +530,7 @@ final class ExtensionManager {
         if loadedExtensions[item.id] != nil { AllieDropletHostFactory.willDeactivate(dropletID: item.id) }
         loadedExtensions.removeValue(forKey: item.id)?.droplet.deactivate()
         let fileManager = FileManager.default
-        for suffix in ["wing", "droplet", "bundle"] {
+        for suffix in ["wings", "wing", "droplet", "bundle"] {
             let bundle = extensionsDirectory.appendingPathComponent("\(item.id).\(suffix)")
             try? fileManager.removeItem(at: bundle)
         }
@@ -675,7 +676,7 @@ final class ExtensionManager {
             return image
         }
 
-        for ext in ["wing", "droplet"] {
+        for ext in ["wings", "wing", "droplet"] {
             let installedBundle = extensionsDirectory.appendingPathComponent("\(item.id).\(ext)", isDirectory: true)
             if let image = findIconInBundle(installedBundle) {
                 iconCache[item.id] = image

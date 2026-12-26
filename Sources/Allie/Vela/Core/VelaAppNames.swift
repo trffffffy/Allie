@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAppNames.swift
+//  VelaAppNames.swift
 //  Droppy
 //
 //  Every name an application answers to besides the one on its row:
@@ -18,12 +18,12 @@ import DroppyKit
 //  typed literally.
 //
 //  Everything here reads files and runs off the main thread, inside the app
-//  index's walk (`ThunderstormAppIndex`).
+//  index's walk (`VelaAppIndex`).
 //
 
 import Foundation
 
-enum ThunderstormAppNames {
+enum VelaAppNames {
     /// What `Contents/Info.plist` says.
     struct BundleInfo: Sendable {
         var bundleIdentifier: String?
@@ -160,15 +160,15 @@ enum ThunderstormAppNames {
 /// The titles this Mac saw each application under, so an app its developer
 /// renamed still answers to the name it had (by bundle identifier). Read and
 /// written by the app index's walk, off the main thread.
-final class ThunderstormAppTitleHistory: @unchecked Sendable {
-    static let shared = ThunderstormAppTitleHistory()
+final class VelaAppTitleHistory: @unchecked Sendable {
+    static let shared = VelaAppTitleHistory()
 
     private struct Entry: Codable {
         var title: String
         var former: [String] = []
     }
 
-    private static let file = ThunderstormJSONFile<[String: Entry]>(name: "AppTitles.json")
+    private static let file = VelaJSONFile<[String: Entry]>(name: "AppTitles.json")
     private static let maximumFormerNames = 3
 
     private let lock = NSLock()

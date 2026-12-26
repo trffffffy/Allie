@@ -1,14 +1,14 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormSystemProviders.swift
+//  VelaSystemProviders.swift
 //  Droppy
 //
-//  The user's Apple Shortcuts, run from Thunderstorm. The other things it
+//  The user's Apple Shortcuts, run from Vela. The other things it
 //  finds on the Mac itself live beside it: open windows
-//  (`ThunderstormWindowSwitcher.swift`), the menus of the app behind the
-//  launcher (`ThunderstormMenuSearch.swift`), the keyboard input sources
-//  (`ThunderstormInputSources.swift`) and the dictionary
-//  (`ThunderstormDictionary.swift`).
+//  (`VelaWindowSwitcher.swift`), the menus of the app behind the
+//  launcher (`VelaMenuSearch.swift`), the keyboard input sources
+//  (`VelaInputSources.swift`) and the dictionary
+//  (`VelaDictionary.swift`).
 //
 
 import AppKit
@@ -16,22 +16,22 @@ import Foundation
 
 // MARK: - Apple Shortcuts
 
-/// Every shortcut in the Shortcuts app, run from Thunderstorm. The list comes
+/// Every shortcut in the Shortcuts app, run from Vela. The list comes
 /// from the `shortcuts` command line tool macOS ships, refreshed in the
 /// background at most once a minute.
 @MainActor
-final class ThunderstormAppleShortcutsProvider: ThunderstormLibraryProvider {
-    static let shared = ThunderstormAppleShortcutsProvider()
+final class VelaAppleShortcutsProvider: VelaLibraryProvider {
+    static let shared = VelaAppleShortcutsProvider()
     let commandPrefix = "shortcut"
 
     private var names: [String] = []
     private var loadedAt: Date?
     private var isLoading = false
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         refreshIfStale()
         return names.map { name in
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: "shortcut:\(name)",
                 title: name,
                 subtitle: String(localized: "Shortcut"),
@@ -43,7 +43,7 @@ final class ThunderstormAppleShortcutsProvider: ThunderstormLibraryProvider {
         }
     }
 
-    func queryResults(for query: String) -> [ThunderstormSearchResult] {
+    func queryResults(for query: String) -> [VelaSearchResult] {
         // "Shortcut name text": run it with the text as its input.
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         let lower = trimmed.lowercased()
@@ -80,12 +80,12 @@ final class ThunderstormAppleShortcutsProvider: ThunderstormLibraryProvider {
         Task.detached(priority: .utility) {
             let names = Self.listShortcuts()
             await MainActor.run {
-                let provider = ThunderstormAppleShortcutsProvider.shared
+                let provider = VelaAppleShortcutsProvider.shared
                 provider.isLoading = false
                 provider.loadedAt = Date()
                 if provider.names != names {
                     provider.names = names
-                    ThunderstormLibrary.notifyChanged()
+                    VelaLibrary.notifyChanged()
                 }
             }
         }
@@ -101,7 +101,7 @@ final class ThunderstormAppleShortcutsProvider: ThunderstormLibraryProvider {
             _ = runTool(["run", name])
             return
         }
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("thunderstorm-shortcut-input-\(UUID().uuidString).txt")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("vela-shortcut-input-\(UUID().uuidString).txt")
         try? input.write(to: file, atomically: true, encoding: .utf8)
         _ = runTool(["run", name, "--input-path", file.path])
         try? FileManager.default.removeItem(at: file)

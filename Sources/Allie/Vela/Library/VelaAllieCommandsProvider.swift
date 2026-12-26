@@ -1,12 +1,12 @@
 import Combine
-import DroppyKit
+import AllieKit
 import Foundation
 
 /// Makes Allie's own launcher catalog searchable from Vela. Allie owns the
 /// commands and their behavior; Vela only supplies the search surface.
 @MainActor
-final class ThunderstormAllieCommandsProvider: ThunderstormLibraryProvider {
-    static let shared = ThunderstormAllieCommandsProvider()
+final class VelaAllieCommandsProvider: VelaLibraryProvider {
+    static let shared = VelaAllieCommandsProvider()
 
     let commandPrefix = "allie"
 
@@ -15,14 +15,14 @@ final class ThunderstormAllieCommandsProvider: ThunderstormLibraryProvider {
 
     private init() {
         catalogObserver = launcher.catalogDidChange.sink {
-            Task { @MainActor in ThunderstormLibrary.notifyChanged() }
+            Task { @MainActor in VelaLibrary.notifyChanged() }
         }
     }
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         launcher.catalog.compactMap { item in
             guard item.actions.first != nil else { return nil }
-            return ThunderstormCommandDescriptor(
+            return VelaCommandDescriptor(
                 id: commandID(for: item),
                 title: item.title,
                 subtitle: item.subtitle ?? item.section,
@@ -34,11 +34,11 @@ final class ThunderstormAllieCommandsProvider: ThunderstormLibraryProvider {
         }
     }
 
-    func queryResults(for query: String) -> [ThunderstormSearchResult] {
+    func queryResults(for query: String) -> [VelaSearchResult] {
         launcher.catalog.compactMap { item in
             guard item.actions.first != nil else { return nil }
             let keywords = item.keywords + [item.section]
-            let score = ThunderstormLibraryScoring.score(title: item.title, keywords: keywords, query: query)
+            let score = VelaLibraryScoring.score(title: item.title, keywords: keywords, query: query)
             guard score > 0 else { return nil }
             return .libraryCommand(
                 id: commandID(for: item),

@@ -1,10 +1,10 @@
-import DroppyKit
+import AllieKit
 import Foundation
 import WebKit
 
 @MainActor
-final class ThunderstormGoogleSearchPreviewService: NSObject {
-    static let shared = ThunderstormGoogleSearchPreviewService()
+final class VelaGoogleSearchPreviewService: NSObject {
+    static let shared = VelaGoogleSearchPreviewService()
 
     struct Preview: Sendable, Hashable {
         enum AnswerType: String, Sendable, Hashable {
@@ -292,7 +292,7 @@ final class ThunderstormGoogleSearchPreviewService: NSObject {
             return cachedPreview
         }
 
-        if let apiPreview = await ThunderstormInlineAnswerAPI.preview(for: trimmedQuery) {
+        if let apiPreview = await VelaInlineAnswerAPI.preview(for: trimmedQuery) {
             store(apiPreview, key: normalizedQuery)
             return apiPreview
         }
@@ -307,7 +307,7 @@ final class ThunderstormGoogleSearchPreviewService: NSObject {
         // The hidden page fetch is its own switch on the Fallbacks and web
         // page, off until the user turns it on: loading google.com out of
         // sight is a step past asking an answer service.
-        guard ThunderstormWebSettings.readsGoogleResultsPage else { return nil }
+        guard VelaWebSettings.readsGoogleResultsPage else { return nil }
 
         return await withCheckedContinuation { continuation in
             pendingContinuations[normalizedQuery, default: []].append(continuation)
@@ -420,7 +420,7 @@ final class ThunderstormGoogleSearchPreviewService: NSObject {
     /// Tears the extraction web view down once nothing is waiting on it.
     ///
     /// A short grace period keeps the web view around across the rapid-fire
-    /// queries a user types into Thunderstorm, so back-to-back lookups do not
+    /// queries a user types into Vela, so back-to-back lookups do not
     /// pay for a fresh WebKit process each keystroke; after that the web view
     /// (and any AutoFill completion list it may have spawned) is gone.
     private func scheduleIdleTeardownIfNeeded() {
@@ -439,7 +439,7 @@ final class ThunderstormGoogleSearchPreviewService: NSObject {
         idleTeardownTask?.cancel()
         idleTeardownTask = nil
         guard let webView else { return }
-        WebViewLifetime.dismantle(webView, owner: .thunderstormGooglePreview)
+        WebViewLifetime.dismantle(webView, owner: .velaGooglePreview)
         self.webView = nil
     }
 
@@ -471,7 +471,7 @@ final class ThunderstormGoogleSearchPreviewService: NSObject {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
         webView.customUserAgent = Self.desktopUserAgent
-        return WebViewLifetime.track(webView, owner: .thunderstormGooglePreview)
+        return WebViewLifetime.track(webView, owner: .velaGooglePreview)
     }
 
     private func finishActiveNavigation(with result: Any?) {
@@ -483,7 +483,7 @@ final class ThunderstormGoogleSearchPreviewService: NSObject {
     }
 
     private func normalized(_ query: String) -> String {
-        ThunderstormStringUtilities.normalized(query)
+        VelaStringUtilities.normalized(query)
             .lowercased()
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
     }
@@ -553,7 +553,7 @@ final class ThunderstormGoogleSearchPreviewService: NSObject {
     }
 }
 
-extension ThunderstormGoogleSearchPreviewService: WKNavigationDelegate {
+extension VelaGoogleSearchPreviewService: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let navigation,
               let activeNavigation,

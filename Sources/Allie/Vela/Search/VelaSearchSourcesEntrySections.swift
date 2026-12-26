@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormSearchSourcesEntrySections.swift
+//  VelaSearchSourcesEntrySections.swift
 //  Droppy
 //
 //  The Search results page's sections beyond the kinds of result and the
@@ -16,9 +16,9 @@ import SwiftUI
 
 /// Every one of the Mac's commands with its own switch: off, it leaves
 /// search but keeps its alias, favourite and hotkey.
-struct ThunderstormSystemCommandsSection: View {
-    @ObservedObject private var store = ThunderstormEntryStore.shared
-    @ObservedObject private var sources = ThunderstormSearchSources.shared
+struct VelaSystemCommandsSection: View {
+    @ObservedObject private var store = VelaEntryStore.shared
+    @ObservedObject private var sources = VelaSearchSources.shared
 
     private struct Row: Identifiable {
         let entryID: String
@@ -29,10 +29,10 @@ struct ThunderstormSystemCommandsSection: View {
     }
 
     private var rows: [Row] {
-        let commands = ThunderstormCommandCatalog.shared.systemDescriptors.map {
-            Row(entryID: ThunderstormEntryID.command($0.id), title: $0.title, detail: $0.detail, symbolName: $0.symbolName)
+        let commands = VelaCommandCatalog.shared.systemDescriptors.map {
+            Row(entryID: VelaEntryID.command($0.id), title: $0.title, detail: $0.detail, symbolName: $0.symbolName)
         }
-        let keywords = ThunderstormKeywordCommand.allCases.map {
+        let keywords = VelaKeywordCommand.allCases.map {
             Row(entryID: $0.entryID, title: $0.title, detail: $0.detail, symbolName: $0.symbolName)
         }
         return commands + keywords
@@ -52,7 +52,7 @@ struct ThunderstormSystemCommandsSection: View {
                         title: row.title,
                         leadingImage: MacSystemSettingsPaneIcons.symbolEnclosure(
                             row.symbolName,
-                            points: ThunderstormSearchSourcesSettingsSection.iconPoints
+                            points: VelaSearchSourcesSettingsSection.iconPoints
                         ),
                         subtitle: row.detail,
                         localizesTitle: false,
@@ -63,7 +63,7 @@ struct ThunderstormSystemCommandsSection: View {
                         )
                     )
                     .disabled(!enabled)
-                    .settingsSearchAnchorIfPresent(index == 0 ? "droplet-thunderstorm-system-commands" : nil)
+                    .settingsSearchAnchorIfPresent(index == 0 ? "droplet-vela-system-commands" : nil)
                 }
             }
         }
@@ -73,9 +73,9 @@ struct ThunderstormSystemCommandsSection: View {
 // MARK: - Before you type
 
 /// What the empty launcher lists besides Favourites and Applications.
-struct ThunderstormIdleListSection: View {
-    @State private var showsSuggestions = ThunderstormIdleListPreferences.showsSuggestions
-    @State private var shownSections = ThunderstormIdleListPreferences.sectionIDs
+struct VelaIdleListSection: View {
+    @State private var showsSuggestions = VelaIdleListPreferences.showsSuggestions
+    @State private var shownSections = VelaIdleListPreferences.sectionIDs
 
     var body: some View {
         DropletSettingsSection {
@@ -89,7 +89,7 @@ struct ThunderstormIdleListSection: View {
                     title: String(localized: "Suggestions"),
                     leadingImage: MacSystemSettingsPaneIcons.symbolEnclosure(
                         "sparkles",
-                        points: ThunderstormSearchSourcesSettingsSection.iconPoints
+                        points: VelaSearchSourcesSettingsSection.iconPoints
                     ),
                     subtitle: String(localized: "A few things you often open at this time of day."),
                     localizesTitle: false,
@@ -98,25 +98,25 @@ struct ThunderstormIdleListSection: View {
                         get: { showsSuggestions },
                         set: { value in
                             showsSuggestions = value
-                            ThunderstormIdleListPreferences.showsSuggestions = value
+                            VelaIdleListPreferences.showsSuggestions = value
                         }
                     )
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-suggestions")
+                .settingsSearchAnchor("droplet-vela-suggestions")
 
-                ForEach(ThunderstormEntrySections.idleOptional, id: \.id) { section in
+                ForEach(VelaEntrySections.idleOptional, id: \.id) { section in
                     DropletToggleRow(
                         title: section.title(),
                         leadingImage: MacSystemSettingsPaneIcons.symbolEnclosure(
                             Self.symbol(forSectionID: section.id),
-                            points: ThunderstormSearchSourcesSettingsSection.iconPoints
+                            points: VelaSearchSourcesSettingsSection.iconPoints
                         ),
                         localizesTitle: false,
                         isOn: Binding(
                             get: { shownSections.contains(section.id) },
                             set: { value in
                                 if value { shownSections.insert(section.id) } else { shownSections.remove(section.id) }
-                                ThunderstormIdleListPreferences.setSection(section.id, shown: value)
+                                VelaIdleListPreferences.setSection(section.id, shown: value)
                             }
                         )
                     )
@@ -140,22 +140,22 @@ struct ThunderstormIdleListSection: View {
 // MARK: - Application folders
 
 /// The folders the app index walks, each with how deep it looks.
-struct ThunderstormAppFoldersSection: View {
-    @State private var scopes = ThunderstormAppScopes.current()
-    @State private var isCustomized = ThunderstormAppScopes.isCustomized
+struct VelaAppFoldersSection: View {
+    @State private var scopes = VelaAppScopes.current()
+    @State private var isCustomized = VelaAppScopes.isCustomized
 
     var body: some View {
         Section {
             ForEach(Array(scopes.enumerated()), id: \.element.id) { index, scope in
                 scopeRow(scope)
-                    .settingsSearchAnchorIfPresent(index == 0 ? "droplet-thunderstorm-app-folders" : nil)
+                    .settingsSearchAnchorIfPresent(index == 0 ? "droplet-vela-app-folders" : nil)
             }
         } header: {
             VStack(alignment: .leading, spacing: 2) {
                 settingsSectionHeader("Application folders")
                 settingsSectionNote("Where Vela looks for apps, and how many folders deep.")
             }
-            .onReceive(NotificationCenter.default.publisher(for: ThunderstormAppScopes.didChange)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: VelaAppScopes.didChange)) { _ in
                 reload()
             }
         } footer: {
@@ -163,13 +163,13 @@ struct ThunderstormAppFoldersSection: View {
                 Spacer()
                 if isCustomized {
                     Button(String(localized: "Restore defaults")) {
-                        ThunderstormAppScopes.restoreDefaults()
+                        VelaAppScopes.restoreDefaults()
                     }
                     .buttonStyle(.bordered)
                 }
                 Button(String(localized: "Add folder…")) {
-                    if let url = ThunderstormFoldersPage.chooseFolder() {
-                        ThunderstormAppScopes.add(url)
+                    if let url = VelaFoldersPage.chooseFolder() {
+                        VelaAppScopes.add(url)
                     }
                 }
                 .buttonStyle(.bordered)
@@ -179,14 +179,14 @@ struct ThunderstormAppFoldersSection: View {
         }
     }
 
-    private func scopeRow(_ scope: ThunderstormAppScope) -> some View {
+    private func scopeRow(_ scope: VelaAppScope) -> some View {
         LabeledContent {
             HStack(spacing: 8) {
                 Picker(String(localized: "Depth"), selection: Binding(
                     get: { scope.depth },
-                    set: { ThunderstormAppScopes.setDepth($0, for: scope.path) }
+                    set: { VelaAppScopes.setDepth($0, for: scope.path) }
                 )) {
-                    ForEach(Array(ThunderstormAppScopes.depthRange), id: \.self) { depth in
+                    ForEach(Array(VelaAppScopes.depthRange), id: \.self) { depth in
                         Text(verbatim: "\(depth)").tag(depth)
                     }
                 }
@@ -196,7 +196,7 @@ struct ThunderstormAppFoldersSection: View {
                 .help(String(localized: "How many folders deep to look"))
 
                 Button {
-                    ThunderstormAppScopes.remove(scope.path)
+                    VelaAppScopes.remove(scope.path)
                 } label: {
                     Image(systemName: "minus")
                         .frame(width: 16, height: 16)
@@ -213,17 +213,17 @@ struct ThunderstormAppFoldersSection: View {
     }
 
     private func reload() {
-        scopes = ThunderstormAppScopes.current()
-        isCustomized = ThunderstormAppScopes.isCustomized
+        scopes = VelaAppScopes.current()
+        isCustomized = VelaAppScopes.isCustomized
     }
 }
 
 // MARK: - Left out of search
 
 /// Files and folders a search never returns: paths, names and patterns
-/// (`ThunderstormFileExclusions`).
-struct ThunderstormFileExclusionsSection: View {
-    @State private var patterns = ThunderstormFileExclusions.patterns()
+/// (`VelaFileExclusions`).
+struct VelaFileExclusionsSection: View {
+    @State private var patterns = VelaFileExclusions.patterns()
     @State private var draft = ""
 
     var body: some View {
@@ -231,7 +231,7 @@ struct ThunderstormFileExclusionsSection: View {
             ForEach(Array(patterns.enumerated()), id: \.element) { index, pattern in
                 LabeledContent {
                     Button {
-                        ThunderstormFileExclusions.remove(pattern)
+                        VelaFileExclusions.remove(pattern)
                     } label: {
                         Image(systemName: "minus")
                             .frame(width: 16, height: 16)
@@ -249,14 +249,14 @@ struct ThunderstormFileExclusionsSection: View {
             // the list shows, so its id is declared once.
             TextField(String(localized: "Name or pattern"), text: $draft, prompt: Text(verbatim: "node_modules, *.log, ~/Archive"))
                 .onSubmit { addDraft() }
-                .settingsSearchAnchor("droplet-thunderstorm-left-out")
+                .settingsSearchAnchor("droplet-vela-left-out")
         } header: {
             VStack(alignment: .leading, spacing: 2) {
                 settingsSectionHeader("Left out of search")
                 settingsSectionNote("Files and folders that never show up in results.")
             }
-            .onReceive(NotificationCenter.default.publisher(for: ThunderstormFileExclusions.didChange)) { _ in
-                patterns = ThunderstormFileExclusions.patterns()
+            .onReceive(NotificationCenter.default.publisher(for: VelaFileExclusions.didChange)) { _ in
+                patterns = VelaFileExclusions.patterns()
             }
         } footer: {
             HStack(spacing: 8) {
@@ -265,8 +265,8 @@ struct ThunderstormFileExclusionsSection: View {
                     .buttonStyle(.bordered)
                     .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
                 Button(String(localized: "Add folder…")) {
-                    if let url = ThunderstormFoldersPage.chooseFolder() {
-                        ThunderstormFileExclusions.add(ThunderstormSearchScopePaths.storedPath(for: url))
+                    if let url = VelaFoldersPage.chooseFolder() {
+                        VelaFileExclusions.add(VelaSearchScopePaths.storedPath(for: url))
                     }
                 }
                 .buttonStyle(.bordered)
@@ -279,7 +279,7 @@ struct ThunderstormFileExclusionsSection: View {
     private func addDraft() {
         let pattern = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !pattern.isEmpty else { return }
-        ThunderstormFileExclusions.add(pattern)
+        VelaFileExclusions.add(pattern)
         draft = ""
     }
 }
@@ -288,8 +288,8 @@ struct ThunderstormFileExclusionsSection: View {
 
 /// Forgets everything the launcher learned from what was opened after what
 /// was typed. Per row, ⌘K "Reset Ranking" does the same for one entry.
-struct ThunderstormLearnedRankingSection: View {
-    @State private var hasLearned = ThunderstormUsageStore.shared.hasLearnedAnything
+struct VelaLearnedRankingSection: View {
+    @State private var hasLearned = VelaUsageStore.shared.hasLearnedAnything
 
     var body: some View {
         DropletSettingsSection {
@@ -308,7 +308,7 @@ struct ThunderstormLearnedRankingSection: View {
                     }
                     .disabled(!hasLearned)
                 }
-                .settingsSearchAnchor("droplet-thunderstorm-reset-ranking")
+                .settingsSearchAnchor("droplet-vela-reset-ranking")
             }
         }
     }
@@ -322,7 +322,7 @@ struct ThunderstormLearnedRankingSection: View {
                 destructive: true
             )
             guard resets else { return }
-            ThunderstormUsageStore.shared.forgetAll()
+            VelaUsageStore.shared.forgetAll()
             hasLearned = false
         }
     }

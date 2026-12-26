@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormSelectionCapture.swift
+//  VelaSelectionCapture.swift
 //  Droppy
 //
 //  The text a quick action works on, and the way its result goes back.
@@ -24,8 +24,8 @@ import DroppyKit
 //  quick action panel itself.
 //
 //  Putting a result back re-activates the app it came from when another app
-//  came forward meanwhile, and pastes through Thunderstorm's own paste path
-//  (`ThunderstormTextInsertion`), which restores the clipboard afterwards.
+//  came forward meanwhile, and pastes through Vela's own paste path
+//  (`VelaTextInsertion`), which restores the clipboard afterwards.
 //  When that cannot work the caller copies the result and says so.
 //
 
@@ -35,7 +35,7 @@ import Carbon.HIToolbox
 
 /// Where a selection was read, and where its result goes back.
 @MainActor
-final class ThunderstormSelectionTarget {
+final class VelaSelectionTarget {
     enum Source: Equatable {
         case accessibility
         case copy
@@ -50,10 +50,10 @@ final class ThunderstormSelectionTarget {
     let range: NSRange?
     /// The selection on screen, in AppKit's coordinates, when the app says.
     let screenRect: CGRect?
-    let focus: ThunderstormSelectionFocus?
+    let focus: VelaSelectionFocus?
     let originalText: String?
 
-    init(source: Source, application: NSRunningApplication?, textView: NSTextView? = nil, range: NSRange? = nil, screenRect: CGRect?, focus: ThunderstormSelectionFocus? = nil, originalText: String? = nil) {
+    init(source: Source, application: NSRunningApplication?, textView: NSTextView? = nil, range: NSRange? = nil, screenRect: CGRect?, focus: VelaSelectionFocus? = nil, originalText: String? = nil) {
         self.source = source
         self.application = application
         self.textView = textView
@@ -77,7 +77,7 @@ final class ThunderstormSelectionTarget {
 
 /// Immutable remote Accessibility identity, carried from the worker read to
 /// the main actor. No mutable Swift state crosses the boundary.
-final class ThunderstormSelectionFocus: @unchecked Sendable {
+final class VelaSelectionFocus: @unchecked Sendable {
     let element: AXUIElement
     let range: CFRange?
 
@@ -86,18 +86,18 @@ final class ThunderstormSelectionFocus: @unchecked Sendable {
         self.range = range
     }
 
-    func matches(_ other: ThunderstormSelectionFocus) -> Bool {
+    func matches(_ other: VelaSelectionFocus) -> Bool {
         guard CFEqual(element, other.element), let range, let otherRange = other.range else { return false }
         return range.location == otherRange.location && range.length == otherRange.length
     }
 }
 
-struct ThunderstormCapturedSelection {
+struct VelaCapturedSelection {
     let text: String
-    let target: ThunderstormSelectionTarget
+    let target: VelaSelectionTarget
 }
 
-enum ThunderstormSelectionFailure: Error, Equatable {
+enum VelaSelectionFailure: Error, Equatable {
     case secureInput
     case secureField
     case insideDroppy
@@ -116,7 +116,7 @@ enum ThunderstormSelectionFailure: Error, Equatable {
 }
 
 @MainActor
-enum ThunderstormSelectionCapture {
+enum VelaSelectionCapture {
     /// How long one Accessibility request may take.
     private nonisolated static let timeout: Float = 0.25
     /// How long the whole read may take before the app is taken not to say.
@@ -124,7 +124,7 @@ enum ThunderstormSelectionCapture {
 
     // MARK: Reading
 
-    static func capture() async -> Result<ThunderstormCapturedSelection, ThunderstormSelectionFailure> {
+    static func capture() async -> Result<VelaCapturedSelection, VelaSelectionFailure> {
         if IsSecureEventInputEnabled() { return .failure(.secureInput) }
         guard let front = NSWorkspace.shared.frontmostApplication else { return .failure(.nothingSelected) }
         if front.processIdentifier == ProcessInfo.processInfo.processIdentifier {
@@ -142,18 +142,18 @@ enum ThunderstormSelectionCapture {
         case .secure:
             return .failure(.secureField)
         case .selected(let text, let rect, let focus):
-            return .success(ThunderstormCapturedSelection(
+            return .success(VelaCapturedSelection(
                 text: text,
-                target: ThunderstormSelectionTarget(source: .accessibility, application: front, screenRect: rect, focus: focus, originalText: text)
+                target: VelaSelectionTarget(source: .accessibility, application: front, screenRect: rect, focus: focus, originalText: text)
             ))
         case .nothingSelected:
             return .failure(.nothingSelected)
         case .unknown(let rect, let focus):
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == front.processIdentifier,
                   let text = await copySelection(in: front) else { return .failure(.nothingSelected) }
-            return .success(ThunderstormCapturedSelection(
+            return .success(VelaCapturedSelection(
                 text: text,
-                target: ThunderstormSelectionTarget(source: .copy, application: front, screenRect: rect, focus: focus, originalText: text)
+                target: VelaSelectionTarget(source: .copy, application: front, screenRect: rect, focus: focus, originalText: text)
             ))
         }
     }
@@ -169,12 +169,12 @@ enum ThunderstormSelectionCapture {
     }
 
     private enum AccessibilityReading: Sendable {
-        case selected(String, CGRect?, ThunderstormSelectionFocus)
+        case selected(String, CGRect?, VelaSelectionFocus)
         case secure
         /// A text element that says no text is selected.
         case nothingSelected
         /// The app does not say; the rect is the caret's place when known.
-        case unknown(CGRect?, ThunderstormSelectionFocus?)
+        case unknown(CGRect?, VelaSelectionFocus?)
     }
 
     /// The read below, on a thread of its own: a slow app's answers never
@@ -217,7 +217,7 @@ enum ThunderstormSelectionCapture {
         }
 
         let rect = selectionRect(of: element, mainScreenHeight: mainScreenHeight)
-        let focus = ThunderstormSelectionFocus(element: element, range: selectedRange(of: element))
+        let focus = VelaSelectionFocus(element: element, range: selectedRange(of: element))
         var selected: CFTypeRef?
         let status = AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &selected)
         if status == .success, let text = selected as? String, !text.isEmpty {
@@ -271,7 +271,7 @@ enum ThunderstormSelectionCapture {
 
     /// A result belongs to the same field and unchanged selected text. If an
     /// app cannot prove that identity, the caller offers the copied result.
-    static func stillSelectsOriginalText(at target: ThunderstormSelectionTarget) async -> Bool {
+    static func stillSelectsOriginalText(at target: VelaSelectionTarget) async -> Bool {
         guard let application = target.application, let expectedFocus = target.focus,
               let originalText = target.originalText,
               case .selected(let text, _, let focus) = await readAccessibility(of: application) else { return false }
@@ -324,7 +324,7 @@ enum ThunderstormSelectionCapture {
 
     /// ⌘C on the key that types C with ⌘ on the current keyboard layout.
     private static func postCopy() -> Bool {
-        let keyCode = ThunderstormQuickActionKeys.commandKeyCode(typing: "c") ?? CGKeyCode(kVK_ANSI_C)
+        let keyCode = VelaQuickActionKeys.commandKeyCode(typing: "c") ?? CGKeyCode(kVK_ANSI_C)
         let source = CGEventSource(stateID: .hidSystemState)
         guard let commandDown = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Command), keyDown: true),
               let copyDown = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
@@ -338,7 +338,7 @@ enum ThunderstormSelectionCapture {
         commandUp.flags = []
         // The snippet expander's tap knows these are not the user typing.
         for event in [commandDown, copyDown, copyUp, commandUp] {
-            event.setIntegerValueField(.eventSourceUserData, value: ThunderstormTextInsertion.syntheticEventMarker)
+            event.setIntegerValueField(.eventSourceUserData, value: VelaTextInsertion.syntheticEventMarker)
         }
         // A Droppy hotkey bound to ⌘C must not fire on it.
         GlobalHotKey.suppressTriggers(keyCode: Int(keyCode), modifiers: NSEvent.ModifierFlags.command.rawValue)
@@ -360,10 +360,10 @@ enum ThunderstormSelectionCapture {
 
     // MARK: Droppy's own windows
 
-    private static func captureInDroppy() -> Result<ThunderstormCapturedSelection, ThunderstormSelectionFailure> {
+    private static func captureInDroppy() -> Result<VelaCapturedSelection, VelaSelectionFailure> {
         guard let window = NSApp.keyWindow,
-              !(window is ThunderstormPanel),
-              !(window is ThunderstormQuickActionPanel),
+              !(window is VelaPanel),
+              !(window is VelaQuickActionPanel),
               let textView = window.firstResponder as? NSTextView else {
             return .failure(.insideDroppy)
         }
@@ -372,9 +372,9 @@ enum ThunderstormSelectionCapture {
         let string = textView.string as NSString
         guard range.length > 0, NSMaxRange(range) <= string.length else { return .failure(.nothingSelected) }
         let rect = textView.firstRect(forCharacterRange: range, actualRange: nil)
-        return .success(ThunderstormCapturedSelection(
+        return .success(VelaCapturedSelection(
             text: string.substring(with: range),
-            target: ThunderstormSelectionTarget(
+            target: VelaSelectionTarget(
                 source: .droppy,
                 application: nil,
                 textView: textView,
@@ -389,11 +389,11 @@ enum ThunderstormSelectionCapture {
 // MARK: - Putting the result back
 
 @MainActor
-enum ThunderstormSelectionReplacement {
+enum VelaSelectionReplacement {
     /// Puts `text` where the selection was. False when it cannot: the app
     /// quit or will not come forward, the text view is gone, Accessibility
     /// is off or secure input is on. The caller copies the text instead.
-    static func replace(_ text: String, at target: ThunderstormSelectionTarget) async -> Bool {
+    static func replace(_ text: String, at target: VelaSelectionTarget) async -> Bool {
         if target.source == .droppy {
             return replaceInDroppy(text, at: target)
         }
@@ -415,15 +415,15 @@ enum ThunderstormSelectionReplacement {
             try? await Task.sleep(for: .milliseconds(150))
         }
 
-        await ThunderstormSelectionCapture.waitForModifierRelease()
-        guard await ThunderstormSelectionCapture.stillSelectsOriginalText(at: target),
+        await VelaSelectionCapture.waitForModifierRelease()
+        guard await VelaSelectionCapture.stillSelectsOriginalText(at: target),
               !Task.isCancelled, !IsSecureEventInputEnabled(),
               NSWorkspace.shared.frontmostApplication?.processIdentifier == application.processIdentifier else { return false }
-        ThunderstormTextInsertion.paste(text)
+        VelaTextInsertion.paste(text)
         return true
     }
 
-    private static func replaceInDroppy(_ text: String, at target: ThunderstormSelectionTarget) -> Bool {
+    private static func replaceInDroppy(_ text: String, at target: VelaSelectionTarget) -> Bool {
         guard let textView = target.textView, textView.window != nil, textView.isEditable,
               let range = target.range, NSMaxRange(range) <= (textView.string as NSString).length,
               let originalText = target.originalText,
@@ -438,7 +438,7 @@ enum ThunderstormSelectionReplacement {
 
 // MARK: - Keys
 
-enum ThunderstormQuickActionKeys {
+enum VelaQuickActionKeys {
     /// The key that types `character` with ⌘ held on the current keyboard
     /// layout (Dvorak's ⌘C is not where C is on a US keyboard). Main thread
     /// only, as every read of the layout is.

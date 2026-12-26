@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormScriptCommands.swift
+//  VelaScriptCommands.swift
 //  Droppy
 //
 //  Script commands: every script in the scripts folder (and the folders in
@@ -23,18 +23,18 @@ import DroppyKit
 //      # @raycast.argument2 { "type": "dropdown", "placeholder": "Greeting",
 //      #                      "data": [{ "title": "Hi", "value": "hi" }] }
 //
-//  `@thunderstorm.` works the same as `@raycast.`. A script without a title
+//  `@vela.` works the same as `@raycast.`. A script without a title
 //  line is listed under its file name. Modes: `silent` and `compact` show
 //  the last line printed in a pill, `fullOutput` opens the output window,
 //  `inline` shows the first line as the row's subtitle and, when its
 //  schedule is switched on in Settings, refreshes it every `refreshTime`.
 //  Arguments are text, password (typed as dots) or a dropdown with its
 //  data; each may be optional and percent-encoded. A script runs in the
-//  login shell (`ThunderstormCommandRunner`), from its own folder unless it
+//  login shell (`VelaCommandRunner`), from its own folder unless it
 //  names another, after a glass dialog when it asks to be confirmed.
 //
 //  Its icon (an emoji, an image beside the script, or an https image, with
-//  a dark-appearance variant) is drawn by `ThunderstormCommandIcons`.
+//  a dark-appearance variant) is drawn by `VelaCommandIcons`.
 //
 
 import AppKit
@@ -42,7 +42,7 @@ import Combine
 import Foundation
 import UniformTypeIdentifiers
 
-struct ThunderstormScriptCommand: Hashable, Sendable {
+struct VelaScriptCommand: Hashable, Sendable {
     enum Mode: String, Sendable { case silent, compact, fullOutput, inline }
 
     struct Argument: Hashable, Sendable {
@@ -109,16 +109,16 @@ struct ThunderstormScriptCommand: Hashable, Sendable {
 }
 
 @MainActor
-final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLibraryProvider, ThunderstormArgumentProviding {
-    static let shared = ThunderstormScriptCommandProvider()
+final class VelaScriptCommandProvider: ObservableObject, VelaLibraryProvider, VelaArgumentProviding {
+    static let shared = VelaScriptCommandProvider()
     let commandPrefix = "script"
 
-    static let folderKey = "thunderstormScriptCommandsFolder"
+    static let folderKey = "velaScriptCommandsFolder"
     /// How deep into the scripts folder scripts are found.
     nonisolated static let maximumDepth = 4
     nonisolated static let maximumFiles = 3_000
 
-    @Published private(set) var scripts: [ThunderstormScriptCommand] = []
+    @Published private(set) var scripts: [VelaScriptCommand] = []
     /// When a read of the folder last landed; nil until the first one has.
     private var scannedAt: Date?
     private var isScanning = false
@@ -142,7 +142,7 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
             return URL(fileURLWithPath: path, isDirectory: true)
         }
         if let defaultFolder { return defaultFolder }
-        let url = ThunderstormLibrary.storageDirectory.appendingPathComponent("Scripts", isDirectory: true)
+        let url = VelaLibrary.storageDirectory.appendingPathComponent("Scripts", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         defaultFolder = url
         return url
@@ -167,7 +167,7 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
         rescan()
     }
 
-    func script(forCommandID commandID: String) -> ThunderstormScriptCommand? {
+    func script(forCommandID commandID: String) -> VelaScriptCommand? {
         guard owns(commandID) else { return nil }
         let path = payload(of: commandID).split(separator: "|", maxSplits: 1).first.map(String.init) ?? ""
         return scripts.first { $0.url.path == path }
@@ -177,20 +177,20 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
     /// it, else read from its file now. A hotkey or alias that fires before
     /// the first read lands (it starts at launch, off the main thread) still
     /// runs the script, and still asks for its arguments first.
-    func runnableScript(atPath path: String) -> ThunderstormScriptCommand? {
+    func runnableScript(atPath path: String) -> VelaScriptCommand? {
         scripts.first { $0.url.path == path } ?? Self.parse(URL(fileURLWithPath: path))
     }
 
     // MARK: Commands
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         // The first read starts at bootstrap, off the main thread. Until it
-        // lands this is what is known; its `ThunderstormLibrary.didChange`
+        // lands this is what is known; its `VelaLibrary.didChange`
         // rebuilds the catalog, and a script's hotkey works meanwhile
         // (`runnableScript(atPath:)` reads the script itself).
         scanIfNeeded()
         return scripts.map { script in
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: script.id,
                 title: script.title,
                 subtitle: script.packageName ?? String(localized: "Script"),
@@ -202,12 +202,12 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
         }
     }
 
-    func queryResults(for query: String) -> [ThunderstormSearchResult] {
+    func queryResults(for query: String) -> [VelaSearchResult] {
         // "Title rest of the query": the script with its arguments.
-        let normalized = ThunderstormStringUtilities.normalized(query)
-        var rows: [ThunderstormSearchResult] = []
+        let normalized = VelaStringUtilities.normalized(query)
+        var rows: [VelaSearchResult] = []
         for script in scripts where !script.arguments.isEmpty {
-            let title = ThunderstormStringUtilities.normalized(script.title)
+            let title = VelaStringUtilities.normalized(script.title)
             guard normalized.hasPrefix(title + " ") else { continue }
             let rest = String(query.trimmingCharacters(in: .whitespaces).dropFirst(script.title.count))
                 .trimmingCharacters(in: .whitespaces)
@@ -231,13 +231,13 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
         }
         let rest = parts.count > 1 ? (parts[1].removingPercentEncoding ?? parts[1]) : ""
         let arguments = Self.arguments(from: rest, for: script)
-        return { ThunderstormScriptRunner.run(script, arguments: arguments) }
+        return { VelaScriptRunner.run(script, arguments: arguments) }
     }
 
     /// One argument takes the whole rest; several split on spaces, the last
     /// one taking what remains. A dropdown takes an option by its title or
     /// its value.
-    static func arguments(from rest: String, for script: ThunderstormScriptCommand) -> [String] {
+    static func arguments(from rest: String, for script: VelaScriptCommand) -> [String] {
         let count = script.arguments.count
         guard count > 0, !rest.isEmpty else { return [] }
         var parts = count == 1 ? [rest] : rest.split(separator: " ", maxSplits: count - 1).map(String.init)
@@ -256,43 +256,43 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
 
     // MARK: Arguments
 
-    func argumentRequest(for commandID: String) -> ThunderstormArgumentRequest? {
+    func argumentRequest(for commandID: String) -> VelaArgumentRequest? {
         let path = self.payload(of: commandID)
         // "script:<path>|<arguments>" already carries its values.
         guard !path.contains("|"),
               let script = runnableScript(atPath: path),
               !script.arguments.isEmpty else { return nil }
-        let arguments = script.arguments.enumerated().map { index, argument -> ThunderstormArgument in
+        let arguments = script.arguments.enumerated().map { index, argument -> VelaArgument in
             let placeholder = argument.placeholder.isEmpty ? String(localized: "Argument") : argument.placeholder
-            let kind: ThunderstormArgument.Kind
+            let kind: VelaArgument.Kind
             switch argument.kind {
             case .text: kind = .text
             case .password: kind = .secret
             case .dropdown(let options):
-                kind = .dropdown(options.map { ThunderstormArgument.Option(title: $0.title, value: $0.value) })
+                kind = .dropdown(options.map { VelaArgument.Option(title: $0.title, value: $0.value) })
             }
-            return ThunderstormArgument(
+            return VelaArgument(
                 id: "argument\(index + 1)",
                 placeholder: placeholder,
                 kind: kind,
                 isRequired: !argument.isOptional
             )
         }
-        return ThunderstormArgumentRequest(
+        return VelaArgumentRequest(
             commandID: commandID,
             title: script.title,
             symbolName: script.symbolName,
             arguments: arguments,
             actionTitle: String(localized: "Run")
         ) { values in
-            ThunderstormScriptRunner.run(script, arguments: values.ordered)
+            VelaScriptRunner.run(script, arguments: values.ordered)
         }
     }
 
     // MARK: Reading the folder
 
     /// The first read of the folder, off the main thread, unless one has
-    /// landed or is under way. Thunderstorm's bootstrap starts it.
+    /// landed or is under way. Vela's bootstrap starts it.
     func scanIfNeeded() {
         guard scannedAt == nil, !isScanning else { return }
         rescan()
@@ -315,10 +315,10 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
         }
         isScanning = true
         Task.detached(priority: .utility) {
-            ThunderstormScriptCommandProvider.remake(remaking)
-            let found = ThunderstormScriptCommandProvider.scan(folder)
+            VelaScriptCommandProvider.remake(remaking)
+            let found = VelaScriptCommandProvider.scan(folder)
             await MainActor.run {
-                let provider = ThunderstormScriptCommandProvider.shared
+                let provider = VelaScriptCommandProvider.shared
                 provider.isScanning = false
                 provider.apply(found, folder: folder)
                 if provider.scanAgain {
@@ -336,28 +336,28 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
         let folder = self.folder
         let remaking = folderToRemake
         let found = await Task.detached(priority: .userInitiated) {
-            ThunderstormScriptCommandProvider.remake(remaking)
-            return ThunderstormScriptCommandProvider.scan(folder)
+            VelaScriptCommandProvider.remake(remaking)
+            return VelaScriptCommandProvider.scan(folder)
         }.value
         apply(found, folder: folder)
     }
 
-    private func apply(_ found: (scripts: [ThunderstormScriptCommand], folders: [URL]), folder: URL) {
+    private func apply(_ found: (scripts: [VelaScriptCommand], folders: [URL]), folder: URL) {
         scannedAt = Date()
         if found.scripts != scripts {
             scripts = found.scripts
-            ThunderstormLibrary.notifyChanged()
-            ThunderstormCommandIcons.forgetScriptIcons()
-            ThunderstormInlineScripts.shared.reschedule()
+            VelaLibrary.notifyChanged()
+            VelaCommandIcons.forgetScriptIcons()
+            VelaInlineScripts.shared.reschedule()
         }
         watch([folder] + found.folders)
     }
 
     /// Every script under `folder`, a few levels deep, sorted by title, and
     /// the folders read (to watch).
-    nonisolated static func scan(_ folder: URL) -> (scripts: [ThunderstormScriptCommand], folders: [URL]) {
+    nonisolated static func scan(_ folder: URL) -> (scripts: [VelaScriptCommand], folders: [URL]) {
         let fileManager = FileManager.default
-        var scripts: [ThunderstormScriptCommand] = []
+        var scripts: [VelaScriptCommand] = []
         var folders: [URL] = []
         var visited = 0
         func walk(_ directory: URL, depth: Int) {
@@ -410,7 +410,7 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
             source.setEventHandler { [weak source] in
                 let moved = source.map { !$0.data.intersection([.rename, .delete]).isEmpty } ?? false
                 withMainThreadIsolation {
-                    let provider = ThunderstormScriptCommandProvider.shared
+                    let provider = VelaScriptCommandProvider.shared
                     if moved { provider.watchedFolders = [] }
                     provider.scheduleRescan()
                 }
@@ -424,7 +424,7 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
     private func scheduleRescan() {
         rescanWork?.cancel()
         let work = DispatchWorkItem {
-            withMainThreadIsolation { ThunderstormScriptCommandProvider.shared.rescan() }
+            withMainThreadIsolation { VelaScriptCommandProvider.shared.rescan() }
         }
         rescanWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
@@ -433,7 +433,7 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
     // MARK: Reading a script
 
     /// Reads a script's header comments. Only the first 60 lines are read.
-    nonisolated static func parse(_ url: URL) -> ThunderstormScriptCommand? {
+    nonisolated static func parse(_ url: URL) -> VelaScriptCommand? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         let data = (try? handle.read(upToCount: 16_384)) ?? Data()
@@ -444,11 +444,11 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
             return nil
         }
         var fields: [String: String] = [:]
-        var arguments: [(Int, ThunderstormScriptCommand.Argument)] = []
+        var arguments: [(Int, VelaScriptCommand.Argument)] = []
         for raw in lines {
             let line = raw.trimmingCharacters(in: .whitespaces)
             let body = line.drop { "#/-;*".contains($0) || $0 == " " }
-            for prefix in ["@raycast.", "@thunderstorm."] where body.hasPrefix(prefix) {
+            for prefix in ["@raycast.", "@vela."] where body.hasPrefix(prefix) {
                 let rest = body.dropFirst(prefix.count)
                 guard let space = rest.firstIndex(where: { $0 == " " || $0 == "\t" }) else { continue }
                 let key = String(rest[..<space])
@@ -470,10 +470,10 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
             let words = first.dropFirst(2).split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
             interpreter = words.isEmpty ? nil : words
         }
-        return ThunderstormScriptCommand(
+        return VelaScriptCommand(
             url: url,
             title: title,
-            mode: ThunderstormScriptCommand.Mode(rawValue: fields["mode"] ?? "") ?? .compact,
+            mode: VelaScriptCommand.Mode(rawValue: fields["mode"] ?? "") ?? .compact,
             icon: fields["icon"].flatMap { $0.isEmpty ? nil : $0 },
             iconDark: fields["iconDark"].flatMap { $0.isEmpty ? nil : $0 },
             packageName: fields["packageName"].flatMap { $0.isEmpty ? nil : $0 },
@@ -489,27 +489,27 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
 
     /// `{ "type": "text", "placeholder": "Name", "optional": true,
     /// "percentEncoded": true }`, or a dropdown with `"data"`.
-    nonisolated private static func parseArgument(_ json: String, index: Int) -> ThunderstormScriptCommand.Argument? {
+    nonisolated private static func parseArgument(_ json: String, index: Int) -> VelaScriptCommand.Argument? {
         let parsed = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
         let placeholder = parsed?["placeholder"] as? String ?? "Argument \(index)"
         let type = (parsed?["type"] as? String ?? "text").lowercased()
-        let kind: ThunderstormScriptCommand.Argument.Kind
+        let kind: VelaScriptCommand.Argument.Kind
         switch type {
         case "password":
             kind = .password
         case "dropdown":
             let data = parsed?["data"] as? [[String: Any]] ?? []
-            let options = data.compactMap { item -> ThunderstormScriptCommand.Argument.Option? in
+            let options = data.compactMap { item -> VelaScriptCommand.Argument.Option? in
                 let value = (item["value"] as? String) ?? (item["value"]).map { "\($0)" } ?? (item["title"] as? String)
                 let title = (item["title"] as? String) ?? value
                 guard let value, let title else { return nil }
-                return ThunderstormScriptCommand.Argument.Option(title: title, value: value)
+                return VelaScriptCommand.Argument.Option(title: title, value: value)
             }
             kind = options.isEmpty ? .text : .dropdown(options)
         default:
             kind = (parsed?["secure"] as? Bool) == true ? .password : .text
         }
-        return ThunderstormScriptCommand.Argument(
+        return VelaScriptCommand.Argument(
             kind: kind,
             placeholder: placeholder,
             isOptional: parsed?["optional"] as? Bool ?? false,
@@ -537,11 +537,11 @@ final class ThunderstormScriptCommandProvider: ObservableObject, ThunderstormLib
 // MARK: - Running a script
 
 @MainActor
-enum ThunderstormScriptRunner {
+enum VelaScriptRunner {
     /// Runs `script` with `arguments` (in its arguments' order), the way
     /// its mode asks: after a glass dialog when it needs confirming, in its
     /// working folder, which must exist.
-    static func run(_ script: ThunderstormScriptCommand, arguments: [String]) {
+    static func run(_ script: VelaScriptCommand, arguments: [String]) {
         guard script.needsConfirmation else {
             start(script, arguments: arguments, announces: true)
             return
@@ -549,39 +549,39 @@ enum ThunderstormScriptRunner {
         Task { @MainActor in
             let detail = String(localized: "This script asks to be confirmed before it runs.")
                 + "\n" + (script.url.path as NSString).abbreviatingWithTildeInPath
-            guard await ThunderstormCommandRunner.confirm(title: script.title, detail: detail) else { return }
-            ThunderstormScriptRunner.start(script, arguments: arguments, announces: true)
+            guard await VelaCommandRunner.confirm(title: script.title, detail: detail) else { return }
+            VelaScriptRunner.start(script, arguments: arguments, announces: true)
         }
     }
 
     /// An inline script's scheduled refresh: no dialog, no pill, its row's
     /// subtitle only.
-    static func refreshInline(_ script: ThunderstormScriptCommand) {
+    static func refreshInline(_ script: VelaScriptCommand) {
         let folder = script.workingDirectory
         guard FileManager.default.fileExists(atPath: folder.path) else {
-            ThunderstormCommandActivity.shared.setInlineOutput(String(localized: "Working folder not found"), for: script.id)
+            VelaCommandActivity.shared.setInlineOutput(String(localized: "Working folder not found"), for: script.id)
             return
         }
-        ThunderstormCommandRunner.launch(invocation(for: script, arguments: [], presentation: .inline(announces: false), isBackground: true))
+        VelaCommandRunner.launch(invocation(for: script, arguments: [], presentation: .inline(announces: false), isBackground: true))
     }
 
-    private static func start(_ script: ThunderstormScriptCommand, arguments: [String], announces: Bool) {
-        guard ThunderstormCommandRunner.checkWorkingFolder(script.workingDirectory, title: script.title) else { return }
-        let presentation: ThunderstormCommandPresentation
+    private static func start(_ script: VelaScriptCommand, arguments: [String], announces: Bool) {
+        guard VelaCommandRunner.checkWorkingFolder(script.workingDirectory, title: script.title) else { return }
+        let presentation: VelaCommandPresentation
         switch script.mode {
         case .fullOutput: presentation = .outputWindow
         case .compact, .silent: presentation = .lastLine(confirmsSuccess: false)
         case .inline: presentation = .inline(announces: announces)
         }
-        ThunderstormCommandRunner.launch(invocation(for: script, arguments: arguments, presentation: presentation, isBackground: false))
+        VelaCommandRunner.launch(invocation(for: script, arguments: arguments, presentation: presentation, isBackground: false))
     }
 
     static func invocation(
-        for script: ThunderstormScriptCommand,
+        for script: VelaScriptCommand,
         arguments: [String],
-        presentation: ThunderstormCommandPresentation,
+        presentation: VelaCommandPresentation,
         isBackground: Bool
-    ) -> ThunderstormCommandInvocation {
+    ) -> VelaCommandInvocation {
         var values = Array(arguments.prefix(script.arguments.count))
         while values.count < script.arguments.count { values.append("") }
         for (index, argument) in script.arguments.enumerated() where argument.isPercentEncoded {
@@ -590,11 +590,11 @@ enum ThunderstormScriptRunner {
         // The script itself is `$0`; its values follow as `$1`, `$2`, `$3`.
         let body: String
         if let interpreter = script.interpreter {
-            body = "exec " + interpreter.map(ThunderstormShell.quoted).joined(separator: " ") + " \"$0\" \"$@\""
+            body = "exec " + interpreter.map(VelaShell.quoted).joined(separator: " ") + " \"$0\" \"$@\""
         } else {
             body = "exec \"$0\" \"$@\""
         }
-        return ThunderstormCommandInvocation(
+        return VelaCommandInvocation(
             commandID: script.id,
             title: script.title,
             displayCommand: script.url.lastPathComponent,
@@ -619,10 +619,10 @@ enum ThunderstormScriptRunner {
 /// every `refreshTime` and show their first line on their row. Nothing is
 /// scheduled, and no task waits, while none is switched on.
 @MainActor
-final class ThunderstormInlineScripts: ObservableObject {
-    static let shared = ThunderstormInlineScripts()
+final class VelaInlineScripts: ObservableObject {
+    static let shared = VelaInlineScripts()
 
-    static let enabledKey = "thunderstormInlineScriptRefresh"
+    static let enabledKey = "velaInlineScriptRefresh"
 
     @Published private(set) var enabledIDs: Set<String>
     private var loop: Task<Void, Never>?
@@ -631,34 +631,34 @@ final class ThunderstormInlineScripts: ObservableObject {
 
     private init() {
         enabledIDs = Set(UserDefaults.standard.stringArray(forKey: Self.enabledKey) ?? [])
-        // Thunderstorm turned off, or the license gate closing, ends the
+        // Vela turned off, or the license gate closing, ends the
         // schedule at its next turn (`scheduled()`). Turned on or opened
         // again, nothing else started it before the scripts folder changed,
         // so scheduled scripts stayed still for the rest of the session.
         for name in [Notification.Name.extensionStateChanged, .licensedFeatureGateDidChange] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
-                withMainThreadIsolation { ThunderstormInlineScripts.shared.reschedule() }
+                withMainThreadIsolation { VelaInlineScripts.shared.reschedule() }
             })
         }
     }
 
-    func isEnabled(_ script: ThunderstormScriptCommand) -> Bool {
+    func isEnabled(_ script: VelaScriptCommand) -> Bool {
         enabledIDs.contains(script.id)
     }
 
     /// Whether `script` can refresh on its own: inline, with a schedule, no
     /// required values and no confirmation to ask.
-    nonisolated static func canSchedule(_ script: ThunderstormScriptCommand) -> Bool {
+    nonisolated static func canSchedule(_ script: VelaScriptCommand) -> Bool {
         script.mode == .inline && script.refreshInterval != nil && script.requiredArguments == 0 && !script.needsConfirmation
     }
 
-    func setEnabled(_ enabled: Bool, for script: ThunderstormScriptCommand) {
+    func setEnabled(_ enabled: Bool, for script: VelaScriptCommand) {
         if enabled { enabledIDs.insert(script.id) } else { enabledIDs.remove(script.id) }
         UserDefaults.standard.set(Array(enabledIDs).sorted(), forKey: Self.enabledKey)
         if enabled {
             lastRun[script.id] = nil
         } else {
-            ThunderstormCommandActivity.shared.setInlineOutput(nil, for: script.id)
+            VelaCommandActivity.shared.setInlineOutput(nil, for: script.id)
         }
         reschedule()
     }
@@ -674,9 +674,9 @@ final class ThunderstormInlineScripts: ObservableObject {
         }
     }
 
-    private func scheduled() -> [ThunderstormScriptCommand] {
-        guard !enabledIDs.isEmpty, ThunderstormWindowController.isOn else { return [] }
-        return ThunderstormScriptCommandProvider.shared.scripts.filter {
+    private func scheduled() -> [VelaScriptCommand] {
+        guard !enabledIDs.isEmpty, VelaWindowController.isOn else { return [] }
+        return VelaScriptCommandProvider.shared.scripts.filter {
             enabledIDs.contains($0.id) && Self.canSchedule($0)
         }
     }
@@ -691,9 +691,9 @@ final class ThunderstormInlineScripts: ObservableObject {
                 guard let interval = script.refreshInterval else { continue }
                 let due = (lastRun[script.id] ?? .distantPast).addingTimeInterval(interval)
                 if due <= now {
-                    if !ThunderstormCommandActivity.shared.isRunning(commandID: script.id) {
+                    if !VelaCommandActivity.shared.isRunning(commandID: script.id) {
                         lastRun[script.id] = now
-                        ThunderstormScriptRunner.refreshInline(script)
+                        VelaScriptRunner.refreshInline(script)
                     }
                     wake = min(wake, now.addingTimeInterval(interval))
                 } else {
@@ -711,7 +711,7 @@ final class ThunderstormInlineScripts: ObservableObject {
 /// "Import Raycast Scripts": copies a chosen folder of script commands into
 /// the scripts folder, following symbolic links so the copy stands alone.
 @MainActor
-enum ThunderstormScriptImport {
+enum VelaScriptImport {
     static func chooseAndImport() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -723,29 +723,29 @@ enum ThunderstormScriptImport {
         panel.begin { response in
             guard response == .OK, let url = panel.url else { return }
             Task { @MainActor in
-                await ThunderstormScriptImport.importFolder(url)
+                await VelaScriptImport.importFolder(url)
             }
         }
     }
 
     static func importFolder(_ source: URL) async {
-        let destinationRoot = ThunderstormScriptCommandProvider.shared.folder.standardizedFileURL
+        let destinationRoot = VelaScriptCommandProvider.shared.folder.standardizedFileURL
         let resolvedSource = source.resolvingSymlinksInPath().standardizedFileURL
         if resolvedSource.path == destinationRoot.path || resolvedSource.path.hasPrefix(destinationRoot.path + "/") {
-            ThunderstormStatus.neutral(String(localized: "Those scripts are already in your scripts folder."))
+            VelaStatus.neutral(String(localized: "Those scripts are already in your scripts folder."))
             return
         }
         let result = await Task.detached(priority: .userInitiated) {
-            ThunderstormScriptImport.copyScripts(from: resolvedSource, into: destinationRoot)
+            VelaScriptImport.copyScripts(from: resolvedSource, into: destinationRoot)
         }.value
-        ThunderstormScriptCommandProvider.shared.rescan()
+        VelaScriptCommandProvider.shared.rescan()
         switch result {
         case .copied(let count):
-            ThunderstormStatus.success(String(localized: "Imported \(count) scripts."))
+            VelaStatus.success(String(localized: "Imported \(count) scripts."))
         case .noScripts:
-            ThunderstormStatus.neutral(String(localized: "No script commands in that folder."))
+            VelaStatus.neutral(String(localized: "No script commands in that folder."))
         case .failed(let reason):
-            ThunderstormStatus.failure(reason)
+            VelaStatus.failure(reason)
         }
     }
 
@@ -795,7 +795,7 @@ enum ThunderstormScriptImport {
                     copy(real, to: destinationEntry, depth: depth + 1)
                 } else if (try? fileManager.copyItem(at: real, to: destinationEntry)) != nil {
                     copiedFiles += 1
-                    if ThunderstormScriptCommandProvider.parse(destinationEntry) != nil { scripts += 1 }
+                    if VelaScriptCommandProvider.parse(destinationEntry) != nil { scripts += 1 }
                 }
             }
         }

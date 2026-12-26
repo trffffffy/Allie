@@ -1,12 +1,12 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormInlineField.swift
+//  VelaInlineField.swift
 //  Droppy
 //
 //  The launcher's small text fields that are not its search field: the
 //  filter of a searchable menu, and the fields of the argument bar. They are
 //  AppKit fields of their own classes, so the panel can tell them from the
-//  search field (`ThunderstormPanel.searchField(in:)` skips them, and the
+//  search field (`VelaPanel.searchField(in:)` skips them, and the
 //  keyboard reclaim hands the keyboard to the one that claims it).
 //
 //  Both wear the system's own chrome: an argument is a rounded text field
@@ -15,7 +15,7 @@ import DroppyKit
 //  argument's arrows sit inside its field's bezel, where a pop-up keeps
 //  them, and the field's text stops short of them (`trailingInset`).
 //
-//  Keys are not handled here. ThunderstormView's key monitor sees every key
+//  Keys are not handled here. VelaView's key monitor sees every key
 //  first and decides (Tab, Return, Escape, Delete on an empty field, the
 //  arrows); whatever it leaves is typing, and lands in the field.
 //
@@ -25,29 +25,29 @@ import SwiftUI
 
 /// A launcher field that is not the search field.
 @MainActor
-protocol ThunderstormInlineFieldView: NSTextField {
-    var role: ThunderstormInlineField.Role { get }
+protocol VelaInlineFieldView: NSTextField {
+    var role: VelaInlineField.Role { get }
     /// True while this field should hold the keyboard: the panel gives it
     /// back to this field when nothing else holds it.
     var claimsKeyboard: Bool { get }
 }
 
-final class ThunderstormInlineTextField: NSTextField, ThunderstormInlineFieldView {
-    var role: ThunderstormInlineField.Role = .argument
+final class VelaInlineTextField: NSTextField, VelaInlineFieldView {
+    var role: VelaInlineField.Role = .argument
     var claimsKeyboard = false
     var onFocus: (@MainActor () -> Void)?
 
     override class var cellClass: AnyClass? {
-        get { ThunderstormInlineTextFieldCell.self }
+        get { VelaInlineTextFieldCell.self }
         set {}
     }
 
     /// Room kept clear at the trailing end of the text, inside the bezel,
     /// for a glyph drawn there (a dropdown's arrows).
     var trailingInset: CGFloat {
-        get { (cell as? ThunderstormInlineTextFieldCell)?.trailingInset ?? 0 }
+        get { (cell as? VelaInlineTextFieldCell)?.trailingInset ?? 0 }
         set {
-            guard let cell = cell as? ThunderstormInlineTextFieldCell, cell.trailingInset != newValue else { return }
+            guard let cell = cell as? VelaInlineTextFieldCell, cell.trailingInset != newValue else { return }
             cell.trailingInset = newValue
             needsDisplay = true
         }
@@ -64,7 +64,7 @@ final class ThunderstormInlineTextField: NSTextField, ThunderstormInlineFieldVie
 /// `trailingInset`, as a combo box's text stops short of its button. The
 /// field editor is laid out from the same rectangle, so typed text stops
 /// there too.
-final class ThunderstormInlineTextFieldCell: NSTextFieldCell {
+final class VelaInlineTextFieldCell: NSTextFieldCell {
     var trailingInset: CGFloat = 0
 
     override func drawingRect(forBounds rect: NSRect) -> NSRect {
@@ -81,8 +81,8 @@ final class ThunderstormInlineTextFieldCell: NSTextFieldCell {
 }
 
 /// A searchable menu's filter: the system's search field.
-final class ThunderstormInlineSearchField: NSSearchField, ThunderstormInlineFieldView {
-    var role: ThunderstormInlineField.Role = .menuFilter
+final class VelaInlineSearchField: NSSearchField, VelaInlineFieldView {
+    var role: VelaInlineField.Role = .menuFilter
     var claimsKeyboard = false
     var onFocus: (@MainActor () -> Void)?
 
@@ -93,8 +93,8 @@ final class ThunderstormInlineSearchField: NSSearchField, ThunderstormInlineFiel
     }
 }
 
-final class ThunderstormInlineSecureField: NSSecureTextField, ThunderstormInlineFieldView {
-    var role: ThunderstormInlineField.Role = .argument
+final class VelaInlineSecureField: NSSecureTextField, VelaInlineFieldView {
+    var role: VelaInlineField.Role = .argument
     var claimsKeyboard = false
     var onFocus: (@MainActor () -> Void)?
 
@@ -105,7 +105,7 @@ final class ThunderstormInlineSecureField: NSSecureTextField, ThunderstormInline
     }
 }
 
-struct ThunderstormInlineField: NSViewRepresentable {
+struct VelaInlineField: NSViewRepresentable {
     enum Role {
         /// A searchable menu's filter.
         case menuFilter
@@ -137,11 +137,11 @@ struct ThunderstormInlineField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSTextField {
         // Direct `init(frame:)`: a bare `init()` round-trips through the @objc
-        // `initWithFrame:` thunk (see `ThunderstormWindowDragRegion`).
+        // `initWithFrame:` thunk (see `VelaWindowDragRegion`).
         let field: NSTextField
         switch role {
         case .menuFilter:
-            let search = ThunderstormInlineSearchField(frame: .zero)
+            let search = VelaInlineSearchField(frame: .zero)
             search.role = role
             search.onFocus = { [weak coordinator = context.coordinator] in coordinator?.parent.onFocus() }
             // Every keystroke and the clear button reach the binding.
@@ -151,12 +151,12 @@ struct ThunderstormInlineField: NSViewRepresentable {
             field = search
         case .argument:
             if isSecure {
-                let secure = ThunderstormInlineSecureField(frame: .zero)
+                let secure = VelaInlineSecureField(frame: .zero)
                 secure.role = role
                 secure.onFocus = { [weak coordinator = context.coordinator] in coordinator?.parent.onFocus() }
                 field = secure
             } else {
-                let plain = ThunderstormInlineTextField(frame: .zero)
+                let plain = VelaInlineTextField(frame: .zero)
                 plain.role = role
                 plain.onFocus = { [weak coordinator = context.coordinator] in coordinator?.parent.onFocus() }
                 plain.trailingInset = trailingInset
@@ -203,12 +203,12 @@ struct ThunderstormInlineField: NSViewRepresentable {
             field.placeholderAttributedString = Self.placeholder(placeholder, role: role, showsError: showsError)
             field.setAccessibilityLabel(placeholder)
         }
-        if let inline = field as? ThunderstormInlineTextField {
+        if let inline = field as? VelaInlineTextField {
             inline.claimsKeyboard = isFocused
             inline.trailingInset = trailingInset
-        } else if let inline = field as? ThunderstormInlineSecureField {
+        } else if let inline = field as? VelaInlineSecureField {
             inline.claimsKeyboard = isFocused
-        } else if let inline = field as? ThunderstormInlineSearchField {
+        } else if let inline = field as? VelaInlineSearchField {
             inline.claimsKeyboard = isFocused
         }
         if isFocused {
@@ -229,8 +229,8 @@ struct ThunderstormInlineField: NSViewRepresentable {
     /// keeps the launcher's field size. Both follow its launcher size.
     private static func pointSize(for role: Role) -> CGFloat {
         switch role {
-        case .argument: ThunderstormStyle.scaled(NSFont.systemFontSize(for: .small))
-        case .menuFilter: ThunderstormStyle.Fonts.inlineFieldPointSize
+        case .argument: VelaStyle.scaled(NSFont.systemFontSize(for: .small))
+        case .menuFilter: VelaStyle.Fonts.inlineFieldPointSize
         }
     }
 
@@ -263,11 +263,11 @@ struct ThunderstormInlineField: NSViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate {
-        var parent: ThunderstormInlineField
+        var parent: VelaInlineField
         /// What the placeholder was last drawn for.
         var showsError = false
 
-        init(parent: ThunderstormInlineField) {
+        init(parent: VelaInlineField) {
             self.parent = parent
             showsError = parent.showsError
         }

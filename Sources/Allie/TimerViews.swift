@@ -274,20 +274,23 @@ private struct TimerRulerRegion: ViewModifier {
 /// The timer in the closed notch: an orange timer and the live countdown, as on iPhone; a ringing
 /// bell when it's done.
 struct TimerCompact: View {
+    @Environment(\.notchGeometry) private var geometry
     let timer: NotchTimer
 
     var body: some View {
-        HStack {
+        HStack(spacing: 4) {
             Image(systemName: timer.state == .finished ? "bell.fill" : "timer")
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 13.5, weight: .semibold))
                 .foregroundStyle(DesignTokens.Palette.orange)
                 .accessibilityHidden(true)
-            Spacer(minLength: 12)
+            Spacer(minLength: 6)
             countdown
-                .font(.system(size: 18, weight: .semibold, design: .rounded).monospacedDigit())
+                .font(.system(size: 13.5, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(DesignTokens.Palette.orange)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, geometry.compactInset + 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Timer, \(accessibilityTime)")

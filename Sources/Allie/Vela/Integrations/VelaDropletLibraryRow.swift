@@ -1,4 +1,4 @@
-import DroppyKit
+import AllieKit
 import SwiftUI
 
 /// One droplet in the launcher's droplet list, drawn in the launcher row's
@@ -6,8 +6,8 @@ import SwiftUI
 /// description, and whether it is installed at the trailing edge. Selection
 /// wins over hover when a row is both; hover lives on the row and is armed
 /// by pointer movement, the way every launcher row's is.
-struct ThunderstormDropletLibraryRow: View {
-    let item: ThunderstormDropletLibraryItem
+struct VelaDropletLibraryRow: View {
+    let item: VelaDropletLibraryItem
     let subtitle: String
     let isSelected: Bool
     let isProcessing: Bool
@@ -15,23 +15,23 @@ struct ThunderstormDropletLibraryRow: View {
     @State private var hovered = false
 
     var body: some View {
-        HStack(spacing: ThunderstormStyle.Gap.relaxed) {
-            item.extensionType.iconView(size: ThunderstormStyle.Metric.listIcon, cornerRadius: ThunderstormStyle.Corner.thumbnail)
-                .frame(width: ThunderstormStyle.Metric.listIcon, height: ThunderstormStyle.Metric.listIcon)
+        HStack(spacing: VelaStyle.Gap.relaxed) {
+            item.extensionType.iconView(size: VelaStyle.Metric.listIcon, cornerRadius: VelaStyle.Corner.thumbnail)
+                .frame(width: VelaStyle.Metric.listIcon, height: VelaStyle.Metric.listIcon)
 
             Text(verbatim: item.title)
-                .font(ThunderstormStyle.Fonts.listTitle)
-                .foregroundStyle(ThunderstormStyle.Ink.primary)
+                .font(VelaStyle.Fonts.listTitle)
+                .foregroundStyle(VelaStyle.Ink.primary)
                 .lineLimit(1)
 
             Text(verbatim: subtitle)
-                .font(ThunderstormStyle.Fonts.listAccessory)
+                .font(VelaStyle.Fonts.listAccessory)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .layoutPriority(-1)
 
-            Spacer(minLength: ThunderstormStyle.Gap.standard)
+            Spacer(minLength: VelaStyle.Gap.standard)
 
             if isProcessing {
                 ProgressView()
@@ -39,20 +39,20 @@ struct ThunderstormDropletLibraryRow: View {
                     .tint(.secondary)
             } else {
                 Text(verbatim: trailingLabel)
-                    .font(ThunderstormStyle.Fonts.listAccessory)
+                    .font(VelaStyle.Fonts.listAccessory)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
         }
-        .padding(.horizontal, ThunderstormStyle.Gap.standard)
-        .padding(.vertical, ThunderstormStyle.Gap.snug)
+        .padding(.horizontal, VelaStyle.Gap.standard)
+        .padding(.vertical, VelaStyle.Gap.snug)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.listRow, style: .continuous)
+            RoundedRectangle(cornerRadius: VelaStyle.Corner.listRow, style: .continuous)
                 .fill(fill)
         )
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
     }
 
     private var trailingLabel: String {
@@ -61,8 +61,8 @@ struct ThunderstormDropletLibraryRow: View {
 
     /// Selection wins over hover when a row is both; otherwise hover shows its fainter layer.
     private var fill: Color {
-        if isSelected { return ThunderstormStyle.Ink.selectedRow }
-        if hovered { return ThunderstormStyle.Ink.hoveredRow }
+        if isSelected { return VelaStyle.Ink.selectedRow }
+        if hovered { return VelaStyle.Ink.hoveredRow }
         return .clear
     }
 }

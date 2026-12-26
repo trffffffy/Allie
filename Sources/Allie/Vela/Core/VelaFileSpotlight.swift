@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormFileSpotlight.swift
+//  VelaFileSpotlight.swift
 //  Droppy
 //
 //  The system index, as file search asks it: names, contents, tags, kinds
@@ -14,7 +14,7 @@ import DroppyKit
 import CoreServices
 import Foundation
 
-enum ThunderstormFileSpotlight {
+enum VelaFileSpotlight {
     /// One file the index returned, with what it already knew about it.
     struct Item: Sendable {
         let path: String
@@ -34,10 +34,10 @@ enum ThunderstormFileSpotlight {
 
     /// File search's own queue: a query from the screen never waits behind
     /// root search's, and one wedged query costs only file search.
-    private static let searchQueue = DispatchQueue(label: "app.getdroppy.thunderstorm.file-search", qos: .userInitiated)
+    private static let searchQueue = DispatchQueue(label: "app.getdroppy.vela.file-search", qos: .userInitiated)
     /// The recognized-text index's candidate walk, which never competes
     /// with typing.
-    private static let backgroundQueue = DispatchQueue(label: "app.getdroppy.thunderstorm.file-search-background", qos: .utility)
+    private static let backgroundQueue = DispatchQueue(label: "app.getdroppy.vela.file-search-background", qos: .utility)
 
     private static let attributeNames = [
         "kMDItemPath",

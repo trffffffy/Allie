@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormDiagnostics.swift
+//  VelaDiagnostics.swift
 //  Droppy
 //
 //  A field-runnable record of the launcher's input pipeline: when the pointer
@@ -10,12 +10,12 @@ import DroppyKit
 //  of lines per interaction.
 //
 //  ARM IT with:
-//      defaults write iordv.Droppy DroppyThunderstormDiag -bool YES
+//      defaults write iordv.Droppy DroppyVelaDiag -bool YES
 //  (dev builds: the domain is `iordv.DroppyDev`, and DEBUG builds are always
 //  armed so a live test needs no setup.)
 //
 //  READ IT BACK at:
-//      ~/Library/Logs/Droppy/thunderstorm-diagnostics.log
+//      ~/Library/Logs/Droppy/vela-diagnostics.log
 //
 //  Same sink and same reasoning as `NotchLifecycleDiagnostics`: NSLog hands
 //  its composed line to os_log as one dynamic string, which the unified log
@@ -29,24 +29,24 @@ import DroppyKit
 import AppKit
 import Foundation
 
-enum ThunderstormDiagnostics {
+enum VelaDiagnostics {
 
     static let enabled: Bool = {
         #if DEBUG
         return true
         #else
-        return UserDefaults.standard.bool(forKey: "DroppyThunderstormDiag")
-            || ProcessInfo.processInfo.environment["DROPPY_THUNDERSTORM_DIAG"] == "1"
+        return UserDefaults.standard.bool(forKey: "DroppyVelaDiag")
+            || ProcessInfo.processInfo.environment["DROPPY_VELA_DIAG"] == "1"
         #endif
     }()
 
-    static let fileName = "thunderstorm-diagnostics.log"
+    static let fileName = "vela-diagnostics.log"
 
     private static let sink: DiagnosticFileLog? = {
         guard enabled else { return nil }
         let log = DiagnosticFileLog(
             fileName: fileName,
-            label: "iordv.Droppy.thunderstorm-hover-diagnostics"
+            label: "iordv.Droppy.vela-hover-diagnostics"
         )
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"

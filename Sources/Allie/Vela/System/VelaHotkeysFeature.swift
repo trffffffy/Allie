@@ -1,40 +1,40 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormHotkeysFeature.swift
+//  VelaHotkeysFeature.swift
 //  Droppy
 //
 //  Hotkeys, triggers and deeplinks, as the launcher shows them: ⌘K "Set
 //  Hotkey…" and "Copy Deeplink" on every row that is an entry (apps
 //  included), the registered screens a hotkey or a link can open, and the
-//  entry's hotkey worn on its row (`ThunderstormLauncherRow`). Registered
-//  once from `ThunderstormBootstrap`.
+//  entry's hotkey worn on its row (`VelaLauncherRow`). Registered
+//  once from `VelaBootstrap`.
 //
 //  How it fits together, for features that add entry kinds:
-//  - Run any entry by id: `ThunderstormEntryRunner.run(entryID:_:)`, with a
-//    `ThunderstormEntryRun` (origin, standalone, arguments, fallback text).
-//  - An entry kind the resolver does not know: `ThunderstormEntryRunner
+//  - Run any entry by id: `VelaEntryRunner.run(entryID:_:)`, with a
+//    `VelaEntryRun` (origin, standalone, arguments, fallback text).
+//  - An entry kind the resolver does not know: `VelaEntryRunner
 //    .register(entryIDPrefix:_:)`.
 //  - List it on the Shortcuts page: commands are listed already; anything
-//    else `ThunderstormHotkeyCatalog.registerSource`, and a command family
+//    else `VelaHotkeyCatalog.registerSource`, and a command family
 //    that wants its own group `registerCommandGroup`.
-//  - Its link: `ThunderstormDeeplinks.link(forEntryID:)`.
+//  - Its link: `VelaDeeplinks.link(forEntryID:)`.
 //
 
 import AppKit
 import Foundation
 
 @MainActor
-enum ThunderstormHotkeysFeature {
+enum VelaHotkeysFeature {
     /// The prefix of a registered screen's entry id ("screen:clipboard").
     static let screenPrefix = "screen:"
 
     static func register() {
-        ThunderstormRowActions.register(id: "hotkeys.entry", placement: .entry) { result, _ in
+        VelaRowActions.register(id: "hotkeys.entry", placement: .entry) { result, _ in
             guard let entryID = result.entryID else { return [] }
             let title = result.title
-            let hasHotkey = ThunderstormEntryStore.shared.hotkey(for: entryID) != nil
+            let hasHotkey = VelaEntryStore.shared.hotkey(for: entryID) != nil
             return [
-                ThunderstormMenuItem(
+                VelaMenuItem(
                     id: "setHotkey",
                     title: hasHotkey
                         ? String(localized: "Change Hotkey…")
@@ -43,25 +43,25 @@ enum ThunderstormHotkeysFeature {
                 ) {
                     // Every hotkey is recorded on the Shortcuts page: Settings
                     // opens on this entry's row, and the launcher steps aside.
-                    ThunderstormHotkeyNavigation.open(entryID: entryID, title: title)
-                    ThunderstormWindowController.shared.close()
+                    VelaHotkeyNavigation.open(entryID: entryID, title: title)
+                    VelaWindowController.shared.close()
                 },
-                ThunderstormMenuItem(
+                VelaMenuItem(
                     id: "copyDeeplink",
                     title: String(localized: "Copy Deeplink"),
                     symbolName: "link"
                 ) {
-                    ThunderstormDeeplinks.copyLink(forEntryID: entryID)
+                    VelaDeeplinks.copyLink(forEntryID: entryID)
                 },
             ]
         }
 
-        // A registered screen (`ThunderstormScreens`) opens on its own, the
+        // A registered screen (`VelaScreens`) opens on its own, the
         // way its hotkey or link asks, and its hotkey pressed again closes it.
-        ThunderstormEntryRunner.register(entryIDPrefix: screenPrefix) { entryID, run in
+        VelaEntryRunner.register(entryIDPrefix: screenPrefix) { entryID, run in
             let screenID = String(entryID.dropFirst(screenPrefix.count))
-            guard ThunderstormScreens.isRegistered(screenID) else { return false }
-            let controller = ThunderstormWindowController.shared
+            guard VelaScreens.isRegistered(screenID) else { return false }
+            let controller = VelaWindowController.shared
             controller.toggleStandaloneScreen(id: screenID)
             guard controller.isVisible, !controller.isClosing else { return true }
             if !run.standalone {

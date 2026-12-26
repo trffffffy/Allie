@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormLibraryBackupSettings.swift
+//  VelaLibraryBackupSettings.swift
 //  Droppy
 //
-//  The settings a Thunderstorm backup carries: an allowlist. Each feature's
+//  The settings a Vela backup carries: an allowlist. Each feature's
 //  settings are registered here by key with the kind of value they hold,
 //  and with how to apply one when the feature keeps it in memory (its owner
 //  hears about the change, so it counts at once, no restart). A key that is
@@ -19,7 +19,7 @@ import DroppyKit
 //  with switches like these register them with
 //  `registerNeverBackedUp(_:)`; any key whose name says consent, a token, a
 //  secret, a password, the Keychain, OAuth, MCP, auto-join or the camera
-//  check, or that starts with "thunderstormAI" or "thunderstormExtension",
+//  check, or that starts with "velaAI" or "velaExtension",
 //  is refused without being listed.
 //
 
@@ -28,7 +28,7 @@ import Combine
 import Foundation
 
 /// What a stored setting holds, checked before an import writes it.
-enum ThunderstormBackupSettingKind: Sendable {
+enum VelaBackupSettingKind: Sendable {
     case bool
     case number
     case string
@@ -48,18 +48,18 @@ enum ThunderstormBackupSettingKind: Sendable {
 }
 
 /// One setting a backup carries. Its closures run on the main actor.
-struct ThunderstormBackupSetting {
+struct VelaBackupSetting {
     let key: String
-    let kind: ThunderstormBackupSettingKind
+    let kind: VelaBackupSettingKind
     /// Writes a value from a backup, already checked against `kind`.
     /// Returns whether it changed anything.
-    let apply: @MainActor (Any, ThunderstormBackupContext) -> Bool
+    let apply: @MainActor (Any, VelaBackupContext) -> Bool
     /// What the backup holds for it: the stored value unless said otherwise.
     let read: @MainActor () -> Any?
 }
 
-extension ThunderstormLibraryBackup {
-    private(set) static var settings: [String: ThunderstormBackupSetting] = [:]
+extension VelaLibraryBackup {
+    private(set) static var settings: [String: VelaBackupSetting] = [:]
     private static var extraNeverBackedUpKeys: Set<String> = []
     private static var neverBackedUpFallbackIDs: Set<String> = ["shell.run"]
 
@@ -70,38 +70,38 @@ extension ThunderstormLibraryBackup {
     nonisolated static let neverBackedUpKeys: Set<String> = [
         // Consent: these are turned on by the user, on this Mac, only.
         "droplet.approvals.askBeforeRunning",
-        "thunderstormShellCommandsAllowed",
-        "thunderstormExtensionsEnabled",
-        "thunderstormExtensionsConsentGiven",
-        "thunderstormExtensionsDeveloperMode",
-        "thunderstormSnippetExpansionOn",
+        "velaShellCommandsAllowed",
+        "velaExtensionsEnabled",
+        "velaExtensionsConsentGiven",
+        "velaExtensionsDeveloperMode",
+        "velaSnippetExpansionOn",
         // The switch from before expansion asked for consent.
-        "thunderstormSnippetExpansionEnabled",
-        "thunderstormSnippetExpansionMigrated",
-        "thunderstormClipboardSearchesRecognizedText",
-        "thunderstormFileSearchRecognizedText",
-        "thunderstormDeeplinkConsents",
+        "velaSnippetExpansionEnabled",
+        "velaSnippetExpansionMigrated",
+        "velaClipboardSearchesRecognizedText",
+        "velaFileSearchRecognizedText",
+        "velaDeeplinkConsents",
         // Which inline scripts refresh on a schedule: switching one on runs
         // it at once and again every few seconds, so a backup bringing it in
         // would start running scripts nobody chose to run here.
-        "thunderstormInlineScriptRefresh",
+        "velaInlineScriptRefresh",
         // This Mac's: where things are on its screens, its keyboards, what
         // it opened last.
-        "thunderstormCustomPlacement",
-        "thunderstormPlacementByDisplay",
-        "thunderstormInputSource",
-        "thunderstormNotesLastNote",
-        "thunderstormNotesRecentNotes",
-        "NSWindow Frame ThunderstormNotesWindow",
-        "thunderstormWindowSwitcherUsed",
-        "thunderstormWindowsSearchSwitchMigrated",
-        "thunderstormMicrophoneLevelBeforeMute",
+        "velaCustomPlacement",
+        "velaPlacementByDisplay",
+        "velaInputSource",
+        "velaNotesLastNote",
+        "velaNotesRecentNotes",
+        "NSWindow Frame VelaNotesWindow",
+        "velaWindowSwitcherUsed",
+        "velaWindowsSearchSwitchMigrated",
+        "velaMicrophoneLevelBeforeMute",
         // On Droppy's Shortcuts page, with Droppy's own settings export.
-        "thunderstormShortcut",
+        "velaShortcut",
         // The backup's own choices (`exportChoicesKey`, the readable copy's
         // folder).
-        "thunderstormBackupExportChoices",
-        "thunderstormBackupMirrorFolder",
+        "velaBackupExportChoices",
+        "velaBackupMirrorFolder",
     ]
 
     /// A key with one of these in its name is refused too.
@@ -110,7 +110,7 @@ extension ThunderstormLibraryBackup {
     ]
 
     /// And so is one that starts with one of these: AI and extensions.
-    nonisolated static let neverBackedUpPrefixes = ["thunderstormai", "thunderstormextension"]
+    nonisolated static let neverBackedUpPrefixes = ["velaai", "velaextension"]
 
     static func isNeverBackedUp(_ key: String) -> Bool {
         if neverBackedUpKeys.contains(key) || extraNeverBackedUpKeys.contains(key) { return true }
@@ -144,18 +144,18 @@ extension ThunderstormLibraryBackup {
     /// stored value; with it, the owner applies it (and hears of it).
     static func registerSetting(
         _ key: String,
-        kind: ThunderstormBackupSettingKind,
-        apply: (@MainActor (Any, ThunderstormBackupContext) -> Bool)? = nil,
+        kind: VelaBackupSettingKind,
+        apply: (@MainActor (Any, VelaBackupContext) -> Bool)? = nil,
         read: (@MainActor () -> Any?)? = nil
     ) {
         guard !isNeverBackedUp(key) else {
-            assertionFailure("\(key) may never be in a Thunderstorm backup")
+            assertionFailure("\(key) may never be in a Vela backup")
             return
         }
-        settings[key] = ThunderstormBackupSetting(
+        settings[key] = VelaBackupSetting(
             key: key,
             kind: kind,
-            apply: apply ?? { value, _ in ThunderstormLibraryBackup.writeDefault(value, forKey: key) },
+            apply: apply ?? { value, _ in VelaLibraryBackup.writeDefault(value, forKey: key) },
             read: read ?? { UserDefaults.standard.object(forKey: key) }
         )
     }
@@ -176,9 +176,9 @@ extension ThunderstormLibraryBackup {
         if let data = value as? Data { return ["$data": data.base64EncodedString()] }
         if let string = value as? String { return string }
         if let number = value as? NSNumber { return number }
-        if let array = value as? [Any] { return array.compactMap { ThunderstormLibraryBackup.portable($0) } }
+        if let array = value as? [Any] { return array.compactMap { VelaLibraryBackup.portable($0) } }
         if let dictionary = value as? [String: Any] {
-            return dictionary.compactMapValues { ThunderstormLibraryBackup.portable($0) }
+            return dictionary.compactMapValues { VelaLibraryBackup.portable($0) }
         }
         return nil
     }
@@ -189,9 +189,9 @@ extension ThunderstormLibraryBackup {
             if dictionary.count == 1, let base64 = dictionary["$data"] as? String {
                 return Data(base64Encoded: base64)
             }
-            return dictionary.compactMapValues { ThunderstormLibraryBackup.storable($0) }
+            return dictionary.compactMapValues { VelaLibraryBackup.storable($0) }
         }
-        if let array = value as? [Any] { return array.compactMap { ThunderstormLibraryBackup.storable($0) } }
+        if let array = value as? [Any] { return array.compactMap { VelaLibraryBackup.storable($0) } }
         if value is String || value is NSNumber { return value }
         return nil
     }
@@ -199,18 +199,18 @@ extension ThunderstormLibraryBackup {
     // MARK: The category
 
     private static func registerSettingsCategory() {
-        register(ThunderstormBackupCategory(
-            id: ThunderstormBackupCategoryID.settings,
+        register(VelaBackupCategory(
+            id: VelaBackupCategoryID.settings,
             order: 900,
             title: { String(localized: "Settings") },
-            localCount: { ThunderstormLibraryBackup.settingsSnapshot().count },
+            localCount: { VelaLibraryBackup.settingsSnapshot().count },
             export: {
-                let snapshot = ThunderstormLibraryBackup.settingsSnapshot()
+                let snapshot = VelaLibraryBackup.settingsSnapshot()
                 return snapshot.isEmpty ? nil : snapshot
             },
             count: { ($0 as? [String: Any])?.count ?? 0 },
             restore: { payload, context in
-                ThunderstormLibraryBackup.restoreSettings(payload, context: context)
+                VelaLibraryBackup.restoreSettings(payload, context: context)
             }
         ))
     }
@@ -225,8 +225,8 @@ extension ThunderstormLibraryBackup {
         return snapshot
     }
 
-    private static func restoreSettings(_ payload: Any, context: ThunderstormBackupContext) -> ThunderstormBackupOutcome {
-        var outcome = ThunderstormBackupOutcome()
+    private static func restoreSettings(_ payload: Any, context: VelaBackupContext) -> VelaBackupOutcome {
+        var outcome = VelaBackupOutcome()
         guard let incoming = payload as? [String: Any] else { return outcome }
         // Sorted, so two runs of the same file apply in the same order.
         for key in incoming.keys.sorted() {
@@ -244,9 +244,9 @@ extension ThunderstormLibraryBackup {
         return outcome
     }
 
-    // MARK: Thunderstorm's own settings
+    // MARK: Vela's own settings
 
-    /// The settings of every Thunderstorm feature, from its settings pages.
+    /// The settings of every Vela feature, from its settings pages.
     /// Device-specific ones (the input source, the panel's position) and
     /// consent switches are left out on purpose.
     static func registerBuiltInSettings() {
@@ -254,108 +254,108 @@ extension ThunderstormLibraryBackup {
 
         // General: how the launcher looks, opens and answers keys.
         for key in [
-            ThunderstormPaletteSettings.launcherSizeKey,
-            ThunderstormPaletteSettings.appearanceKey,
-            ThunderstormPaletteSettings.openOnKey,
-            ThunderstormPaletteSettings.escapeKey,
-            ThunderstormPaletteSettings.openWithKey,
+            VelaPaletteSettings.launcherSizeKey,
+            VelaPaletteSettings.appearanceKey,
+            VelaPaletteSettings.openOnKey,
+            VelaPaletteSettings.escapeKey,
+            VelaPaletteSettings.openWithKey,
         ] {
             registerSetting(key, kind: .string)
         }
-        registerSetting(ThunderstormPaletteSettings.transparencyKey, kind: .number)
-        registerSetting(ThunderstormPaletteSettings.returnToRootKey, kind: .number)
-        registerSetting(ThunderstormPaletteSettings.favoritesStripKey, kind: .bool)
-        registerSetting(ThunderstormWindowMode.compactKey, kind: .bool)
-        registerSetting(AppPreferenceKey.thunderstormEmojiTrigger, kind: .string)
+        registerSetting(VelaPaletteSettings.transparencyKey, kind: .number)
+        registerSetting(VelaPaletteSettings.returnToRootKey, kind: .number)
+        registerSetting(VelaPaletteSettings.favoritesStripKey, kind: .bool)
+        registerSetting(VelaWindowMode.compactKey, kind: .bool)
+        registerSetting(AppPreferenceKey.velaEmojiTrigger, kind: .string)
 
-        // Search results. `ThunderstormSearchSources` follows its keys.
+        // Search results. `VelaSearchSources` follows its keys.
         for key in [
-            "thunderstormDisabledSearchCategories",
-            "thunderstormDisabledSearchDroplets",
-            "thunderstormDisabledSystemSettingsPages",
+            "velaDisabledSearchCategories",
+            "velaDisabledSearchDroplets",
+            "velaDisabledSystemSettingsPages",
         ] {
             registerSetting(key, kind: .strings)
         }
-        registerSetting(ThunderstormIdleListPreferences.suggestionsKey, kind: .bool, apply: { value, _ in
-            ThunderstormLibraryBackup.write(value, forKey: ThunderstormIdleListPreferences.suggestionsKey, posting: ThunderstormIdleListPreferences.didChange)
+        registerSetting(VelaIdleListPreferences.suggestionsKey, kind: .bool, apply: { value, _ in
+            VelaLibraryBackup.write(value, forKey: VelaIdleListPreferences.suggestionsKey, posting: VelaIdleListPreferences.didChange)
         })
-        registerSetting(ThunderstormIdleListPreferences.sectionsKey, kind: .strings, apply: { value, _ in
-            ThunderstormLibraryBackup.write(value, forKey: ThunderstormIdleListPreferences.sectionsKey, posting: ThunderstormIdleListPreferences.didChange)
+        registerSetting(VelaIdleListPreferences.sectionsKey, kind: .strings, apply: { value, _ in
+            VelaLibraryBackup.write(value, forKey: VelaIdleListPreferences.sectionsKey, posting: VelaIdleListPreferences.didChange)
         })
-        registerSetting(ThunderstormAppScopes.storageKey, kind: .data, apply: { value, _ in
-            ThunderstormLibraryBackup.write(value, forKey: ThunderstormAppScopes.storageKey, posting: ThunderstormAppScopes.didChange)
+        registerSetting(VelaAppScopes.storageKey, kind: .data, apply: { value, _ in
+            VelaLibraryBackup.write(value, forKey: VelaAppScopes.storageKey, posting: VelaAppScopes.didChange)
         })
 
         // File search.
-        registerSetting(ThunderstormFileScopes.storageKey, kind: .strings, apply: { value, _ in
-            guard let paths = value as? [String], paths != ThunderstormFileScopes.current() else { return false }
-            ThunderstormFileScopes.set(paths)
+        registerSetting(VelaFileScopes.storageKey, kind: .strings, apply: { value, _ in
+            guard let paths = value as? [String], paths != VelaFileScopes.current() else { return false }
+            VelaFileScopes.set(paths)
             return true
         })
-        registerSetting(ThunderstormFileExclusions.storageKey, kind: .strings, apply: { value, _ in
-            guard let patterns = value as? [String], patterns != ThunderstormFileExclusions.patterns() else { return false }
-            ThunderstormFileExclusions.set(patterns)
+        registerSetting(VelaFileExclusions.storageKey, kind: .strings, apply: { value, _ in
+            guard let patterns = value as? [String], patterns != VelaFileExclusions.patterns() else { return false }
+            VelaFileExclusions.set(patterns)
             return true
         })
-        registerSetting(ThunderstormFileSearchSettings.contentsKey, kind: .bool, apply: { value, _ in
-            let settings = ThunderstormFileSearchSettings.shared
+        registerSetting(VelaFileSearchSettings.contentsKey, kind: .bool, apply: { value, _ in
+            let settings = VelaFileSearchSettings.shared
             guard let on = value as? Bool, on != settings.searchesContents else { return false }
             settings.searchesContents = on
             return true
         })
-        registerSetting(ThunderstormFileSearchSettings.recognitionPausedKey, kind: .bool, apply: { value, _ in
-            let settings = ThunderstormFileSearchSettings.shared
+        registerSetting(VelaFileSearchSettings.recognitionPausedKey, kind: .bool, apply: { value, _ in
+            let settings = VelaFileSearchSettings.shared
             guard let paused = value as? Bool, paused != settings.isRecognitionPaused else { return false }
             settings.isRecognitionPaused = paused
             return true
         })
 
         // Fallbacks and web.
-        registerSetting(ThunderstormWebSettings.returnActionKey, kind: .string)
-        registerSetting(ThunderstormWebSettings.answersWhileTypingKey, kind: .bool)
-        registerSetting(ThunderstormWebSettings.googleResultsPageKey, kind: .bool)
+        registerSetting(VelaWebSettings.returnActionKey, kind: .string)
+        registerSetting(VelaWebSettings.answersWhileTypingKey, kind: .bool)
+        registerSetting(VelaWebSettings.googleResultsPageKey, kind: .bool)
         registerFallbackSettings()
 
         // Scripts, shell commands and notes.
-        registerSetting(ThunderstormShellSettings.loadsInteractiveSetupKey, kind: .bool, apply: { value, _ in
-            let settings = ThunderstormShellSettings.shared
+        registerSetting(VelaShellSettings.loadsInteractiveSetupKey, kind: .bool, apply: { value, _ in
+            let settings = VelaShellSettings.shared
             guard let on = value as? Bool, on != settings.loadsInteractiveSetup else { return false }
             settings.loadsInteractiveSetup = on
             return true
         })
         registerSetting(
-            ThunderstormMarkdownNotesProvider.folderKey,
+            VelaMarkdownNotesProvider.folderKey,
             kind: .string,
             apply: { value, _ in
                 // Only a folder that is on this Mac, and only where none is
                 // chosen yet.
-                let provider = ThunderstormMarkdownNotesProvider.shared
+                let provider = VelaMarkdownNotesProvider.shared
                 guard provider.folder == nil, let path = value as? String,
-                      let folder = ThunderstormLibraryBackup.existingFolder(path) else { return false }
+                      let folder = VelaLibraryBackup.existingFolder(path) else { return false }
                 provider.setFolder(folder)
                 return true
             },
             read: {
-                UserDefaults.standard.string(forKey: ThunderstormMarkdownNotesProvider.folderKey)
+                UserDefaults.standard.string(forKey: VelaMarkdownNotesProvider.folderKey)
                     .map { ($0 as NSString).abbreviatingWithTildeInPath }
             }
         )
-        registerSetting(ThunderstormNotesSession.showsFormattingBarKey, kind: .bool)
-        registerSetting(ThunderstormNotesSession.revealsSyntaxKey, kind: .bool)
+        registerSetting(VelaNotesSession.showsFormattingBarKey, kind: .bool)
+        registerSetting(VelaNotesSession.revealsSyntaxKey, kind: .bool)
 
         // Snippets: how keywords expand, never whether they do.
-        for key in [ThunderstormSnippetStore.delimiterKey, ThunderstormSnippetStore.matchCaseKey] {
+        for key in [VelaSnippetStore.delimiterKey, VelaSnippetStore.matchCaseKey] {
             registerSetting(key, kind: .bool, apply: { value, _ in
-                guard ThunderstormLibraryBackup.writeDefault(value, forKey: key) else { return false }
-                ThunderstormSnippetStore.shared.objectWillChange.send()
-                ThunderstormSnippetExpander.shared.reload()
+                guard VelaLibraryBackup.writeDefault(value, forKey: key) else { return false }
+                VelaSnippetStore.shared.objectWillChange.send()
+                VelaSnippetExpander.shared.reload()
                 return true
             })
         }
 
         // Clipboard.
-        registerSetting(ThunderstormWindowMode.returnCopiesKey, kind: .bool)
-        registerSetting(AppPreferenceKey.thunderstormClipboardDeleteWarningEnabled, kind: .bool)
+        registerSetting(VelaWindowMode.returnCopiesKey, kind: .bool)
+        registerSetting(AppPreferenceKey.velaClipboardDeleteWarningEnabled, kind: .bool)
         registerSetting(AppPreferenceKey.clipboardRetentionDays, kind: .number, apply: { value, _ in
             let manager = ClipboardManager.shared
             guard let days = (value as? NSNumber)?.intValue, days >= 0, days != manager.retentionDays else { return false }
@@ -364,17 +364,17 @@ extension ThunderstormLibraryBackup {
         })
 
         // Window management.
-        registerSetting(ThunderstormWindowSettings.repeatKey, kind: .string)
-        registerSetting(ThunderstormWindowSettings.gapKey, kind: .number)
-        registerSetting(ThunderstormWindowSettings.spacesKey, kind: .bool)
+        registerSetting(VelaWindowSettings.repeatKey, kind: .string)
+        registerSetting(VelaWindowSettings.gapKey, kind: .number)
+        registerSetting(VelaWindowSettings.spacesKey, kind: .bool)
 
         // Window switcher and menus.
-        registerSetting(ThunderstormNavigationSettings.includesAppleMenuKey, kind: .bool)
-        registerSetting(ThunderstormNavigationSettings.excludedMenuAppsKey, kind: .strings, apply: { value, _ in
-            guard ThunderstormLibraryBackup.writeDefault(value, forKey: ThunderstormNavigationSettings.excludedMenuAppsKey) else {
+        registerSetting(VelaNavigationSettings.includesAppleMenuKey, kind: .bool)
+        registerSetting(VelaNavigationSettings.excludedMenuAppsKey, kind: .strings, apply: { value, _ in
+            guard VelaLibraryBackup.writeDefault(value, forKey: VelaNavigationSettings.excludedMenuAppsKey) else {
                 return false
             }
-            ThunderstormMenuSearchExclusions.shared.reload()
+            VelaMenuSearchExclusions.shared.reload()
             return true
         })
 
@@ -388,35 +388,35 @@ extension ThunderstormLibraryBackup {
 
     /// Calendar, meetings and camera. Reading calendars at all, which ones,
     /// auto-join and the camera check are the person's to turn on, here
-    /// only (`ThunderstormMeetingsSettings.consentGatedKeys`); the camera
+    /// only (`VelaMeetingsSettings.consentGatedKeys`); the camera
     /// in use and the joined ledger belong to this Mac. The rest is how
     /// meetings show, and travels. Meetings follows its keys itself.
     private static func registerMeetingsSettings() {
-        registerNeverBackedUp(ThunderstormMeetingsSettings.consentGatedKeys + [
-            ThunderstormMeetingsSettings.cameraDeviceKey,
-            ThunderstormMeetingsSettings.joinedLedgerKey,
+        registerNeverBackedUp(VelaMeetingsSettings.consentGatedKeys + [
+            VelaMeetingsSettings.cameraDeviceKey,
+            VelaMeetingsSettings.joinedLedgerKey,
         ])
-        registerSetting(ThunderstormMeetingsSettings.leadMinutesKey, kind: .number)
-        registerSetting(ThunderstormMeetingsSettings.upcomingCountKey, kind: .number)
-        registerSetting(ThunderstormMeetingsSettings.rangeKey, kind: .string)
-        registerSetting(ThunderstormMeetingsSettings.onlyWithLinksKey, kind: .bool)
-        registerSetting(ThunderstormMeetingsSettings.nativeAppsKey, kind: .bool)
-        registerSetting(ThunderstormMeetingsSettings.browserKey, kind: .string)
-        registerSetting(ThunderstormMeetingsSettings.notchKey, kind: .string)
-        registerSetting(ThunderstormMeetingsSettings.cameraMirrorKey, kind: .bool)
+        registerSetting(VelaMeetingsSettings.leadMinutesKey, kind: .number)
+        registerSetting(VelaMeetingsSettings.upcomingCountKey, kind: .number)
+        registerSetting(VelaMeetingsSettings.rangeKey, kind: .string)
+        registerSetting(VelaMeetingsSettings.onlyWithLinksKey, kind: .bool)
+        registerSetting(VelaMeetingsSettings.nativeAppsKey, kind: .bool)
+        registerSetting(VelaMeetingsSettings.browserKey, kind: .string)
+        registerSetting(VelaMeetingsSettings.notchKey, kind: .string)
+        registerSetting(VelaMeetingsSettings.cameraMirrorKey, kind: .bool)
     }
 
     /// The Fallbacks page: order, switches and learning. A consent-gated
     /// fallback's switch (Shell, AI) is neither written nor read.
     private static func registerFallbackSettings() {
-        let orderKey = "thunderstormFallbackOrder"
-        let switchesKey = "thunderstormFallbackSwitches"
+        let orderKey = "velaFallbackOrder"
+        let switchesKey = "velaFallbackSwitches"
         registerSetting(orderKey, kind: .strings, apply: { value, context in
             guard let ids = value as? [String] else { return false }
             let remapped = ids.map { context.remap($0) }
             guard remapped != (UserDefaults.standard.stringArray(forKey: orderKey) ?? []) else { return false }
             UserDefaults.standard.set(remapped, forKey: orderKey)
-            ThunderstormFallbackSettings.shared.reloadFromDefaults()
+            VelaFallbackSettings.shared.reloadFromDefaults()
             return true
         })
         registerSetting(
@@ -429,23 +429,23 @@ extension ThunderstormLibraryBackup {
                 for (rawID, rawValue) in incoming {
                     let id = context.remap(rawID)
                     guard let isOn = rawValue as? Bool,
-                          !ThunderstormLibraryBackup.isNeverBackedUpFallback(id),
+                          !VelaLibraryBackup.isNeverBackedUpFallback(id),
                           switches[id] != isOn else { continue }
                     switches[id] = isOn
                     changed = true
                 }
                 guard changed else { return false }
                 UserDefaults.standard.set(switches, forKey: switchesKey)
-                ThunderstormFallbackSettings.shared.reloadFromDefaults()
+                VelaFallbackSettings.shared.reloadFromDefaults()
                 return true
             },
             read: {
                 (UserDefaults.standard.dictionary(forKey: switchesKey) as? [String: Bool])?
-                    .filter { !ThunderstormLibraryBackup.isNeverBackedUpFallback($0.key) }
+                    .filter { !VelaLibraryBackup.isNeverBackedUpFallback($0.key) }
             }
         )
-        registerSetting("thunderstormFallbackLearnsFromPicks", kind: .bool, apply: { value, _ in
-            let settings = ThunderstormFallbackSettings.shared
+        registerSetting("velaFallbackLearnsFromPicks", kind: .bool, apply: { value, _ in
+            let settings = VelaFallbackSettings.shared
             guard let on = value as? Bool, on != settings.learnsFromPicks else { return false }
             settings.learnsFromPicks = on
             return true

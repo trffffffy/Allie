@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCameraScreen.swift
+//  VelaCameraScreen.swift
 //  Droppy
 //
 //  "Open Camera": a live preview in the launcher.
@@ -22,10 +22,10 @@ import Combine
 import SwiftUI
 
 @MainActor
-final class ThunderstormCameraScreen: ThunderstormScreen {
-    static let screenID = "thunderstorm.camera"
+final class VelaCameraScreen: VelaScreen {
+    static let screenID = "vela.camera"
 
-    let camera = ThunderstormCamera()
+    let camera = VelaCamera()
     private var cameraObserver: AnyCancellable?
     private var visibilityObserver: NSObjectProtocol?
     private var isTakingPhoto = false
@@ -49,7 +49,7 @@ final class ThunderstormCameraScreen: ThunderstormScreen {
     override var usesSearchField: Bool { false }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormCameraScreenView(screen: self, camera: camera).id(ObjectIdentifier(self)))
+        AnyView(VelaCameraScreenView(screen: self, camera: camera).id(ObjectIdentifier(self)))
     }
 
     override func didAppear() {
@@ -59,7 +59,7 @@ final class ThunderstormCameraScreen: ThunderstormScreen {
         // stack still holds.
         visibilityObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.didChangeOcclusionStateNotification,
-            object: ThunderstormWindowController.shared.window,
+            object: VelaWindowController.shared.window,
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in self?.panelVisibilityChanged() }
@@ -90,7 +90,7 @@ final class ThunderstormCameraScreen: ThunderstormScreen {
     }
 
     private var canPresent: Bool {
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         guard isMounted, isContentVisible, !controller.isClosing,
               controller.palette.topScreen === self, controller.palette.argumentBar == nil,
               let window = controller.window else { return false }
@@ -150,10 +150,10 @@ final class ThunderstormCameraScreen: ThunderstormScreen {
 
     override var actionsTitle: String? { camera.deviceName ?? String(localized: "settings.permission.camera", defaultValue: "Camera") }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         switch camera.phase {
         case .running:
-            return ThunderstormMenuItem(
+            return VelaMenuItem(
                 id: "camera.takePhoto",
                 title: String(localized: "Take Photo"),
                 symbolName: "camera.shutter.button",
@@ -162,7 +162,7 @@ final class ThunderstormCameraScreen: ThunderstormScreen {
                 self?.takePhoto()
             }
         case .needsPermission:
-            return ThunderstormMenuItem(
+            return VelaMenuItem(
                 id: "camera.allow",
                 title: String(localized: "Allow"),
                 symbolName: "camera.fill",
@@ -171,40 +171,40 @@ final class ThunderstormCameraScreen: ThunderstormScreen {
                 self?.requestPermission()
             }
         case .denied:
-            return ThunderstormMenuItem(
+            return VelaMenuItem(
                 id: "camera.settings",
                 title: String(localized: "Open Settings"),
                 symbolName: "gearshape",
                 shortcut: ["↵"]
             ) {
-                ThunderstormMeetingsAccess.openCameraSettings()
-                ThunderstormWindowController.shared.close(resetting: true)
+                VelaMeetingsAccess.openCameraSettings()
+                VelaWindowController.shared.close(resetting: true)
             }
         case .starting, .noCamera, .failed:
             return nil
         }
     }
 
-    override var actions: [ThunderstormMenuItem] {
-        var items: [ThunderstormMenuItem] = []
+    override var actions: [VelaMenuItem] {
+        var items: [VelaMenuItem] = []
         if let primary = primaryAction { items.append(primary) }
         guard camera.phase == .running else { return items }
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "camera.mirror",
             title: camera.isMirrored
                 ? String(localized: "Turn Mirror Off")
                 : String(localized: "Turn Mirror On"),
             symbolName: "arrow.left.and.right.righttriangle.left.righttriangle.right",
-            chord: ThunderstormKeyChord("m", [.command])
+            chord: VelaKeyChord("m", [.command])
         ) { [weak self] in
             self?.camera.toggleMirror()
         })
         if camera.deviceCount > 1 {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "camera.next",
                 title: String(localized: "Next Camera"),
                 symbolName: "arrow.triangle.2.circlepath.camera",
-                chord: ThunderstormKeyChord("n", [.command])
+                chord: VelaKeyChord("n", [.command])
             ) { [weak self] in
                 self?.camera.cycle(step: 1)
             })
@@ -225,13 +225,13 @@ final class ThunderstormCameraScreen: ThunderstormScreen {
             camera.stop()
             isTakingPhoto = false
             guard let photo else {
-                ThunderstormStatus.failure(String(localized: "Couldn't take a photo"))
+                VelaStatus.failure(String(localized: "Couldn't take a photo"))
                 camera.start()
                 return
             }
             Self.copy(photo: photo)
-            ThunderstormWindowController.shared.close(resetting: true)
-            ThunderstormStatus.success(String(localized: "Photo copied"))
+            VelaWindowController.shared.close(resetting: true)
+            VelaStatus.success(String(localized: "Photo copied"))
         }
     }
 
@@ -250,15 +250,15 @@ final class ThunderstormCameraScreen: ThunderstormScreen {
     }
 }
 
-private struct ThunderstormCameraScreenView: View {
-    @ObservedObject var screen: ThunderstormCameraScreen
-    @ObservedObject var camera: ThunderstormCamera
+private struct VelaCameraScreenView: View {
+    @ObservedObject var screen: VelaCameraScreen
+    @ObservedObject var camera: VelaCamera
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         ZStack {
-            ThunderstormCameraPreview(camera: camera, cornerRadius: Style.Corner.listRow)
+            VelaCameraPreview(camera: camera, cornerRadius: Style.Corner.listRow)
                 .opacity(camera.phase == .running ? 1 : 0)
             overlay
             if camera.isFlashing {
@@ -302,13 +302,13 @@ private struct ThunderstormCameraScreenView: View {
                 text: String(localized: "Allie can't use the camera. Turn it on in System Settings."),
                 button: String(localized: "Open Settings")
             ) {
-                ThunderstormMeetingsAccess.openCameraSettings()
-                ThunderstormWindowController.shared.close(resetting: true)
+                VelaMeetingsAccess.openCameraSettings()
+                VelaWindowController.shared.close(resetting: true)
             }
         case .noCamera:
-            ThunderstormEmptyResults(text: String(localized: "No camera found"), symbolName: "video.slash")
+            VelaEmptyResults(text: String(localized: "No camera found"), symbolName: "video.slash")
         case .failed:
-            ThunderstormEmptyResults(text: String(localized: "The camera couldn't start"), symbolName: "exclamationmark.triangle")
+            VelaEmptyResults(text: String(localized: "The camera couldn't start"), symbolName: "exclamationmark.triangle")
         }
     }
 
@@ -335,7 +335,7 @@ private struct ThunderstormCameraScreenView: View {
                 .foregroundStyle(.white)
                 .lineLimit(1)
             if camera.deviceCount > 1 {
-                ThunderstormKeyCaps(caps: ["←", "→"])
+                VelaKeyCaps(caps: ["←", "→"])
             }
         }
         .padding(.horizontal, Style.Gap.standard)

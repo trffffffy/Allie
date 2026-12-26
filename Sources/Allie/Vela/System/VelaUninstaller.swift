@@ -1,11 +1,11 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormUninstaller.swift
+//  VelaUninstaller.swift
 //  Droppy
 //
 //  Uninstalling an app with what it left behind, from the launcher.
 //  "Uninstall…" on an app row (or "uninstall <name>" in search) opens a
-//  review screen (`ThunderstormUninstallReviewScreen`) listing the app and
+//  review screen (`VelaUninstallReviewScreen`) listing the app and
 //  every file it left behind, each with a checkbox, its size and where it
 //  is. Return asks once in the glass dialog; then the app is quit and it and
 //  the checked files go to the Trash. The status pill offers Put Back, which
@@ -25,16 +25,16 @@ import Foundation
 import UniformTypeIdentifiers
 
 @MainActor
-enum ThunderstormUninstaller {
+enum VelaUninstaller {
     // MARK: Entry points
 
     static func register() {
-        ThunderstormScreens.register(id: ThunderstormSystemCommands.uninstallerScreenID) {
-            ThunderstormUninstallPickerScreen()
+        VelaScreens.register(id: VelaSystemCommands.uninstallerScreenID) {
+            VelaUninstallPickerScreen()
         }
         // Whichever feature uninstalled the app, the launcher forgets it and
         // gets it back with Put Back.
-        AppUninstaller.observeRemovals(id: "thunderstorm") { removal in
+        AppUninstaller.observeRemovals(id: "vela") { removal in
             forgetLauncherData(for: removal)
         }
     }
@@ -42,17 +42,17 @@ enum ThunderstormUninstaller {
     /// The review screen for the app at `url`, pushed on the launcher (opened
     /// first when it is not up).
     static func review(appAt url: URL) {
-        let controller = ThunderstormWindowController.shared
-        controller.push(ThunderstormUninstallReviewScreen(appURL: url))
+        let controller = VelaWindowController.shared
+        controller.push(VelaUninstallReviewScreen(appURL: url))
     }
 
     /// The list of apps to choose one to uninstall.
     static func chooseApp() {
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         if controller.isVisible, !controller.isClosing {
-            controller.push(ThunderstormUninstallPickerScreen())
+            controller.push(VelaUninstallPickerScreen())
         } else {
-            controller.toggleStandaloneScreen(id: ThunderstormSystemCommands.uninstallerScreenID)
+            controller.toggleStandaloneScreen(id: VelaSystemCommands.uninstallerScreenID)
         }
     }
 
@@ -95,16 +95,16 @@ enum ThunderstormUninstaller {
             return { rescanApplications() }
         }
         let appURL = removal.appURL
-        let entryID = ThunderstormEntryID.app(path: appURL.path, bundleIdentifier: removal.bundleIdentifier)
-        let entryRecord = ThunderstormEntryStore.shared.record(for: entryID)
-        let wasFavorite = ThunderstormFavoritesStore.shared.isFavorite(entryID: entryID)
-        ThunderstormEntryStore.shared.forget(entryID)
+        let entryID = VelaEntryID.app(path: appURL.path, bundleIdentifier: removal.bundleIdentifier)
+        let entryRecord = VelaEntryStore.shared.record(for: entryID)
+        let wasFavorite = VelaFavoritesStore.shared.isFavorite(entryID: entryID)
+        VelaEntryStore.shared.forget(entryID)
         return {
             if let entryRecord {
-                ThunderstormEntryStore.shared.importRecords([entryID: entryRecord])
+                VelaEntryStore.shared.importRecords([entryID: entryRecord])
             }
-            if wasFavorite, !ThunderstormFavoritesStore.shared.isFavorite(entryID: entryID) {
-                ThunderstormFavoritesStore.shared.toggle(ThunderstormSearchResult(
+            if wasFavorite, !VelaFavoritesStore.shared.isFavorite(entryID: entryID) {
+                VelaFavoritesStore.shared.toggle(VelaSearchResult(
                     kind: .app,
                     title: appURL.deletingPathExtension().lastPathComponent,
                     subtitle: "",
@@ -121,7 +121,7 @@ enum ThunderstormUninstaller {
     /// The application folders are walked again on the next search, so the
     /// removed (or returned) app leaves (or rejoins) the results.
     private static func rescanApplications() {
-        NotificationCenter.default.post(name: ThunderstormAppScopes.didChange, object: nil)
+        NotificationCenter.default.post(name: VelaAppScopes.didChange, object: nil)
     }
 
     // MARK: Put Back
@@ -139,9 +139,9 @@ enum ThunderstormUninstaller {
             }
             let line = result.statusLine(appName: record.appName)
             if result.isComplete {
-                ThunderstormStatus.success(line)
+                VelaStatus.success(line)
             } else {
-                ThunderstormStatus.failure(line)
+                VelaStatus.failure(line)
             }
         }
     }
@@ -150,7 +150,7 @@ enum ThunderstormUninstaller {
 // MARK: - The review's state
 
 @MainActor
-final class ThunderstormUninstallReview: ObservableObject {
+final class VelaUninstallReview: ObservableObject {
     let appURL: URL
     /// The shared review, once the scan is in.
     @Published private(set) var review: AppUninstallReview?

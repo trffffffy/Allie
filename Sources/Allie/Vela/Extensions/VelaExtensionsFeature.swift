@@ -1,15 +1,15 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionsFeature.swift
+//  VelaExtensionsFeature.swift
 //  Droppy
 //
-//  Extensions, registered once from `ThunderstormBootstrap` (which also runs
+//  Extensions, registered once from `VelaBootstrap` (which also runs
 //  at launch, so menu bar items and background runs come back before the
 //  launcher is ever opened):
 //
-//  - extension links (`droppy://thunderstorm/extensions/…`, and the
+//  - extension links (`droppy://vela/extensions/…`, and the
 //    Raycast-shaped ones an extension opens) launch through
-//    `ThunderstormExtensionLauncher`, with their launch type, context and
+//    `VelaExtensionLauncher`, with their launch type, context and
 //    fallback text;
 //  - ⌘K "Extension Settings…" on an extension's command;
 //  - the menu bar host, the background runs, the update check and the
@@ -20,32 +20,32 @@ import AppKit
 import Foundation
 
 @MainActor
-enum ThunderstormExtensionsFeature {
+enum VelaExtensionsFeature {
     static func register() {
-        ThunderstormExtensionDeeplinkRoute.handler = { link in
-            ThunderstormExtensionLauncher.handle(link)
+        VelaExtensionDeeplinkRoute.handler = { link in
+            VelaExtensionLauncher.handle(link)
         }
 
-        ThunderstormRowActions.register(id: "extensions.settings", placement: .entry) { result, _ in
+        VelaRowActions.register(id: "extensions.settings", placement: .entry) { result, _ in
             guard let commandID = result.commandID,
-                  let (installedExtension, _) = ThunderstormExtensionCommandProvider.shared.resolve(commandID) else { return [] }
+                  let (installedExtension, _) = VelaExtensionCommandProvider.shared.resolve(commandID) else { return [] }
             return [
-                ThunderstormMenuItem(
+                VelaMenuItem(
                     id: "extensionSettings",
                     title: String(localized: "Extension Settings…"),
                     symbolName: "puzzlepiece.extension"
                 ) {
-                    ThunderstormWindowController.shared.close()
-                    ThunderstormExtensionFeedback.openPreferences(for: installedExtension)
+                    VelaWindowController.shared.close()
+                    VelaExtensionFeedback.openPreferences(for: installedExtension)
                 },
             ]
         }
 
-        ThunderstormExtensionMenuBar.shared.start()
-        ThunderstormExtensionBackground.shared.start()
-        ThunderstormExtensionUpdates.shared.start()
-        ThunderstormExtensionDeveloper.shared.start()
+        VelaExtensionMenuBar.shared.start()
+        VelaExtensionBackground.shared.start()
+        VelaExtensionUpdates.shared.start()
+        VelaExtensionDeveloper.shared.start()
         // The commands' row icons, read ahead of the first launcher open.
-        ThunderstormExtensionCommandProvider.shared.warmIcons()
+        VelaExtensionCommandProvider.shared.warmIcons()
     }
 }

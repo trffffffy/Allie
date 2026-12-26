@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormSnippetFolder.swift
+//  VelaSnippetFolder.swift
 //  Droppy
 //
 //  Snippets as one Markdown file each, in a folder the user picks, so they
@@ -23,7 +23,7 @@ import DroppyKit
 //  Edits made outside Droppy are picked up as they land (FSEvents). Before
 //  an edit made here is written, the file is read again: when it changed
 //  since Droppy last read it, the write stops and the store asks what to do
-//  (`ThunderstormSnippetStore.resolveConflict`) instead of overwriting.
+//  (`VelaSnippetStore.resolveConflict`) instead of overwriting.
 //
 //  The folder is read off the main thread (an iCloud Drive file may have to
 //  download first) and the result applied on it. A read that Droppy's own
@@ -41,12 +41,12 @@ import CryptoKit
 import Foundation
 
 @MainActor
-final class ThunderstormSnippetFolder {
+final class VelaSnippetFolder {
     enum WriteOutcome {
         case written
         /// The file changed on disk since it was last read; nil when it is
         /// gone. Nothing was written.
-        case conflict(ThunderstormSnippet?)
+        case conflict(VelaSnippet?)
         case failed(String)
     }
 
@@ -60,7 +60,7 @@ final class ThunderstormSnippetFolder {
     /// known to be stale.
     private var revision = 0
     private var stream: FSEventStreamRef?
-    private let queue = DispatchQueue(label: "Droppy.Thunderstorm.snippetsFolder")
+    private let queue = DispatchQueue(label: "Droppy.Vela.snippetsFolder")
     private let streamContext = StreamContext()
 
     private struct Record {
@@ -84,7 +84,7 @@ final class ThunderstormSnippetFolder {
 
     /// The snippets a read found.
     struct Loaded {
-        var snippets: [ThunderstormSnippet]
+        var snippets: [VelaSnippet]
         /// Snippets whose file could not be read this time: kept as they
         /// were, read-only until the file reads again.
         var unreadableIDs: Set<UUID>
@@ -113,7 +113,7 @@ final class ThunderstormSnippetFolder {
         let url = self.url
         let revision = self.revision
         let files = await Task.detached(priority: .userInitiated) {
-            ThunderstormSnippetFolder.readFiles(in: url)
+            VelaSnippetFolder.readFiles(in: url)
         }.value
         return files.map { Scan(files: $0, revision: revision) }
     }
@@ -151,12 +151,12 @@ final class ThunderstormSnippetFolder {
     func apply(
         _ scan: Scan,
         preservingBaselines dirtyIDs: Set<UUID> = [],
-        known: [ThunderstormSnippet] = [],
+        known: [VelaSnippet] = [],
         allowsUnchanged: Bool = true
     ) -> ApplyResult {
         guard scan.revision == revision else { return .superseded }
         if allowsUnchanged, isUnchanged(scan) { return .unchanged }
-        var snippets: [ThunderstormSnippet] = []
+        var snippets: [VelaSnippet] = []
         var fresh: [UUID: Record] = [:]
         var unreadableIDs: Set<UUID> = []
         var unknownFileNames: [String] = []
@@ -242,7 +242,7 @@ final class ThunderstormSnippetFolder {
     /// Writes `snippet` to its file (a new one for a new snippet). Without
     /// `force`, a file that changed on disk since it was last read is left
     /// alone and the conflict reported.
-    func write(_ snippet: ThunderstormSnippet, force: Bool) -> WriteOutcome {
+    func write(_ snippet: VelaSnippet, force: Bool) -> WriteOutcome {
         let fileManager = FileManager.default
         var target: URL
         var renamedTarget: URL?
@@ -333,19 +333,19 @@ final class ThunderstormSnippetFolder {
     private static let knownKeys: Set<String> = ["id", "name", "keyword", "enabled", "confirm", "format", "pinned", "created"]
 
     /// A snippet read from a file's contents.
-    static func snippet(from contents: String, fileName: String) -> ThunderstormSnippet {
+    static func snippet(from contents: String, fileName: String) -> VelaSnippet {
         let parsed = frontMatter(of: contents)
         let fields = parsed.fields
         let fallbackName = (fileName as NSString).deletingPathExtension
         let id = fields["id"].flatMap { UUID(uuidString: $0) } ?? derivedID(forFileName: fileName)
-        return ThunderstormSnippet(
+        return VelaSnippet(
             id: id,
             name: fields["name"].flatMap { $0.isEmpty ? nil : $0 } ?? fallbackName,
             text: parsed.body,
             keyword: fields["keyword"] ?? "",
             isEnabled: fields["enabled"].map { boolValue($0) } ?? true,
             confirmsBeforeInserting: fields["confirm"].map { boolValue($0) } ?? false,
-            format: fields["format"].flatMap { ThunderstormSnippet.Format(rawValue: $0.lowercased()) } ?? .plain,
+            format: fields["format"].flatMap { VelaSnippet.Format(rawValue: $0.lowercased()) } ?? .plain,
             pinnedAt: fields["pinned"].flatMap { dateValue($0) },
             created: fields["created"].flatMap { dateValue($0) }
         )
@@ -353,7 +353,7 @@ final class ThunderstormSnippetFolder {
 
     /// A file's contents for `snippet`. `extra` are front matter lines of
     /// the file's own (written by someone else) that are kept as they were.
-    static func contents(of snippet: ThunderstormSnippet, keeping extra: [String] = []) -> String {
+    static func contents(of snippet: VelaSnippet, keeping extra: [String] = []) -> String {
         var lines = ["---"]
         lines.append("id: " + quoted(snippet.id.uuidString))
         lines.append("name: " + quoted(snippet.name))
@@ -400,7 +400,7 @@ final class ThunderstormSnippetFolder {
     /// matter reads too), so a keyword like ";addr" or a name with a colon
     /// stays what it is.
     private static func quoted(_ value: String) -> String {
-        ThunderstormPlaceholders.jsonStringLiteral(value)
+        VelaPlaceholders.jsonStringLiteral(value)
     }
 
     private static func unquoted(_ raw: String) -> String {
@@ -451,7 +451,7 @@ final class ThunderstormSnippetFolder {
     /// reference, so a stream that outlives it calls nothing. The stream
     /// holds it retained from `startWatching` to `stopWatching`.
     private final class StreamContext: @unchecked Sendable {
-        weak var folder: ThunderstormSnippetFolder?
+        weak var folder: VelaSnippetFolder?
     }
 
     func startWatching() {

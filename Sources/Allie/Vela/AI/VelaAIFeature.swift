@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIFeature.swift
+//  VelaAIFeature.swift
 //  Droppy
 //
-//  AI chat in the launcher, registered once from `ThunderstormBootstrap`
+//  AI chat in the launcher, registered once from `VelaBootstrap`
 //  ("// AI chat"). Everything here exists only while the user has AI on:
 //
 //  - the AI Chat screen and the chat history screen, by id, so a hotkey or a
@@ -22,73 +22,73 @@ import AppKit
 import Foundation
 
 @MainActor
-enum ThunderstormAIFeature {
+enum VelaAIFeature {
     /// The Tab mode's place: first after root search.
     static let tabModeOrder = 10
 
     static func register() {
-        ThunderstormScreens.register(id: ThunderstormAIChatScreen.screenID) {
-            ThunderstormAIChatScreen.continuing()
+        VelaScreens.register(id: VelaAIChatScreen.screenID) {
+            VelaAIChatScreen.continuing()
         }
-        ThunderstormScreens.register(id: ThunderstormAIHistoryScreen.screenID) {
-            ThunderstormAIHistoryScreen()
+        VelaScreens.register(id: VelaAIHistoryScreen.screenID) {
+            VelaAIHistoryScreen()
         }
-        ThunderstormTabModes.register(ThunderstormTabMode(
-            id: ThunderstormAIChatScreen.screenID,
+        VelaTabModes.register(VelaTabMode(
+            id: VelaAIChatScreen.screenID,
             order: tabModeOrder,
             acceptsTypedText: true,
-            isEnabled: { ThunderstormAI.isEnabled },
+            isEnabled: { VelaAI.isEnabled },
             make: { typedText in
                 if let typedText, !typedText.isEmpty {
-                    return ThunderstormAIChatScreen.quickQuestion(typedText)
+                    return VelaAIChatScreen.quickQuestion(typedText)
                 }
-                return ThunderstormAIChatScreen.continuing()
+                return VelaAIChatScreen.continuing()
             }
         ))
 
         // The commands' hotkeys and links open their screens the way the
         // screens' own entries do: on their own, and pressed again they close.
         for (commandID, screenID) in [
-            (ThunderstormAIChatCommands.chatCommandID, ThunderstormAIChatScreen.screenID),
-            (ThunderstormAIChatCommands.historyCommandID, ThunderstormAIHistoryScreen.screenID),
+            (VelaAIChatCommands.chatCommandID, VelaAIChatScreen.screenID),
+            (VelaAIChatCommands.historyCommandID, VelaAIHistoryScreen.screenID),
         ] {
-            let entryID = ThunderstormEntryID.command(commandID)
-            ThunderstormEntryRunner.register(entryIDPrefix: entryID) { id, run in
-                guard id == entryID, ThunderstormAI.isEnabled else { return false }
-                return ThunderstormEntryRunner.run(entryID: ThunderstormHotkeysFeature.screenPrefix + screenID, run)
+            let entryID = VelaEntryID.command(commandID)
+            VelaEntryRunner.register(entryIDPrefix: entryID) { id, run in
+                guard id == entryID, VelaAI.isEnabled else { return false }
+                return VelaEntryRunner.run(entryID: VelaHotkeysFeature.screenPrefix + screenID, run)
             }
         }
 
-        ThunderstormFallbacks.register(ThunderstormFallback(
+        VelaFallbacks.register(VelaFallback(
             id: "ai.ask",
             name: { String(localized: "Ask AI") },
             symbolName: { "sparkles" },
             order: 30,
             isOnByDefault: true,
-            isAvailable: { ThunderstormAI.isEnabled },
+            isAvailable: { VelaAI.isEnabled },
             detail: { String(localized: "Sends what you typed to a new chat, on your model for quick questions.") },
             run: { text in
-                ThunderstormWindowController.shared.push(ThunderstormAIChatScreen.quickQuestion(text))
+                VelaWindowController.shared.push(VelaAIChatScreen.quickQuestion(text))
             }
         ))
 
         // Built every time the footer or ⌘K asks what a row can do, so it
         // only looks at the row. Reading the clipboard entry, the file or
         // the text happens when the action runs.
-        ThunderstormRowActions.register(id: "ai.askAbout", placement: .secondary) { result, _ in
-            guard ThunderstormAI.isEnabled, ThunderstormAIAskAbout.mayHaveSource(result) else { return [] }
-            return [ThunderstormMenuItem(
+        VelaRowActions.register(id: "ai.askAbout", placement: .secondary) { result, _ in
+            guard VelaAI.isEnabled, VelaAIAskAbout.mayHaveSource(result) else { return [] }
+            return [VelaMenuItem(
                 id: "ai.askAbout",
                 title: String(localized: "Ask AI About This"),
                 symbolName: "sparkles",
                 startsSection: true,
-                chord: ThunderstormKeyChord("j", [.command])
+                chord: VelaKeyChord("j", [.command])
             ) {
-                guard let source = ThunderstormAIAskAbout.source(for: result) else {
-                    ThunderstormStatus.failure(String(localized: "A chat cannot read this item."))
+                guard let source = VelaAIAskAbout.source(for: result) else {
+                    VelaStatus.failure(String(localized: "A chat cannot read this item."))
                     return
                 }
-                ThunderstormAIAskAbout.open(source)
+                VelaAIAskAbout.open(source)
             }]
         }
 
@@ -96,38 +96,38 @@ enum ThunderstormAIFeature {
         // switches, the endpoints, and everything else AI keeps (its
         // chats, MCP servers and keys live in files and the Keychain, which
         // the backup never reads).
-        ThunderstormLibraryBackup.registerNeverBackedUp(neverBackedUpKeys)
-        ThunderstormLibraryBackup.registerNeverBackedUpFallbacks(["ai.ask"])
+        VelaLibraryBackup.registerNeverBackedUp(neverBackedUpKeys)
+        VelaLibraryBackup.registerNeverBackedUpFallbacks(["ai.ask"])
 
-        if ThunderstormAI.isEnabled {
-            ThunderstormAIModelCatalog.shared.refreshStaleProviders()
+        if VelaAI.isEnabled {
+            VelaAIModelCatalog.shared.refreshStaleProviders()
         }
     }
 
     /// Every preference AI and MCP keep in the defaults.
     static let neverBackedUpKeys: [String] = [
-        ThunderstormAISettings.enabledKey,
-        ThunderstormAISettings.providersKey,
-        ThunderstormAISettings.defaultModelKey,
-        ThunderstormAISettings.quickModelKey,
-        ThunderstormAISettings.reasoningEffortKey,
-        ThunderstormAISettings.systemPromptKey,
-        ThunderstormAISettings.continueChatKey,
-        ThunderstormAISettings.retentionKey,
-        ThunderstormAISettings.notifiesKey,
-        ThunderstormAISettings.webSearchKey,
-        ThunderstormAISettings.toolRoundLimitKey,
-        ThunderstormMCPSettings.enabledKey,
+        VelaAISettings.enabledKey,
+        VelaAISettings.providersKey,
+        VelaAISettings.defaultModelKey,
+        VelaAISettings.quickModelKey,
+        VelaAISettings.reasoningEffortKey,
+        VelaAISettings.systemPromptKey,
+        VelaAISettings.continueChatKey,
+        VelaAISettings.retentionKey,
+        VelaAISettings.notifiesKey,
+        VelaAISettings.webSearchKey,
+        VelaAISettings.toolRoundLimitKey,
+        VelaMCPSettings.enabledKey,
     ]
 }
 
 // MARK: - Ask AI about a row
 
 @MainActor
-enum ThunderstormAIAskAbout {
+enum VelaAIAskAbout {
     enum Source {
         case file(URL)
-        case clipboard(ThunderstormAIAttachmentStore.ClipboardEntrySource)
+        case clipboard(VelaAIAttachmentStore.ClipboardEntrySource)
         case text(String, name: String)
     }
 
@@ -135,11 +135,11 @@ enum ThunderstormAIAskAbout {
     /// system and no image read. A clipboard entry is looked up in memory,
     /// as the row's other actions do, so a password or an app's own object
     /// never offers it.
-    static func mayHaveSource(_ result: ThunderstormSearchResult) -> Bool {
+    static func mayHaveSource(_ result: VelaSearchResult) -> Bool {
         switch result.dropletItemKind {
         case .clipboard(let id):
             guard let item = ClipboardManager.shared.history.first(where: { $0.id == id }) else { return false }
-            return ThunderstormAIAttachmentStore.mayHaveClipboardSource(item)
+            return VelaAIAttachmentStore.mayHaveClipboardSource(item)
         case .ocr, .voiceTranscript:
             return true
         case .shelfItem(let url):
@@ -157,16 +157,16 @@ enum ThunderstormAIAskAbout {
     }
 
     /// What a row can hand a chat: its file, its clipboard entry, its text.
-    static func source(for result: ThunderstormSearchResult) -> Source? {
+    static func source(for result: VelaSearchResult) -> Source? {
         switch result.dropletItemKind {
         case .clipboard(let id):
             guard let item = ClipboardManager.shared.history.first(where: { $0.id == id }),
-                  let source = ThunderstormAIAttachmentStore.clipboardSource(item) else { return nil }
+                  let source = VelaAIAttachmentStore.clipboardSource(item) else { return nil }
             return .clipboard(source)
         case .shelfItem(let url):
             return isFile(url) ? .file(url) : nil
         case .ocr, .voiceTranscript:
-            guard let text = ThunderstormLibraryActions.snippetText(for: result), !text.isEmpty else { return nil }
+            guard let text = VelaLibraryActions.snippetText(for: result), !text.isEmpty else { return nil }
             return .text(text, name: result.title)
         default:
             break
@@ -188,8 +188,8 @@ enum ThunderstormAIAskAbout {
 
     /// A new chat with the row attached, the composer waiting for the question.
     static func open(_ source: Source) {
-        let session = ThunderstormAIChats.shared.newSession(model: ThunderstormAI.quickModel)
-        let refuse: @MainActor (String) -> Void = { ThunderstormStatus.failure($0) }
+        let session = VelaAIChats.shared.newSession(model: VelaAI.quickModel)
+        let refuse: @MainActor (String) -> Void = { VelaStatus.failure($0) }
         switch source {
         case .file(let url):
             session.attach(files: [url], onRefusal: refuse)
@@ -198,7 +198,7 @@ enum ThunderstormAIAskAbout {
         case .text(let text, let name):
             session.attach(text: text, name: name, onRefusal: refuse)
         }
-        ThunderstormWindowController.shared.push(ThunderstormAIChatScreen(session: session))
+        VelaWindowController.shared.push(VelaAIChatScreen(session: session))
     }
 }
 
@@ -207,8 +207,8 @@ enum ThunderstormAIAskAbout {
 /// "AI Chat", "New AI Chat", "AI Chat Window" and "AI Chat History", as
 /// commands search finds and the Shortcuts page lists, while AI is on.
 @MainActor
-final class ThunderstormAIChatCommands: ThunderstormLibraryProvider, ThunderstormPanelCommandProviding {
-    static let shared = ThunderstormAIChatCommands()
+final class VelaAIChatCommands: VelaLibraryProvider, VelaPanelCommandProviding {
+    static let shared = VelaAIChatCommands()
 
     static let chatCommandID = "ai:chat"
     static let newChatCommandID = "ai:new"
@@ -219,10 +219,10 @@ final class ThunderstormAIChatCommands: ThunderstormLibraryProvider, Thunderstor
 
     private init() {}
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
-        guard ThunderstormAI.isEnabled else { return [] }
+    var commandDescriptors: [VelaCommandDescriptor] {
+        guard VelaAI.isEnabled else { return [] }
         return [
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.chatCommandID,
                 title: String(localized: "AI Chat"),
                 subtitle: String(localized: "AI"),
@@ -231,7 +231,7 @@ final class ThunderstormAIChatCommands: ThunderstormLibraryProvider, Thunderstor
                 keywords: ["ai", "chat", "ask", "assistant", "llm", "gpt", "claude", "gemini"],
                 rankingBias: 34
             ),
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.newChatCommandID,
                 title: String(localized: "New AI Chat"),
                 subtitle: String(localized: "AI"),
@@ -240,7 +240,7 @@ final class ThunderstormAIChatCommands: ThunderstormLibraryProvider, Thunderstor
                 keywords: ["ai", "chat", "new", "ask"],
                 rankingBias: 24
             ),
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.windowCommandID,
                 title: String(localized: "AI Chat Window"),
                 subtitle: String(localized: "AI"),
@@ -249,7 +249,7 @@ final class ThunderstormAIChatCommands: ThunderstormLibraryProvider, Thunderstor
                 keywords: ["ai", "chat", "window", "conversations"],
                 rankingBias: 22
             ),
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.historyCommandID,
                 title: String(localized: "AI Chat History"),
                 subtitle: String(localized: "AI"),
@@ -263,20 +263,20 @@ final class ThunderstormAIChatCommands: ThunderstormLibraryProvider, Thunderstor
 
     /// From outside the launcher (a hotkey, a link).
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
-        guard ThunderstormAI.isEnabled else { return nil }
+        guard VelaAI.isEnabled else { return nil }
         switch commandID {
         case Self.chatCommandID:
-            return { ThunderstormWindowController.shared.toggleStandaloneScreen(id: ThunderstormAIChatScreen.screenID) }
+            return { VelaWindowController.shared.toggleStandaloneScreen(id: VelaAIChatScreen.screenID) }
         case Self.newChatCommandID:
             return {
-                ThunderstormWindowController.shared.showStandalone(key: ThunderstormHotkeysFeature.screenPrefix + "ai.new") { _ in
-                    ThunderstormWindowController.shared.palette.push(ThunderstormAIChatScreen(session: ThunderstormAIChats.shared.newSession()))
+                VelaWindowController.shared.showStandalone(key: VelaHotkeysFeature.screenPrefix + "ai.new") { _ in
+                    VelaWindowController.shared.palette.push(VelaAIChatScreen(session: VelaAIChats.shared.newSession()))
                 }
             }
         case Self.windowCommandID:
-            return { ThunderstormAIChatWindowController.shared.toggle() }
+            return { VelaAIChatWindowController.shared.toggle() }
         case Self.historyCommandID:
-            return { ThunderstormWindowController.shared.toggleStandaloneScreen(id: ThunderstormAIHistoryScreen.screenID) }
+            return { VelaWindowController.shared.toggleStandaloneScreen(id: VelaAIHistoryScreen.screenID) }
         default:
             return nil
         }
@@ -284,14 +284,14 @@ final class ThunderstormAIChatCommands: ThunderstormLibraryProvider, Thunderstor
 
     /// Return in the launcher: the screen slides in over the search.
     func panelAction(for commandID: String) -> (@MainActor () -> Void)? {
-        guard ThunderstormAI.isEnabled else { return nil }
+        guard VelaAI.isEnabled else { return nil }
         switch commandID {
         case Self.chatCommandID:
-            return { ThunderstormWindowController.shared.push(ThunderstormAIChatScreen.continuing()) }
+            return { VelaWindowController.shared.push(VelaAIChatScreen.continuing()) }
         case Self.newChatCommandID:
-            return { ThunderstormWindowController.shared.push(ThunderstormAIChatScreen(session: ThunderstormAIChats.shared.newSession())) }
+            return { VelaWindowController.shared.push(VelaAIChatScreen(session: VelaAIChats.shared.newSession())) }
         case Self.historyCommandID:
-            return { ThunderstormWindowController.shared.push(ThunderstormAIHistoryScreen()) }
+            return { VelaWindowController.shared.push(VelaAIHistoryScreen()) }
         default:
             return nil
         }
@@ -311,18 +311,18 @@ final class ThunderstormAIChatCommands: ThunderstormLibraryProvider, Thunderstor
                 symbol: "trash"
             )
             guard confirmed else { return }
-            let count = ThunderstormAIHistory.shared.deleteAll(keepingPinned: true)
+            let count = VelaAIHistory.shared.deleteAll(keepingPinned: true)
             done?()
             if count == 0 {
-                ThunderstormStatus.neutral(String(localized: "No chats to delete."))
+                VelaStatus.neutral(String(localized: "No chats to delete."))
             } else {
-                ThunderstormStatus.success(String(localized: "Chats deleted"))
+                VelaStatus.success(String(localized: "Chats deleted"))
             }
         }
     }
 
     /// A new title for a chat, asked in a glass dialog.
-    static func rename(_ conversation: ThunderstormAIConversationSummary) {
+    static func rename(_ conversation: VelaAIConversationSummary) {
         let field = NSTextField(string: conversation.displayTitle)
         field.frame = NSRect(x: 0, y: 0, width: 280, height: 24)
         let alert = NSAlert()
@@ -334,7 +334,7 @@ final class ThunderstormAIChatCommands: ThunderstormLibraryProvider, Thunderstor
         alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
         DroppyNativeAlert.present(alert, for: NSApp.keyWindow) { response in
             guard response == .alertFirstButtonReturn else { return }
-            ThunderstormAIHistory.shared.rename(conversation.id, to: field.stringValue)
+            VelaAIHistory.shared.rename(conversation.id, to: field.stringValue)
         }
     }
 }

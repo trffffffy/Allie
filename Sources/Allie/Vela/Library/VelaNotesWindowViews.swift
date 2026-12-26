@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormNotesWindowViews.swift
+//  VelaNotesWindowViews.swift
 //  Droppy
 //
 //  The notes window's face: THE floating surface (`DroppyFloatingSurface`,
@@ -14,8 +14,8 @@ import DroppyKit
 import AppKit
 import SwiftUI
 
-struct ThunderstormNotesWindowView: View {
-    @ObservedObject var session: ThunderstormNotesSession
+struct VelaNotesWindowView: View {
+    @ObservedObject var session: VelaNotesSession
     let onClose: () -> Void
     let onSnap: () -> Void
     let onFocusEditor: () -> Void
@@ -24,7 +24,7 @@ struct ThunderstormNotesWindowView: View {
     var body: some View {
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
-                ThunderstormNotesHeader(
+                VelaNotesHeader(
                     session: session,
                     onClose: onClose,
                     onSnap: onSnap,
@@ -32,12 +32,12 @@ struct ThunderstormNotesWindowView: View {
                     onTrash: onTrash
                 )
                 if session.hasFolder, session.hasNote, session.showsFormattingBar {
-                    ThunderstormNotesFormattingBar(session: session, caretStyles: session.caretStyles)
+                    VelaNotesFormattingBar(session: session, caretStyles: session.caretStyles)
                         .padding(.horizontal, 12)
                         .padding(.bottom, 6)
                 }
                 if let banner = session.banner {
-                    ThunderstormNotesBannerView(banner: banner, session: session)
+                    VelaNotesBannerView(banner: banner, session: session)
                         .padding(.horizontal, 10)
                         .padding(.bottom, 6)
                         .transition(.opacity)
@@ -45,12 +45,12 @@ struct ThunderstormNotesWindowView: View {
                 content
             }
             if session.isSwitcherShown {
-                ThunderstormNotesSwitcherView(session: session, onFocusEditor: onFocusEditor)
+                VelaNotesSwitcherView(session: session, onFocusEditor: onFocusEditor)
                     .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DroppyFloatingSurface(cornerRadius: ThunderstormNotesWindowController.Metrics.cornerRadius))
+        .background(DroppyFloatingSurface(cornerRadius: VelaNotesWindowController.Metrics.cornerRadius))
         // A floating surface: the system's scheme, adaptive ink. The editor's
         // ink (`MarkdownEditorVisualStyle.ink`) is a dynamic colour, so it
         // follows the window's appearance on its own.
@@ -62,7 +62,7 @@ struct ThunderstormNotesWindowView: View {
     @ViewBuilder
     private var content: some View {
         if !session.hasFolder {
-            ThunderstormNotesEmptyState(
+            VelaNotesEmptyState(
                 symbol: "folder.badge.plus",
                 title: String(localized: "Choose a folder for your notes"),
                 detail: String(localized: "Each note is a Markdown file in that folder."),
@@ -70,7 +70,7 @@ struct ThunderstormNotesWindowView: View {
                 action: { session.chooseFolder() }
             )
         } else if session.hasNote {
-            ThunderstormNotesEditorHost(
+            VelaNotesEditorHost(
                 session: session,
                 document: session.document,
                 identity: session.editorIdentity,
@@ -81,7 +81,7 @@ struct ThunderstormNotesWindowView: View {
             .padding(.bottom, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ThunderstormNotesEmptyState(
+            VelaNotesEmptyState(
                 symbol: "note.text",
                 title: String(localized: "No note open"),
                 detail: String(localized: "Start one, or pick one with ⌘P."),
@@ -99,10 +99,10 @@ struct ThunderstormNotesWindowView: View {
 
 /// Droppy's Markdown editor on the open note. The only view that observes
 /// the document, so a keystroke redraws it and nothing around it.
-private struct ThunderstormNotesEditorHost: View {
-    let session: ThunderstormNotesSession
-    @ObservedObject var document: ThunderstormNotesDocument
-    let identity: ThunderstormNoteEditorIdentity
+private struct VelaNotesEditorHost: View {
+    let session: VelaNotesSession
+    @ObservedObject var document: VelaNotesDocument
+    let identity: VelaNoteEditorIdentity
     let isEditable: Bool
     let restoreCaret: Int?
 
@@ -122,8 +122,8 @@ private struct ThunderstormNotesEditorHost: View {
 
 // MARK: - Header
 
-private struct ThunderstormNotesHeader: View {
-    @ObservedObject var session: ThunderstormNotesSession
+private struct VelaNotesHeader: View {
+    @ObservedObject var session: VelaNotesSession
     let onClose: () -> Void
     let onSnap: () -> Void
     let onFocusEditor: () -> Void
@@ -132,7 +132,7 @@ private struct ThunderstormNotesHeader: View {
     @FocusState private var isTitleFocused: Bool
 
     init(
-        session: ThunderstormNotesSession,
+        session: VelaNotesSession,
         onClose: @escaping () -> Void,
         onSnap: @escaping () -> Void,
         onFocusEditor: @escaping () -> Void,
@@ -269,11 +269,11 @@ private struct ThunderstormNotesHeader: View {
 
 /// Every style the editor writes, the ones at the caret lit. It always fits:
 /// when the window is narrow, the trailing groups fold into More.
-private struct ThunderstormNotesFormattingBar: View {
+private struct VelaNotesFormattingBar: View {
     /// Its commands. The bar observes the styles at the caret alone, never
     /// the text, so typing that keeps them redraws nothing here.
-    let session: ThunderstormNotesSession
-    @ObservedObject var caretStyles: ThunderstormNotesCaretStyles
+    let session: VelaNotesSession
+    @ObservedObject var caretStyles: VelaNotesCaretStyles
 
     private enum Item: CaseIterable {
         case heading1, heading2, heading3
@@ -306,7 +306,7 @@ private struct ThunderstormNotesFormattingBar: View {
             }
         }
 
-        var style: ThunderstormNotesStyle {
+        var style: VelaNotesStyle {
             switch self {
             case .heading1: return .heading(1)
             case .heading2: return .heading(2)
@@ -445,20 +445,20 @@ private struct ThunderstormNotesFormattingBar: View {
         case .numbered: commands.apply(.numbered)
         case .checklist: commands.apply(.checklist)
         case .strikethrough:
-            if let textView = session.textView { ThunderstormNotesFormatting.wrap("~~", "~~", in: textView) }
+            if let textView = session.textView { VelaNotesFormatting.wrap("~~", "~~", in: textView) }
         case .code:
-            if let textView = session.textView { ThunderstormNotesFormatting.wrap("`", "`", in: textView) }
+            if let textView = session.textView { VelaNotesFormatting.wrap("`", "`", in: textView) }
         case .link:
-            if let textView = session.textView { ThunderstormNotesFormatting.insertLink(in: textView) }
+            if let textView = session.textView { VelaNotesFormatting.insertLink(in: textView) }
         }
     }
 }
 
 // MARK: - Banner
 
-private struct ThunderstormNotesBannerView: View {
-    let banner: ThunderstormNotesSession.Banner
-    @ObservedObject var session: ThunderstormNotesSession
+private struct VelaNotesBannerView: View {
+    let banner: VelaNotesSession.Banner
+    @ObservedObject var session: VelaNotesSession
 
     var body: some View {
         // Beside the message while everything fits on one row with room
@@ -537,7 +537,7 @@ private struct ThunderstormNotesBannerView: View {
         case .trashed(let title, _, _):
             return String(localized: "\(title) moved to the Trash")
         case .recovered(let url):
-            return String(localized: "When Allie quit, unsaved text went to “\(ThunderstormNotesSession.title(of: url))”.")
+            return String(localized: "When Allie quit, unsaved text went to “\(VelaNotesSession.title(of: url))”.")
         }
     }
 
@@ -570,7 +570,7 @@ private struct ThunderstormNotesBannerView: View {
                     .buttonStyle(plainStyle)
             case .saveFailed:
                 Button(String(localized: "Discard Changes")) {
-                    session.confirmDiscardChanges(in: ThunderstormNotesWindowController.shared.window)
+                    session.confirmDiscardChanges(in: VelaNotesWindowController.shared.window)
                 }
                 .buttonStyle(plainStyle)
                 Button(String(localized: "Save a Copy…")) { session.saveCopy() }
@@ -596,13 +596,13 @@ private struct ThunderstormNotesBannerView: View {
 
 /// ⌘P: recent notes first; type to search titles and everything the notes
 /// say. ↑ ↓ choose, Return opens, Escape closes (the window's keys).
-private struct ThunderstormNotesSwitcherView: View {
-    @ObservedObject var session: ThunderstormNotesSession
+private struct VelaNotesSwitcherView: View {
+    @ObservedObject var session: VelaNotesSession
     let onFocusEditor: () -> Void
 
     @FocusState private var isFieldFocused: Bool
 
-    init(session: ThunderstormNotesSession, onFocusEditor: @escaping () -> Void) {
+    init(session: VelaNotesSession, onFocusEditor: @escaping () -> Void) {
         self.session = session
         self.onFocusEditor = onFocusEditor
     }
@@ -692,7 +692,7 @@ private struct ThunderstormNotesSwitcherView: View {
         onFocusEditor()
     }
 
-    private func row(_ match: ThunderstormNoteMatch, isSelected: Bool) -> some View {
+    private func row(_ match: VelaNoteMatch, isSelected: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: match.record.title)
                 .font(.system(size: 13, weight: .semibold))
@@ -725,7 +725,7 @@ private struct ThunderstormNotesSwitcherView: View {
 
 // MARK: - Empty states
 
-private struct ThunderstormNotesEmptyState: View {
+private struct VelaNotesEmptyState: View {
     let symbol: String
     let title: String
     let detail: String

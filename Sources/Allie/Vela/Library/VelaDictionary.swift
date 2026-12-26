@@ -1,12 +1,12 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormDictionary.swift
+//  VelaDictionary.swift
 //  Droppy
 //
 //  The dictionaries on the Mac, from the launcher. "define serendipity"
 //  (or "def", "meaning of", "definition of", "dict") is a row with the
 //  word's first sense; Return opens the whole entry in a pane of its own
-//  (`ThunderstormDictionaryScreen`), ⌘Return opens the Dictionary app on
+//  (`VelaDictionaryScreen`), ⌘Return opens the Dictionary app on
 //  it. "Define Word" opens the pane empty, to look up whatever is typed,
 //  and can have a hotkey of its own.
 //
@@ -27,11 +27,11 @@ import SwiftUI
 // MARK: - Looking up
 
 @MainActor
-enum ThunderstormDictionaryLookup {
+enum VelaDictionaryLookup {
     /// A word looked up: its entry's text, parsed, or nothing.
     struct Entry: Sendable {
         let text: String
-        let definition: ThunderstormDefinition
+        let definition: VelaDefinition
     }
 
     /// What is known about a word without looking it up.
@@ -52,7 +52,7 @@ enum ThunderstormDictionaryLookup {
     /// Dictionary Services, one lookup at a time. It is not documented as
     /// safe on several threads at once.
     private nonisolated static let dictionaryServicesQueue = DispatchQueue(
-        label: "iordv.Droppy.thunderstorm.dictionary",
+        label: "iordv.Droppy.vela.dictionary",
         qos: .userInitiated
     )
 
@@ -104,7 +104,7 @@ enum ThunderstormDictionaryLookup {
         let range = CFRange(location: 0, length: (word as NSString).length)
         guard let found = DCSCopyTextDefinition(nil, word as CFString, range)?.takeRetainedValue() else { return nil }
         let text = found as String
-        return Entry(text: text, definition: ThunderstormDefinitionText.parse(text, word: word))
+        return Entry(text: text, definition: VelaDefinitionText.parse(text, word: word))
     }
 
     private static func remember(_ key: String, _ entry: Entry?) {
@@ -136,7 +136,7 @@ enum ThunderstormDictionaryLookup {
 /// A dictionary entry, split for reading: the headword, its pronunciation,
 /// and the body in blocks (numbered senses, sections such as ORIGIN, plain
 /// text). Nothing of the text is dropped, only broken into lines.
-struct ThunderstormDefinition: Equatable, Sendable {
+struct VelaDefinition: Equatable, Sendable {
     struct Block: Identifiable, Equatable, Sendable {
         enum Kind: Equatable, Sendable {
             case text
@@ -164,7 +164,7 @@ struct ThunderstormDefinition: Equatable, Sendable {
     }
 }
 
-enum ThunderstormDefinitionText {
+enum VelaDefinitionText {
     /// The sections the Mac's dictionaries write in capitals, as the pane
     /// shows them: in sentence case, since Droppy never shows full capitals.
     /// Only these open a section, so an acronym in a sense ("UNESCO",
@@ -191,7 +191,7 @@ enum ThunderstormDefinitionText {
         .map { $0.split(separator: " ").count }
         .max() ?? 1
 
-    static func parse(_ raw: String, word: String) -> ThunderstormDefinition {
+    static func parse(_ raw: String, word: String) -> VelaDefinition {
         let text = raw
             .replacingOccurrences(of: "\r", with: " ")
             .replacingOccurrences(of: "\n", with: " ")
@@ -213,8 +213,8 @@ enum ThunderstormDefinitionText {
             }
         }
 
-        var blocks: [ThunderstormDefinition.Block] = []
-        var kind = ThunderstormDefinition.Block.Kind.text
+        var blocks: [VelaDefinition.Block] = []
+        var kind = VelaDefinition.Block.Kind.text
         var label: String?
         var words: [String] = []
         var lastSense = 0
@@ -222,7 +222,7 @@ enum ThunderstormDefinitionText {
         func close() {
             let joined = words.joined(separator: " ")
             if !joined.isEmpty || label != nil {
-                blocks.append(ThunderstormDefinition.Block(id: blocks.count, kind: kind, label: label, text: joined))
+                blocks.append(VelaDefinition.Block(id: blocks.count, kind: kind, label: label, text: joined))
             }
             words = []
         }
@@ -276,7 +276,7 @@ enum ThunderstormDefinitionText {
         for block in blocks {
             lines.append([block.label, block.text].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " "))
         }
-        return ThunderstormDefinition(
+        return VelaDefinition(
             headword: headword,
             pronunciation: pronunciation,
             blocks: blocks,
@@ -314,8 +314,8 @@ enum ThunderstormDefinitionText {
 
 /// "Define Word" as a command, and a definition row for "define …".
 @MainActor
-final class ThunderstormDictionaryProvider: ThunderstormLibraryProvider, ThunderstormPanelCommandProviding {
-    static let shared = ThunderstormDictionaryProvider()
+final class VelaDictionaryProvider: VelaLibraryProvider, VelaPanelCommandProviding {
+    static let shared = VelaDictionaryProvider()
 
     static let lookupCommandID = "define:dictionary"
     /// A word's row: `define:entry|<word>`.
@@ -330,9 +330,9 @@ final class ThunderstormDictionaryProvider: ThunderstormLibraryProvider, Thunder
 
     private init() {}
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         [
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.lookupCommandID,
                 title: String(localized: "Define Word"),
                 subtitle: String(localized: "Dictionary"),
@@ -348,10 +348,10 @@ final class ThunderstormDictionaryProvider: ThunderstormLibraryProvider, Thunder
     /// is looked up off the main thread, and the row fills in when it
     /// lands. Dictionary Services used to run here, on the main thread, for
     /// every prefix typed ("define serendipity" asked eleven times).
-    func queryResults(for query: String) -> [ThunderstormSearchResult] {
+    func queryResults(for query: String) -> [VelaSearchResult] {
         guard let word = Self.word(inQuery: query) else { return [] }
-        let entry: ThunderstormDictionaryLookup.Entry?
-        switch ThunderstormDictionaryLookup.cached(word) {
+        let entry: VelaDictionaryLookup.Entry?
+        switch VelaDictionaryLookup.cached(word) {
         case .found(let found):
             entry = found
         case .missing:
@@ -390,12 +390,12 @@ final class ThunderstormDictionaryProvider: ThunderstormLibraryProvider, Thunder
         pendingLookup = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(90))
             guard !Task.isCancelled else { return }
-            let entry = await ThunderstormDictionaryLookup.entry(of: word)
+            let entry = await VelaDictionaryLookup.entry(of: word)
             guard let self, self.pendingWord == key else { return }
             self.pendingWord = nil
             self.pendingLookup = nil
             guard entry != nil,
-                  let model = ThunderstormWindowController.shared.rootSearchModel,
+                  let model = VelaWindowController.shared.rootSearchModel,
                   Self.word(inQuery: model.query)?.lowercased() == key else { return }
             model.refreshForLateLibraryResults()
         }
@@ -413,35 +413,35 @@ final class ThunderstormDictionaryProvider: ThunderstormLibraryProvider, Thunder
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
         if commandID == Self.lookupCommandID {
             return {
-                ThunderstormWindowController.shared.toggleStandaloneScreen(id: ThunderstormDictionaryScreen.screenID)
+                VelaWindowController.shared.toggleStandaloneScreen(id: VelaDictionaryScreen.screenID)
             }
         }
         guard let word = Self.word(fromCommandID: commandID) else { return nil }
-        return { ThunderstormDictionaryLookup.openInDictionary(word) }
+        return { VelaDictionaryLookup.openInDictionary(word) }
     }
 
     /// Return in the launcher: the whole entry slides in.
     func panelAction(for commandID: String) -> (@MainActor () -> Void)? {
         if commandID == Self.lookupCommandID {
-            return { ThunderstormWindowController.shared.push(ThunderstormDictionaryScreen(word: "")) }
+            return { VelaWindowController.shared.push(VelaDictionaryScreen(word: "")) }
         }
         guard let word = Self.word(fromCommandID: commandID) else { return nil }
-        return { ThunderstormWindowController.shared.push(ThunderstormDictionaryScreen(word: word)) }
+        return { VelaWindowController.shared.push(VelaDictionaryScreen(word: word)) }
     }
 
     /// ⌘Return on a definition row opens the Dictionary app on the word.
-    static func rowActions(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
+    static func rowActions(for result: VelaSearchResult) -> [VelaMenuItem] {
         guard let commandID = result.commandID, let word = Self.word(fromCommandID: commandID) else { return [] }
         return [
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "dictionary.open",
                 title: String(localized: "Open in Dictionary"),
                 symbolName: "book",
                 startsSection: true,
-                chord: ThunderstormKeyChord(.returnKey, [.command])
+                chord: VelaKeyChord(.returnKey, [.command])
             ) {
-                ThunderstormWindowController.shared.dismissForExternalAction {
-                    ThunderstormDictionaryLookup.openInDictionary(word)
+                VelaWindowController.shared.dismissForExternalAction {
+                    VelaDictionaryLookup.openInDictionary(word)
                 }
             },
         ]
@@ -456,10 +456,10 @@ final class ThunderstormDictionaryProvider: ThunderstormLibraryProvider, Thunder
 /// Keys: ↑ ↓ (⌃N ⌃P) step through the senses, ↵ copies the entry, ⌘↵
 /// opens the Dictionary app on the word.
 @MainActor
-final class ThunderstormDictionaryScreen: ThunderstormScreen {
-    static let screenID = "thunderstorm.dictionary"
+final class VelaDictionaryScreen: VelaScreen {
+    static let screenID = "vela.dictionary"
 
-    @Published private(set) var definition: ThunderstormDefinition?
+    @Published private(set) var definition: VelaDefinition?
     /// The word the pane shows, once looked up.
     @Published private(set) var word = ""
     @Published var focusedBlock: Int?
@@ -501,7 +501,7 @@ final class ThunderstormDictionaryScreen: ThunderstormScreen {
     /// "No definition" on the way.
     private func lookUp(_ typed: String, after delay: Duration?) {
         lookup?.cancel()
-        switch ThunderstormDictionaryLookup.cached(typed) {
+        switch VelaDictionaryLookup.cached(typed) {
         case .found(let entry):
             show(typed, entry.definition)
             return
@@ -517,13 +517,13 @@ final class ThunderstormDictionaryScreen: ThunderstormScreen {
                 try? await Task.sleep(for: delay)
                 guard !Task.isCancelled else { return }
             }
-            let entry = await ThunderstormDictionaryLookup.entry(of: typed)
+            let entry = await VelaDictionaryLookup.entry(of: typed)
             guard !Task.isCancelled, let self else { return }
             self.show(typed, entry?.definition)
         }
     }
 
-    private func show(_ typed: String, _ definition: ThunderstormDefinition?) {
+    private func show(_ typed: String, _ definition: VelaDefinition?) {
         isLookingUp = false
         word = typed
         focusedBlock = nil
@@ -538,8 +538,8 @@ final class ThunderstormDictionaryScreen: ThunderstormScreen {
     override func handleKey(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         var step = 0
-        if ThunderstormKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) { step = 1 }
-        if ThunderstormKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) { step = -1 }
+        if VelaKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) { step = 1 }
+        if VelaKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) { step = -1 }
         guard step != 0 else { return false }
         guard let blocks = definition?.blocks, !blocks.isEmpty else { return true }
         let index = focusedBlock ?? (step > 0 ? -1 : blocks.count)
@@ -568,7 +568,7 @@ final class ThunderstormDictionaryScreen: ThunderstormScreen {
 
     override var actionsTitle: String? { actionWord.isEmpty ? nil : actionWord }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         let target = actionWord
         guard !target.isEmpty else { return nil }
         // No definition here: Return and ⌘Return both search the
@@ -582,7 +582,7 @@ final class ThunderstormDictionaryScreen: ThunderstormScreen {
         // word when the dictionaries have none.
         return Self.copyDefinitionItem {
             Task {
-                if let entry = await ThunderstormDictionaryLookup.entry(of: target) {
+                if let entry = await VelaDictionaryLookup.entry(of: target) {
                     Self.copyToPasteboard(entry.definition)
                 } else {
                     Self.searchDictionaryApp(for: target)
@@ -591,7 +591,7 @@ final class ThunderstormDictionaryScreen: ThunderstormScreen {
         }
     }
 
-    override var actions: [ThunderstormMenuItem] {
+    override var actions: [VelaMenuItem] {
         guard let primary = primaryAction else { return [] }
         var items = [primary]
         if returnCopies {
@@ -600,8 +600,8 @@ final class ThunderstormDictionaryScreen: ThunderstormScreen {
         return items
     }
 
-    private static func copyDefinitionItem(_ action: @escaping @MainActor () -> Void) -> ThunderstormMenuItem {
-        ThunderstormMenuItem(
+    private static func copyDefinitionItem(_ action: @escaping @MainActor () -> Void) -> VelaMenuItem {
+        VelaMenuItem(
             id: "open",
             title: String(localized: "Copy Definition"),
             symbolName: "doc.on.doc",
@@ -613,48 +613,48 @@ final class ThunderstormDictionaryScreen: ThunderstormScreen {
     /// The Dictionary app on `word`: Return's own action when the
     /// dictionaries have no entry, ⌘Return's in a section of its own
     /// beside Copy Definition.
-    private static func openInDictionaryItem(_ word: String, startsSection: Bool) -> ThunderstormMenuItem {
-        ThunderstormMenuItem(
+    private static func openInDictionaryItem(_ word: String, startsSection: Bool) -> VelaMenuItem {
+        VelaMenuItem(
             id: startsSection ? "dictionary.open" : "open",
             title: String(localized: "Open in Dictionary"),
             symbolName: "book",
             startsSection: startsSection,
-            chord: ThunderstormKeyChord(.returnKey, [.command])
+            chord: VelaKeyChord(.returnKey, [.command])
         ) {
             Self.searchDictionaryApp(for: word)
         }
     }
 
-    private static func copyToPasteboard(_ definition: ThunderstormDefinition) {
+    private static func copyToPasteboard(_ definition: VelaDefinition) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(definition.plainText, forType: .string)
-        ThunderstormWindowController.shared.close()
-        ThunderstormStatus.success(String(localized: "Definition copied"))
+        VelaWindowController.shared.close()
+        VelaStatus.success(String(localized: "Definition copied"))
     }
 
     private static func searchDictionaryApp(for word: String) {
-        ThunderstormWindowController.shared.dismissForExternalAction {
-            ThunderstormDictionaryLookup.openInDictionary(word)
+        VelaWindowController.shared.dismissForExternalAction {
+            VelaDictionaryLookup.openInDictionary(word)
         }
     }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormDictionaryView(screen: self))
+        AnyView(VelaDictionaryView(screen: self))
     }
 }
 
-private struct ThunderstormDictionaryView: View {
-    @ObservedObject var screen: ThunderstormDictionaryScreen
+private struct VelaDictionaryView: View {
+    @ObservedObject var screen: VelaDictionaryScreen
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         if screen.word.isEmpty, screen.isLookingUp {
             // The first word is on its way: not the prompt to type one.
-            ThunderstormDictionaryWaitingView()
+            VelaDictionaryWaitingView()
         } else if screen.word.isEmpty {
-            ThunderstormEmptyResults(
+            VelaEmptyResults(
                 text: String(localized: "Type a word to look it up."),
                 symbolName: "character.book.closed"
             )
@@ -662,7 +662,7 @@ private struct ThunderstormDictionaryView: View {
         } else if let definition = screen.definition {
             entry(definition)
         } else {
-            ThunderstormEmptyResults(
+            VelaEmptyResults(
                 text: String(localized: "No definition for “\(screen.word)”. ⌘↵ searches the Dictionary app."),
                 symbolName: "character.book.closed"
             )
@@ -670,7 +670,7 @@ private struct ThunderstormDictionaryView: View {
         }
     }
 
-    private func entry(_ definition: ThunderstormDefinition) -> some View {
+    private func entry(_ definition: VelaDefinition) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: Style.Gap.relaxed) {
@@ -687,7 +687,7 @@ private struct ThunderstormDictionaryView: View {
                     .padding(.bottom, Style.Gap.tight)
 
                     ForEach(definition.blocks) { block in
-                        ThunderstormDefinitionBlockView(block: block, isFocused: block.id == screen.focusedBlock)
+                        VelaDefinitionBlockView(block: block, isFocused: block.id == screen.focusedBlock)
                             .id(block.id)
                     }
 
@@ -715,14 +715,14 @@ private struct ThunderstormDictionaryView: View {
 /// While the first word is looked up: blank for a moment, so a quick lookup
 /// never flashes a spinner, then the launcher's spinner. The first lookup
 /// after launch loads the dictionaries and can take a while.
-private struct ThunderstormDictionaryWaitingView: View {
+private struct VelaDictionaryWaitingView: View {
     @State private var showsSpinner = false
 
     var body: some View {
         ZStack {
             if showsSpinner {
-                ThunderstormEmptyResults(text: "", isSearching: true)
-                    .padding(.bottom, ThunderstormStyle.Metric.footerHeight)
+                VelaEmptyResults(text: "", isSearching: true)
+                    .padding(.bottom, VelaStyle.Metric.footerHeight)
                     .transition(.opacity)
             }
         }
@@ -735,11 +735,11 @@ private struct ThunderstormDictionaryWaitingView: View {
     }
 }
 
-private struct ThunderstormDefinitionBlockView: View {
-    let block: ThunderstormDefinition.Block
+private struct VelaDefinitionBlockView: View {
+    let block: VelaDefinition.Block
     let isFocused: Bool
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         content

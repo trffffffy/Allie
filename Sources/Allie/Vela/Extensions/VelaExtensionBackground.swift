@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionBackground.swift
+//  VelaExtensionBackground.swift
 //  Droppy
 //
 //  No-view commands that run on their own: on the interval their manifest
@@ -12,9 +12,9 @@ import DroppyKit
 //  - A run that fails waits longer before the next one, doubling up to a
 //    day, and a run that works puts the interval back.
 //  - A background run has no window: it never shows a toast or a HUD,
-//    never asks, never opens anything (`ThunderstormExtensionSession` in
+//    never asks, never opens anything (`VelaExtensionSession` in
 //    `.detached`). A subtitle it sets shows beside the command's name.
-//  - Only while Thunderstorm and extensions are on and the command is.
+//  - Only while Vela and extensions are on and the command is.
 //
 
 import AppKit
@@ -23,8 +23,8 @@ import Foundation
 import OSLog
 
 @MainActor
-final class ThunderstormExtensionBackground: ObservableObject {
-    static let shared = ThunderstormExtensionBackground()
+final class VelaExtensionBackground: ObservableObject {
+    static let shared = VelaExtensionBackground()
 
     struct RunState: Codable, Equatable {
         var failures = 0
@@ -36,19 +36,19 @@ final class ThunderstormExtensionBackground: ObservableObject {
     /// What each scheduled command did last, by "extension/command".
     @Published private(set) var states: [String: RunState] = [:]
 
-    private static let file = ThunderstormJSONFile<[String: RunState]>(name: "ExtensionBackground.json")
+    private static let file = VelaJSONFile<[String: RunState]>(name: "ExtensionBackground.json")
     /// The longest a failing command waits.
     private static let longestWait: TimeInterval = 86_400
     /// A background run that has not finished by now is stopped. A menu bar
-    /// command's session gets the same limit (`ThunderstormExtensionMenuBar`).
+    /// command's session gets the same limit (`VelaExtensionMenuBar`).
     static let runLimit: TimeInterval = 120
 
-    private var running: [String: ThunderstormExtensionSession] = [:]
+    private var running: [String: VelaExtensionSession] = [:]
     private var timers: [String: Timer] = [:]
     private var scheduledRuns = Set<String>()
     private var observers: [NSObjectProtocol] = []
     private var isStarted = false
-    private let log = Logger(subsystem: "app.getdroppy.Droppy", category: "thunderstorm-extensions")
+    private let log = Logger(subsystem: "app.getdroppy.Droppy", category: "vela-extensions")
 
     private init() {
         states = Self.file.load() ?? [:]
@@ -60,40 +60,40 @@ final class ThunderstormExtensionBackground: ObservableObject {
 
     // MARK: - Lifecycle
 
-    /// From `ThunderstormBootstrap`: schedules what should run, and follows
+    /// From `VelaBootstrap`: schedules what should run, and follows
     /// every switch that changes it.
     func start() {
         guard !isStarted else { return }
         isStarted = true
         for name in [
-            ThunderstormExtensionConfiguration.didChange,
-            ThunderstormLibrary.didChange,
+            VelaExtensionConfiguration.didChange,
+            VelaLibrary.didChange,
             .extensionStateChanged,
             // A lapsed license stops background runs; a restored one brings
             // them back (`isAllowedToRun`).
             .licensedFeatureGateDidChange,
         ] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
-                withMainThreadIsolation { ThunderstormExtensionBackground.shared.sync() }
+                withMainThreadIsolation { VelaExtensionBackground.shared.sync() }
             })
         }
         sync()
     }
 
-    /// Whether background runs may happen at all: Thunderstorm on, which
-    /// reads the license gate too (`ThunderstormWindowController.isOn`), and
+    /// Whether background runs may happen at all: Vela on, which
+    /// reads the license gate too (`VelaWindowController.isOn`), and
     /// extensions on.
     private var isAllowedToRun: Bool {
-        ThunderstormWindowController.isOn && ThunderstormExtensionConfiguration.shared.isEnabled
+        VelaWindowController.isOn && VelaExtensionConfiguration.shared.isEnabled
     }
 
     /// The commands that should run in the background now, scheduled; the
     /// others not.
     func sync() {
-        var wanted: [String: (ThunderstormInstalledExtension, ThunderstormExtensionManifest.Command, TimeInterval)] = [:]
-        let configuration = ThunderstormExtensionConfiguration.shared
+        var wanted: [String: (VelaInstalledExtension, VelaExtensionManifest.Command, TimeInterval)] = [:]
+        let configuration = VelaExtensionConfiguration.shared
         if isAllowedToRun {
-            for installedExtension in ThunderstormExtensionStore.shared.installed {
+            for installedExtension in VelaExtensionStore.shared.installed {
                 for command in installedExtension.manifest.commands where (command.mode ?? "view") == "no-view" {
                     guard let interval = command.intervalSeconds,
                           configuration.isCommandEnabled(installedExtension, command),
@@ -125,15 +125,15 @@ final class ThunderstormExtensionBackground: ObservableObject {
     /// Runs a no-view command once in the background (`launchCommand`, a
     /// link). A run already under way is not started twice.
     func run(
-        _ installedExtension: ThunderstormInstalledExtension,
-        _ command: ThunderstormExtensionManifest.Command,
-        options: ThunderstormExtensionLaunchOptions = ThunderstormExtensionLaunchOptions(launchType: .background)
+        _ installedExtension: VelaInstalledExtension,
+        _ command: VelaExtensionManifest.Command,
+        options: VelaExtensionLaunchOptions = VelaExtensionLaunchOptions(launchType: .background)
     ) {
         let key = Self.key(installedExtension.id, command.name)
-        guard running[key] == nil, ThunderstormExtensionRuntime.shared.isReady else { return }
+        guard running[key] == nil, VelaExtensionRuntime.shared.isReady else { return }
         var options = options
         options.launchType = .background
-        let session = ThunderstormExtensionSession(installedExtension: installedExtension, command: command, presentation: .detached)
+        let session = VelaExtensionSession(installedExtension: installedExtension, command: command, presentation: .detached)
         running[key] = session
         session.onFinish = { [weak self, weak session] succeeded in
             self?.finished(key, session: session, succeeded: succeeded)
@@ -147,9 +147,9 @@ final class ThunderstormExtensionBackground: ObservableObject {
 
     /// A user ran a command with an interval: from now on it also runs in
     /// the background.
-    func noteUserRun(_ installedExtension: ThunderstormInstalledExtension, _ command: ThunderstormExtensionManifest.Command) {
+    func noteUserRun(_ installedExtension: VelaInstalledExtension, _ command: VelaExtensionManifest.Command) {
         guard (command.mode ?? "view") == "no-view", command.intervalSeconds != nil else { return }
-        let configuration = ThunderstormExtensionConfiguration.shared
+        let configuration = VelaExtensionConfiguration.shared
         guard configuration.settings(installedExtension.id, command.name).runsInBackground == nil else { return }
         configuration.setRunsInBackground(true, installedExtension.id, command.name)
     }
@@ -171,8 +171,8 @@ final class ThunderstormExtensionBackground: ObservableObject {
 
     private func schedule(
         _ key: String,
-        _ installedExtension: ThunderstormInstalledExtension,
-        _ command: ThunderstormExtensionManifest.Command,
+        _ installedExtension: VelaInstalledExtension,
+        _ command: VelaExtensionManifest.Command,
         interval: TimeInterval
     ) {
         let now = Date()
@@ -182,7 +182,7 @@ final class ThunderstormExtensionBackground: ObservableObject {
         let commandName = command.name
         let timer = Timer(fire: fireDate, interval: 0, repeats: false) { _ in
             withMainThreadIsolation {
-                ThunderstormExtensionBackground.shared.fire(key, extensionID: extensionID, commandName: commandName)
+                VelaExtensionBackground.shared.fire(key, extensionID: extensionID, commandName: commandName)
             }
         }
         timer.tolerance = min(interval * 0.1, 30)
@@ -198,9 +198,9 @@ final class ThunderstormExtensionBackground: ObservableObject {
             sync()
             return
         }
-        guard let installedExtension = ThunderstormExtensionStore.shared.installedExtension(id: extensionID),
+        guard let installedExtension = VelaExtensionStore.shared.installedExtension(id: extensionID),
               let command = installedExtension.manifest.commands.first(where: { $0.name == commandName }) else { return }
-        if ThunderstormExtensionRuntime.shared.isReady {
+        if VelaExtensionRuntime.shared.isReady {
             run(installedExtension, command)
             if running[key] != nil { scheduledRuns.insert(key) }
         }
@@ -214,7 +214,7 @@ final class ThunderstormExtensionBackground: ObservableObject {
         }
     }
 
-    private func finished(_ key: String, session: ThunderstormExtensionSession?, succeeded: Bool) {
+    private func finished(_ key: String, session: VelaExtensionSession?, succeeded: Bool) {
         guard let session, running[key] === session else { return }
         running[key] = nil
         scheduledRuns.remove(key)
@@ -223,7 +223,7 @@ final class ThunderstormExtensionBackground: ObservableObject {
         let payload = key.split(separator: "/", maxSplits: 1).map(String.init)
         let interval: TimeInterval = {
             guard payload.count == 2,
-                  let installedExtension = ThunderstormExtensionStore.shared.installedExtension(id: payload[0]),
+                  let installedExtension = VelaExtensionStore.shared.installedExtension(id: payload[0]),
                   let command = installedExtension.manifest.commands.first(where: { $0.name == payload[1] }) else { return 3600 }
             return command.intervalSeconds ?? 3600
         }()

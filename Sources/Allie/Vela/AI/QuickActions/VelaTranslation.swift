@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormTranslation.swift
+//  VelaTranslation.swift
 //  Droppy
 //
 //  Translation for the Translate quick action and the translator screen.
@@ -19,7 +19,7 @@ import DroppyKit
 //
 //  Apple's sessions only come from SwiftUI (`translationTask`) before macOS
 //  26, so a view that shows a translation carries
-//  `thunderstormTranslationTask(_:)` with a queue, and a translation is a
+//  `velaTranslationTask(_:)` with a queue, and a translation is a
 //  job put in that queue.
 //
 
@@ -32,15 +32,15 @@ import SwiftUI
 // MARK: - Settings
 
 @MainActor
-final class ThunderstormTranslationSettings: ObservableObject {
-    static let shared = ThunderstormTranslationSettings()
+final class VelaTranslationSettings: ObservableObject {
+    static let shared = VelaTranslationSettings()
 
     /// The language to translate into; empty for the Mac's language.
-    nonisolated static let targetKey = "thunderstormTranslateTarget"
+    nonisolated static let targetKey = "velaTranslateTarget"
     /// Where text already in that language goes; empty for automatic.
-    nonisolated static let secondLanguageKey = "thunderstormTranslateSecondLanguage"
+    nonisolated static let secondLanguageKey = "velaTranslateSecondLanguage"
     /// The language last translated from (this Mac's, never in a backup).
-    nonisolated static let lastSourceKey = "thunderstormTranslateLastSource"
+    nonisolated static let lastSourceKey = "velaTranslateLastSource"
 
     @Published var targetIdentifier: String {
         didSet { UserDefaults.standard.set(targetIdentifier, forKey: Self.targetKey) }
@@ -67,24 +67,24 @@ final class ThunderstormTranslationSettings: ObservableObject {
     }
 
     var target: Locale.Language {
-        targetIdentifier.isEmpty ? ThunderstormTranslation.macLanguage : Locale.Language(identifier: targetIdentifier)
+        targetIdentifier.isEmpty ? VelaTranslation.macLanguage : Locale.Language(identifier: targetIdentifier)
     }
 
     /// The language for text that is already in `target`.
     func secondLanguage(avoiding target: Locale.Language) -> Locale.Language {
         var candidates: [String] = [secondLanguageIdentifier, lastSourceIdentifier]
-        candidates += ThunderstormTranslation.macLanguageIdentifiers.dropFirst()
+        candidates += VelaTranslation.macLanguageIdentifiers.dropFirst()
         for identifier in candidates where !identifier.isEmpty {
             let language = Locale.Language(identifier: identifier)
-            if !ThunderstormTranslation.isSame(language, target) { return language }
+            if !VelaTranslation.isSame(language, target) { return language }
         }
         let english = Locale.Language(identifier: "en")
-        return ThunderstormTranslation.isSame(english, target) ? Locale.Language(identifier: "es") : english
+        return VelaTranslation.isSame(english, target) ? Locale.Language(identifier: "es") : english
     }
 
     /// Remembers what was translated from, for text going the other way.
     func noteSource(_ language: Locale.Language) {
-        guard !ThunderstormTranslation.isSame(language, target) else { return }
+        guard !VelaTranslation.isSame(language, target) else { return }
         let identifier = language.minimalIdentifier
         guard identifier != lastSourceIdentifier else { return }
         lastSourceIdentifier = identifier
@@ -95,7 +95,7 @@ final class ThunderstormTranslationSettings: ObservableObject {
 // MARK: - Languages and direction
 
 @MainActor
-enum ThunderstormTranslation {
+enum VelaTranslation {
     /// Where a translation goes.
     struct Plan: Equatable {
         /// Nil when the text's language is not clear; Apple's translation
@@ -111,7 +111,7 @@ enum ThunderstormTranslation {
     enum Engine {
         /// Apple's translation, on this Mac.
         case onDevice
-        case model(ThunderstormAIModel)
+        case model(VelaAIModel)
         case unavailable(String)
     }
 
@@ -156,7 +156,7 @@ enum ThunderstormTranslation {
     /// Where `text` goes: into `target` (the setting when nil), or the
     /// other way when it is already in that language.
     static func plan(for text: String, target preferred: Locale.Language? = nil, source chosen: Locale.Language? = nil) -> Plan {
-        let settings = ThunderstormTranslationSettings.shared
+        let settings = VelaTranslationSettings.shared
         let target = preferred ?? settings.target
         let source = chosen ?? detect(text)
         if let source, isSame(source, target) {
@@ -217,7 +217,7 @@ enum ThunderstormTranslation {
 
     /// The Translate action's model, for what Apple's translation cannot do.
     static func fallbackEngine() -> Engine {
-        let store = ThunderstormQuickActionStore.shared
+        let store = VelaQuickActionStore.shared
         if let model = store.model(for: store.definition(for: .translate)) {
             return .model(model)
         }
@@ -243,17 +243,17 @@ enum ThunderstormTranslation {
     }
 
     /// The model's way: the text translated into `target`, as it arrives.
-    static func modelStream(_ text: String, into target: Locale.Language, model: ThunderstormAIModel) -> AsyncThrowingStream<String, Error> {
-        let store = ThunderstormQuickActionStore.shared
+    static func modelStream(_ text: String, into target: Locale.Language, model: VelaAIModel) -> AsyncThrowingStream<String, Error> {
+        let store = VelaQuickActionStore.shared
         let preferences = store.preferences(for: .translate)
-        let options = ThunderstormAIOptions(
-            systemPrompt: ThunderstormQuickActionPrompts.systemPrompt(
-                ThunderstormQuickActionPrompts.translation(into: englishName(target))
+        let options = VelaAIOptions(
+            systemPrompt: VelaQuickActionPrompts.systemPrompt(
+                VelaQuickActionPrompts.translation(into: englishName(target))
             ),
             reasoningEffort: preferences.reasoningEffort
         )
-        return ThunderstormAI.text(
-            messages: [.user(ThunderstormQuickActionPrompts.message(for: text))],
+        return VelaAI.text(
+            messages: [.user(VelaQuickActionPrompts.message(for: text))],
             model: model,
             options: options
         )
@@ -264,26 +264,26 @@ enum ThunderstormTranslation {
 
 /// A translation's result: the text, and the language it came from when
 /// the translator said.
-struct ThunderstormTranslationOutput: Sendable {
+struct VelaTranslationOutput: Sendable {
     let text: String
     let source: Locale.Language?
 }
 
 /// One piece of text to translate on this Mac.
 @MainActor
-final class ThunderstormTranslationJob: Identifiable {
+final class VelaTranslationJob: Identifiable {
     let id = UUID()
     let text: String
     let source: Locale.Language?
     let target: Locale.Language
     private(set) var isFinished = false
-    private let completion: @MainActor (Result<ThunderstormTranslationOutput, Error>) -> Void
+    private let completion: @MainActor (Result<VelaTranslationOutput, Error>) -> Void
 
     init(
         text: String,
         source: Locale.Language?,
         target: Locale.Language,
-        completion: @escaping @MainActor (Result<ThunderstormTranslationOutput, Error>) -> Void
+        completion: @escaping @MainActor (Result<VelaTranslationOutput, Error>) -> Void
     ) {
         self.text = text
         self.source = source
@@ -291,7 +291,7 @@ final class ThunderstormTranslationJob: Identifiable {
         self.completion = completion
     }
 
-    func finish(_ result: Result<ThunderstormTranslationOutput, Error>) {
+    func finish(_ result: Result<VelaTranslationOutput, Error>) {
         guard !isFinished else { return }
         isFinished = true
         completion(result)
@@ -300,15 +300,15 @@ final class ThunderstormTranslationJob: Identifiable {
 
 /// The job a view's translation task works on.
 @MainActor
-final class ThunderstormTranslationQueue: ObservableObject {
-    @Published var job: ThunderstormTranslationJob?
+final class VelaTranslationQueue: ObservableObject {
+    @Published var job: VelaTranslationJob?
 
     @available(macOS 15.0, *)
     func perform(with session: TranslationSession) async {
         guard let job, !job.isFinished else { return }
         do {
             let response = try await session.translate(job.text)
-            job.finish(.success(ThunderstormTranslationOutput(text: response.targetText, source: response.sourceLanguage)))
+            job.finish(.success(VelaTranslationOutput(text: response.targetText, source: response.sourceLanguage)))
         } catch {
             job.finish(.failure(error))
         }
@@ -319,9 +319,9 @@ extension View {
     /// Runs the queue's jobs with Apple's translation (macOS 15 and later;
     /// nothing before).
     @ViewBuilder
-    func thunderstormTranslationTask(_ queue: ThunderstormTranslationQueue) -> some View {
+    func velaTranslationTask(_ queue: VelaTranslationQueue) -> some View {
         if #available(macOS 15.0, *) {
-            modifier(ThunderstormOnDeviceTranslationModifier(queue: queue))
+            modifier(VelaOnDeviceTranslationModifier(queue: queue))
         } else {
             self
         }
@@ -329,8 +329,8 @@ extension View {
 }
 
 @available(macOS 15.0, *)
-private struct ThunderstormOnDeviceTranslationModifier: ViewModifier {
-    @ObservedObject var queue: ThunderstormTranslationQueue
+private struct VelaOnDeviceTranslationModifier: ViewModifier {
+    @ObservedObject var queue: VelaTranslationQueue
     @State private var configuration: TranslationSession.Configuration?
 
     func body(content: Content) -> some View {
@@ -345,7 +345,7 @@ private struct ThunderstormOnDeviceTranslationModifier: ViewModifier {
 
     /// A new job runs the task again: a new pair of languages starts a new
     /// session, the same pair asks the current one again.
-    private func configure(for job: ThunderstormTranslationJob?) {
+    private func configure(for job: VelaTranslationJob?) {
         guard let job, !job.isFinished else { return }
         if var current = configuration, current.source == job.source, current.target == job.target {
             current.invalidate()

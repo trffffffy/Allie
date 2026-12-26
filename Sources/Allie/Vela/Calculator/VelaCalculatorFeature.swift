@@ -1,10 +1,10 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCalculatorFeature.swift
+//  VelaCalculatorFeature.swift
 //  Droppy
 //
 //  What the calculator adds to the launcher, registered once from
-//  `ThunderstormBootstrap`:
+//  `VelaBootstrap`:
 //
 //  - the "Calculator History" screen, by id, so a hotkey or a deeplink can
 //    open it;
@@ -14,42 +14,42 @@ import DroppyKit
 //
 //  And keeping on calculating: an operator typed first, right after an
 //  answer was copied, carries on from that answer
-//  (`ThunderstormCalculatorSession`).
+//  (`VelaCalculatorSession`).
 //
 
 import AppKit
 import Foundation
 
 @MainActor
-enum ThunderstormCalculatorFeature {
+enum VelaCalculatorFeature {
     static func register() {
-        ThunderstormScreens.register(id: ThunderstormCalculatorHistoryScreen.screenID) {
-            ThunderstormCalculatorHistoryScreen()
+        VelaScreens.register(id: VelaCalculatorHistoryScreen.screenID) {
+            VelaCalculatorHistoryScreen()
         }
-        ThunderstormRowActions.register(id: "calculator.card", placement: .primary) { result, model in
+        VelaRowActions.register(id: "calculator.card", placement: .primary) { result, model in
             Self.cardItems(for: result, model: model)
         }
     }
 
-    static let keepCalculatingChord = ThunderstormKeyChord(.returnKey, [.command])
-    static let copyExpressionChord = ThunderstormKeyChord(.returnKey, [.command, .shift])
+    static let keepCalculatingChord = VelaKeyChord(.returnKey, [.command])
+    static let copyExpressionChord = VelaKeyChord(.returnKey, [.command, .shift])
 
-    private static func cardItems(for result: ThunderstormSearchResult, model: ThunderstormSearchModel) -> [ThunderstormMenuItem] {
-        guard result.kind == .utility, let label = ThunderstormCalcLabel(utilityIdentifier: result.utilityIdentifier) else {
+    private static func cardItems(for result: VelaSearchResult, model: VelaSearchModel) -> [VelaMenuItem] {
+        guard result.kind == .utility, let label = VelaCalcLabel(utilityIdentifier: result.utilityIdentifier) else {
             return []
         }
         if label == .colour {
             // The notations come from what was typed when it is this card's
             // colour, so "Copy as oklch()" does not go through the card's
             // rounded 8-bit title first.
-            let shown = result.utilityCopyText.flatMap(ThunderstormColorValue.init(parsing:))
-            let typed = ThunderstormColorValue(parsing: Self.expression(from: model.query))
+            let shown = result.utilityCopyText.flatMap(VelaColorValue.init(parsing:))
+            let typed = VelaColorValue(parsing: Self.expression(from: model.query))
             guard let color = typed.flatMap({ $0.hex == shown?.hex ? $0 : nil }) ?? shown else { return [] }
-            return ThunderstormColors.copyItems(for: color)
+            return VelaColors.copyItems(for: color)
         }
-        var items: [ThunderstormMenuItem] = []
+        var items: [VelaMenuItem] = []
         if label.continuesCalculation, let answer = result.utilityCopyText {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "calculator.keepCalculating",
                 title: String(localized: "Keep Calculating"),
                 symbolName: "arrow.turn.down.left",
@@ -57,13 +57,13 @@ enum ThunderstormCalculatorFeature {
                 chord: keepCalculatingChord
             ) { [weak model] in
                 guard let model else { return }
-                ThunderstormCalculatorHistory.shared.record(expression: model.query, answer: answer)
+                VelaCalculatorHistory.shared.record(expression: model.query, answer: answer)
                 model.query = answer
             })
         }
         let expression = Self.expression(from: model.query)
         if result.utilityCopyText != nil, !expression.isEmpty {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "calculator.copyExpression",
                 title: String(localized: "Copy Expression"),
                 symbolName: "function",
@@ -71,16 +71,16 @@ enum ThunderstormCalculatorFeature {
                 chord: copyExpressionChord
             ) {
                 Self.copy(expression)
-                ThunderstormStatus.success(String(localized: "Expression copied"))
+                VelaStatus.success(String(localized: "Expression copied"))
             })
         }
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "calculator.history",
             title: String(localized: "Calculator History"),
             symbolName: "clock.arrow.circlepath",
             startsSection: items.isEmpty
         ) {
-            ThunderstormWindowController.shared.push(ThunderstormCalculatorHistoryScreen())
+            VelaWindowController.shared.push(VelaCalculatorHistoryScreen())
         })
         return items
     }
@@ -103,7 +103,7 @@ enum ThunderstormCalculatorFeature {
 /// The last answer copied, for a moment, so an operator typed first in
 /// the next search carries on from it ("+ 5" after copying 12 is 12 + 5).
 @MainActor
-enum ThunderstormCalculatorSession {
+enum VelaCalculatorSession {
     /// How long a copied answer waits for an operator.
     private static let window: TimeInterval = 120
     private static var lastAnswer: (text: String, at: Date)?

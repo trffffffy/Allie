@@ -1,65 +1,65 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormWindowsFeature.swift
+//  VelaWindowsFeature.swift
 //  Droppy
 //
 //  Window management, layouts and workspaces, registered once from
-//  `ThunderstormBootstrap`: their groups on the Shortcuts page, the
+//  `VelaBootstrap`: their groups on the Shortcuts page, the
 //  workspace picker as a screen a hotkey or a link can open, the "Window
 //  layouts" and "Workspaces" list sections, ⌘K actions on layout and
 //  workspace rows, and the workspace safety net (windows go back on quit,
 //  and on the next launch after a crash).
 //
 //  The window commands themselves join the command catalog
-//  (`ThunderstormWindowCommands.descriptors()`), and layouts and workspaces
-//  are library providers (`ThunderstormLibrary.providers`).
+//  (`VelaWindowCommands.descriptors()`), and layouts and workspaces
+//  are library providers (`VelaLibrary.providers`).
 //
 
 import AppKit
 import Foundation
 
 @MainActor
-enum ThunderstormWindowsFeature {
+enum VelaWindowsFeature {
     private static var observers: [NSObjectProtocol] = []
     /// Set once the Window management search switch has taken over from
     /// the Window Snap droplet's.
-    private static let searchSwitchMigratedKey = "thunderstormWindowsSearchSwitchMigrated"
+    private static let searchSwitchMigratedKey = "velaWindowsSearchSwitchMigrated"
 
     /// Whether `commandID` is a window command, a layout or a workspace:
     /// the entries the "Window management" switch on the Search results
     /// page answers for.
     nonisolated static func ownsCommand(_ commandID: String) -> Bool {
-        commandID.hasPrefix(ThunderstormWindowCommand.idPrefix)
+        commandID.hasPrefix(VelaWindowCommand.idPrefix)
             || commandID.hasPrefix("layout:")
             || commandID.hasPrefix("workspace:")
     }
 
     static func register() {
         migrateSearchSwitch()
-        ThunderstormHotkeyCatalog.registerCommandGroup(
-            prefix: ThunderstormWindowCommand.idPrefix,
+        VelaHotkeyCatalog.registerCommandGroup(
+            prefix: VelaWindowCommand.idPrefix,
             id: "windowManagement",
             title: String(localized: "Window management"),
             order: 22
         )
-        ThunderstormHotkeyCatalog.registerCommandGroup(
+        VelaHotkeyCatalog.registerCommandGroup(
             prefix: "layout:",
             id: "windowLayouts",
             title: String(localized: "Window layouts"),
             order: 23
         )
-        ThunderstormHotkeyCatalog.registerCommandGroup(
+        VelaHotkeyCatalog.registerCommandGroup(
             prefix: "workspace:",
             id: "workspaces",
             title: String(localized: "Workspaces"),
             order: 24
         )
 
-        ThunderstormScreens.register(id: ThunderstormWorkspacePickerScreen.screenID) {
-            ThunderstormWorkspacePickerScreen()
+        VelaScreens.register(id: VelaWorkspacePickerScreen.screenID) {
+            VelaWorkspacePickerScreen()
         }
 
-        ThunderstormEntrySections.register(ThunderstormEntrySection(
+        VelaEntrySections.register(VelaEntrySection(
             id: "windowLayouts",
             title: { String(localized: "Window layouts") },
             englishNames: ["Window layouts", "Layouts"],
@@ -67,7 +67,7 @@ enum ThunderstormWindowsFeature {
             isOfferedInIdleList: true,
             rows: { _ in rows(withPrefix: "layout:") }
         ))
-        ThunderstormEntrySections.register(ThunderstormEntrySection(
+        VelaEntrySections.register(VelaEntrySection(
             id: "workspaces",
             title: { String(localized: "Workspaces") },
             englishNames: ["Workspaces"],
@@ -76,14 +76,14 @@ enum ThunderstormWindowsFeature {
             rows: { _ in rows(withPrefix: "workspace:") }
         ))
 
-        ThunderstormRowActions.register(id: "windows.layoutRow", placement: .secondary) { result, _ in
-            ThunderstormWindowLayoutProvider.rowActions(for: result)
+        VelaRowActions.register(id: "windows.layoutRow", placement: .secondary) { result, _ in
+            VelaWindowLayoutProvider.rowActions(for: result)
         }
-        ThunderstormRowActions.register(id: "windows.layoutDelete", placement: .destructive) { result, _ in
-            ThunderstormWindowLayoutProvider.deleteActions(for: result)
+        VelaRowActions.register(id: "windows.layoutDelete", placement: .destructive) { result, _ in
+            VelaWindowLayoutProvider.deleteActions(for: result)
         }
-        ThunderstormRowActions.register(id: "windows.workspaceDelete", placement: .destructive) { result, _ in
-            ThunderstormWorkspaceProvider.deleteActions(for: result)
+        VelaRowActions.register(id: "windows.workspaceDelete", placement: .destructive) { result, _ in
+            VelaWorkspaceProvider.deleteActions(for: result)
         }
 
         // Window Snap's own shortcuts show on the commands' rows; a new one
@@ -95,12 +95,12 @@ enum ThunderstormWindowsFeature {
                 queue: .main
             ) { _ in
                 withMainThreadIsolation {
-                    ThunderstormLibrary.notifyChanged()
+                    VelaLibrary.notifyChanged()
                 }
             })
         }
 
-        ThunderstormWorkspaces.shared.start()
+        VelaWorkspaces.shared.start()
     }
 
     /// Window commands used to answer to the Window Snap droplet's switch
@@ -110,20 +110,20 @@ enum ThunderstormWindowsFeature {
         let defaults = UserDefaults.standard
         guard !defaults.bool(forKey: searchSwitchMigratedKey) else { return }
         defaults.set(true, forKey: searchSwitchMigratedKey)
-        let sources = ThunderstormSearchSources.shared
+        let sources = VelaSearchSources.shared
         if !sources.isDropletEnabled(ExtensionType.windowSnap.rawValue) {
             sources.setEnabled(false, for: .windows)
         }
     }
 
-    private static func rows(withPrefix prefix: String) -> [ThunderstormSearchResult] {
-        ThunderstormCommandCatalog.shared.descriptors(withIDPrefix: prefix)
-            .filter { $0.id != ThunderstormWindowLayoutProvider.saveCommandID }
+    private static func rows(withPrefix prefix: String) -> [VelaSearchResult] {
+        VelaCommandCatalog.shared.descriptors(withIDPrefix: prefix)
+            .filter { $0.id != VelaWindowLayoutProvider.saveCommandID }
             .filter {
-                $0.id != ThunderstormWorkspaceProvider.createCommandID
-                    && $0.id != ThunderstormWorkspaceProvider.enterCommandID
-                    && $0.id != ThunderstormWorkspaceProvider.leaveCommandID
+                $0.id != VelaWorkspaceProvider.createCommandID
+                    && $0.id != VelaWorkspaceProvider.enterCommandID
+                    && $0.id != VelaWorkspaceProvider.leaveCommandID
             }
-            .map { ThunderstormEntryResolver.commandRow($0) }
+            .map { VelaEntryResolver.commandRow($0) }
     }
 }

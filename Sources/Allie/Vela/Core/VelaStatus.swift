@@ -1,5 +1,5 @@
 //
-//  ThunderstormStatus.swift
+//  VelaStatus.swift
 //  Droppy
 //
 //  The pill that confirms an action with nothing else to show for itself:
@@ -16,10 +16,10 @@
 //
 
 import AppKit
-import DroppyKit
+import AllieKit
 import SwiftUI
 
-struct ThunderstormStatusMessage: Identifiable, Equatable {
+struct VelaStatusMessage: Identifiable, Equatable {
     enum Kind: Equatable {
         /// Something changed.
         case success
@@ -54,7 +54,7 @@ struct ThunderstormStatusMessage: Identifiable, Equatable {
         self.customSymbolName = customSymbolName
     }
 
-    static func == (lhs: ThunderstormStatusMessage, rhs: ThunderstormStatusMessage) -> Bool {
+    static func == (lhs: VelaStatusMessage, rhs: VelaStatusMessage) -> Bool {
         lhs.id == rhs.id
     }
 
@@ -76,26 +76,26 @@ struct ThunderstormStatusMessage: Identifiable, Equatable {
     var tint: Color {
         switch kind {
         case .success: return .green
-        case .neutral: return ThunderstormStyle.Ink.tertiary
+        case .neutral: return VelaStyle.Ink.tertiary
         case .failure: return .red
         }
     }
 }
 
 @MainActor
-enum ThunderstormStatus {
+enum VelaStatus {
     static func success(_ title: String, actionTitle: String? = nil, action: (@MainActor () -> Void)? = nil) {
-        show(ThunderstormStatusMessage(kind: .success, title: title, actionTitle: actionTitle, action: action))
+        show(VelaStatusMessage(kind: .success, title: title, actionTitle: actionTitle, action: action))
     }
 
     static func neutral(_ title: String) {
-        show(ThunderstormStatusMessage(kind: .neutral, title: title))
+        show(VelaStatusMessage(kind: .neutral, title: title))
     }
 
     /// `openSettings` names where the missing permission is granted; the
     /// pill then offers "Open Settings".
     static func failure(_ title: String, openSettings: (@MainActor () -> Void)? = nil) {
-        show(ThunderstormStatusMessage(
+        show(VelaStatusMessage(
             kind: .failure,
             title: title,
             actionTitle: openSettings == nil ? nil : String(localized: "Open Settings"),
@@ -105,13 +105,13 @@ enum ThunderstormStatus {
     }
 
     /// In the launcher while it is up, in the notch once it is not.
-    static func show(_ message: ThunderstormStatusMessage) {
-        let controller = ThunderstormWindowController.shared
+    static func show(_ message: VelaStatusMessage) {
+        let controller = VelaWindowController.shared
         if controller.isVisible, !controller.isClosing {
             controller.palette.post(message)
             // The pill is silent otherwise; the notch path carries its words
             // in its HUD request.
-            ThunderstormAccessibility.announce(message.title)
+            VelaAccessibility.announce(message.title)
         } else {
             showInNotch(message)
         }
@@ -119,7 +119,7 @@ enum ThunderstormStatus {
 
     /// For a result that arrives after the launcher closed, or a long job
     /// whose end the user should see wherever they are.
-    static func showInNotch(_ message: ThunderstormStatusMessage) {
+    static func showInNotch(_ message: VelaStatusMessage) {
         let displayID = DropletSurfaceDisplay.underCursor
         // Only the kind and the words cross into the notch: the message's
         // button belongs to the launcher.
@@ -131,29 +131,29 @@ enum ThunderstormStatus {
             priority: kind == .failure ? .high : .normal,
             accessibilityLabel: title,
             isExpanded: true,
-            expandedContentHeight: ThunderstormStatusNotchCard.contentHeight,
-            content: { ThunderstormStatusNotchStrip(kind: kind) },
-            expanded: { ThunderstormStatusNotchCard(kind: kind, title: title) }
+            expandedContentHeight: VelaStatusNotchCard.contentHeight,
+            content: { VelaStatusNotchStrip(kind: kind) },
+            expanded: { VelaStatusNotchCard(kind: kind, title: title) }
         )
         let shownInNotch = !DroppyState.shared.isExpanded(for: displayID)
             && DropletHUDPresenter.shared.present(request, from: notchOwner, on: displayID)
         if !shownInNotch {
             // The shelf holds the notch: the line near the bottom of the
             // screen extensions use.
-            ThunderstormExtensionFeedback.showHUD(message.title)
+            VelaExtensionFeedback.showHUD(message.title)
         }
     }
 
-    private static let notchOwner = DropletID("droppy.thunderstorm.status")
+    private static let notchOwner = DropletID("droppy.vela.status")
 }
 
 // MARK: - VoiceOver
 
 /// What the launcher says out loud while VoiceOver runs: a highlighted row
 /// the arrow keys moved to, a status pill. An extension of the Accessibility
-/// reads' own type (`ThunderstormPlaceholders.swift`), which is main-actor.
+/// reads' own type (`VelaPlaceholders.swift`), which is main-actor.
 @MainActor
-extension ThunderstormAccessibility {
+extension VelaAccessibility {
     static func announce(_ message: String) {
         guard NSWorkspace.shared.isVoiceOverEnabled, !message.isEmpty else { return }
         NSAccessibility.post(
@@ -169,16 +169,16 @@ extension ThunderstormAccessibility {
 
 // MARK: - The pill
 
-struct ThunderstormStatusPill: View {
-    let message: ThunderstormStatusMessage
+struct VelaStatusPill: View {
+    let message: VelaStatusMessage
     /// True where the pill is given a width it has to keep within (the
-    /// footer, `ThunderstormFooterLayout`): its message then truncates
+    /// footer, `VelaFooterLayout`): its message then truncates
     /// instead of running over the controls beside it. Its button never
     /// does. False, the pill is always as wide as what it says.
     var fitsOfferedWidth = false
     let onAction: () -> Void
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         let pill = HStack(spacing: Style.Gap.snug) {
@@ -203,7 +203,7 @@ struct ThunderstormStatusPill: View {
         }
         .padding(.horizontal, Style.Gap.loose)
         .frame(height: Style.Metric.statusPillHeight)
-        .thunderstormFrostedGlass(in: Capsule())
+        .velaFrostedGlass(in: Capsule())
 
         Group {
             if fitsOfferedWidth {
@@ -219,8 +219,8 @@ struct ThunderstormStatusPill: View {
 
 // MARK: - In the notch
 
-private struct ThunderstormStatusNotchStrip: View {
-    let kind: ThunderstormStatusMessage.Kind
+private struct VelaStatusNotchStrip: View {
+    let kind: VelaStatusMessage.Kind
 
     var body: some View {
         HStack {
@@ -228,25 +228,25 @@ private struct ThunderstormStatusNotchStrip: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(DroppySurfaceTokens.shelfInk.opacity(0.85))
             Spacer(minLength: 4)
-            Image(systemName: ThunderstormStatusMessage(kind: kind, title: "").symbolName)
+            Image(systemName: VelaStatusMessage(kind: kind, title: "").symbolName)
                 .font(.system(size: kind == .neutral ? 7 : 14, weight: .semibold))
-                .foregroundStyle(ThunderstormStatusMessage(kind: kind, title: "").tint)
+                .foregroundStyle(VelaStatusMessage(kind: kind, title: "").tint)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
-private struct ThunderstormStatusNotchCard: View {
+private struct VelaStatusNotchCard: View {
     static let contentHeight: CGFloat = 40
 
-    let kind: ThunderstormStatusMessage.Kind
+    let kind: VelaStatusMessage.Kind
     let title: String
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: ThunderstormStatusMessage(kind: kind, title: "").symbolName)
+            Image(systemName: VelaStatusMessage(kind: kind, title: "").symbolName)
                 .font(.system(size: kind == .neutral ? 8 : 18, weight: .semibold))
-                .foregroundStyle(ThunderstormStatusMessage(kind: kind, title: "").tint)
+                .foregroundStyle(VelaStatusMessage(kind: kind, title: "").tint)
             Text(verbatim: title)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(DroppySurfaceTokens.shelfInk)

@@ -1,14 +1,14 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAITypes.swift
+//  VelaAITypes.swift
 //  Droppy
 //
-//  The values Thunderstorm's AI layer passes around: which model, what is
+//  The values Vela's AI layer passes around: which model, what is
 //  said to it, how, and what comes back while it answers. Every type here is
 //  a plain Sendable value, so a request is built on the main actor and
 //  streamed off it.
 //
-//  The public entry point is `ThunderstormAI` (ThunderstormAI.swift).
+//  The public entry point is `VelaAI` (VelaAI.swift).
 //
 
 import Foundation
@@ -18,7 +18,7 @@ import Foundation
 /// A model by provider and the provider's own id: "openai/gpt-5",
 /// "openrouter/anthropic/claude-sonnet-4.5", "apple/on-device". The provider
 /// id never holds a slash; the model id may.
-struct ThunderstormAIModelRef: Hashable, Codable, Sendable {
+struct VelaAIModelRef: Hashable, Codable, Sendable {
     let providerID: String
     let modelID: String
 
@@ -39,45 +39,45 @@ struct ThunderstormAIModelRef: Hashable, Codable, Sendable {
     }
 
     /// The Mac's own model, the default for everything.
-    static let onDevice = ThunderstormAIModelRef(providerID: ThunderstormAIProviderID.apple, modelID: "on-device")
+    static let onDevice = VelaAIModelRef(providerID: VelaAIProviderID.apple, modelID: "on-device")
 }
 
 /// What a model can take and do. The chat refuses an attachment the model
 /// cannot read before anything is sent.
-struct ThunderstormAICapabilities: OptionSet, Hashable, Codable, Sendable {
+struct VelaAICapabilities: OptionSet, Hashable, Codable, Sendable {
     let rawValue: Int
 
     init(rawValue: Int) { self.rawValue = rawValue }
 
     /// Pictures, sent as pictures.
-    static let images = ThunderstormAICapabilities(rawValue: 1 << 0)
+    static let images = VelaAICapabilities(rawValue: 1 << 0)
     /// PDFs, sent as documents. Without it a PDF goes as its text.
-    static let pdfs = ThunderstormAICapabilities(rawValue: 1 << 1)
+    static let pdfs = VelaAICapabilities(rawValue: 1 << 1)
     /// Calls tools (MCP servers).
-    static let tools = ThunderstormAICapabilities(rawValue: 1 << 2)
+    static let tools = VelaAICapabilities(rawValue: 1 << 2)
     /// Searches the web itself when asked to.
-    static let webSearch = ThunderstormAICapabilities(rawValue: 1 << 3)
+    static let webSearch = VelaAICapabilities(rawValue: 1 << 3)
     /// Takes a reasoning effort.
-    static let reasoningEffort = ThunderstormAICapabilities(rawValue: 1 << 4)
+    static let reasoningEffort = VelaAICapabilities(rawValue: 1 << 4)
 
-    static let textOnly: ThunderstormAICapabilities = []
+    static let textOnly: VelaAICapabilities = []
 }
 
 /// One model the picker can offer.
-struct ThunderstormAIModel: Identifiable, Hashable, Sendable {
-    let ref: ThunderstormAIModelRef
+struct VelaAIModel: Identifiable, Hashable, Sendable {
+    let ref: VelaAIModelRef
     /// As the provider names it ("GPT-5", "Claude Sonnet 4.5").
     let name: String
     /// The provider's name ("OpenAI", "On this Mac").
     let providerName: String
-    let capabilities: ThunderstormAICapabilities
+    let capabilities: VelaAICapabilities
     /// Runs on this Mac: nothing leaves it.
     let isLocal: Bool
     /// The provider's description, when its catalog supplies one.
     var detail: String? = nil
     /// A CLI's model-specific scale. Nil retains the API providers' scale.
-    var supportedReasoningEfforts: [ThunderstormAIReasoningEffort]? = nil
-    var defaultReasoningEffort: ThunderstormAIReasoningEffort? = nil
+    var supportedReasoningEfforts: [VelaAIReasoningEffort]? = nil
+    var defaultReasoningEffort: VelaAIReasoningEffort? = nil
     var supportsFastMode = false
     /// The exact faster service tier returned by a CLI's model catalog.
     var fastServiceTier: String? = nil
@@ -88,14 +88,14 @@ struct ThunderstormAIModel: Identifiable, Hashable, Sendable {
     var fullName: String { name + " · " + providerName }
 
     /// The efforts the picker offers for it.
-    var reasoningEfforts: [ThunderstormAIReasoningEffort] {
-        supportedReasoningEfforts ?? (capabilities.contains(.reasoningEffort) ? ThunderstormAIReasoningEffort.standard : [])
+    var reasoningEfforts: [VelaAIReasoningEffort] {
+        supportedReasoningEfforts ?? (capabilities.contains(.reasoningEffort) ? VelaAIReasoningEffort.standard : [])
     }
 }
 
 /// How hard a reasoning model thinks. `automatic` leaves it to the model
 /// (and, for a model that only thinks when asked, means it does not).
-enum ThunderstormAIReasoningEffort: String, CaseIterable, Codable, Sendable {
+enum VelaAIReasoningEffort: String, CaseIterable, Codable, Sendable {
     case automatic
     case none
     case minimal
@@ -124,7 +124,7 @@ enum ThunderstormAIReasoningEffort: String, CaseIterable, Codable, Sendable {
 
 // MARK: - Messages
 
-enum ThunderstormAIRole: String, Codable, Sendable {
+enum VelaAIRole: String, Codable, Sendable {
     case user
     case assistant
     /// A tool's answer to an assistant's call.
@@ -133,7 +133,7 @@ enum ThunderstormAIRole: String, Codable, Sendable {
 
 /// A file going to a model. Read off the main actor by the provider when the
 /// request is built, never before.
-struct ThunderstormAIAttachmentPayload: Hashable, Sendable {
+struct VelaAIAttachmentPayload: Hashable, Sendable {
     enum Kind: String, Codable, Sendable {
         case image
         case pdf
@@ -159,7 +159,7 @@ struct ThunderstormAIAttachmentPayload: Hashable, Sendable {
             guard let data = data() else { return nil }
             return String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
         case .pdf:
-            return ThunderstormAIAttachmentText.pdfText(at: fileURL)
+            return VelaAIAttachmentText.pdfText(at: fileURL)
         case .image:
             return nil
         }
@@ -173,7 +173,7 @@ struct ThunderstormAIAttachmentPayload: Hashable, Sendable {
 }
 
 /// A model's request to run a tool.
-struct ThunderstormAIToolCall: Hashable, Codable, Sendable {
+struct VelaAIToolCall: Hashable, Codable, Sendable {
     /// The provider's id for the call, echoed back with its result.
     let id: String
     let name: String
@@ -184,12 +184,12 @@ struct ThunderstormAIToolCall: Hashable, Codable, Sendable {
 }
 
 /// One turn of a conversation, as a provider receives it.
-struct ThunderstormAIMessage: Sendable {
-    var role: ThunderstormAIRole
+struct VelaAIMessage: Sendable {
+    var role: VelaAIRole
     var text: String
-    var attachments: [ThunderstormAIAttachmentPayload] = []
+    var attachments: [VelaAIAttachmentPayload] = []
     /// The calls an assistant turn made.
-    var toolCalls: [ThunderstormAIToolCall] = []
+    var toolCalls: [VelaAIToolCall] = []
     /// For a `.tool` turn: which call it answers, and that tool's name.
     var toolCallID: String?
     var toolName: String?
@@ -204,57 +204,57 @@ struct ThunderstormAIMessage: Sendable {
     /// tool blocks, text and tool calls, in order). A provider that keeps
     /// one replays it verbatim within the reply's tool loop, since a signed
     /// thinking block is only valid next to what it was produced with.
-    var providerContent: ThunderstormJSON?
+    var providerContent: VelaJSON?
 
-    static func user(_ text: String, attachments: [ThunderstormAIAttachmentPayload] = []) -> ThunderstormAIMessage {
-        ThunderstormAIMessage(role: .user, text: text, attachments: attachments)
+    static func user(_ text: String, attachments: [VelaAIAttachmentPayload] = []) -> VelaAIMessage {
+        VelaAIMessage(role: .user, text: text, attachments: attachments)
     }
 
-    static func assistant(_ text: String) -> ThunderstormAIMessage {
-        ThunderstormAIMessage(role: .assistant, text: text)
+    static func assistant(_ text: String) -> VelaAIMessage {
+        VelaAIMessage(role: .assistant, text: text)
     }
 }
 
 // MARK: - Tools
 
 /// A tool a model may call: an MCP server's tool, by its name in the request.
-struct ThunderstormAIToolDefinition: Sendable {
+struct VelaAIToolDefinition: Sendable {
     /// Unique within the request, letters, digits, "_" and "-" only.
     let name: String
     let description: String
     /// Its arguments' JSON Schema (an object schema).
-    let inputSchema: ThunderstormJSON
+    let inputSchema: VelaJSON
 }
 
 // MARK: - Options
 
 /// How to ask. Everything is optional; a provider ignores what its model
 /// cannot do.
-struct ThunderstormAIOptions: Sendable {
+struct VelaAIOptions: Sendable {
     /// The instructions above the conversation. Nil uses the user's own
-    /// from Settings (`ThunderstormAI.defaultSystemPrompt`); "" sends none.
+    /// from Settings (`VelaAI.defaultSystemPrompt`); "" sends none.
     var systemPrompt: String?
-    var reasoningEffort: ThunderstormAIReasoningEffort = .automatic
+    var reasoningEffort: VelaAIReasoningEffort = .automatic
     var fastMode = false
     /// 0 to 2; nil leaves the provider's default.
     var temperature: Double?
     var maxOutputTokens: Int?
     /// Let a model that can search the web do so.
     var webSearch = false
-    var tools: [ThunderstormAIToolDefinition] = []
+    var tools: [VelaAIToolDefinition] = []
     /// Where the request comes from, so a refusal says how to choose
     /// another model there (⌘P only exists in the launcher).
-    var modelSwitchHint: ThunderstormAIModelSwitchHint = .settings
+    var modelSwitchHint: VelaAIModelSwitchHint = .settings
 
     init(
         systemPrompt: String? = nil,
-        reasoningEffort: ThunderstormAIReasoningEffort = .automatic,
+        reasoningEffort: VelaAIReasoningEffort = .automatic,
         fastMode: Bool = false,
         temperature: Double? = nil,
         maxOutputTokens: Int? = nil,
         webSearch: Bool = false,
-        tools: [ThunderstormAIToolDefinition] = [],
-        modelSwitchHint: ThunderstormAIModelSwitchHint = .settings
+        tools: [VelaAIToolDefinition] = [],
+        modelSwitchHint: VelaAIModelSwitchHint = .settings
     ) {
         self.systemPrompt = systemPrompt
         self.reasoningEffort = reasoningEffort
@@ -284,7 +284,7 @@ struct ThunderstormAIOptions: Sendable {
 
 /// How the place a request comes from chooses another model, for the end of
 /// a refusal that tells the user to.
-enum ThunderstormAIModelSwitchHint: Sendable {
+enum VelaAIModelSwitchHint: Sendable {
     /// The launcher's chat: ⌘P.
     case launcher
     /// The chat window: the model button in its composer.
@@ -296,13 +296,13 @@ enum ThunderstormAIModelSwitchHint: Sendable {
 // MARK: - What comes back
 
 /// A source a model cited (a web search's page).
-struct ThunderstormAISource: Hashable, Codable, Sendable {
+struct VelaAISource: Hashable, Codable, Sendable {
     let title: String
     let url: String
 }
 
 /// Something that arrived while a model answers, in order.
-enum ThunderstormAIStreamEvent: Sendable {
+enum VelaAIStreamEvent: Sendable {
     /// More of the answer.
     case text(String)
     /// More of its visible reasoning.
@@ -310,19 +310,19 @@ enum ThunderstormAIStreamEvent: Sendable {
     /// The signature over its reasoning (kept for a tool loop).
     case reasoningSignature(String)
     /// It wants a tool run; the answer continues once the result is back.
-    case toolCall(ThunderstormAIToolCall)
+    case toolCall(VelaAIToolCall)
     /// It searched the web, for what when known.
     case webSearch(query: String?)
-    case source(ThunderstormAISource)
+    case source(VelaAISource)
     /// The whole turn as the provider wrote it, just before `.finished`,
     /// for a provider that needs it back verbatim within a tool loop
-    /// (`ThunderstormAIMessage.providerContent`).
-    case assistantContent(ThunderstormJSON)
+    /// (`VelaAIMessage.providerContent`).
+    case assistantContent(VelaJSON)
     /// The end, and why it stopped.
-    case finished(ThunderstormAIFinish)
+    case finished(VelaAIFinish)
 }
 
-struct ThunderstormAIFinish: Sendable {
+struct VelaAIFinish: Sendable {
     enum Reason: Sendable {
         case completed
         /// It stopped to have tools run.
@@ -342,7 +342,7 @@ struct ThunderstormAIFinish: Sendable {
 }
 
 /// Why a request failed, in words a pill or a reply can show.
-struct ThunderstormAIError: LocalizedError, Sendable {
+struct VelaAIError: LocalizedError, Sendable {
     enum Kind: Sendable {
         case disabled
         case noModel
@@ -361,19 +361,19 @@ struct ThunderstormAIError: LocalizedError, Sendable {
 
     var errorDescription: String? { message }
 
-    static var disabled: ThunderstormAIError {
-        ThunderstormAIError(kind: .disabled, message: String(localized: "AI is off. Turn it on in Settings, Vela, AI."))
+    static var disabled: VelaAIError {
+        VelaAIError(kind: .disabled, message: String(localized: "AI is off. Turn it on in Settings, Vela, AI."))
     }
 
-    static func missingKey(_ providerName: String) -> ThunderstormAIError {
-        ThunderstormAIError(kind: .missingKey, message: String(localized: "Add your \(providerName) API key in Settings, Vela, AI."))
+    static func missingKey(_ providerName: String) -> VelaAIError {
+        VelaAIError(kind: .missingKey, message: String(localized: "Add your \(providerName) API key in Settings, Vela, AI."))
     }
 
     /// What was asked does not fit `modelName`'s context, said with how the
     /// surface it came from chooses another model. `hasAttachments`: the new
     /// message has files to take off; without any, the message itself is
     /// what has to be shorter.
-    static func tooLong(for modelName: String, hint: ThunderstormAIModelSwitchHint, hasAttachments: Bool) -> ThunderstormAIError {
+    static func tooLong(for modelName: String, hint: VelaAIModelSwitchHint, hasAttachments: Bool) -> VelaAIError {
         let message: String
         switch (hint, hasAttachments) {
         case (.launcher, true):
@@ -387,6 +387,6 @@ struct ThunderstormAIError: LocalizedError, Sendable {
         case (.settings, _):
             message = String(localized: "This is too long for \(modelName). Choose another model in Settings.")
         }
-        return ThunderstormAIError(kind: .tooLong, message: message)
+        return VelaAIError(kind: .tooLong, message: message)
     }
 }

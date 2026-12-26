@@ -1,7 +1,7 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
-struct ThunderstormCommandDescriptor: Identifiable, Hashable, Sendable {
+struct VelaCommandDescriptor: Identifiable, Hashable, Sendable {
     let id: String
     let title: String
     let subtitle: String

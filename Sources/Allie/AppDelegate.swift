@@ -1,5 +1,5 @@
 import AppKit
-import DroppyKit
+import AllieKit
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -58,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         media.start()
         LockScreenManager.shared.startMonitoring()
         LockScreenPanelManager.shared.start(media: media)
+        startBuiltInLiveActivitySync()
         MusiqueFeatureController.shared.onOpenSettings = { [weak self] in
             self?.settingsWindow.show(.stage)
         }
@@ -123,6 +124,87 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settings.autoCheckForUpdates {
             Task { @MainActor in
                 await AppUpdater.shared.checkForUpdates(silent: true)
+            }
+        }
+    }
+
+    @MainActor
+    private func startBuiltInLiveActivitySync() {
+        trackChanges { [weak self] in
+            guard let self else { return }
+            let timerActive = self.timer.isActive
+            let musicActive = self.settings.showMusicWhenClosed && self.media.hasMedia && self.media.isPlaying
+            let musicTitle = self.media.title
+            let musicArtist = self.media.artist
+            let musicTint = Color(nsColor: self.media.artworkPalette.highlightColor)
+            let voiceActive = VoiceMemoStore.shared.isRecording
+            let agentWorking = self.settings.agentActivity && !AgentMonitor.shared.working.isEmpty
+            let extActivity = self.activeIsland?.model.extensionLiveActivity
+
+            DispatchQueue.main.async {
+                let center = LiveActivityCenter.shared
+                if voiceActive {
+                    center.start(NotchLiveActivity(
+                        id: BuiltInActivityID.voiceMemo,
+                        title: "Voice Memo",
+                        subtitle: "Recording",
+                        symbol: "waveform",
+                        tint: .red,
+                        priority: LiveActivityPriority.voiceMemo
+                    ))
+                } else {
+                    center.end(id: BuiltInActivityID.voiceMemo)
+                }
+
+                if timerActive {
+                    center.start(NotchLiveActivity(
+                        id: BuiltInActivityID.timer,
+                        title: "Timer",
+                        symbol: "timer",
+                        tint: .orange,
+                        priority: LiveActivityPriority.timer
+                    ))
+                } else {
+                    center.end(id: BuiltInActivityID.timer)
+                }
+
+                if musicActive {
+                    center.start(NotchLiveActivity(
+                        id: BuiltInActivityID.music,
+                        title: musicTitle.isEmpty ? "Now Playing" : musicTitle,
+                        subtitle: musicArtist,
+                        symbol: "music.note",
+                        tint: musicTint,
+                        priority: LiveActivityPriority.media
+                    ))
+                } else {
+                    center.end(id: BuiltInActivityID.music)
+                }
+
+                if agentWorking {
+                    center.start(NotchLiveActivity(
+                        id: BuiltInActivityID.agent,
+                        title: "Agent",
+                        subtitle: "Working",
+                        symbol: "sparkles",
+                        tint: .purple,
+                        priority: LiveActivityPriority.agent
+                    ))
+                } else {
+                    center.end(id: BuiltInActivityID.agent)
+                }
+
+                if let ext = extActivity {
+                    center.start(NotchLiveActivity(
+                        id: BuiltInActivityID.ext,
+                        title: ext.title,
+                        symbol: "puzzlepiece.extension.fill",
+                        tint: .cyan,
+                        priority: LiveActivityPriority.extensionActivity
+                    ))
+                } else {
+                    center.end(id: BuiltInActivityID.ext)
+                }
             }
         }
     }

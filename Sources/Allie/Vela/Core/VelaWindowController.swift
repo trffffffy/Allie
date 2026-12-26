@@ -1,20 +1,20 @@
-import DroppyKit
+import AllieKit
 import AppKit
 import Combine
 import Quartz
 import SwiftUI
 
 @MainActor
-final class ThunderstormWindowController: NSObject, NSWindowDelegate {
-    static let shared = ThunderstormWindowController()
+final class VelaWindowController: NSObject, NSWindowDelegate {
+    static let shared = VelaWindowController()
 
-    private var searchModel: ThunderstormSearchModel?
+    private var searchModel: VelaSearchModel?
     private(set) var window: NSWindow?
     /// The shell's own state: pushed screens, the argument bar, the status
     /// pill. Packages push screens and present argument requests through it.
-    let palette = ThunderstormPaletteState()
+    let palette = VelaPaletteState()
     /// The guide lines a dragged launcher snaps to.
-    private let snapGuides = ThunderstormSnapGuides()
+    private let snapGuides = VelaSnapGuides()
     /// Set while the launcher is closed but keeps its screen, text and
     /// highlight ("Return to root search" in Settings); running it starts
     /// the next open over.
@@ -44,7 +44,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     private var isExternalActionDeliveryScheduled = false
     private var previousApp: NSRunningApplication?
     /// The foreground this summon borrowed; handed back on every dismissal.
-    private var activationSession: ThunderstormActivationSession?
+    private var activationSession: VelaActivationSession?
     /// Shortcut reconfiguration replaces the pending prewarm instead of
     /// leaving another panel/index warmup queued.
     ///
@@ -62,7 +62,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     /// Where an open's main-thread time goes, step by step, from the summon.
     private func markOpenStep(_ step: String) {
         let milliseconds = (CACurrentMediaTime() - openStartedAt) * 1000
-        ThunderstormDiagnostics.log("[ts-open] \(step) at \(Int(milliseconds.rounded()))ms")
+        VelaDiagnostics.log("[ts-open] \(step) at \(Int(milliseconds.rounded()))ms")
     }
     #endif
     private var isHiddenLayoutSettleScheduled = false
@@ -79,7 +79,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     /// Seconds since the panel last saw a key, a scroll, a click or the
     /// pointer move: how long the user has been resting on what it shows.
     var secondsSinceLastPanelInput: TimeInterval {
-        guard let panel = window as? ThunderstormPanel else { return .infinity }
+        guard let panel = window as? VelaPanel else { return .infinity }
         return ProcessInfo.processInfo.systemUptime - panel.lastInputUptime
     }
 
@@ -163,14 +163,14 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         guard let window, !isAnimating else { return }
         #if DEBUG
         // [ts-scroll] and [ts-open] lines time everything from here.
-        ThunderstormScrollDiagnostics.shared.noteOpen(window: window)
+        VelaScrollDiagnostics.shared.noteOpen(window: window)
         openStartedAt = CACurrentMediaTime()
         #endif
 
         // Fresh open — drop any stale dismiss queued against a prior spring.
         pendingCloseDuringOpen = false
 
-        if ThunderstormPaletteSettings.velaLook == .island {
+        if VelaPaletteSettings.velaLook == .island {
             NotificationCenter.default.post(name: Notification.Name("Allie.VelaIslandModeDidChange"), object: true)
         }
 
@@ -189,7 +189,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         // The app underneath, noted for "search the menu bar" rows. Its menus
         // and every app's windows are read once the panel has arrived
         // (`animateSurfaceIn`'s completion), never on the open's path.
-        ThunderstormMenuSearchProvider.shared.noteTarget(previousApp)
+        VelaMenuSearchProvider.shared.noteTarget(previousApp)
 
         if !resumes {
             // The close already put both back where a fresh open starts
@@ -197,7 +197,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
             // the open publishes nothing: the rows on screen are the ones the
             // hidden panel already drew. Only what changed while it was
             // hidden is put back.
-            ThunderstormWindowMode.endTemporaryExpansion()
+            VelaWindowMode.endTemporaryExpansion()
             if !palette.screens.isEmpty || palette.argumentBar != nil
                 || palette.standalone != nil || palette.status != nil {
                 palette.reset()
@@ -213,19 +213,19 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         markOpenStep("positioned")
         #endif
         isAnimating = true
-        ThunderstormInputSourceSwitcher.shared.apply()
+        VelaInputSourceSwitcher.shared.apply()
 
         // Open disarmed: a pointer already over a row must not highlight it.
-        ThunderstormPointerState.shared.disarmHoverHighlight(pointerAt: NSEvent.mouseLocation, reason: "show")
+        VelaPointerState.shared.disarmHoverHighlight(pointerAt: NSEvent.mouseLocation, reason: "show")
         // Arrive from nothing: transparent, the surface a touch small, and
         // drawn that way before the window is ordered in. The scale is the
-        // container layer's (`ThunderstormArrivalContainerView`), so SwiftUI
+        // container layer's (`VelaArrivalContainerView`), so SwiftUI
         // lays nothing out under a scaled geometry.
         AppKitMotion.resetPresentationState(window)
         window.alphaValue = 0
         searchModel.isSurfaceShown = false
-        (window.contentView as? ThunderstormArrivalContainerView)?.setArrivalScale(
-            NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 1 : ThunderstormArrivalContainerView.arrivingScale
+        (window.contentView as? VelaArrivalContainerView)?.setArrivalScale(
+            NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 1 : VelaArrivalContainerView.arrivingScale
         )
         // Flush first-mount layout off-screen, so the header's safe-area
         // settle (which moves the list's resting offset) is never visible.
@@ -257,7 +257,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         // the 0.16 s fade-in (a main-thread animation of the window's alpha)
         // that work stalled the fade. Every open logged 120 to 400 ms of
         // main-thread work before its first frame, the slowest ones beside an
-        // activation that took 110 ms (thunderstorm-diagnostics.log,
+        // activation that took 110 ms (vela-diagnostics.log,
         // 2026-10-10). The panel is key from this tick, so typing never
         // waits for it. The `[ts-open]` step marks time the rest.
         DispatchQueue.main.async { [weak self] in
@@ -267,7 +267,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
             // focus catches up (`palette.presentations`). The argument bar
             // keeps the keyboard in its own field.
             if self?.palette.argumentBar == nil {
-                (window as? ThunderstormPanel)?.focusHeaderSearchFieldForOpen()
+                (window as? VelaPanel)?.focusHeaderSearchFieldForOpen()
             }
             #if DEBUG
             self?.markOpenStep("key and focus")
@@ -276,9 +276,9 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
 
         startClickMonitoring()
 
-        // The global emoji popover stands down while Thunderstorm is open — the
-        // trigger is handled by Thunderstorm's own in-panel emoji mode instead.
-        ThunderstormEmojiPickerController.shared.setThunderstormSuppression(true)
+        // The global emoji popover stands down while Vela is open — the
+        // trigger is handled by Vela's own in-panel emoji mode instead.
+        VelaEmojiPickerController.shared.setVelaSuppression(true)
 
         animateSurfaceIn(window) { [weak self] in
             guard let self else { return }
@@ -301,7 +301,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
             // the windows are read now, off the main thread and below the
             // user's own work, for the rows a query of two characters finds.
             if window.isVisible, self.pendingExternalAction == nil, !self.pendingCloseDuringOpen {
-                ThunderstormMenuSearchProvider.shared.prefetch()
+                VelaMenuSearchProvider.shared.prefetch()
             }
             if self.pendingExternalAction != nil {
                 // An external action selected during the opening spring must
@@ -340,7 +340,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         }, completionHandler: {
             withMainThreadIsolation { completion() }
         })
-        if let container = window.contentView as? ThunderstormArrivalContainerView {
+        if let container = window.contentView as? VelaArrivalContainerView {
             if reduceMotion {
                 container.setArrivalScale(1)
             } else {
@@ -364,7 +364,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         }, completionHandler: {
             withMainThreadIsolation { completion() }
         })
-        if !reduceMotion, let container = window.contentView as? ThunderstormArrivalContainerView {
+        if !reduceMotion, let container = window.contentView as? VelaArrivalContainerView {
             container.animateDeparture(duration: duration)
         }
         searchModel?.isSurfaceShown = false
@@ -376,7 +376,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     /// quicklink's keyword), the panel opens on its own with that entry's
     /// argument bar, focused on the first field.
     func show(query: String) {
-        if let match = ThunderstormArguments.request(forTypedText: query) {
+        if let match = VelaArguments.request(forTypedText: query) {
             presentArguments(match.request, prefill: match.prefill, standalone: true)
             return
         }
@@ -388,7 +388,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
 
     /// The root search, for a screen that hands text back to it (the
     /// calculator history's Keep Calculating).
-    var rootSearchModel: ThunderstormSearchModel? { searchModel }
+    var rootSearchModel: VelaSearchModel? { searchModel }
 
     /// The app the launcher opened over, where a paste lands (the emoji
     /// grid names it in its footer).
@@ -397,7 +397,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     /// Asks for `request`'s values in the argument bar. Standalone (a
     /// hotkey): the panel opens for the bar alone, and leaving the bar
     /// closes it again.
-    func presentArguments(_ request: ThunderstormArgumentRequest, prefill: String? = nil, standalone: Bool) {
+    func presentArguments(_ request: VelaArgumentRequest, prefill: String? = nil, standalone: Bool) {
         if !isVisible { show() }
         guard let searchModel else { return }
         palette.presentArguments(
@@ -409,17 +409,17 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     }
 
     /// Pushes a screen onto the launcher, opening it first if needed.
-    func push(_ screen: ThunderstormScreen) {
+    func push(_ screen: VelaScreen) {
         if !isVisible { show() }
         palette.push(screen)
     }
 
-    /// Opens a registered screen (`ThunderstormScreens`) the way its hotkey
+    /// Opens a registered screen (`VelaScreens`) the way its hotkey
     /// does: on its own, so Escape closes the panel rather than showing the
     /// root, and the hotkey pressed again while it shows closes it.
     func toggleStandaloneScreen(id: String) {
         showStandalone(key: "screen:\(id)") { [weak self] _ in
-            guard let screen = ThunderstormScreens.make(id: id) else { return }
+            guard let screen = VelaScreens.make(id: id) else { return }
             self?.palette.push(screen)
         }
     }
@@ -428,16 +428,16 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     /// command, a droplet's page, a pushed screen): pressed while the screen
     /// it opened is still showing, it closes the panel; otherwise the panel
     /// opens on that screen alone.
-    func showStandalone(key: String, open: @MainActor (ThunderstormSearchModel) -> Void) {
+    func showStandalone(key: String, open: @MainActor (VelaSearchModel) -> Void) {
         if isVisible, let searchModel, let standalone = palette.standalone, standalone.key == key,
-           standalone.signature == ThunderstormPaletteState.signature(palette: palette, model: searchModel) {
+           standalone.signature == VelaPaletteState.signature(palette: palette, model: searchModel) {
             close(resetting: true)
             return
         }
         if !isVisible { show() }
         guard let searchModel else { return }
         open(searchModel)
-        palette.markStandalone(key: key, signature: ThunderstormPaletteState.signature(palette: palette, model: searchModel))
+        palette.markStandalone(key: key, signature: VelaPaletteState.signature(palette: palette, model: searchModel))
     }
 
     func close() {
@@ -458,7 +458,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         isAnimating = true
         isClosingAnimationInFlight = true
         stopClickMonitoring()
-        ThunderstormQuickLook.shared.dismiss()
+        VelaQuickLook.shared.dismiss()
 
         animateSurfaceOut(window, duration: 0.16) { [weak self] in
             guard let self else { return }
@@ -603,10 +603,10 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
             return
         }
 
-        ThunderstormClipboardTextIndex.shared.startIfEnabled()
-        // Snippet keywords expand in every app while Thunderstorm is on.
-        ThunderstormSnippetExpander.shared.reload()
-        ThunderstormCommandHotkeys.shared.reload()
+        VelaClipboardTextIndex.shared.startIfEnabled()
+        // Snippet keywords expand in every app while Vela is on.
+        VelaSnippetExpander.shared.reload()
+        VelaCommandHotkeys.shared.reload()
         // Warm the panel and search index shortly after the hotkey arms so
         // the FIRST summon presents instantly — off the launch critical path.
         // Exactly one prewarm may be in flight: a re-arm replaces the pending
@@ -627,10 +627,10 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     /// Stops Vela-owned background listeners during Allie's shutdown.
     func stopEverything() {
         stopBackgroundServices()
-        ThunderstormCommandHotkeys.shared.removeAll()
-        ThunderstormSnippetExpander.shared.stopAll()
-        ThunderstormClipboardTextIndex.shared.stop()
-        ThunderstormRunningApps.shared.stop()
+        VelaCommandHotkeys.shared.removeAll()
+        VelaSnippetExpander.shared.stopAll()
+        VelaClipboardTextIndex.shared.stop()
+        VelaRunningApps.shared.stop()
         close(resetting: true)
         if preservedSessionExpiry != nil, window?.isVisible != true {
             preservedSessionExpiry?.cancel()
@@ -639,8 +639,8 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func setupWindow(using searchModel: ThunderstormSearchModel) {
-        let rootView = ThunderstormView(
+    private func setupWindow(using searchModel: VelaSearchModel) {
+        let rootView = VelaView(
             model: searchModel,
             palette: palette,
             onClose: { [weak self] resetting in
@@ -650,8 +650,8 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         let contentRect = NSRect(
             x: 0,
             y: 0,
-            width: ThunderstormLayout.windowWidth,
-            height: ThunderstormLayout.windowHeight(for: ThunderstormLayout.collapsedHeight)
+            width: VelaLayout.windowWidth,
+            height: VelaLayout.windowHeight(for: VelaLayout.collapsedHeight)
         )
         let hostingView = NSHostingView(rootView: rootView.droppyFilledSymbols())
         // Keep window sizing under this controller's manual setFrame only.
@@ -665,12 +665,12 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         // The hosting view's own layer belongs to AppKit and SwiftUI, which
         // reset its geometry on layout; the arrival scale goes on a plain
         // container above it instead.
-        let container = ThunderstormArrivalContainerView(frame: NSRect(origin: .zero, size: contentRect.size))
+        let container = VelaArrivalContainerView(frame: NSRect(origin: .zero, size: contentRect.size))
         container.autoresizingMask = [.width, .height]
         hostingView.frame = container.bounds
         container.addSubview(hostingView)
 
-        let panel = ThunderstormPanel(
+        let panel = VelaPanel(
             contentRect: contentRect,
             styleMask: [.borderless, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered,
@@ -708,7 +708,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         // The dark-appearance pin (for Dynamic Glass chrome) is resolved and
         // (re)applied in `positionWindow`, which runs on every `show()` and
         // already knows the target screen - see `refreshAppearancePin`. That
-        // keeps it in sync with `ThunderstormView.usesDynamicGlassChrome`
+        // keeps it in sync with `VelaView.usesDynamicGlassChrome`
         // even if the user flips the Theming preference while the app is
         // running, instead of freezing whatever was true at cold-build time.
 
@@ -718,9 +718,9 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     /// The launcher size in Settings. A hosting view never re-reads the
     /// style's static sizes, so a change builds the hidden panel again.
     private func applyLauncherSize() {
-        let scale = ThunderstormPaletteSettings.launcherSize.scale
-        guard ThunderstormStyle.scale != scale else { return }
-        ThunderstormStyle.scale = scale
+        let scale = VelaPaletteSettings.launcherSize.scale
+        guard VelaStyle.scale != scale else { return }
+        VelaStyle.scale = scale
         if let window, !window.isVisible {
             destroyHiddenWindow()
         }
@@ -732,12 +732,12 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func ensureSearchModel() -> ThunderstormSearchModel {
+    private func ensureSearchModel() -> VelaSearchModel {
         if let searchModel {
             return searchModel
         }
 
-        let searchModel = ThunderstormSearchModel()
+        let searchModel = VelaSearchModel()
         // No height observer: the window is fixed-size; the SwiftUI surface
         // animates its own height inside it (see positionWindow).
         self.searchModel = searchModel
@@ -754,7 +754,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         // "summoned over Droppy".
         let isActive = NSApp.isActive && NSRunningApplication.current.isActive
         guard !isActive || previousApp != nil else { return }
-        let session = ThunderstormActivationSession(panel: window, returnApplication: previousApp)
+        let session = VelaActivationSession(panel: window, returnApplication: previousApp)
         activationSession = session
         session.begin()
     }
@@ -767,15 +767,15 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
 
     private func releaseHiddenSession() {
         stopClickMonitoring()
-        ThunderstormPointerState.shared.releaseRowsUnderPointer()
+        VelaPointerState.shared.releaseRowsUnderPointer()
         if let window, let attachedSheet = window.attachedSheet {
             window.endSheet(attachedSheet)
         }
-        ThunderstormInputSourceSwitcher.shared.restore()
+        VelaInputSourceSwitcher.shared.restore()
         palette.dismissStatus()
         let resets = pendingCloseResets || palette.standalone != nil
         pendingCloseResets = false
-        let delay = ThunderstormPaletteSettings.returnToRootDelay
+        let delay = VelaPaletteSettings.returnToRootDelay
         if !resets, delay > 0 {
             // Keep the screen, text and highlight for `delay` seconds; a
             // reopen inside that picks them up again (`show`).
@@ -791,17 +791,17 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
             startOver()
         }
 
-        // Thunderstorm is gone — re-arm the global emoji popover.
-        ThunderstormEmojiPickerController.shared.setThunderstormSuppression(false)
+        // Vela is gone — re-arm the global emoji popover.
+        VelaEmojiPickerController.shared.setVelaSuppression(false)
 
         previousApp = nil
     }
 
     /// The launcher forgets where it was: the next open starts at the root.
     /// Done while it is hidden, so the hidden panel already shows what the
-    /// next open shows (`ThunderstormSearchModel.releaseForHiddenState`).
+    /// next open shows (`VelaSearchModel.releaseForHiddenState`).
     private func startOver() {
-        ThunderstormWindowMode.endTemporaryExpansion()
+        VelaWindowMode.endTemporaryExpansion()
         palette.reset()
         searchModel?.releaseForHiddenState()
     }
@@ -841,14 +841,14 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     /// controller and survives.
     private func destroyHiddenWindow() {
         guard let window, !window.isVisible else { return }
-        (window as? ThunderstormPanel)?.forgetHeaderSearchField()
+        (window as? VelaPanel)?.forgetHeaderSearchField()
         window.delegate = nil
         window.contentView = nil
         self.window = nil
     }
 
     private func positionWindow(_ window: NSWindow, height: CGFloat) {
-        guard let targetScreen = ThunderstormPlacement.targetScreen() else { return }
+        guard let targetScreen = VelaPlacement.targetScreen() else { return }
 
         // FIXED window, placed once on the active (cursor) screen: the frame
         // is sized for the tallest possible surface and never changes while
@@ -858,18 +858,18 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         // window resizing was the typing stutter).
         //
         // The launcher panel is centred in the screen's visible frame, or
-        // rests where the user last dragged it (`ThunderstormPlacement`).
+        // rests where the user last dragged it (`VelaPlacement`).
         let visibleFrame = targetScreen.visibleFrame
-        let anchor: ThunderstormPlacement.Anchor
-        if ThunderstormPaletteSettings.velaLook == .island {
-            anchor = ThunderstormPlacement.Anchor(
+        let anchor: VelaPlacement.Anchor
+        if VelaPaletteSettings.velaLook == .island {
+            anchor = VelaPlacement.Anchor(
                 midX: targetScreen.frame.midX,
                 top: targetScreen.frame.maxY - 2
             )
         } else {
-            anchor = ThunderstormPlacement.anchor(on: targetScreen)
+            anchor = VelaPlacement.anchor(on: targetScreen)
         }
-        window.setFrame(ThunderstormLayout.windowFrame(for: anchor, in: visibleFrame), display: false)
+        window.setFrame(VelaLayout.windowFrame(for: anchor, in: visibleFrame), display: false)
         refreshAppearancePin(window, for: targetScreen)
     }
 
@@ -881,10 +881,10 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     private func launcherWasDragged() {
         guard let window, window.isVisible, let screen = screenUnderSearchBar(of: window) else { return }
         let visibleFrame = screen.visibleFrame
-        let dropped = ThunderstormLayout.surfaceAnchor(ofWindowFrame: window.frame)
-        let anchor = ThunderstormPlacement.settle(droppedAt: dropped, on: screen)
+        let dropped = VelaLayout.surfaceAnchor(ofWindowFrame: window.frame)
+        let anchor = VelaPlacement.settle(droppedAt: dropped, on: screen)
         refreshAppearancePin(window, for: screen)
-        move(window, to: ThunderstormLayout.windowFrame(for: anchor, in: visibleFrame))
+        move(window, to: VelaLayout.windowFrame(for: anchor, in: visibleFrame))
     }
 
     /// Where a dragged launcher goes for the frame the pointer asks for: on
@@ -892,13 +892,13 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     /// with the guide it sits on showing.
     private func snappedDragFrame(_ proposed: NSRect) -> NSRect {
         guard let window else { return proposed }
-        let anchor = ThunderstormLayout.surfaceAnchor(ofWindowFrame: proposed)
-        let bar = NSPoint(x: anchor.midX, y: anchor.top - ThunderstormLayout.collapsedHeight / 2)
+        let anchor = VelaLayout.surfaceAnchor(ofWindowFrame: proposed)
+        let bar = NSPoint(x: anchor.midX, y: anchor.top - VelaLayout.collapsedHeight / 2)
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(bar) }) else {
             snapGuides.hide()
             return proposed
         }
-        let snap = ThunderstormPlacement.snap(anchor, in: screen.visibleFrame)
+        let snap = VelaPlacement.snap(anchor, in: screen.visibleFrame)
         snapGuides.update(for: snap, in: screen.visibleFrame, below: window)
         return proposed.offsetBy(dx: snap.anchor.midX - anchor.midX, dy: snap.anchor.top - anchor.top)
     }
@@ -907,16 +907,16 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     /// forgets the dragged spot.
     func recenter() {
         guard let window, window.isVisible, let screen = screenUnderSearchBar(of: window) else { return }
-        ThunderstormPlacement.reset(on: screen)
+        VelaPlacement.reset(on: screen)
         let visibleFrame = screen.visibleFrame
-        move(window, to: ThunderstormLayout.windowFrame(for: ThunderstormPlacement.centred(in: visibleFrame), in: visibleFrame))
+        move(window, to: VelaLayout.windowFrame(for: VelaPlacement.centred(in: visibleFrame), in: visibleFrame))
     }
 
     /// The screen the search bar is on, which is the one the user sees the
     /// launcher on even when its shadow margins reach onto another.
     private func screenUnderSearchBar(of window: NSWindow) -> NSScreen? {
-        let anchor = ThunderstormLayout.surfaceAnchor(ofWindowFrame: window.frame)
-        let bar = NSPoint(x: anchor.midX, y: anchor.top - ThunderstormLayout.collapsedHeight / 2)
+        let anchor = VelaLayout.surfaceAnchor(ofWindowFrame: window.frame)
+        let bar = NSPoint(x: anchor.midX, y: anchor.top - VelaLayout.collapsedHeight / 2)
         return NSScreen.screens.first(where: { $0.frame.contains(bar) }) ?? window.screen ?? activeScreen()
     }
 
@@ -946,7 +946,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
 
     /// The launcher is a floating surface (docs-internal/appearance-policy.md):
     /// its window follows the system appearance, unless Settings,
-    /// Thunderstorm, General gives the launcher a Light or Dark of its own.
+    /// Vela, General gives the launcher a Light or Dark of its own.
     /// The surface reads the window's scheme, so the two cannot disagree.
     private func refreshAppearancePin(_ window: NSWindow, for screen: NSScreen) {
         let pinned = Self.pinnedAppearanceName()
@@ -959,7 +959,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     /// The appearance the launcher panel is pinned to, or nil to follow
     /// Droppy (the system appearance, the default).
     private static func pinnedAppearanceName() -> NSAppearance.Name? {
-        switch ThunderstormPaletteSettings.appearance {
+        switch VelaPaletteSettings.appearance {
         case .light: return .aqua
         case .dark: return .darkAqua
         case .system: return DroppySurfaceAppearance.windowAppearance(for: .floating)?.name
@@ -987,7 +987,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
         launcherAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     }
 
-    /// The launcher's own appearance (Settings, Thunderstorm, General) can
+    /// The launcher's own appearance (Settings, Vela, General) can
     /// change while the launcher is up, from Settings or a backup restore.
     /// Re-pin then, so AppKit's appearance, the SwiftUI colour scheme and the
     /// glass tint follow at once instead of at the next open.
@@ -1006,7 +1006,7 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     }
 
     private func activeScreen() -> NSScreen? {
-        ThunderstormPlacement.targetScreen()
+        VelaPlacement.targetScreen()
     }
 
     private var isMenuTrackingActive: Bool {
@@ -1074,19 +1074,19 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
     /// including clicks inside our own transparent margins.
     private func visibleSurfaceScreenRect(in window: NSWindow) -> NSRect {
         let frame = window.frame
-        let overflow = ThunderstormLayout.animationOverflowVerticalPadding
-        let maxSurface = max(ThunderstormLayout.collapsedHeight, frame.height - (overflow * 2))
-        let modelHeight = searchModel?.panelHeight ?? ThunderstormLayout.collapsedHeight
+        let overflow = VelaLayout.animationOverflowVerticalPadding
+        let maxSurface = max(VelaLayout.collapsedHeight, frame.height - (overflow * 2))
+        let modelHeight = searchModel?.panelHeight ?? VelaLayout.collapsedHeight
         let surfaceHeight = min(
-            max(ThunderstormLayout.collapsedHeight, palette.surfaceHeight(modelHeight: modelHeight)),
+            max(VelaLayout.collapsedHeight, palette.surfaceHeight(modelHeight: modelHeight)),
             maxSurface
         )
         // The surface hangs from the window's top edge (see `positionWindow`
-        // and `ThunderstormView.thunderstormSurface`).
+        // and `VelaView.velaSurface`).
         return NSRect(
-            x: frame.midX - (ThunderstormLayout.width / 2),
+            x: frame.midX - (VelaLayout.width / 2),
             y: frame.maxY - overflow - surfaceHeight,
-            width: ThunderstormLayout.width,
+            width: VelaLayout.width,
             height: surfaceHeight
         )
     }
@@ -1150,9 +1150,9 @@ final class ThunderstormWindowController: NSObject, NSWindowDelegate {
 /// back behind that window once the grant lands.
 @MainActor
 /// Droppy active while a launcher panel is up, and the foreground handed back
-/// when it closes. Thunderstorm's bar and every droplet's floating panel
-/// (DroppyKit `DroppyPanelActivation`, installed in `DropletLoader`) use it.
-final class ThunderstormActivationSession {
+/// when it closes. Vela's bar and every droplet's floating panel
+/// (AllieKit `DroppyPanelActivation`, installed in `DropletLoader`) use it.
+final class VelaActivationSession {
     /// Background refreshes must not compete with a summoned panel's first
     /// frames. Activation/focus owners and permission prompts still run at once.
     private static var backgroundRefreshNotBefore: TimeInterval = 0
@@ -1178,7 +1178,7 @@ final class ThunderstormActivationSession {
 
     private weak var panel: NSWindow?
     private let returnApplication: NSRunningApplication?
-    private let stacking: [ThunderstormStackingPin]
+    private let stacking: [VelaStackingPin]
     private var activationObserver: NSObjectProtocol?
     /// Watches for a grant that lands after the one-second deadline, so it
     /// can still be handed back (`watchForLateGrant`).
@@ -1193,7 +1193,7 @@ final class ThunderstormActivationSession {
     private static var requestGeneration: UInt64 = 0
     /// The session that began last, whose late-grant watch is the only one
     /// still allowed to run.
-    private static weak var latest: ThunderstormActivationSession?
+    private static weak var latest: VelaActivationSession?
     private var generation: UInt64 = 0
     /// `DroppyFocusAudit.selfActivationRequests` right after this session's
     /// own request. A different count when a late grant lands means Droppy
@@ -1204,7 +1204,7 @@ final class ThunderstormActivationSession {
     init(panel: NSWindow, returnApplication: NSRunningApplication?) {
         self.panel = panel
         self.returnApplication = returnApplication
-        self.stacking = ThunderstormStackingPin.capture(excluding: panel)
+        self.stacking = VelaStackingPin.capture(excluding: panel)
     }
 
     func begin() {
@@ -1220,7 +1220,7 @@ final class ThunderstormActivationSession {
             panel.makeMain()
         }
         requestedAt = ProcessInfo.processInfo.systemUptime
-        ThunderstormDiagnostics.log(
+        VelaDiagnostics.log(
             "activation requested main=\(panel?.isMainWindow == true) wasActive=\(NSApp.isActive)"
         )
         DroppyFocusAudit.note("launcher or droplet panel summoned")
@@ -1246,7 +1246,7 @@ final class ThunderstormActivationSession {
         // foreground Droppy never held.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             guard self.activationObserver != nil else { return }
-            ThunderstormDiagnostics.log("activation not granted within 1s finished=\(self.finished)")
+            VelaDiagnostics.log("activation not granted within 1s finished=\(self.finished)")
             self.stopWatchingActivation()
             self.watchForLateGrant()
         }
@@ -1283,7 +1283,7 @@ final class ThunderstormActivationSession {
 
     private func lateGrantLanded() {
         stopWatchingLateGrant()
-        ThunderstormDiagnostics.log(
+        VelaDiagnostics.log(
             "late activation grant after \(Int(((ProcessInfo.processInfo.systemUptime - requestedAt) * 1000).rounded()))ms finished=\(finished)"
         )
         // The bar is still up: this is the grant it asked for, handled as an
@@ -1305,7 +1305,7 @@ final class ThunderstormActivationSession {
         // - this session's own panel shown again, the launcher up, or a
         //   question on screen.
         if let reason = lateGrantClaim() {
-            ThunderstormDiagnostics.log("late grant kept: \(reason)")
+            VelaDiagnostics.log("late grant kept: \(reason)")
             return
         }
         handBack()
@@ -1319,7 +1319,7 @@ final class ThunderstormActivationSession {
             return "Droppy asked to be active again since"
         }
         if let panel, panel.isVisible { return "the panel is back on screen" }
-        if ThunderstormWindowController.shared.isVisible { return "the launcher is up" }
+        if VelaWindowController.shared.isVisible { return "the launcher is up" }
         if DroppyNativeAlert.isAsking { return "a question is up" }
         // The user clicked into an ordinary Droppy window (Settings) in the
         // meantime: that activation is theirs.
@@ -1348,7 +1348,7 @@ final class ThunderstormActivationSession {
 
     private func activationGranted() {
         stopWatchingActivation()
-        ThunderstormDiagnostics.log(
+        VelaDiagnostics.log(
             "activation granted after \(Int(((ProcessInfo.processInfo.systemUptime - requestedAt) * 1000).rounded()))ms "
             + "finished=\(finished) key=\(panel?.isKeyWindow == true) pinned=\(stacking.count)"
         )
@@ -1356,7 +1356,7 @@ final class ThunderstormActivationSession {
             // A session begun since watches for this same grant and owns it:
             // handing back here would take the foreground from its panel.
             guard !isSuperseded else {
-                ThunderstormDiagnostics.log("grant left to the newer session")
+                VelaDiagnostics.log("grant left to the newer session")
                 return
             }
             handBack()
@@ -1384,7 +1384,7 @@ final class ThunderstormActivationSession {
     private func handBack() {
         // An outside click already gave another app the foreground.
         guard NSApp.isActive || NSRunningApplication.current.isActive else {
-            ThunderstormDiagnostics.log("hand back skipped: another app already active")
+            VelaDiagnostics.log("hand back skipped: another app already active")
             return
         }
         // The user clicked into Settings (or another ordinary Droppy window)
@@ -1397,7 +1397,7 @@ final class ThunderstormActivationSession {
            keyWindow.parent !== panel,
            keyWindow.isVisible,
            keyWindow.level == .normal {
-            ThunderstormDiagnostics.log("hand back skipped: \(type(of: keyWindow)) took key")
+            VelaDiagnostics.log("hand back skipped: \(type(of: keyWindow)) took key")
             return
         }
         // deactivate() alone can leave an accessory process frontmost (see the
@@ -1408,16 +1408,16 @@ final class ThunderstormActivationSession {
            returnApplication.processIdentifier != ProcessInfo.processInfo.processIdentifier {
             NSApp.yieldActivation(to: returnApplication)
             returnApplication.activate(options: [])
-            ThunderstormDiagnostics.log("handed back to the summoning app")
+            VelaDiagnostics.log("handed back to the summoning app")
         } else {
             NSApp.deactivate()
-            ThunderstormDiagnostics.log("deactivated (no summoning app)")
+            VelaDiagnostics.log("deactivated (no summoning app)")
         }
     }
 
     private func restoreStacking() {
         guard !stacking.isEmpty else { return }
-        let order = ThunderstormStackingPin.onScreenOrder().map(\.number)
+        let order = VelaStackingPin.onScreenOrder().map(\.number)
         // Back to front, so windows sharing an anchor keep their order.
         for pin in stacking.reversed() {
             guard let window = pin.window, window.isVisible,
@@ -1431,27 +1431,27 @@ final class ThunderstormActivationSession {
 
 /// A visible normal-level Droppy window and the nearest other app's window
 /// that sat above it when the bar was summoned.
-private struct ThunderstormStackingPin {
+private struct VelaStackingPin {
     weak var window: NSWindow?
     let anchorWindowNumber: Int
 
     /// Front to back. Empty (and no window-list read) in the common case of
     /// no ordinary Droppy window on screen.
     @MainActor
-    static func capture(excluding panel: NSWindow) -> [ThunderstormStackingPin] {
+    static func capture(excluding panel: NSWindow) -> [VelaStackingPin] {
         let candidates = NSApp.windows.filter {
             $0 !== panel && $0.isVisible && $0.level == .normal
         }
         guard !candidates.isEmpty else { return [] }
         let ownPID = ProcessInfo.processInfo.processIdentifier
-        var pins: [ThunderstormStackingPin] = []
+        var pins: [VelaStackingPin] = []
         var nearestForeignAbove: Int?
         for entry in onScreenOrder() where entry.layer == 0 {
             if entry.pid != ownPID {
                 nearestForeignAbove = entry.number
             } else if let anchor = nearestForeignAbove,
                       let window = candidates.first(where: { $0.windowNumber == entry.number }) {
-                pins.append(ThunderstormStackingPin(window: window, anchorWindowNumber: anchor))
+                pins.append(VelaStackingPin(window: window, anchorWindowNumber: anchor))
             }
         }
         return pins
@@ -1489,10 +1489,10 @@ private struct ThunderstormStackingPin {
 /// alone and the transform carries the pivot: translate to it, scale,
 /// translate back (`AppKitMotion.presentationTransform` does the same). The
 /// view is not flipped, so the pivot's y counts from the bottom.
-final class ThunderstormArrivalContainerView: NSView {
+final class VelaArrivalContainerView: NSView {
     /// The surface's scale as it starts to arrive and as it finishes leaving.
     static let arrivingScale: CGFloat = 0.96
-    private static let animationKey = "thunderstorm.arrival"
+    private static let animationKey = "vela.arrival"
     /// The arrival the SwiftUI scale had, `.spring(response: 0.26,
     /// dampingFraction: 0.92)`: unit mass, stiffness (2π / response)²,
     /// damping 4π × fraction / response.
@@ -1514,7 +1514,7 @@ final class ThunderstormArrivalContainerView: NSView {
     /// The search bar's centre, in the layer's own (bottom-left) space: the
     /// surface hangs from the window's top edge, below the shadow overflow.
     private var scaleAnchor: CGPoint {
-        let fromTop = ThunderstormLayout.animationOverflowVerticalPadding + ThunderstormLayout.collapsedHeight / 2
+        let fromTop = VelaLayout.animationOverflowVerticalPadding + VelaLayout.collapsedHeight / 2
         return CGPoint(x: bounds.midX, y: bounds.height - fromTop)
     }
 
@@ -1585,7 +1585,7 @@ final class ThunderstormArrivalContainerView: NSView {
     }
 }
 
-final class ThunderstormPanel: NSPanel {
+final class VelaPanel: NSPanel {
     nonisolated override var canBecomeKey: Bool { true }
     nonisolated override var canBecomeMain: Bool { true }
 
@@ -1595,11 +1595,11 @@ final class ThunderstormPanel: NSPanel {
 
     /// When the panel last received a key, a scroll, a click or a pointer
     /// move (`ProcessInfo.systemUptime`), for work that waits until the user
-    /// rests (`ThunderstormWindowController.secondsSinceLastPanelInput`).
+    /// rests (`VelaWindowController.secondsSinceLastPanelInput`).
     private(set) var lastInputUptime: TimeInterval = 0
 
     /// Input the panel never sees in `sendEvent`: the launcher's key monitor
-    /// (`ThunderstormView.handleKeyDown`) uses up the arrows, Return, Escape,
+    /// (`VelaView.handleKeyDown`) uses up the arrows, Return, Escape,
     /// Tab and the ⌘ chords before the window is sent them.
     func noteInput() {
         lastInputUptime = ProcessInfo.processInfo.systemUptime
@@ -1629,9 +1629,9 @@ final class ThunderstormPanel: NSPanel {
 
     /// The one place both event streams pass through: rows light on real
     /// pointer movement, never on a list scrolling under a still pointer, and
-    /// ⌘ held numbers the rows. See `ThunderstormPointerState`.
+    /// ⌘ held numbers the rows. See `VelaPointerState`.
     override func sendEvent(_ event: NSEvent) {
-        let pointer = ThunderstormPointerState.shared
+        let pointer = VelaPointerState.shared
         switch event.type {
         case .mouseMoved, .keyDown, .scrollWheel, .leftMouseDown, .leftMouseUp, .rightMouseDown,
              .leftMouseDragged, .otherMouseDown:
@@ -1652,10 +1652,10 @@ final class ThunderstormPanel: NSPanel {
         case .flagsChanged:
             pointer.commandKeyChanged(event.modifierFlags.contains(.command))
         case .leftMouseDown, .leftMouseUp, .rightMouseDown:
-            if ThunderstormDiagnostics.enabled {
+            if VelaDiagnostics.enabled {
                 let p = event.locationInWindow
-                ThunderstormDiagnostics.log(
-                    "\(event.type == .leftMouseDown ? "leftMouseDown" : event.type == .leftMouseUp ? "leftMouseUp" : "rightMouseDown") at \(Int(p.x)),\(Int(p.y)) of \(Int(frame.width))x\(Int(frame.height)) menuOpen=\(pointer.menuOpen) key=\(isKeyWindow) latency=\(ThunderstormDiagnostics.latencyMilliseconds(of: event))ms"
+                VelaDiagnostics.log(
+                    "\(event.type == .leftMouseDown ? "leftMouseDown" : event.type == .leftMouseUp ? "leftMouseUp" : "rightMouseDown") at \(Int(p.x)),\(Int(p.y)) of \(Int(frame.width))x\(Int(frame.height)) menuOpen=\(pointer.menuOpen) key=\(isKeyWindow) latency=\(VelaDiagnostics.latencyMilliseconds(of: event))ms"
                 )
             }
         default:
@@ -1673,7 +1673,7 @@ final class ThunderstormPanel: NSPanel {
         }
         if event.type == .keyDown, !pointer.menuOpen {
             reclaimKeyboardForSearchFieldIfLost()
-            if ThunderstormDiagnostics.enabled {
+            if VelaDiagnostics.enabled {
                 logKeyOverFullSelection()
             }
         }
@@ -1700,7 +1700,7 @@ final class ThunderstormPanel: NSPanel {
         let before = scrollView?.contentView.bounds.origin.y
         let targetName = target.map { String(describing: type(of: $0)) } ?? "none"
         let scrollName = scrollView.map { String(describing: type(of: $0)) } ?? "none"
-        let diagnostics = ThunderstormScrollDiagnostics.shared
+        let diagnostics = VelaScrollDiagnostics.shared
         var geometry = "geometry=none"
         if let scrollView { geometry = diagnostics.geometry(of: scrollView) }
         diagnostics.log(
@@ -1715,7 +1715,7 @@ final class ThunderstormPanel: NSPanel {
         for delay in [0.15, 0.6] {
             MainThreadDispatch.asyncAfter(.now() + delay) { [weak scrollView] in
                 guard let scrollView else { return }
-                let diagnostics = ThunderstormScrollDiagnostics.shared
+                let diagnostics = VelaScrollDiagnostics.shared
                 diagnostics.log(
                     "wheel +\(Int(delay * 1000))ms yBefore=\(String(format: "%.1f", Double(before))) "
                         + "yAfter=\(String(format: "%.1f", Double(scrollView.contentView.bounds.origin.y))) "
@@ -1730,7 +1730,7 @@ final class ThunderstormPanel: NSPanel {
     /// Whether a searchable menu's filter field holds the keyboard.
     private var isMenuFilterEditing: Bool {
         guard let editor = firstResponder as? NSText,
-              let field = editor.delegate as? any ThunderstormInlineFieldView else { return false }
+              let field = editor.delegate as? any VelaInlineFieldView else { return false }
         return field.role == .menuFilter
     }
 
@@ -1755,7 +1755,7 @@ final class ThunderstormPanel: NSPanel {
 
     /// Moves the launcher with the pointer until the button comes up. Every
     /// grab ends here: the bar's margins and glyph
-    /// (`ThunderstormWindowDragRegion`) and the search field's stretch of the
+    /// (`VelaWindowDragRegion`) and the search field's stretch of the
     /// bar away from the typed text.
     func dragLauncher(with mouseDown: NSEvent) {
         let origin = frame.origin
@@ -1781,7 +1781,7 @@ final class ThunderstormPanel: NSPanel {
         }
         onDragEnded?()
         // The rows slid under a still pointer; that is not a hover.
-        ThunderstormPointerState.shared.disarmHoverHighlight(pointerAt: NSEvent.mouseLocation, reason: "drag")
+        VelaPointerState.shared.disarmHoverHighlight(pointerAt: NSEvent.mouseLocation, reason: "drag")
         if frame.origin != origin {
             onDragged?()
         }
@@ -1797,9 +1797,9 @@ final class ThunderstormPanel: NSPanel {
         // Cheap first: only presses in the bar's band at the surface's top,
         // before any walk of the view tree.
         let fromTop = frame.height - event.locationInWindow.y
-        let bandTop = ThunderstormLayout.animationOverflowVerticalPadding
-        guard fromTop >= bandTop, fromTop <= bandTop + ThunderstormLayout.collapsedHeight,
-              !ThunderstormPointerState.shared.menuOpen,
+        let bandTop = VelaLayout.animationOverflowVerticalPadding
+        guard fromTop >= bandTop, fromTop <= bandTop + VelaLayout.collapsedHeight,
+              !VelaPointerState.shared.menuOpen,
               attachedSheet == nil,
               let field = headerSearchField,
               isOnSearchFieldStretch(event.locationInWindow, of: field),
@@ -1814,7 +1814,7 @@ final class ThunderstormPanel: NSPanel {
     /// the field's stretch too.
     private func isOnSearchFieldStretch(_ pointInWindow: NSPoint, of field: NSTextField) -> Bool {
         let fieldFrame = field.convert(field.bounds, to: nil)
-        let halfRow = ThunderstormStyle.Metric.searchRowHeight / 2
+        let halfRow = VelaStyle.Metric.searchRowHeight / 2
         return pointInWindow.x >= fieldFrame.minX && pointInWindow.x <= fieldFrame.maxX
             && abs(pointInWindow.y - fieldFrame.midY) <= halfRow
     }
@@ -1867,7 +1867,7 @@ final class ThunderstormPanel: NSPanel {
         guard let editor = firstResponder as? NSText, editor.isFieldEditor else { return }
         let selection = editor.selectedRange
         guard selection.length > 0, selection.length == (editor.string as NSString).length else { return }
-        ThunderstormDiagnostics.log("keyDown over a full selection of \(selection.length) chars")
+        VelaDiagnostics.log("keyDown over a full selection of \(selection.length) chars")
     }
 
     /// A keystroke always has a field to go to. Emptying the field in one
@@ -1895,17 +1895,17 @@ final class ThunderstormPanel: NSPanel {
         guard let contentView else { return }
         // The argument bar's field, while the bar is up, is where keys go.
         if let claiming = Self.claimingInlineField(in: contentView) {
-            ThunderstormDiagnostics.log("keyboard reclaimed for an inline field")
+            VelaDiagnostics.log("keyboard reclaimed for an inline field")
             makeFirstResponder(claiming)
             return
         }
         guard let field = searchField() else { return }
-        if ThunderstormDiagnostics.enabled {
+        if VelaDiagnostics.enabled {
             var holder = "nil"
             if let responder = firstResponder {
                 holder = String(describing: type(of: responder))
             }
-            ThunderstormDiagnostics.log("keyboard reclaimed for the search field from \(holder)")
+            VelaDiagnostics.log("keyboard reclaimed for the search field from \(holder)")
         }
         makeFirstResponder(field)
     }
@@ -1975,11 +1975,11 @@ final class ThunderstormPanel: NSPanel {
     /// form) from being remembered as the header's.
     private func isHeaderSearchField(_ field: NSTextField) -> Bool {
         guard field.window === self, field.isEditable, !field.isHiddenOrHasHiddenAncestor,
-              !(field is any ThunderstormInlineFieldView) else { return false }
+              !(field is any VelaInlineFieldView) else { return false }
         let midY = field.convert(field.bounds, to: nil).midY
         let fromTop = frame.height - midY
-        let bandTop = ThunderstormLayout.animationOverflowVerticalPadding
-        return fromTop >= bandTop && fromTop <= bandTop + ThunderstormLayout.headerExtent
+        let bandTop = VelaLayout.animationOverflowVerticalPadding
+        return fromTop >= bandTop && fromTop <= bandTop + VelaLayout.headerExtent
     }
 
     /// Every way the keyboard is put into a field of the launcher ends here:
@@ -1998,7 +1998,7 @@ final class ThunderstormPanel: NSPanel {
         if let field = responder as? NSTextField,
            let editor = field.currentEditor(),
            editor === firstResponder {
-            ThunderstormDiagnostics.log("focus: kept the running edit (search=\(field === headerSearchField))")
+            VelaDiagnostics.log("focus: kept the running edit (search=\(field === headerSearchField))")
             return true
         }
         let accepted = super.makeFirstResponder(responder)
@@ -2009,7 +2009,7 @@ final class ThunderstormPanel: NSPanel {
             let end = (editor.string as NSString).length
             editor.selectedRange = NSRange(location: end, length: 0)
             editor.scrollRangeToVisible(editor.selectedRange)
-            ThunderstormDiagnostics.log("focus: search field took the keyboard, caret after \(end) chars")
+            VelaDiagnostics.log("focus: search field took the keyboard, caret after \(end) chars")
         }
         return accepted
     }
@@ -2023,7 +2023,7 @@ final class ThunderstormPanel: NSPanel {
         var best: (field: NSTextField, top: CGFloat)?
         var stack: [NSView] = [root]
         while let view = stack.popLast() {
-            if view is any ThunderstormInlineFieldView { continue }
+            if view is any VelaInlineFieldView { continue }
             if let field = view as? NSTextField, field.isEditable, includeDisabled || field.isEnabled, !field.isHiddenOrHasHiddenAncestor {
                 let top = field.convert(field.bounds, to: nil).maxY
                 if top > (best?.top ?? -.infinity) { best = (field, top) }
@@ -2038,7 +2038,7 @@ final class ThunderstormPanel: NSPanel {
     private static func claimingInlineField(in root: NSView) -> NSTextField? {
         var stack: [NSView] = [root]
         while let view = stack.popLast() {
-            if let field = view as? any ThunderstormInlineFieldView {
+            if let field = view as? any VelaInlineFieldView {
                 if field.claimsKeyboard, field.isEnabled, !field.isHiddenOrHasHiddenAncestor { return field as NSTextField }
                 continue
             }
@@ -2049,17 +2049,17 @@ final class ThunderstormPanel: NSPanel {
 
     override func resignKey() {
         super.resignKey()
-        ThunderstormPointerState.shared.commandKeyChanged(false)
+        VelaPointerState.shared.commandKeyChanged(false)
     }
 
     // MARK: Quick Look
 
     override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool {
-        ThunderstormQuickLook.shared.url != nil
+        VelaQuickLook.shared.url != nil
     }
 
     override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
-        panel.dataSource = ThunderstormQuickLook.shared
+        panel.dataSource = VelaQuickLook.shared
         // Above the launcher, which floats at status level.
         panel.level = NSWindow.Level(rawValue: level.rawValue + 1)
     }

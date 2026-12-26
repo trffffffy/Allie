@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAppActions.swift
+//  VelaAppActions.swift
 //  Droppy
 //
 //  ⌘K on an application row. On any app: Get Info and Share after the ways
@@ -18,7 +18,7 @@ import DroppyKit
 //  as Force Quit does: ⌘R alone is too close to a reload to quit an app.
 //
 //  Building the menu walks no processes: whether the app runs is read from
-//  `ThunderstormRunningApps`, and its running copies are found only when an
+//  `VelaRunningApps`, and its running copies are found only when an
 //  action runs, by bundle identifier.
 //
 
@@ -26,18 +26,18 @@ import AppKit
 import Foundation
 
 @MainActor
-enum ThunderstormAppActions {
+enum VelaAppActions {
     static func register() {
-        ThunderstormRowActions.register(id: "appsAndSystem.appLook", placement: .primary) { result, _ in
+        VelaRowActions.register(id: "appsAndSystem.appLook", placement: .primary) { result, _ in
             lookActions(for: result)
         }
-        ThunderstormRowActions.register(id: "appsAndSystem.appRunning", placement: .secondary) { result, _ in
+        VelaRowActions.register(id: "appsAndSystem.appRunning", placement: .secondary) { result, _ in
             runningActions(for: result)
         }
-        ThunderstormRowActions.register(id: "appsAndSystem.appEnding", placement: .destructive) { result, _ in
+        VelaRowActions.register(id: "appsAndSystem.appEnding", placement: .destructive) { result, _ in
             endingActions(for: result)
         }
-        ThunderstormRowActions.registerSuppression(id: "appsAndSystem.fileActions") { result in
+        VelaRowActions.registerSuppression(id: "appsAndSystem.fileActions") { result in
             appTarget(of: result) == nil ? [] : ["duplicate", "rename", "compress", "transform", "trash"]
         }
     }
@@ -53,7 +53,7 @@ enum ThunderstormAppActions {
         let isQuitRow: Bool
     }
 
-    private static func appTarget(of result: ThunderstormSearchResult) -> AppTarget? {
+    private static func appTarget(of result: VelaSearchResult) -> AppTarget? {
         guard result.kind == .app, let url = result.url, url.isFileURL else { return nil }
         let standardized = url.standardizedFileURL
         guard standardized.pathExtension.lowercased() == "app" else { return nil }
@@ -66,11 +66,11 @@ enum ThunderstormAppActions {
     }
 
     /// Whether a copy of the app started from this very bundle is running,
-    /// from the running paths `ThunderstormRunningApps` keeps current. Every
+    /// from the running paths `VelaRunningApps` keeps current. Every
     /// ⌘K menu on an app row asks; walking every process for it read a
     /// bundle URL per process, a Launch Services round trip each.
     private static func isRunning(_ target: AppTarget) -> Bool {
-        ThunderstormRunningApps.shared.paths.contains(target.url.path)
+        VelaRunningApps.shared.paths.contains(target.url.path)
     }
 
     /// The app's running copies: the ones started from this very bundle.
@@ -80,7 +80,7 @@ enum ThunderstormAppActions {
     private static func runningCopies(of url: URL) -> [NSRunningApplication] {
         let ownProcessIdentifier = ProcessInfo.processInfo.processIdentifier
         let candidates: [NSRunningApplication]
-        if let bundleIdentifier = ThunderstormAppIdentity.shared.bundleIdentifier(forAppPath: url.path) {
+        if let bundleIdentifier = VelaAppIdentity.shared.bundleIdentifier(forAppPath: url.path) {
             candidates = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
         } else {
             // A bundle without an identifier: only a walk can find it.
@@ -95,21 +95,21 @@ enum ThunderstormAppActions {
 
     // MARK: - Any app
 
-    private static func lookActions(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
+    private static func lookActions(for result: VelaSearchResult) -> [VelaMenuItem] {
         guard let target = appTarget(of: result) else { return [] }
         let url = target.url
         return [
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "getInfo",
                 title: String(localized: "Get Info"),
                 symbolName: "info.circle",
-                chord: ThunderstormKeyChord("i", [.command])
+                chord: VelaKeyChord("i", [.command])
             ) {
-                ThunderstormConfirmation.closeLauncher {
+                VelaConfirmation.closeLauncher {
                     Task { @MainActor in
-                        let outcome = await ThunderstormSystemActions.showInfoInFinder(for: url)
+                        let outcome = await VelaSystemActions.showInfoInFinder(for: url)
                         guard !outcome.succeeded else { return }
-                        ThunderstormSystemActions.reportFailure(
+                        VelaSystemActions.reportFailure(
                             outcome,
                             controlling: "Finder",
                             otherwise: String(localized: "Get Info could not open.")
@@ -117,7 +117,7 @@ enum ThunderstormAppActions {
                     }
                 }
             },
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "share",
                 title: String(localized: "Share…"),
                 symbolName: "square.and.arrow.up"
@@ -129,12 +129,12 @@ enum ThunderstormAppActions {
 
     /// The Mac's share menu for the app, under the launcher's search bar.
     private static func share(_ url: URL) {
-        guard let window = ThunderstormWindowController.shared.window,
+        guard let window = VelaWindowController.shared.window,
               let contentView = window.contentView else { return }
         let picker = NSSharingServicePicker(items: [url])
         let anchorInWindow = NSPoint(
             x: window.frame.width / 2,
-            y: window.frame.height - ThunderstormStyle.Metric.collapsedHeight
+            y: window.frame.height - VelaStyle.Metric.collapsedHeight
         )
         let anchor = contentView.convert(anchorInWindow, from: nil)
         picker.show(
@@ -146,45 +146,45 @@ enum ThunderstormAppActions {
 
     // MARK: - A running app
 
-    private static func runningActions(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
+    private static func runningActions(for result: VelaSearchResult) -> [VelaMenuItem] {
         guard let target = appTarget(of: result), !target.isDroppy, isRunning(target) else { return [] }
         let url = target.url
         let name = target.name
         return [
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "hideApp",
                 title: String(localized: "Hide"),
                 symbolName: "eye.slash",
                 startsSection: true,
-                chord: ThunderstormKeyChord("h", [.command])
+                chord: VelaKeyChord("h", [.command])
             ) {
-                ThunderstormConfirmation.closeLauncher {
+                VelaConfirmation.closeLauncher {
                     for application in runningCopies(of: url) { application.hide() }
                 }
             },
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "hideOtherApps",
                 title: String(localized: "Hide Others"),
                 symbolName: "rectangle.on.rectangle.slash",
-                chord: ThunderstormKeyChord("h", [.command, .option])
+                chord: VelaKeyChord("h", [.command, .option])
             ) {
-                ThunderstormConfirmation.closeLauncher {
+                VelaConfirmation.closeLauncher {
                     hideOthers(than: url)
                 }
             },
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "restartApp",
                 title: String(localized: "Restart Application"),
                 symbolName: "arrow.clockwise",
-                chord: ThunderstormKeyChord("r", [.command, .option])
+                chord: VelaKeyChord("r", [.command, .option])
             ) {
-                ThunderstormConfirmation.ask(ThunderstormConfirmationQuestion(
+                VelaConfirmation.ask(VelaConfirmationQuestion(
                     title: String(localized: "Restart \(name)?"),
                     message: String(localized: "\(name) quits and opens again. It may ask you to save first."),
                     actionTitle: String(localized: "Restart"),
                     symbolName: "arrow.clockwise"
                 )) {
-                    ThunderstormConfirmation.closeLauncher {
+                    VelaConfirmation.closeLauncher {
                         relaunch(at: url)
                     }
                 }
@@ -230,42 +230,42 @@ enum ThunderstormAppActions {
 
     // MARK: - Ending it
 
-    private static func endingActions(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
+    private static func endingActions(for result: VelaSearchResult) -> [VelaMenuItem] {
         guard let target = appTarget(of: result), !target.isDroppy else { return [] }
-        var items: [ThunderstormMenuItem] = []
+        var items: [VelaMenuItem] = []
         let name = target.name
         let url = target.url
 
         if isRunning(target) {
             if !target.isQuitRow {
                 // The launcher's standard Quit: ⌃⇧Q by its id.
-                items.append(ThunderstormMenuItem(
+                items.append(VelaMenuItem(
                     id: "quit",
                     title: String(localized: "Quit Application"),
                     symbolName: "power",
                     startsSection: true,
                     isDestructive: true
                 ) {
-                    ThunderstormConfirmation.closeLauncher {
+                    VelaConfirmation.closeLauncher {
                         for application in runningCopies(of: url) { application.terminate() }
                     }
                 })
             }
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "forceQuit",
                 title: String(localized: "Force Quit"),
                 symbolName: "xmark.octagon",
-                chord: ThunderstormKeyChord("q", [.control, .option, .shift]),
+                chord: VelaKeyChord("q", [.control, .option, .shift]),
                 isDestructive: true
             ) {
-                ThunderstormConfirmation.ask(ThunderstormConfirmationQuestion(
+                VelaConfirmation.ask(VelaConfirmationQuestion(
                     title: String(localized: "Force quit \(name)?"),
                     message: String(localized: "Unsaved changes in \(name) will be lost."),
                     actionTitle: String(localized: "Force Quit"),
                     isDestructive: true,
                     symbolName: "xmark.octagon"
                 )) {
-                    ThunderstormConfirmation.closeLauncher {
+                    VelaConfirmation.closeLauncher {
                         for application in runningCopies(of: url) {
                             application.forceTerminate()
                         }
@@ -274,16 +274,16 @@ enum ThunderstormAppActions {
             })
         }
 
-        if ThunderstormUninstaller.canUninstall(url) {
-            items.append(ThunderstormMenuItem(
+        if VelaUninstaller.canUninstall(url) {
+            items.append(VelaMenuItem(
                 id: "uninstall",
                 title: String(localized: "Uninstall…"),
                 symbolName: "trash.square",
                 startsSection: items.isEmpty,
-                chord: ThunderstormKeyChord(.delete, [.command, .option]),
+                chord: VelaKeyChord(.delete, [.command, .option]),
                 isDestructive: true
             ) {
-                ThunderstormUninstaller.review(appAt: url)
+                VelaUninstaller.review(appAt: url)
             })
         }
         return items

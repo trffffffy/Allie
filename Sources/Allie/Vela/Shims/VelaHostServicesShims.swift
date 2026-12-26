@@ -1,6 +1,6 @@
 import AppKit
 import CoreAudio
-import DroppyKit
+import AllieKit
 import IOKit.pwr_mgt
 import SwiftUI
 
@@ -480,7 +480,7 @@ final class ToDoManager: ObservableObject {
     private init() {}
 
     func bootstrapIfNeeded() {}
-    func triggerQuickOpenFromThunderstorm() {}
+    func triggerQuickOpenFromVela() {}
 
     func addItem(_ title: String, priority: ToDoItem.Priority = .normal, dueDate: Date? = nil) {
         let item = ToDoItem(title: title, isCompleted: false, dueDate: dueDate, priority: priority)

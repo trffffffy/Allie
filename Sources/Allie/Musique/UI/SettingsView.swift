@@ -221,7 +221,7 @@ final class SettingsViewModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 2_500_000_000)
                 if Task.isCancelled { return }
                 guard let self else { return }
-                let lf = await SettingsStore.shared.value(["lastfm"], [String: Any].self) ?? [:]
+                let lf = SettingsStore.shared.value(["lastfm"], [String: Any].self) ?? [:]
                 let token = (lf["pending_token"] as? String) ?? ""
                 let key = LastFMSecrets.resolveKey(lf["api_key"] as? String)
                 let secret = LastFMSecrets.resolveSecret(lf["api_secret"] as? String)

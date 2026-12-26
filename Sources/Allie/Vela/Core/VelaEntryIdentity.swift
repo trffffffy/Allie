@@ -1,13 +1,13 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormEntryIdentity.swift
+//  VelaEntryIdentity.swift
 //  Droppy
 //
 //  One id for every launcher entry, whatever its type: an application, a
 //  System Settings page, a system action, a Droppy or droplet command, a
 //  quicklink, a snippet, a script, an Apple Shortcut, an extension command,
 //  a droplet's page. Alias, hidden, favourite and hotkey data all hang off
-//  this id (`ThunderstormEntryStore`), so a feature built on it works for
+//  this id (`VelaEntryStore`), so a feature built on it works for
 //  every entry type on the day it lands.
 //
 //  The id survives a relaunch and a rename. An application is kept by its
@@ -24,7 +24,7 @@ import DroppyKit
 import AppKit
 import Foundation
 
-enum ThunderstormEntryID {
+enum VelaEntryID {
     static let appPrefix = "app:"
     /// An application whose bundle declares no identifier: kept by path, the
     /// one thing left to tell it apart by.
@@ -53,23 +53,23 @@ enum ThunderstormEntryID {
     }
 
     /// The id of the application bundle at `path` (standardized). Reads the
-    /// bundle's identifier once and remembers it (`ThunderstormAppIdentity`).
+    /// bundle's identifier once and remembers it (`VelaAppIdentity`).
     static func app(path: String) -> String {
-        app(path: path, bundleIdentifier: ThunderstormAppIdentity.shared.bundleIdentifier(forAppPath: path))
+        app(path: path, bundleIdentifier: VelaAppIdentity.shared.bundleIdentifier(forAppPath: path))
     }
 
     /// The same vocabulary the usage store keys commands, settings pages and
     /// droplet pages by, so for those an entry id and a row id are one string.
     static func command(_ commandID: String) -> String {
-        ThunderstormSearchResult.UsageIdentifier.command(commandID)
+        VelaSearchResult.UsageIdentifier.command(commandID)
     }
 
     static func setting(_ settingsSearchEntryID: String) -> String {
-        ThunderstormSearchResult.UsageIdentifier.setting(settingsSearchEntryID)
+        VelaSearchResult.UsageIdentifier.setting(settingsSearchEntryID)
     }
 
     static func integration(_ integrationID: String) -> String {
-        ThunderstormSearchResult.UsageIdentifier.integration(integrationID)
+        VelaSearchResult.UsageIdentifier.integration(integrationID)
     }
 
     static func kind(of entryID: String) -> Kind {
@@ -123,8 +123,8 @@ enum ThunderstormEntryID {
 /// launcher's own rows resolve their entry id from memory. A bundle found
 /// some other way (Spotlight, a folder listing) is read on first use: one
 /// small `Info.plist`, then remembered.
-final class ThunderstormAppIdentity: @unchecked Sendable {
-    static let shared = ThunderstormAppIdentity()
+final class VelaAppIdentity: @unchecked Sendable {
+    static let shared = VelaAppIdentity()
 
     private let lock = NSLock()
     /// Path -> bundle identifier; an empty string records "has none".
@@ -168,7 +168,7 @@ final class ThunderstormAppIdentity: @unchecked Sendable {
     }
 }
 
-extension ThunderstormSearchResult {
+extension VelaSearchResult {
     /// This row's entry id, or nil for a row that is not an entry (a file, a
     /// web search, an answer, a running app's quit row, a window). See the
     /// file comment.
@@ -178,8 +178,8 @@ extension ThunderstormSearchResult {
     @MainActor
     var entryID: String? {
         guard let candidate = entryIDCandidate else { return nil }
-        if let base = ThunderstormEntryID.commandID(of: candidate) {
-            guard ThunderstormCommandCatalog.shared.hasCommand(base) else { return nil }
+        if let base = VelaEntryID.commandID(of: candidate) {
+            guard VelaCommandCatalog.shared.hasCommand(base) else { return nil }
         }
         return candidate
     }
@@ -194,7 +194,7 @@ extension ThunderstormSearchResult {
             identifiers.append(entryID)
         }
         if kind == .app, let url, url.isFileURL,
-           let bundleIdentifier = ThunderstormAppIdentity.shared.bundleIdentifier(forAppPath: url.standardizedFileURL.path) {
+           let bundleIdentifier = VelaAppIdentity.shared.bundleIdentifier(forAppPath: url.standardizedFileURL.path) {
             identifiers.append(UsageIdentifier.quit(bundleIdentifier: bundleIdentifier))
         }
         return identifiers

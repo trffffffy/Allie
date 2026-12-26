@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormPanelCommands.swift
+//  VelaPanelCommands.swift
 //  Droppy
 //
 //  Library commands that work inside the launcher. Return on a command
@@ -9,8 +9,8 @@ import DroppyKit
 //  ("Search Quicklinks", "Create Snippet") runs with the panel up instead,
 //  so the screen slides in rather than the panel closing and coming back.
 //
-//  A library provider adopts `ThunderstormPanelCommandProviding` and answers
-//  for its in-panel commands; `ThunderstormSearchModel.open(result:)` asks
+//  A library provider adopts `VelaPanelCommandProviding` and answers
+//  for its in-panel commands; `VelaSearchModel.open(result:)` asks
 //  before it closes the panel. The provider's ordinary `action(for:)` stays
 //  the way the same command runs from outside the launcher (a hotkey, a
 //  droplet launcher), where it should open the panel on its own.
@@ -19,17 +19,17 @@ import DroppyKit
 import Foundation
 
 @MainActor
-protocol ThunderstormPanelCommandProviding: ThunderstormLibraryProvider {
+protocol VelaPanelCommandProviding: VelaLibraryProvider {
     /// What Return does with the launcher up, or nil for a command that
     /// closes the panel first like any other.
     func panelAction(for commandID: String) -> (@MainActor () -> Void)?
 }
 
 @MainActor
-enum ThunderstormPanelCommands {
+enum VelaPanelCommands {
     /// The in-panel action of `commandID`, if its provider has one.
     static func action(for commandID: String) -> (@MainActor () -> Void)? {
-        guard let provider = ThunderstormLibrary.provider(for: commandID) as? ThunderstormPanelCommandProviding else {
+        guard let provider = VelaLibrary.provider(for: commandID) as? VelaPanelCommandProviding else {
             return nil
         }
         return provider.panelAction(for: commandID)

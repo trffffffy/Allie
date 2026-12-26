@@ -1,12 +1,12 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormLibrarySettings.swift
+//  VelaLibrarySettings.swift
 //  Droppy
 //
-//  Thunderstorm's library pages in Settings: quicklinks, snippets, the
+//  Vela's library pages in Settings: quicklinks, snippets, the
 //  script commands and notes folders (the Backup page is in
-//  `ThunderstormLibraryBackupPages.swift`). Each is one of
-//  Thunderstorm's own pages (`ThunderstormSettingsPages`), built from native
+//  `VelaLibraryBackupPages.swift`). Each is one of
+//  Vela's own pages (`VelaSettingsPages`), built from native
 //  Form sections: the page's title says what it is, so a section carries
 //  only its explanation. A quicklink or snippet opens on a page of its own,
 //  where every edit is saved as it is made.
@@ -18,24 +18,24 @@ import UniformTypeIdentifiers
 
 // MARK: - Scripts and notes
 
-struct ThunderstormFoldersPage: View {
-    @State private var notesFolder = ThunderstormMarkdownNotesProvider.shared.folder
+struct VelaFoldersPage: View {
+    @State private var notesFolder = VelaMarkdownNotesProvider.shared.folder
 
     var body: some View {
         // Shell commands and script commands
-        // (`ThunderstormShellCommandsSettings.swift`).
-        ThunderstormScriptsAndCommandsSections()
+        // (`VelaShellCommandsSettings.swift`).
+        VelaScriptsAndCommandsSections()
         Section {
             LabeledContent {
                 HStack(spacing: 8) {
                     if notesFolder != nil {
                         Button(String(localized: "Stop using")) {
-                            ThunderstormMarkdownNotesProvider.shared.setFolder(nil) { reload() }
+                            VelaMarkdownNotesProvider.shared.setFolder(nil) { reload() }
                         }
                     }
                     Button(String(localized: "Choose…")) {
                         if let url = Self.chooseFolder() {
-                            ThunderstormMarkdownNotesProvider.shared.setFolder(url) { reload() }
+                            VelaMarkdownNotesProvider.shared.setFolder(url) { reload() }
                         }
                     }
                 }
@@ -49,7 +49,7 @@ struct ThunderstormFoldersPage: View {
     }
 
     private func reload() {
-        notesFolder = ThunderstormMarkdownNotesProvider.shared.folder
+        notesFolder = VelaMarkdownNotesProvider.shared.folder
     }
 
     static func chooseFolder() -> URL? {
@@ -66,7 +66,7 @@ struct ThunderstormFoldersPage: View {
 
 /// A button under a card, on its trailing edge: where System Settings puts
 /// the button that acts on the list above it.
-struct ThunderstormFooterButton: View {
+struct VelaFooterButton: View {
     let title: String
     var role: ButtonRole? = nil
     let action: () -> Void

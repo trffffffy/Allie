@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormQuickToggleProvider.swift
+//  VelaQuickToggleProvider.swift
 //  Droppy
 //
 //  The Mac's quick switches the launcher's own system commands do not cover,
@@ -8,7 +8,7 @@ import DroppyKit
 //  like any other (found by name, pinnable, ranked by use), titled for the
 //  change Return makes now: "Show Desktop Icons" while they are hidden.
 //  Dark Mode, hidden files, Empty Trash and the screen saver are already
-//  system commands (`ThunderstormSystemCommands`), which run the same
+//  system commands (`VelaSystemCommands`), which run the same
 //  `SystemQuickToggleRunner`, so they are not listed twice.
 //
 //  The catalog caches its commands, so this provider tells it to rebuild
@@ -24,8 +24,8 @@ import Combine
 import Foundation
 
 @MainActor
-final class ThunderstormQuickToggleProvider: ThunderstormLibraryProvider {
-    static let shared = ThunderstormQuickToggleProvider()
+final class VelaQuickToggleProvider: VelaLibraryProvider {
+    static let shared = VelaQuickToggleProvider()
     let commandPrefix = "systemToggle"
 
     /// The switches listed here; the rest are system commands.
@@ -41,15 +41,15 @@ final class ThunderstormQuickToggleProvider: ThunderstormLibraryProvider {
     private var needsStateCheck = true
 
     private init() {
-        presentationObserver = ThunderstormWindowController.shared.palette.presentations
-            .sink { _ in ThunderstormQuickToggleProvider.shared.needsStateCheck = true }
+        presentationObserver = VelaWindowController.shared.palette.presentations
+            .sink { _ in VelaQuickToggleProvider.shared.needsStateCheck = true }
         observers.append(DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name("AppleInterfaceThemeChangedNotification"),
             object: nil,
             queue: .main
         ) { _ in
             withMainThreadIsolation {
-                ThunderstormQuickToggleProvider.shared.rebuildIfStateMoved()
+                VelaQuickToggleProvider.shared.rebuildIfStateMoved()
             }
         })
         observers.append(NSWorkspace.shared.notificationCenter.addObserver(
@@ -60,7 +60,7 @@ final class ThunderstormQuickToggleProvider: ThunderstormLibraryProvider {
             let launched = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             guard launched?.bundleIdentifier == SystemQuickToggleState.finderBundleIdentifier else { return }
             withMainThreadIsolation {
-                ThunderstormQuickToggleProvider.shared.rebuildIfStateMoved()
+                VelaQuickToggleProvider.shared.rebuildIfStateMoved()
             }
         })
         observers.append(NotificationCenter.default.addObserver(
@@ -69,19 +69,19 @@ final class ThunderstormQuickToggleProvider: ThunderstormLibraryProvider {
             queue: .main
         ) { _ in
             withMainThreadIsolation {
-                ThunderstormQuickToggleProvider.shared.rebuildIfStateMoved()
+                VelaQuickToggleProvider.shared.rebuildIfStateMoved()
             }
         })
     }
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         let state = SystemQuickToggle.Snapshot.current
         describedState = state
-        var descriptors: [ThunderstormCommandDescriptor] = []
+        var descriptors: [VelaCommandDescriptor] = []
         for toggle in Self.toggles where toggle.isAvailable {
             let isOn = state.isOn(toggle)
             descriptors.append(
-                ThunderstormCommandDescriptor(
+                VelaCommandDescriptor(
                     id: "\(commandPrefix):\(toggle.rawValue)",
                     title: toggle.commandTitle(isOn: isOn),
                     subtitle: String(localized: "System"),
@@ -100,7 +100,7 @@ final class ThunderstormQuickToggleProvider: ThunderstormLibraryProvider {
     /// notification announced, so this search already names the right change.
     /// Once per open: reading the state is three preference reads, one of
     /// them Finder's, too much for every keystroke.
-    func queryResults(for query: String) -> [ThunderstormSearchResult] {
+    func queryResults(for query: String) -> [VelaSearchResult] {
         if needsStateCheck {
             needsStateCheck = false
             rebuildIfStateMoved()
@@ -119,6 +119,6 @@ final class ThunderstormQuickToggleProvider: ThunderstormLibraryProvider {
     private func rebuildIfStateMoved() {
         guard let describedState, describedState != .current else { return }
         self.describedState = nil
-        ThunderstormLibrary.notifyChanged()
+        VelaLibrary.notifyChanged()
     }
 }

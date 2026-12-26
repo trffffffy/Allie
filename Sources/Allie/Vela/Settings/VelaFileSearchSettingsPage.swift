@@ -1,39 +1,39 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormFileSearchSettingsPage.swift
+//  VelaFileSearchSettingsPage.swift
 //  Droppy
 //
-//  Settings, Thunderstorm, File search: the folders Search Files looks in
+//  Settings, Vela, File search: the folders Search Files looks in
 //  (home, cloud storage and iCloud Drive until changed; an empty list finds
 //  nothing), what it leaves out (names, wildcards and paths, the list root
 //  search shares), and what it reads besides names: file contents from the
 //  Mac's own index, and text recognized in images and PDFs. A category
-//  page of Thunderstorm's droplet page (`ThunderstormSettingsPages`), so a
+//  page of Vela's droplet page (`VelaSettingsPages`), so a
 //  native Form: a `Group` of sections.
 //
 
 import AppKit
 import SwiftUI
 
-struct ThunderstormFileSearchSettingsPage: View {
+struct VelaFileSearchSettingsPage: View {
     /// The first searched folder's row; the empty list's row when there is
     /// none (the two never show together).
-    static let foldersAnchor = ThunderstormFileSearchFeature.settingsAnchor
+    static let foldersAnchor = VelaFileSearchFeature.settingsAnchor
 
     var body: some View {
         Group {
-            ThunderstormFileScopesSection()
-            ThunderstormFileExclusionsSection()
-            ThunderstormFileContentsSection()
+            VelaFileScopesSection()
+            VelaFileExclusionsSection()
+            VelaFileContentsSection()
         }
     }
 }
 
 // MARK: - Searched folders
 
-private struct ThunderstormFileScopesSection: View {
-    @State private var scopes = ThunderstormFileScopes.current()
-    @State private var isCustomized = ThunderstormFileScopes.isCustomized
+private struct VelaFileScopesSection: View {
+    @State private var scopes = VelaFileScopes.current()
+    @State private var isCustomized = VelaFileScopes.isCustomized
 
     var body: some View {
         Section {
@@ -44,11 +44,11 @@ private struct ThunderstormFileScopesSection: View {
                 ) {
                     EmptyView()
                 }
-                .settingsSearchAnchor(ThunderstormFileSearchSettingsPage.foldersAnchor)
+                .settingsSearchAnchor(VelaFileSearchSettingsPage.foldersAnchor)
             } else {
                 ForEach(Array(scopes.enumerated()), id: \.element) { index, path in
                     scopeRow(path)
-                        .settingsSearchAnchorIfPresent(index == 0 ? "droplet-thunderstorm-searched-folders" : nil)
+                        .settingsSearchAnchorIfPresent(index == 0 ? "droplet-vela-searched-folders" : nil)
                 }
             }
         } header: {
@@ -56,20 +56,20 @@ private struct ThunderstormFileScopesSection: View {
                 settingsSectionHeader("Searched folders")
                 settingsSectionNote("Where Search Files looks.")
             }
-            .onReceive(NotificationCenter.default.publisher(for: ThunderstormFileScopes.didChange)) { _ in
-                scopes = ThunderstormFileScopes.current()
-                isCustomized = ThunderstormFileScopes.isCustomized
+            .onReceive(NotificationCenter.default.publisher(for: VelaFileScopes.didChange)) { _ in
+                scopes = VelaFileScopes.current()
+                isCustomized = VelaFileScopes.isCustomized
             }
         } footer: {
             settingsFooterButtonBar {
                 if isCustomized {
                     Button(String(localized: "Restore defaults")) {
-                        ThunderstormFileScopes.restoreDefaults()
+                        VelaFileScopes.restoreDefaults()
                     }
                 }
                 Button(String(localized: "Add folder…")) {
-                    if let url = ThunderstormFoldersPage.chooseFolder() {
-                        ThunderstormFileScopes.add(url)
+                    if let url = VelaFoldersPage.chooseFolder() {
+                        VelaFileScopes.add(url)
                     }
                 }
             }
@@ -79,7 +79,7 @@ private struct ThunderstormFileScopesSection: View {
     private func scopeRow(_ path: String) -> some View {
         LabeledContent {
             Button {
-                ThunderstormFileScopes.remove(path)
+                VelaFileScopes.remove(path)
             } label: {
                 Image(systemName: "minus")
                     .frame(width: 16, height: 16)
@@ -95,7 +95,7 @@ private struct ThunderstormFileScopesSection: View {
 
     /// The folder's name as Finder shows it.
     private static func title(for path: String) -> String {
-        let expanded = ThunderstormSearchScopePaths.expandedPath(path)
+        let expanded = VelaSearchScopePaths.expandedPath(path)
         if path == "~/Library/CloudStorage" { return String(localized: "Cloud storage") }
         return FileManager.default.displayName(atPath: expanded)
     }
@@ -103,9 +103,9 @@ private struct ThunderstormFileScopesSection: View {
 
 // MARK: - Contents
 
-private struct ThunderstormFileContentsSection: View {
-    @ObservedObject private var settings = ThunderstormFileSearchSettings.shared
-    @ObservedObject private var status = ThunderstormFileTextIndexStatus.shared
+private struct VelaFileContentsSection: View {
+    @ObservedObject private var settings = VelaFileSearchSettings.shared
+    @ObservedObject private var status = VelaFileTextIndexStatus.shared
 
     var body: some View {
         Section {
@@ -117,7 +117,7 @@ private struct ThunderstormFileContentsSection: View {
                     localizesInfoTip: false,
                     isOn: $settings.searchesContents
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-file-contents")
+                .settingsSearchAnchor("droplet-vela-file-contents")
 
                 DropletToggleRow(
                     title: String(localized: "Recognize text in images and PDFs"),
@@ -126,7 +126,7 @@ private struct ThunderstormFileContentsSection: View {
                     localizesInfoTip: false,
                     isOn: $settings.recognizesText
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-recognized-text")
+                .settingsSearchAnchor("droplet-vela-recognized-text")
 
                 if settings.recognizesText {
                     DropletControlRow(
@@ -151,7 +151,7 @@ private struct ThunderstormFileContentsSection: View {
                 settingsSectionNote("What a search reads besides names.")
             }
             .onAppear {
-                ThunderstormFileTextIndex.refreshStatus()
+                VelaFileTextIndex.refreshStatus()
             }
         } footer: {
             if settings.recognizesText {

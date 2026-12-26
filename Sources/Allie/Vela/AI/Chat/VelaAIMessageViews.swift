@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIMessageViews.swift
+//  VelaAIMessageViews.swift
 //  Droppy
 //
 //  A chat's transcript, drawn the same in the launcher and in the chat
@@ -15,8 +15,8 @@ import DroppyKit
 import AppKit
 import SwiftUI
 
-struct ThunderstormAITranscript: View {
-    @ObservedObject var session: ThunderstormAIChatSession
+struct VelaAITranscript: View {
+    @ObservedObject var session: VelaAIChatSession
     var fontSize: CGFloat = 13
     var horizontalPadding: CGFloat = 20
     var bottomPadding: CGFloat = 12
@@ -36,11 +36,11 @@ struct ThunderstormAITranscript: View {
                     // One list keyed by message id, the reply being written
                     // last. When it ends it joins the messages under the
                     // same id, so its row (and what it has unfolded) stays.
-                    ForEach(ThunderstormAITranscriptRows(messages: session.conversation.messages, live: live), id: \.id) { message in
+                    ForEach(VelaAITranscriptRows(messages: session.conversation.messages, live: live), id: \.id) { message in
                         row(for: message, streaming: message.id == live?.id)
                     }
                     if let approval = session.pendingApproval {
-                        ThunderstormAIApprovalCard(approval: approval, fontSize: fontSize) { decision in
+                        VelaAIApprovalCard(approval: approval, fontSize: fontSize) { decision in
                             session.answerApproval(decision)
                         }
                     }
@@ -56,8 +56,8 @@ struct ThunderstormAITranscript: View {
             }
             .scrollIndicators(.automatic)
             // Opens at the latest message, with no jump after it appears.
-            .modifier(ThunderstormAITranscriptBottomAnchor())
-            .modifier(ThunderstormAINearBottomTracker(isNearBottom: $isNearBottom))
+            .modifier(VelaAITranscriptBottomAnchor())
+            .modifier(VelaAINearBottomTracker(isNearBottom: $isNearBottom))
             .onChange(of: session.conversation.messages.count) { _, _ in
                 // Sending starts at the new question. Finishing a reply
                 // must not pull someone away from an earlier message.
@@ -79,15 +79,15 @@ struct ThunderstormAITranscript: View {
     }
 
     @ViewBuilder
-    private func row(for message: ThunderstormAIChatMessage, streaming: Bool) -> some View {
+    private func row(for message: VelaAIChatMessage, streaming: Bool) -> some View {
         // Equatable: a streamed update redraws the reply being written, not
         // every message above it.
         switch message.role {
         case .user:
-            ThunderstormAIUserBubble(message: message, fontSize: fontSize)
+            VelaAIUserBubble(message: message, fontSize: fontSize)
                 .equatable()
         case .assistant:
-            ThunderstormAIReply(message: message, isStreaming: streaming, fontSize: fontSize)
+            VelaAIReply(message: message, isStreaming: streaming, fontSize: fontSize)
                 .equatable()
         }
     }
@@ -95,14 +95,14 @@ struct ThunderstormAITranscript: View {
 
 /// The messages and the reply being written as one collection, without
 /// copying the messages on every streamed update.
-private struct ThunderstormAITranscriptRows: RandomAccessCollection {
-    let messages: [ThunderstormAIChatMessage]
-    let live: ThunderstormAIChatMessage?
+private struct VelaAITranscriptRows: RandomAccessCollection {
+    let messages: [VelaAIChatMessage]
+    let live: VelaAIChatMessage?
 
     var startIndex: Int { 0 }
     var endIndex: Int { messages.count + (live == nil ? 0 : 1) }
 
-    subscript(position: Int) -> ThunderstormAIChatMessage {
+    subscript(position: Int) -> VelaAIChatMessage {
         position < messages.count ? messages[position] : live!
     }
 }
@@ -110,7 +110,7 @@ private struct ThunderstormAITranscriptRows: RandomAccessCollection {
 /// Starts at the bottom. On macOS 15 and later only the first position is
 /// set, so growth never moves someone who scrolled up; earlier systems keep
 /// the bottom as content grows, which is how they always followed.
-private struct ThunderstormAITranscriptBottomAnchor: ViewModifier {
+private struct VelaAITranscriptBottomAnchor: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 15.0, *) {
             content.defaultScrollAnchor(.bottom, for: .initialOffset)
@@ -122,7 +122,7 @@ private struct ThunderstormAITranscriptBottomAnchor: ViewModifier {
 
 /// Follows the bottom only while the user is there (macOS 15 and later can
 /// tell; earlier systems always follow).
-private struct ThunderstormAINearBottomTracker: ViewModifier {
+private struct VelaAINearBottomTracker: ViewModifier {
     @Binding var isNearBottom: Bool
 
     func body(content: Content) -> some View {
@@ -140,14 +140,14 @@ private struct ThunderstormAINearBottomTracker: ViewModifier {
 
 // MARK: - What was asked
 
-struct ThunderstormAIUserBubble: View, Equatable {
-    let message: ThunderstormAIChatMessage
+struct VelaAIUserBubble: View, Equatable {
+    let message: VelaAIChatMessage
     var fontSize: CGFloat = 13
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
             if !message.attachments.isEmpty {
-                ThunderstormAIAttachmentStrip(attachments: message.attachments, fontSize: fontSize, onRemove: nil)
+                VelaAIAttachmentStrip(attachments: message.attachments, fontSize: fontSize, onRemove: nil)
             }
             if !message.text.isEmpty {
                 Text(verbatim: message.text)
@@ -169,8 +169,8 @@ struct ThunderstormAIUserBubble: View, Equatable {
 
 // MARK: - A reply
 
-struct ThunderstormAIReply: View, Equatable {
-    let message: ThunderstormAIChatMessage
+struct VelaAIReply: View, Equatable {
+    let message: VelaAIChatMessage
     let isStreaming: Bool
     var fontSize: CGFloat = 13
 
@@ -192,10 +192,10 @@ struct ThunderstormAIReply: View, Equatable {
                     .foregroundStyle(.secondary)
             }
             ForEach(message.toolCalls) { call in
-                ThunderstormAIToolCallRow(call: call, fontSize: fontSize)
+                VelaAIToolCallRow(call: call, fontSize: fontSize)
             }
             if !message.text.isEmpty {
-                ThunderstormAIMarkdownView(text: message.text, isStreaming: isStreaming, fontSize: fontSize)
+                VelaAIMarkdownView(text: message.text, isStreaming: isStreaming, fontSize: fontSize)
             } else if isStreaming, message.toolCalls.isEmpty, (message.reasoning ?? "").isEmpty {
                 ProgressView()
                     .controlSize(.small)
@@ -245,9 +245,9 @@ struct ThunderstormAIReply: View, Equatable {
             if showsReasoning {
                 HStack(alignment: .top, spacing: 8) {
                     RoundedRectangle(cornerRadius: 1)
-                        .fill(ThunderstormStyle.Ink.outline)
+                        .fill(VelaStyle.Ink.outline)
                         .frame(width: 2)
-                    ThunderstormAIMarkdownView(text: reasoning, isStreaming: isStreaming, fontSize: fontSize - 1, secondary: true)
+                    VelaAIMarkdownView(text: reasoning, isStreaming: isStreaming, fontSize: fontSize - 1, secondary: true)
                 }
             }
         }
@@ -312,8 +312,8 @@ struct ThunderstormAIReply: View, Equatable {
 
 // MARK: - Tool calls
 
-struct ThunderstormAIToolCallRow: View {
-    let call: ThunderstormAIToolCallRecord
+struct VelaAIToolCallRow: View {
+    let call: VelaAIToolCallRecord
     var fontSize: CGFloat = 13
 
     @State private var expanded = false
@@ -356,7 +356,7 @@ struct ThunderstormAIToolCallRow: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ThunderstormStyle.Ink.controlFill))
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(VelaStyle.Ink.controlFill))
     }
 
     @ViewBuilder
@@ -400,10 +400,10 @@ struct ThunderstormAIToolCallRow: View {
 
 /// A tool call that needs the user's word: run it once, for the rest of
 /// the chat, always, or not at all.
-struct ThunderstormAIApprovalCard: View {
-    let approval: ThunderstormAIToolApproval
+struct VelaAIApprovalCard: View {
+    let approval: VelaAIToolApproval
     var fontSize: CGFloat = 13
-    let onAnswer: (ThunderstormAIToolDecision) -> Void
+    let onAnswer: (VelaAIToolDecision) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -448,8 +448,8 @@ struct ThunderstormAIApprovalCard: View {
 
 // MARK: - Attachments
 
-struct ThunderstormAIAttachmentStrip: View {
-    let attachments: [ThunderstormAIAttachment]
+struct VelaAIAttachmentStrip: View {
+    let attachments: [VelaAIAttachment]
     var fontSize: CGFloat = 13
     /// Nil for attachments already sent.
     let onRemove: ((UUID) -> Void)?
@@ -458,21 +458,21 @@ struct ThunderstormAIAttachmentStrip: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 ForEach(attachments) { attachment in
-                    ThunderstormAIAttachmentPill(attachment: attachment, fontSize: fontSize, onRemove: onRemove.map { remove in { remove(attachment.id) } })
+                    VelaAIAttachmentPill(attachment: attachment, fontSize: fontSize, onRemove: onRemove.map { remove in { remove(attachment.id) } })
                 }
             }
         }
     }
 }
 
-struct ThunderstormAIAttachmentPill: View {
-    let attachment: ThunderstormAIAttachment
+struct VelaAIAttachmentPill: View {
+    let attachment: VelaAIAttachment
     var fontSize: CGFloat = 13
     let onRemove: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 6) {
-            if attachment.kind == .image, let image = ThunderstormAIAttachmentPictures.image(for: attachment) {
+            if attachment.kind == .image, let image = VelaAIAttachmentPictures.image(for: attachment) {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
@@ -500,7 +500,7 @@ struct ThunderstormAIAttachmentPill: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(Capsule().fill(ThunderstormStyle.Ink.controlFill))
+        .background(Capsule().fill(VelaStyle.Ink.controlFill))
         .help(attachment.name)
     }
 }
@@ -509,14 +509,14 @@ struct ThunderstormAIAttachmentPill: View {
 /// the strip that shows them (a streamed reply redraws the transcript
 /// many times a second).
 @MainActor
-enum ThunderstormAIAttachmentPictures {
+enum VelaAIAttachmentPictures {
     private static let cache: NSCache<NSString, NSImage> = {
         let cache = NSCache<NSString, NSImage>()
         cache.countLimit = 64
         return cache
     }()
 
-    static func image(for attachment: ThunderstormAIAttachment) -> NSImage? {
+    static func image(for attachment: VelaAIAttachment) -> NSImage? {
         let key = attachment.storedName as NSString
         if let cached = cache.object(forKey: key) { return cached }
         guard let image = NSImage(contentsOf: attachment.fileURL) else { return nil }

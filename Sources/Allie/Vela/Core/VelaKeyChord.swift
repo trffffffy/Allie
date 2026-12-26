@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormKeyChord.swift
+//  VelaKeyChord.swift
 //  Droppy
 //
 //  A keyboard shortcut the launcher understands: modifiers and one key. Every
@@ -19,7 +19,7 @@ import DroppyKit
 
 import AppKit
 
-struct ThunderstormKeyChord: Hashable, Sendable {
+struct VelaKeyChord: Hashable, Sendable {
     /// Keys that type nothing printable.
     enum Special: String, CaseIterable, Sendable {
         case returnKey, tab, space, delete, forwardDelete, escape
@@ -186,18 +186,18 @@ struct ThunderstormKeyChord: Hashable, Sendable {
 
     /// The text field's own chords: copy and paste, undo, select all, the
     /// caret's line and word moves, and the Emacs keys macOS fields honour.
-    static let reservedForText: Set<ThunderstormKeyChord> = {
-        var reserved: Set<ThunderstormKeyChord> = []
+    static let reservedForText: Set<VelaKeyChord> = {
+        var reserved: Set<VelaKeyChord> = []
         for character in "acvxz" {
-            if let chord = ThunderstormKeyChord(character, [.command]) { reserved.insert(chord) }
+            if let chord = VelaKeyChord(character, [.command]) { reserved.insert(chord) }
         }
-        if let redo = ThunderstormKeyChord("z", [.command, .shift]) { reserved.insert(redo) }
-        reserved.insert(ThunderstormKeyChord(.leftArrow, [.command]))
-        reserved.insert(ThunderstormKeyChord(.rightArrow, [.command]))
-        reserved.insert(ThunderstormKeyChord(.delete, [.command]))
-        reserved.insert(ThunderstormKeyChord(.delete, [.option]))
+        if let redo = VelaKeyChord("z", [.command, .shift]) { reserved.insert(redo) }
+        reserved.insert(VelaKeyChord(.leftArrow, [.command]))
+        reserved.insert(VelaKeyChord(.rightArrow, [.command]))
+        reserved.insert(VelaKeyChord(.delete, [.command]))
+        reserved.insert(VelaKeyChord(.delete, [.option]))
         for character in "aekydhtov" {
-            if let chord = ThunderstormKeyChord(character, [.control]) { reserved.insert(chord) }
+            if let chord = VelaKeyChord(character, [.control]) { reserved.insert(chord) }
         }
         return reserved
     }()
@@ -215,22 +215,22 @@ struct ThunderstormKeyChord: Hashable, Sendable {
 
 // MARK: - The launcher's own chords
 
-extension ThunderstormKeyChord {
-    static let actions = ThunderstormKeyChord("k", [.command])!
-    static let settings = ThunderstormKeyChord(",", [.command])!
-    static let closePanel = ThunderstormKeyChord("w", [.command])!
-    static let backToRoot = ThunderstormKeyChord(.escape, [.command])
-    static let nextRow = ThunderstormKeyChord("n", [.control])!
-    static let previousRow = ThunderstormKeyChord("p", [.control])!
-    static let forwardInGrid = ThunderstormKeyChord("f", [.control])!
-    static let backwardInGrid = ThunderstormKeyChord("b", [.control])!
-    static let dropdown = ThunderstormKeyChord("p", [.command])!
-    static let previousScreen = ThunderstormKeyChord("[", [.command])!
+extension VelaKeyChord {
+    static let actions = VelaKeyChord("k", [.command])!
+    static let settings = VelaKeyChord(",", [.command])!
+    static let closePanel = VelaKeyChord("w", [.command])!
+    static let backToRoot = VelaKeyChord(.escape, [.command])
+    static let nextRow = VelaKeyChord("n", [.control])!
+    static let previousRow = VelaKeyChord("p", [.control])!
+    static let forwardInGrid = VelaKeyChord("f", [.control])!
+    static let backwardInGrid = VelaKeyChord("b", [.control])!
+    static let dropdown = VelaKeyChord("p", [.command])!
+    static let previousScreen = VelaKeyChord("[", [.command])!
 
     /// ⌘1 through ⌘9, then ⌘0: the first ten rows of a list.
-    static func quickOpen(slot: Int) -> ThunderstormKeyChord {
+    static func quickOpen(slot: Int) -> VelaKeyChord {
         let digit: Character = slot == 9 ? "0" : Character(String(slot + 1))
-        return ThunderstormKeyChord(digit, [.command])!
+        return VelaKeyChord(digit, [.command])!
     }
 }
 
@@ -239,26 +239,26 @@ extension ThunderstormKeyChord {
 /// in the rest, following Finder where Finder has one (⌥⌘C copies a path,
 /// ⌘D duplicates). ⌘C, ⌘V and the other text chords are never used: they
 /// belong to the search field.
-enum ThunderstormActionShortcuts {
-    static func standardChord(forActionID id: String) -> ThunderstormKeyChord? {
+enum VelaActionShortcuts {
+    static func standardChord(forActionID id: String) -> VelaKeyChord? {
         switch id {
-        case "open", "openSettings": return ThunderstormKeyChord(.returnKey)
-        case "browse": return ThunderstormKeyChord(.rightArrow)
-        case "reveal": return ThunderstormKeyChord(.returnKey, [.command])
-        case "copyPath": return ThunderstormKeyChord("c", [.command, .option])
-        case "copyName": return ThunderstormKeyChord("c", [.command, .shift])
-        case "quickLook": return ThunderstormKeyChord("y", [.command])
-        case "favorite": return ThunderstormKeyChord("f", [.command, .shift])
-        case "favoriteUp": return ThunderstormKeyChord(.upArrow, [.command, .option])
-        case "favoriteDown": return ThunderstormKeyChord(.downArrow, [.command, .option])
-        case "action:addToBasket": return ThunderstormKeyChord("b", [.command, .shift])
-        case "action:addToShelf": return ThunderstormKeyChord("s", [.command, .shift])
-        case "action:copyToClipboard": return ThunderstormKeyChord("c", [.command, .control])
-        case "duplicate": return ThunderstormKeyChord("d", [.command])
-        case "rename": return ThunderstormKeyChord("r", [.command, .shift])
-        case "trash": return ThunderstormKeyChord("x", [.control])
-        case "quit": return ThunderstormKeyChord("q", [.control, .shift])
-        case "thunderstormSettings": return .settings
+        case "open", "openSettings": return VelaKeyChord(.returnKey)
+        case "browse": return VelaKeyChord(.rightArrow)
+        case "reveal": return VelaKeyChord(.returnKey, [.command])
+        case "copyPath": return VelaKeyChord("c", [.command, .option])
+        case "copyName": return VelaKeyChord("c", [.command, .shift])
+        case "quickLook": return VelaKeyChord("y", [.command])
+        case "favorite": return VelaKeyChord("f", [.command, .shift])
+        case "favoriteUp": return VelaKeyChord(.upArrow, [.command, .option])
+        case "favoriteDown": return VelaKeyChord(.downArrow, [.command, .option])
+        case "action:addToBasket": return VelaKeyChord("b", [.command, .shift])
+        case "action:addToShelf": return VelaKeyChord("s", [.command, .shift])
+        case "action:copyToClipboard": return VelaKeyChord("c", [.command, .control])
+        case "duplicate": return VelaKeyChord("d", [.command])
+        case "rename": return VelaKeyChord("r", [.command, .shift])
+        case "trash": return VelaKeyChord("x", [.control])
+        case "quit": return VelaKeyChord("q", [.control, .shift])
+        case "velaSettings": return .settings
         default: return nil
         }
     }

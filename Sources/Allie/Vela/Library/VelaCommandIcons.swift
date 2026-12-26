@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCommandIcons.swift
+//  VelaCommandIcons.swift
 //  Droppy
 //
 //  The icons script commands and shell commands wear on their rows, the
@@ -8,7 +8,7 @@ import DroppyKit
 //
 //  - an emoji, drawn at the row's icon size,
 //  - an image file, beside the script or anywhere on disk,
-//  - an https image, fetched once and kept in Thunderstorm's folder,
+//  - an https image, fetched once and kept in Vela's folder,
 //  - a script's dark-appearance variant (`iconDark`) while the Mac is dark.
 //
 //  An SF Symbol name is left to the row's own symbol. Files and downloads
@@ -16,7 +16,7 @@ import DroppyKit
 //  the row's size (a PDF has its page drawn into one, sharp at any size),
 //  so neither the full artwork nor a resample ever reaches the main thread;
 //  until one lands the row shows its symbol
-//  (`ThunderstormIconProvider` asks `lookup` first and `load` when told to
+//  (`VelaIconProvider` asks `lookup` first and `load` when told to
 //  wait). An image that cannot be read is not asked for again this session.
 //  At most `imageLimit` row icons are kept, the least recently stored going
 //  first.
@@ -28,7 +28,7 @@ import Foundation
 import ImageIO
 
 @MainActor
-enum ThunderstormCommandIcons {
+enum VelaCommandIcons {
     enum Lookup {
         /// No icon of its own: the row's symbol.
         case noIcon
@@ -61,8 +61,8 @@ enum ThunderstormCommandIcons {
 
     static func lookup(forCommandID commandID: String) -> Lookup {
         guard let resolved = resolve(commandID) else { return .noIcon }
-        let side = ThunderstormStyle.Metric.listIcon
-        let isDark = ThunderstormWindowController.shared.launcherIsDark
+        let side = VelaStyle.Metric.listIcon
+        let isDark = VelaWindowController.shared.launcherIsDark
         let key = cacheKey(resolved.key, side: side, isDark: isDark)
         if let image = images[key] { return .ready(image) }
         if failed.contains(key) { return .noIcon }
@@ -77,8 +77,8 @@ enum ThunderstormCommandIcons {
     /// The icon, once read or fetched; nil when there is none to show.
     static func load(forCommandID commandID: String) async -> NSImage? {
         guard !Task.isCancelled, let resolved = resolve(commandID) else { return nil }
-        let side = ThunderstormStyle.Metric.listIcon
-        let isDark = ThunderstormWindowController.shared.launcherIsDark
+        let side = VelaStyle.Metric.listIcon
+        let isDark = VelaWindowController.shared.launcherIsDark
         let key = cacheKey(resolved.key, side: side, isDark: isDark)
         if let image = images[key] { return image }
         if failed.contains(key) { return nil }
@@ -117,11 +117,11 @@ enum ThunderstormCommandIcons {
     // MARK: Which icon
 
     private static func resolve(_ commandID: String) -> (key: String, source: Source)? {
-        let base = ThunderstormEntryID.baseCommandID(commandID)
-        if let script = ThunderstormScriptCommandProvider.shared.script(forCommandID: base) {
+        let base = VelaEntryID.baseCommandID(commandID)
+        if let script = VelaScriptCommandProvider.shared.script(forCommandID: base) {
             // The launcher's own appearance, not the system's: a launcher set
             // to Dark, or on Dynamic Glass chrome, in light mode is dark.
-            let isDark = ThunderstormWindowController.shared.launcherIsDark
+            let isDark = VelaWindowController.shared.launcherIsDark
             let folder = script.url.deletingLastPathComponent()
             if isDark, let dark = script.iconDark, let source = source(of: dark, relativeTo: folder) {
                 return (base + "|dark|" + dark, source)
@@ -131,7 +131,7 @@ enum ThunderstormCommandIcons {
             }
             return nil
         }
-        if let command = ThunderstormCustomCommandStore.shared.command(forCommandID: base),
+        if let command = VelaCustomCommandStore.shared.command(forCommandID: base),
            let source = source(of: command.icon, relativeTo: FileManager.default.homeDirectoryForCurrentUser) {
             return (base + "|" + command.icon, source)
         }
@@ -339,7 +339,7 @@ enum ThunderstormCommandIcons {
             }
             let readTask = Task.detached(priority: .utility) { () -> RowRaster? in
                 guard let data = await work(), !Task.isCancelled else { return nil }
-                return ThunderstormCommandIcons.rowRaster(from: data, pixels: pixels)
+                return VelaCommandIcons.rowRaster(from: data, pixels: pixels)
             }
             let raster = await withTaskCancellationHandler {
                 await readTask.value
@@ -368,7 +368,7 @@ enum ThunderstormCommandIcons {
     /// An https image, kept on disk by its address so it is fetched once.
     nonisolated private static func download(_ url: URL) async -> Data? {
         let digest = SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
-        let folder = ThunderstormLibrary.storageDirectory.appendingPathComponent("ScriptIcons", isDirectory: true)
+        let folder = VelaLibrary.storageDirectory.appendingPathComponent("ScriptIcons", isDirectory: true)
         let cached = folder.appendingPathComponent(digest)
         if let data = try? Data(contentsOf: cached) { return data }
         var request = URLRequest(url: url)

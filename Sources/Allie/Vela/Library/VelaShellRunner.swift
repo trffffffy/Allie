@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormShellRunner.swift
+//  VelaShellRunner.swift
 //  Droppy
 //
-//  How Thunderstorm runs a shell command or a script command, start to end:
+//  How Vela runs a shell command or a script command, start to end:
 //
 //  - In the user's login shell (`$SHELL -l -c`), so PATH and the rest come
 //    from their profile the way Terminal sets them, and, when Settings says
@@ -15,7 +15,7 @@ import DroppyKit
 //  - With no time limit. It keeps running when the launcher closes, its row
 //    shows that it runs, and quitting Droppy stops it.
 //  - Its output is read off the main thread as a terminal reads it
-//    (`ThunderstormTerminalBuffer`), coalesced to at most twenty updates a
+//    (`VelaTerminalBuffer`), coalesced to at most twenty updates a
 //    second, and kept to the last 256 KB.
 //  - The end is shown the way the command asked: in the output window, as
 //    the last line in a pill, or as its row's subtitle. A failure the user
@@ -34,15 +34,15 @@ import Foundation
 // MARK: - Settings
 
 /// Shell commands are off until the user turns them on (Settings,
-/// Thunderstorm, Scripts and notes). A library backup never turns them on.
+/// Vela, Scripts and notes). A library backup never turns them on.
 @MainActor
-final class ThunderstormShellSettings: ObservableObject {
-    static let shared = ThunderstormShellSettings()
+final class VelaShellSettings: ObservableObject {
+    static let shared = VelaShellSettings()
 
     /// Custom commands, "Create Shell Command" and the Shell fallback.
-    static let allowsShellCommandsKey = "thunderstormShellCommandsAllowed"
+    static let allowsShellCommandsKey = "velaShellCommandsAllowed"
     /// `-i`: the shell's interactive setup as well as its login profile.
-    static let loadsInteractiveSetupKey = "thunderstormShellLoadsInteractiveSetup"
+    static let loadsInteractiveSetupKey = "velaShellLoadsInteractiveSetup"
 
     @Published private(set) var allowsShellCommands: Bool
     @Published var loadsInteractiveSetup: Bool {
@@ -60,7 +60,7 @@ final class ThunderstormShellSettings: ObservableObject {
         allowsShellCommands = allowed
         UserDefaults.standard.set(allowed, forKey: Self.allowsShellCommandsKey)
         // The custom commands come and go with the switch.
-        ThunderstormLibrary.notifyChanged()
+        VelaLibrary.notifyChanged()
     }
 
     /// Asks before turning shell commands on; turning them off asks nothing.
@@ -85,7 +85,7 @@ final class ThunderstormShellSettings: ObservableObject {
 // MARK: - What to run
 
 /// The way a run's end is shown.
-enum ThunderstormCommandPresentation: Sendable, Equatable {
+enum VelaCommandPresentation: Sendable, Equatable {
     /// The output window opens as the command starts.
     case outputWindow
     /// The last line printed, in a pill. With nothing printed, a pill that
@@ -98,7 +98,7 @@ enum ThunderstormCommandPresentation: Sendable, Equatable {
 
 /// One command to run: what, where, with which values, and how its end is
 /// shown. Typed values travel as positional parameters only.
-struct ThunderstormCommandInvocation: Sendable {
+struct VelaCommandInvocation: Sendable {
     /// The launcher command it runs ("script:…", "shell:…"), for its row's
     /// running indicator and subtitle; nil for text typed into the Shell
     /// fallback.
@@ -113,14 +113,14 @@ struct ThunderstormCommandInvocation: Sendable {
     /// `$0`, then `$1`, `$2`, `$3`.
     var positional: [String]
     var workingDirectory: URL
-    var presentation: ThunderstormCommandPresentation
+    var presentation: VelaCommandPresentation
     /// A refresh the user did not start (an inline script's schedule): its
     /// row does not show it as running.
     var isBackground = false
 }
 
 /// How a run ended.
-enum ThunderstormCommandExit: Sendable, Equatable {
+enum VelaCommandExit: Sendable, Equatable {
     case exited(Int32)
     case signaled(Int32)
     case failedToStart(String)
@@ -139,7 +139,7 @@ enum ThunderstormCommandExit: Sendable, Equatable {
 
 // MARK: - The shell
 
-enum ThunderstormShell {
+enum VelaShell {
     /// Shells that take `-l -c script name args…` the POSIX way.
     private static let posixShells: Set<String> = ["zsh", "bash", "sh", "dash", "ksh", "mksh"]
 
@@ -191,7 +191,7 @@ enum ThunderstormShell {
 
 /// What arrived since the last batch, drawn already. Crosses from the
 /// reading queue to the main actor once and is only read there.
-struct ThunderstormTerminalBatch: @unchecked Sendable {
+struct VelaTerminalBatch: @unchecked Sendable {
     var clears = false
     /// Lines that ended, each with its line break.
     var committed = NSAttributedString()
@@ -202,36 +202,36 @@ struct ThunderstormTerminalBatch: @unchecked Sendable {
     /// The first line the command printed, once known.
     var firstLine: String?
     /// The run's end, on its last batch.
-    var exit: ThunderstormCommandExit?
+    var exit: VelaCommandExit?
 }
 
 // MARK: - The process
 
 /// One spawned command. Everything but `start` and `stop` happens on its
 /// own serial queue; output reaches the main actor through `onBatch`.
-final class ThunderstormCommandProcess: @unchecked Sendable {
+final class VelaCommandProcess: @unchecked Sendable {
     /// Kept in the window and handed over at most this often.
     static let batchInterval: TimeInterval = 0.05
     /// The most output a batch carries (the window keeps the same).
     static let outputLimit = 262_144
 
-    private let queue = DispatchQueue(label: "app.droppy.thunderstorm.command", qos: .userInitiated)
-    private let onBatch: @MainActor @Sendable (ThunderstormTerminalBatch) -> Void
-    private let terminal = ThunderstormTerminalBuffer()
+    private let queue = DispatchQueue(label: "app.droppy.vela.command", qos: .userInitiated)
+    private let onBatch: @MainActor @Sendable (VelaTerminalBatch) -> Void
+    private let terminal = VelaTerminalBuffer()
 
     private var pid: pid_t = 0
     private var readSource: DispatchSourceRead?
     private var exitSource: DispatchSourceProcess?
-    private var exitResult: ThunderstormCommandExit?
+    private var exitResult: VelaCommandExit?
     private var reachedEnd = false
     private var isFinished = false
-    private var pending = ThunderstormTerminalUpdate()
+    private var pending = VelaTerminalUpdate()
     private var pendingTrimmed = false
     private var flushScheduled = false
     private var firstLine: String?
     private var firstLineSent = false
 
-    init(onBatch: @escaping @MainActor @Sendable (ThunderstormTerminalBatch) -> Void) {
+    init(onBatch: @escaping @MainActor @Sendable (VelaTerminalBatch) -> Void) {
         self.onBatch = onBatch
     }
 
@@ -368,7 +368,7 @@ final class ThunderstormCommandProcess: @unchecked Sendable {
         }
     }
 
-    private func consume(_ update: ThunderstormTerminalUpdate) {
+    private func consume(_ update: VelaTerminalUpdate) {
         guard !update.isEmpty else { return }
         if firstLine == nil, let line = update.committed.first {
             firstLine = line.plainText
@@ -395,14 +395,14 @@ final class ThunderstormCommandProcess: @unchecked Sendable {
         }
     }
 
-    private func flush(exit: ThunderstormCommandExit?) {
-        var batch = ThunderstormTerminalBatch()
+    private func flush(exit: VelaCommandExit?) {
+        var batch = VelaTerminalBatch()
         batch.clears = pending.clears
         if !pending.committed.isEmpty {
-            batch.committed = ThunderstormTerminalRendering.attributedString(for: pending.committed, trailingNewline: true)
+            batch.committed = VelaTerminalRendering.attributedString(for: pending.committed, trailingNewline: true)
         }
         if let current = pending.current {
-            batch.current = ThunderstormTerminalRendering.attributedString(for: current)
+            batch.current = VelaTerminalRendering.attributedString(for: current)
         }
         batch.trimmed = pendingTrimmed
         if !firstLineSent, let firstLine {
@@ -410,7 +410,7 @@ final class ThunderstormCommandProcess: @unchecked Sendable {
             firstLineSent = true
         }
         batch.exit = exit
-        pending = ThunderstormTerminalUpdate()
+        pending = VelaTerminalUpdate()
         pendingTrimmed = false
         guard exit != nil || batch.clears || batch.committed.length > 0 || batch.current != nil else { return }
         let deliver = onBatch
@@ -484,14 +484,14 @@ final class ThunderstormCommandProcess: @unchecked Sendable {
 /// One run of a command, for as long as anything shows it: its output (the
 /// last 256 KB, as the window draws it), its state, its time.
 @MainActor
-final class ThunderstormCommandRun: ObservableObject, Identifiable {
+final class VelaCommandRun: ObservableObject, Identifiable {
     enum Phase: Equatable {
         case running
-        case finished(ThunderstormCommandExit)
+        case finished(VelaCommandExit)
     }
 
     let id = UUID()
-    let invocation: ThunderstormCommandInvocation
+    let invocation: VelaCommandInvocation
 
     @Published private(set) var phase: Phase = .running
     @Published private(set) var startedAt = Date()
@@ -513,16 +513,16 @@ final class ThunderstormCommandRun: ObservableObject, Identifiable {
 
     private(set) var firstLine: String?
     private var currentLineLength = 0
-    private var process: ThunderstormCommandProcess?
-    private var waiters: [OneShotContinuation<ThunderstormCommandExit, Never>] = []
+    private var process: VelaCommandProcess?
+    private var waiters: [OneShotContinuation<VelaCommandExit, Never>] = []
 
-    init(invocation: ThunderstormCommandInvocation) {
+    init(invocation: VelaCommandInvocation) {
         self.invocation = invocation
     }
 
     var isRunning: Bool { phase == .running }
 
-    var exit: ThunderstormCommandExit? {
+    var exit: VelaCommandExit? {
         if case .finished(let exit) = phase { return exit }
         return nil
     }
@@ -542,18 +542,18 @@ final class ThunderstormCommandRun: ObservableObject, Identifiable {
         hasOutput = false
         outputChanged.send()
 
-        let process = ThunderstormCommandProcess { [weak self] batch in
+        let process = VelaCommandProcess { [weak self] batch in
             self?.apply(batch)
         }
         self.process = process
 
-        let shell = ThunderstormShell.loginShellPath()
+        let shell = VelaShell.loginShellPath()
         var arguments = [shell, "-l"]
-        if ThunderstormShellSettings.shared.loadsInteractiveSetup { arguments.append("-i") }
-        let body = "cd -- \(ThunderstormShell.quoted(invocation.workingDirectory.path)) || exit 1\n" + invocation.body
+        if VelaShellSettings.shared.loadsInteractiveSetup { arguments.append("-i") }
+        let body = "cd -- \(VelaShell.quoted(invocation.workingDirectory.path)) || exit 1\n" + invocation.body
         arguments += ["-c", body]
         arguments += invocation.positional
-        process.start(executable: shell, arguments: arguments, environment: ThunderstormShell.environment())
+        process.start(executable: shell, arguments: arguments, environment: VelaShell.environment())
     }
 
     func stop() {
@@ -570,7 +570,7 @@ final class ThunderstormCommandRun: ObservableObject, Identifiable {
     }
 
     /// Resumes once, with how the run ended.
-    func waitUntilFinished() async -> ThunderstormCommandExit {
+    func waitUntilFinished() async -> VelaCommandExit {
         if let exit { return exit }
         return await withOneShotContinuation { continuation in
             self.waiters.append(continuation)
@@ -579,7 +579,7 @@ final class ThunderstormCommandRun: ObservableObject, Identifiable {
 
     // MARK: Output
 
-    private func apply(_ batch: ThunderstormTerminalBatch) {
+    private func apply(_ batch: VelaTerminalBatch) {
         let changesText = batch.clears || batch.committed.length > 0 || batch.current != nil
         if changesText {
             output.beginEditing()
@@ -609,7 +609,7 @@ final class ThunderstormCommandRun: ObservableObject, Identifiable {
     }
 
     private func trimIfNeeded() {
-        let limit = ThunderstormCommandProcess.outputLimit
+        let limit = VelaCommandProcess.outputLimit
         let excess = output.length - limit
         guard excess > 0 else { return }
         let text = output.string as NSString
@@ -620,7 +620,7 @@ final class ThunderstormCommandRun: ObservableObject, Identifiable {
         isTrimmed = true
     }
 
-    private func finish(_ exit: ThunderstormCommandExit) {
+    private func finish(_ exit: VelaCommandExit) {
         guard isRunning else { return }
         process = nil
         endedAt = Date()
@@ -669,7 +669,7 @@ final class ThunderstormCommandRun: ObservableObject, Identifiable {
         let text = String(output.string.suffix(65_536))
         guard !text.isEmpty else { return }
         Task.detached(priority: .utility) { [weak self] in
-            let files = ThunderstormCommandRun.existingFiles(in: text)
+            let files = VelaCommandRun.existingFiles(in: text)
             await MainActor.run { self?.outputFiles = files }
         }
     }
@@ -708,16 +708,16 @@ final class ThunderstormCommandRun: ObservableObject, Identifiable {
 /// show on their rows. Rows observe it: it changes when a run starts or
 /// ends and when an inline script refreshes, never on pointer moves.
 @MainActor
-final class ThunderstormCommandActivity: ObservableObject {
-    static let shared = ThunderstormCommandActivity()
+final class VelaCommandActivity: ObservableObject {
+    static let shared = VelaCommandActivity()
 
     @Published private(set) var runningCommandIDs: [String: Int] = [:]
     @Published private(set) var inlineOutputs: [String: String] = [:]
 
-    private var active: [UUID: ThunderstormCommandRun] = [:]
+    private var active: [UUID: VelaCommandRun] = [:]
     /// Scheduled refreshes in flight, which rows do not show.
     private var backgroundCommandIDs: Set<String> = []
-    private var latest: [String: ThunderstormCommandRun] = [:]
+    private var latest: [String: VelaCommandRun] = [:]
     private var terminationObserver: NSObjectProtocol?
 
     private init() {
@@ -727,12 +727,12 @@ final class ThunderstormCommandActivity: ObservableObject {
             queue: .main
         ) { _ in
             withMainThreadIsolation {
-                ThunderstormCommandActivity.shared.stopAllNow()
+                VelaCommandActivity.shared.stopAllNow()
             }
         }
     }
 
-    func began(_ run: ThunderstormCommandRun) {
+    func began(_ run: VelaCommandRun) {
         active[run.id] = run
         guard let commandID = run.invocation.commandID else { return }
         if run.invocation.isBackground {
@@ -743,7 +743,7 @@ final class ThunderstormCommandActivity: ObservableObject {
         latest[commandID] = run
     }
 
-    func ended(_ run: ThunderstormCommandRun) {
+    func ended(_ run: VelaCommandRun) {
         guard active.removeValue(forKey: run.id) != nil, let commandID = run.invocation.commandID else { return }
         if run.invocation.isBackground {
             backgroundCommandIDs.remove(commandID)
@@ -760,7 +760,7 @@ final class ThunderstormCommandActivity: ObservableObject {
     }
 
     /// The run of `commandID` most recently started, while it runs.
-    func runningRun(forCommandID commandID: String) -> ThunderstormCommandRun? {
+    func runningRun(forCommandID commandID: String) -> VelaCommandRun? {
         guard let run = latest[commandID], run.isRunning else { return nil }
         return run
     }
@@ -772,14 +772,14 @@ final class ThunderstormCommandActivity: ObservableObject {
 
     // MARK: Rows
 
-    func isRunning(_ result: ThunderstormSearchResult) -> Bool {
+    func isRunning(_ result: VelaSearchResult) -> Bool {
         guard !runningCommandIDs.isEmpty, let commandID = result.commandID else { return false }
-        return runningCommandIDs[ThunderstormEntryID.baseCommandID(commandID)] != nil
+        return runningCommandIDs[VelaEntryID.baseCommandID(commandID)] != nil
     }
 
-    func inlineOutput(for result: ThunderstormSearchResult) -> String? {
+    func inlineOutput(for result: VelaSearchResult) -> String? {
         guard !inlineOutputs.isEmpty, let commandID = result.commandID else { return nil }
-        return inlineOutputs[ThunderstormEntryID.baseCommandID(commandID)]
+        return inlineOutputs[VelaEntryID.baseCommandID(commandID)]
     }
 
     private func stopAllNow() {
@@ -790,13 +790,13 @@ final class ThunderstormCommandActivity: ObservableObject {
 // MARK: - Starting and ending
 
 @MainActor
-enum ThunderstormCommandRunner {
+enum VelaCommandRunner {
     /// Starts `invocation` and shows its end the way it asks.
     @discardableResult
-    static func launch(_ invocation: ThunderstormCommandInvocation) -> ThunderstormCommandRun {
-        let run = ThunderstormCommandRun(invocation: invocation)
+    static func launch(_ invocation: VelaCommandInvocation) -> VelaCommandRun {
+        let run = VelaCommandRun(invocation: invocation)
         if invocation.presentation == .outputWindow {
-            ThunderstormCommandOutputWindows.show(run)
+            VelaCommandOutputWindows.show(run)
         }
         follow(run)
         return run
@@ -804,25 +804,25 @@ enum ThunderstormCommandRunner {
 
     /// The output window's Run Again: the same command, the same values,
     /// in the same window.
-    static func runAgain(_ run: ThunderstormCommandRun) {
+    static func runAgain(_ run: VelaCommandRun) {
         guard !run.isRunning else { return }
         follow(run)
     }
 
-    private static func follow(_ run: ThunderstormCommandRun) {
-        let activity = ThunderstormCommandActivity.shared
+    private static func follow(_ run: VelaCommandRun) {
+        let activity = VelaCommandActivity.shared
         activity.began(run)
         run.start()
         Task { @MainActor in
             let exit = await run.waitUntilFinished()
             activity.ended(run)
-            ThunderstormCommandRunner.present(exit, of: run)
+            VelaCommandRunner.present(exit, of: run)
         }
     }
 
     // MARK: The end
 
-    private static func present(_ exit: ThunderstormCommandExit, of run: ThunderstormCommandRun) {
+    private static func present(_ exit: VelaCommandExit, of run: VelaCommandRun) {
         let invocation = run.invocation
         // Stopped on purpose: nothing to report.
         if run.wasStopped { return }
@@ -832,7 +832,7 @@ enum ThunderstormCommandRunner {
                 let shown = exit.succeeded
                     ? run.firstOutputLine
                     : String(localized: "Failed with exit code \(Int(exit.status))")
-                ThunderstormCommandActivity.shared.setInlineOutput(shown, for: commandID)
+                VelaCommandActivity.shared.setInlineOutput(shown, for: commandID)
             }
             guard announces else { return }
             if exit.succeeded {
@@ -843,7 +843,7 @@ enum ThunderstormCommandRunner {
             return
         }
 
-        let windowShows = ThunderstormCommandOutputWindows.isShowing(run)
+        let windowShows = VelaCommandOutputWindows.isShowing(run)
         guard exit.succeeded else {
             // The window already says it failed, and shows why.
             if !windowShows { showFailure(of: run, exit: exit) }
@@ -867,20 +867,20 @@ enum ThunderstormCommandRunner {
     /// in the notch once it is not.
     static func announce(_ line: String) {
         let title = line.count > 200 ? String(line.prefix(199)) + "…" : line
-        ThunderstormStatus.show(ThunderstormStatusMessage(kind: .success, title: title, customSymbolName: "terminal"))
+        VelaStatus.show(VelaStatusMessage(kind: .success, title: title, customSymbolName: "terminal"))
     }
 
-    private static func announceFinished(_ run: ThunderstormCommandRun) {
-        ThunderstormStatus.success(String(localized: "“\(run.invocation.title)” finished"))
+    private static func announceFinished(_ run: VelaCommandRun) {
+        VelaStatus.success(String(localized: "“\(run.invocation.title)” finished"))
     }
 
     /// The glass dialog for a run that failed out of sight: why, the last
     /// 8 KB of output, a way to copy it, and for "command not found" with
     /// the interactive setup off, a way to turn it on and try again.
-    static func showFailure(of run: ThunderstormCommandRun, exit: ThunderstormCommandExit) {
+    static func showFailure(of run: VelaCommandRun, exit: VelaCommandExit) {
         let invocation = run.invocation
         let output = run.outputTail()
-        let suggestsSetup = exit == .exited(127) && !ThunderstormShellSettings.shared.loadsInteractiveSetup
+        let suggestsSetup = exit == .exited(127) && !VelaShellSettings.shared.loadsInteractiveSetup
 
         let alert = NSAlert()
         alert.alertStyle = .warning
@@ -921,8 +921,8 @@ enum ThunderstormCommandRunner {
             guard alert.buttons.indices.contains(index) else { return }
             let chosen = alert.buttons[index]
             if chosen === retryButton {
-                ThunderstormShellSettings.shared.loadsInteractiveSetup = true
-                ThunderstormCommandRunner.launch(invocation)
+                VelaShellSettings.shared.loadsInteractiveSetup = true
+                VelaCommandRunner.launch(invocation)
             } else if chosen === copyButton {
                 let pasteboard = NSPasteboard.general
                 pasteboard.clearContents()
@@ -953,7 +953,7 @@ enum ThunderstormCommandRunner {
         // The wash is a layer colour, which never re-resolves on its own: the
         // container draws it for the dialog's appearance, and again when that
         // changes, instead of freezing the app's appearance at build time.
-        let container = ThunderstormOutputWashView(frame: scrollView.frame)
+        let container = VelaOutputWashView(frame: scrollView.frame)
         scrollView.frame = container.bounds
         scrollView.autoresizingMask = [.width, .height]
         container.addSubview(scrollView)
@@ -992,15 +992,15 @@ enum ThunderstormCommandRunner {
 
     /// Shell commands are switched off: say so, with the way to the switch.
     static func reportShellCommandsOff() {
-        ThunderstormStatus.failure(String(localized: "Shell commands are off.")) {
-            ThunderstormShellCommandSettingsLink.open()
+        VelaStatus.failure(String(localized: "Shell commands are off.")) {
+            VelaShellCommandSettingsLink.open()
         }
     }
 }
 
 /// A rounded, faint ink wash behind the failed command's output in its
 /// dialog, re-resolved for the view's own appearance.
-private final class ThunderstormOutputWashView: NSView {
+private final class VelaOutputWashView: NSView {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true

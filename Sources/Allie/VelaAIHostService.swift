@@ -1,5 +1,5 @@
 import Combine
-import DroppyKit
+import AllieKit
 import Foundation
 
 /// Exposes Vela's configured AI to droplets through AllieKit's host AI API.
@@ -17,9 +17,9 @@ final class AllieVelaAIService: DropletAIService {
             DropletAIState(isSupportedByHost: true, isEnabled: false)
         )
 
-        let settings = ThunderstormAISettings.shared
-        let catalog = ThunderstormAIModelCatalog.shared
-        let tools = ThunderstormAICommandLineTools.shared
+        let settings = VelaAISettings.shared
+        let catalog = VelaAIModelCatalog.shared
+        let tools = VelaAICommandLineTools.shared
         let changes: [AnyPublisher<Void, Never>] = [
             settings.objectWillChange.eraseToAnyPublisher(),
             catalog.objectWillChange.eraseToAnyPublisher(),
@@ -44,7 +44,7 @@ final class AllieVelaAIService: DropletAIService {
 
     func refresh() {
         guard isAuthorized else { return }
-        ThunderstormAIModelCatalog.shared.refreshStaleProviders()
+        VelaAIModelCatalog.shared.refreshStaleProviders()
     }
 
     func stream(_ request: DropletAIRequest) -> AsyncThrowingStream<String, Error> {
@@ -52,11 +52,11 @@ final class AllieVelaAIService: DropletAIService {
             return Self.failed(.unavailable("This extension needs the ai capability to use Vela AI."))
         }
 
-        let model: ThunderstormAIModel?
+        let model: VelaAIModel?
         switch request.modelID ?? "default" {
-        case "default": model = ThunderstormAI.defaultModel
-        case "quick": model = ThunderstormAI.quickModel
-        case let key: model = ThunderstormAI.model(forKey: key)
+        case "default": model = VelaAI.defaultModel
+        case "quick": model = VelaAI.quickModel
+        case let key: model = VelaAI.model(forKey: key)
         }
         guard let model else {
             return Self.failed(.noModel("No enabled Vela AI model matches this request."))
@@ -64,19 +64,19 @@ final class AllieVelaAIService: DropletAIService {
 
         let messages = request.messages.map { message in
             switch message.role {
-            case .user: ThunderstormAIMessage.user(message.text)
-            case .assistant: ThunderstormAIMessage.assistant(message.text)
-            @unknown default: ThunderstormAIMessage.user(message.text)
+            case .user: VelaAIMessage.user(message.text)
+            case .assistant: VelaAIMessage.assistant(message.text)
+            @unknown default: VelaAIMessage.user(message.text)
             }
         }
-        let options = ThunderstormAIOptions(
+        let options = VelaAIOptions(
             systemPrompt: request.systemPrompt,
-            reasoningEffort: request.reasoningEffort.flatMap(ThunderstormAIReasoningEffort.init(rawValue:)) ?? .automatic,
+            reasoningEffort: request.reasoningEffort.flatMap(VelaAIReasoningEffort.init(rawValue:)) ?? .automatic,
             fastMode: request.fastMode,
             temperature: request.temperature,
             maxOutputTokens: request.maxOutputTokens
         )
-        let upstream = ThunderstormAI.text(messages: messages, model: model, options: options)
+        let upstream = VelaAI.text(messages: messages, model: model, options: options)
 
         return AsyncThrowingStream { continuation in
             let task = Task {
@@ -98,14 +98,13 @@ final class AllieVelaAIService: DropletAIService {
     @discardableResult
     func openSettings() -> Bool {
         guard isAuthorized else { return false }
-        return AppDelegate.openVelaSettingsPage(pageID: ThunderstormAISettingsPage.categoryID, title: "AI")
+        return AppDelegate.openVelaSettingsPage(pageID: VelaAISettingsPage.categoryID, title: "AI")
     }
 
     private func makeState() -> DropletAIState {
-        let settings = ThunderstormAISettings.shared
-        let catalog = ThunderstormAIModelCatalog.shared
-        let tools = ThunderstormAICommandLineTools.shared
-        let models: [DropletAIModel] = isAuthorized ? ThunderstormAI.models.map { model -> DropletAIModel in
+        let settings = VelaAISettings.shared
+        let tools = VelaAICommandLineTools.shared
+        let models: [DropletAIModel] = isAuthorized ? VelaAI.models.map { model -> DropletAIModel in
             let isSubscriptionTool = settings.provider(model.ref.providerID)?.kind == .commandLine
             return DropletAIModel(
                 id: model.ref.key,
@@ -139,13 +138,13 @@ final class AllieVelaAIService: DropletAIService {
             isDiscoveringTools: isAuthorized && tools.isSearching,
             statusMessage: statusMessage,
             models: models,
-            defaultModelID: isAuthorized ? ThunderstormAI.defaultModel?.ref.key : nil,
-            quickModelID: isAuthorized ? ThunderstormAI.quickModel?.ref.key : nil
+            defaultModelID: isAuthorized ? VelaAI.defaultModel?.ref.key : nil,
+            quickModelID: isAuthorized ? VelaAI.quickModel?.ref.key : nil
         )
     }
 
     private static func map(_ error: Error) -> Error {
-        guard let error = error as? ThunderstormAIError else {
+        guard let error = error as? VelaAIError else {
             return DropletAIError.provider(error.localizedDescription)
         }
         switch error.kind {

@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormFileDetailPane.swift
+//  VelaFileDetailPane.swift
 //  Droppy
 //
 //  The right half of Search Files: a large preview of the highlighted file
@@ -28,7 +28,7 @@ import UniformTypeIdentifiers
 // MARK: - What the pane shows
 
 /// What the pane says about one file, read off the main thread.
-struct ThunderstormFileDetails: Sendable {
+struct VelaFileDetails: Sendable {
     enum PreviewKind: Sendable {
         case image, pdf, text, video, audio, other
     }
@@ -46,7 +46,7 @@ struct ThunderstormFileDetails: Sendable {
 }
 
 /// The preview itself, made on the main actor from what was read.
-enum ThunderstormFilePreview {
+enum VelaFilePreview {
     case image(NSImage)
     case pdf(PDFDocument)
     case text(String)
@@ -60,7 +60,7 @@ enum ThunderstormFilePreview {
 
 /// Carries what a background read made across to the main actor; each is
 /// built there once and never touched again off it.
-private struct ThunderstormPreviewParts: @unchecked Sendable {
+private struct VelaPreviewParts: @unchecked Sendable {
     var image: NSImage?
     var document: PDFDocument?
     var text: String?
@@ -69,20 +69,20 @@ private struct ThunderstormPreviewParts: @unchecked Sendable {
 // MARK: - The loader
 
 @MainActor
-final class ThunderstormFilePreviewLoader: ObservableObject {
-    @Published private(set) var details: ThunderstormFileDetails?
-    @Published private(set) var preview: ThunderstormFilePreview?
+final class VelaFilePreviewLoader: ObservableObject {
+    @Published private(set) var details: VelaFileDetails?
+    @Published private(set) var preview: VelaFilePreview?
     /// The file `preview` belongs to.
     @Published private(set) var previewPath: String?
 
     private final class DetailsBox: NSObject {
-        let details: ThunderstormFileDetails
-        init(_ details: ThunderstormFileDetails) { self.details = details }
+        let details: VelaFileDetails
+        init(_ details: VelaFileDetails) { self.details = details }
     }
 
     private final class PreviewBox: NSObject {
-        let preview: ThunderstormFilePreview
-        init(_ preview: ThunderstormFilePreview) { self.preview = preview }
+        let preview: VelaFilePreview
+        init(_ preview: VelaFilePreview) { self.preview = preview }
     }
 
     private let detailsCache = NSCache<NSString, DetailsBox>()
@@ -103,7 +103,7 @@ final class ThunderstormFilePreviewLoader: ObservableObject {
 
     /// The highlight moved to `hit`. `neighbors` are read ahead once it is
     /// shown.
-    func show(_ hit: ThunderstormFileHit?, neighbors: [ThunderstormFileHit]) {
+    func show(_ hit: VelaFileHit?, neighbors: [VelaFileHit]) {
         guard hit?.path != currentPath else { return }
         loadTask?.cancel()
         prefetchTask?.cancel()
@@ -158,7 +158,7 @@ final class ThunderstormFilePreviewLoader: ObservableObject {
 
     /// Reads the rows beside the highlight, lightest first, so stepping
     /// onto them shows at once. Documents and media wait to be reached.
-    private func prefetch(_ neighbors: [ThunderstormFileHit]) {
+    private func prefetch(_ neighbors: [VelaFileHit]) {
         prefetchTask?.cancel()
         let pending = neighbors.filter { previewCache.object(forKey: Self.key(for: $0)) == nil }
         guard !pending.isEmpty else { return }
@@ -186,14 +186,14 @@ final class ThunderstormFilePreviewLoader: ObservableObject {
         prefetchTask?.cancel()
     }
 
-    private static func key(for hit: ThunderstormFileHit) -> NSString {
+    private static func key(for hit: VelaFileHit) -> NSString {
         "\(hit.path)|\(hit.modified?.timeIntervalSinceReferenceDate ?? 0)" as NSString
     }
 
     // MARK: Reading
 
     @concurrent
-    nonisolated private static func readDetails(path: String, isFolder: Bool) async -> ThunderstormFileDetails {
+    nonisolated private static func readDetails(path: String, isFolder: Bool) async -> VelaFileDetails {
         let url = URL(fileURLWithPath: path)
         let keys: Set<URLResourceKey> = [
             .localizedTypeDescriptionKey, .totalFileSizeKey, .fileSizeKey, .creationDateKey,
@@ -218,7 +218,7 @@ final class ThunderstormFilePreviewLoader: ObservableObject {
         let size: Int64? = (isFolder || isDirectory)
             ? nil
             : (values?.totalFileSize ?? values?.fileSize).map { Int64($0) }
-        return ThunderstormFileDetails(
+        return VelaFileDetails(
             path: path,
             kind: values?.localizedTypeDescription,
             size: size,
@@ -232,7 +232,7 @@ final class ThunderstormFilePreviewLoader: ObservableObject {
         )
     }
 
-    nonisolated private static func previewKind(for type: UTType?) -> ThunderstormFileDetails.PreviewKind {
+    nonisolated private static func previewKind(for type: UTType?) -> VelaFileDetails.PreviewKind {
         guard let type else { return .other }
         if type.conforms(to: .pdf) { return .pdf }
         if type.conforms(to: .image) { return .image }
@@ -246,7 +246,7 @@ final class ThunderstormFilePreviewLoader: ObservableObject {
         return .other
     }
 
-    private static func makePreview(path: String, kind: ThunderstormFileDetails.PreviewKind, isFolder: Bool) async -> ThunderstormFilePreview {
+    private static func makePreview(path: String, kind: VelaFileDetails.PreviewKind, isFolder: Bool) async -> VelaFilePreview {
         let parts = await readPreview(path: path, kind: kind)
         switch kind {
         case .pdf:
@@ -271,9 +271,9 @@ final class ThunderstormFilePreviewLoader: ObservableObject {
     }
 
     @concurrent
-    nonisolated private static func readPreview(path: String, kind: ThunderstormFileDetails.PreviewKind) async -> ThunderstormPreviewParts {
+    nonisolated private static func readPreview(path: String, kind: VelaFileDetails.PreviewKind) async -> VelaPreviewParts {
         let url = URL(fileURLWithPath: path)
-        var parts = ThunderstormPreviewParts()
+        var parts = VelaPreviewParts()
         switch kind {
         case .pdf:
             parts.document = PDFDocument(url: url)
@@ -320,11 +320,11 @@ final class ThunderstormFilePreviewLoader: ObservableObject {
 
 // MARK: - The pane
 
-struct ThunderstormFileDetailPane: View {
-    let hit: ThunderstormFileHit
-    @ObservedObject var loader: ThunderstormFilePreviewLoader
+struct VelaFileDetailPane: View {
+    let hit: VelaFileHit
+    @ObservedObject var loader: VelaFilePreviewLoader
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         let details = loader.details?.path == hit.path ? loader.details : nil
@@ -333,7 +333,7 @@ struct ThunderstormFileDetailPane: View {
         // launcher's own glass, a hairline above the details. Never a glass
         // card of its own (never glass on glass).
         VStack(alignment: .leading, spacing: Style.Gap.loose) {
-            ThunderstormFilePreviewArea(hit: hit, preview: preview)
+            VelaFilePreviewArea(hit: hit, preview: preview)
                 .frame(maxWidth: .infinity, minHeight: Style.scaled(110), maxHeight: .infinity)
                 .id(hit.path)
 
@@ -346,7 +346,7 @@ struct ThunderstormFileDetailPane: View {
                     .textSelection(.enabled)
                 if !hit.tags.isEmpty {
                     HStack(spacing: Style.Gap.snug) {
-                        ThunderstormFileTagDots(tags: hit.tags)
+                        VelaFileTagDots(tags: hit.tags)
                         Text(verbatim: hit.tags.map(\.name).joined(separator: ", "))
                             .font(Style.Fonts.listAccessory)
                             .foregroundStyle(Style.Ink.secondary)
@@ -417,14 +417,14 @@ struct ThunderstormFileDetailPane: View {
 }
 
 /// The preview at the top of the pane.
-private struct ThunderstormFilePreviewArea: View {
-    let hit: ThunderstormFileHit
-    let preview: ThunderstormFilePreview?
+private struct VelaFilePreviewArea: View {
+    let hit: VelaFileHit
+    let preview: VelaFilePreview?
 
     @State private var player: AVPlayer?
     @State private var icon: NSImage?
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         Group {
@@ -436,7 +436,7 @@ private struct ThunderstormFilePreviewArea: View {
                     .aspectRatio(contentMode: .fit)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .pdf(let document)?:
-                ThunderstormPDFPreview(document: document)
+                VelaPDFPreview(document: document)
                     .clipShape(RoundedRectangle(cornerRadius: Style.Corner.thumbnail, style: .continuous))
             case .text(let text)?:
                 ScrollView([.vertical, .horizontal]) {
@@ -461,7 +461,7 @@ private struct ThunderstormFilePreviewArea: View {
         }
         .task(id: hit.path) {
             guard icon == nil else { return }
-            icon = try? await ThunderstormIconProvider.shared.loadIcon(for: hit.searchResult)
+            icon = try? await VelaIconProvider.shared.loadIcon(for: hit.searchResult)
         }
     }
 
@@ -488,7 +488,7 @@ private struct ThunderstormFilePreviewArea: View {
     @ViewBuilder
     private func media(poster: NSImage?, symbolName: String, isVideo: Bool) -> some View {
         if let player {
-            ThunderstormFilePlayerView(player: player, isVideo: isVideo)
+            VelaFilePlayerView(player: player, isVideo: isVideo)
                 .clipShape(RoundedRectangle(cornerRadius: Style.Corner.thumbnail, style: .continuous))
         } else {
             ZStack {
@@ -511,7 +511,7 @@ private struct ThunderstormFilePreviewArea: View {
                         .font(.system(size: Style.scaled(18), weight: .semibold))
                         .foregroundStyle(Style.Ink.primary)
                         .frame(width: Style.scaled(44), height: Style.scaled(44))
-                        .thunderstormFrostedGlass(in: Circle())
+                        .velaFrostedGlass(in: Circle())
                 }
                 .buttonStyle(.plain)
                 .help(String(localized: "Play"))
@@ -523,7 +523,7 @@ private struct ThunderstormFilePreviewArea: View {
 }
 
 /// A PDF to scroll through, fitted to the pane's width.
-private struct ThunderstormPDFPreview: NSViewRepresentable {
+private struct VelaPDFPreview: NSViewRepresentable {
     let document: PDFDocument
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: PDFView, context: Context) -> CGSize? {
@@ -549,7 +549,7 @@ private struct ThunderstormPDFPreview: NSViewRepresentable {
 
 /// The system player for a video or a song, after Play was pressed. It
 /// stops when the row changes.
-private struct ThunderstormFilePlayerView: NSViewRepresentable {
+private struct VelaFilePlayerView: NSViewRepresentable {
     let player: AVPlayer
     let isVideo: Bool
 

@@ -1,22 +1,22 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAppAliasSettingsSection.swift
+//  VelaAppAliasSettingsSection.swift
 //  Droppy
 //
-//  Thunderstorm's "Aliases and hidden items" page: the alias of every entry
+//  Vela's "Aliases and hidden items" page: the alias of every entry
 //  that has one (an app, a System Settings page, a command, a droplet's
 //  page), and every entry hidden from search with a switch to bring it back.
-//  Both are kept by entry id in `ThunderstormEntryStore`; ⌘K in the launcher
+//  Both are kept by entry id in `VelaEntryStore`; ⌘K in the launcher
 //  sets them too.
 //
 
 import SwiftUI
 import AppKit
 
-/// Only ever a category page (`ThunderstormSettingsPages`), which is always a
+/// Only ever a category page (`VelaSettingsPages`), which is always a
 /// native Form, so the body is a `Group` of Form sections.
-struct ThunderstormAppAliasSettingsSection: View {
-    @ObservedObject private var store = ThunderstormEntryStore.shared
+struct VelaAppAliasSettingsSection: View {
+    @ObservedObject private var store = VelaEntryStore.shared
     @State private var icons: [String: NSImage] = [:]
     @State private var showsEntryPicker = false
     /// Entry whose alias field should open for editing (the freshly added one).
@@ -44,7 +44,7 @@ struct ThunderstormAppAliasSettingsSection: View {
     private var aliasRows: [AliasRow] {
         var rows: [AliasRow] = []
         for entryID in store.aliasedEntryIDs {
-            let title = ThunderstormEntryResolver.title(for: entryID)
+            let title = VelaEntryResolver.title(for: entryID)
             for alias in store.aliases(for: entryID) {
                 rows.append(AliasRow(entryID: entryID, alias: alias, title: title))
             }
@@ -128,7 +128,7 @@ struct ThunderstormAppAliasSettingsSection: View {
             Text("Add alias…")
         }
         .droppyPopover(isPresented: $showsEntryPicker, arrowEdge: .bottom, usesNativeChrome: true) {
-            ThunderstormEntryPickerCard(
+            VelaEntryPickerCard(
                 onPick: { entry in
                     showsEntryPicker = false
                     add(entry)
@@ -140,7 +140,7 @@ struct ThunderstormAppAliasSettingsSection: View {
 
     /// An entry gets one alias: one that has it already opens its field; a
     /// new one starts from the entry's own name, ready to be renamed.
-    private func add(_ entry: ThunderstormSearchResult) {
+    private func add(_ entry: VelaSearchResult) {
         guard let entryID = entry.entryID else { return }
         let title = entry.title
         if store.alias(for: entryID) == nil,
@@ -157,7 +157,7 @@ struct ThunderstormAppAliasSettingsSection: View {
     }
 
     private func rename(_ row: AliasRow, to text: String) {
-        let cleaned = ThunderstormEntryStore.sanitizedAlias(text)
+        let cleaned = VelaEntryStore.sanitizedAlias(text)
         guard !cleaned.isEmpty else { return }
         guard case .conflict(let owner) = store.renameAlias(row.alias, to: cleaned, for: row.entryID) else { return }
         confirmMove(alias: cleaned, from: owner, to: row.title) {
@@ -167,7 +167,7 @@ struct ThunderstormAppAliasSettingsSection: View {
 
     /// Two entries never share an alias: taking one asks first.
     private func confirmMove(alias: String, from owner: String, to title: String, move: @escaping @MainActor () -> Void) {
-        let ownerTitle = ThunderstormEntryResolver.title(for: owner)
+        let ownerTitle = VelaEntryResolver.title(for: owner)
         Task { @MainActor in
             let moves = await DroppyNativeAlert.confirm(
                 title: String(localized: "\(ownerTitle) already uses “\(alias)”"),
@@ -190,7 +190,7 @@ struct ThunderstormAppAliasSettingsSection: View {
             .onAppear {
                 listedHiddenIDs = sortedByTitle(Array(store.hiddenEntryIDs))
             }
-            .onReceive(NotificationCenter.default.publisher(for: ThunderstormEntryStore.didChange)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: VelaEntryStore.didChange)) { _ in
                 let newlyHidden = store.hiddenEntryIDs.subtracting(listedHiddenIDs)
                 guard !newlyHidden.isEmpty else { return }
                 listedHiddenIDs = sortedByTitle(listedHiddenIDs + Array(newlyHidden))
@@ -210,8 +210,8 @@ struct ThunderstormAppAliasSettingsSection: View {
                 DropletSettingsCard {
                     ForEach(Array(listedHiddenIDs.enumerated()), id: \.element) { index, entryID in
                         DropletToggleRow(
-                            title: ThunderstormEntryResolver.title(for: entryID),
-                            leadingImage: icons[entryID] ?? ThunderstormSearchSourcesSettingsSection.blankIcon,
+                            title: VelaEntryResolver.title(for: entryID),
+                            leadingImage: icons[entryID] ?? VelaSearchSourcesSettingsSection.blankIcon,
                             localizesTitle: false,
                             isOn: Binding(
                                 get: { !store.isHidden(entryID) },
@@ -227,15 +227,15 @@ struct ThunderstormAppAliasSettingsSection: View {
         }
     }
 
-    static let hiddenItemsAnchor = "droplet-thunderstorm-hidden-items"
+    static let hiddenItemsAnchor = "droplet-vela-hidden-items"
 
     private func sortedByTitle(_ entryIDs: [String]) -> [String] {
         var seen = Set<String>()
         return entryIDs
             .filter { seen.insert($0).inserted }
             .sorted {
-                ThunderstormEntryResolver.title(for: $0)
-                    .localizedStandardCompare(ThunderstormEntryResolver.title(for: $1)) == .orderedAscending
+                VelaEntryResolver.title(for: $0)
+                    .localizedStandardCompare(VelaEntryResolver.title(for: $1)) == .orderedAscending
             }
     }
 
@@ -260,7 +260,7 @@ struct ThunderstormAppAliasSettingsSection: View {
     private func loadIcons(for entryIDs: [String]) async {
         var loaded = icons
         for entryID in entryIDs where loaded[entryID] == nil {
-            if let image = await ThunderstormEntrySettingsIcon.icon(forEntryID: entryID) {
+            if let image = await VelaEntrySettingsIcon.icon(forEntryID: entryID) {
                 loaded[entryID] = image
             }
         }
@@ -274,28 +274,28 @@ struct ThunderstormAppAliasSettingsSection: View {
 /// An entry's icon at settings-row size: the app's own, the page's own, or
 /// the command's symbol on a tile, the way System Settings draws its rows.
 @MainActor
-enum ThunderstormEntrySettingsIcon {
+enum VelaEntrySettingsIcon {
     static let points: CGFloat = 20
 
     static func icon(forEntryID entryID: String) async -> NSImage? {
-        guard let row = ThunderstormEntryResolver.row(for: entryID) else {
+        guard let row = VelaEntryResolver.row(for: entryID) else {
             return MacSystemSettingsPaneIcons.symbolEnclosure("questionmark.app.dashed", points: points)
         }
         return await icon(for: row)
     }
 
-    static func icon(for row: ThunderstormSearchResult) async -> NSImage? {
+    static func icon(for row: VelaSearchResult) async -> NSImage? {
         if let pageID = row.systemSettingsPageID, let entry = MacSystemSettingsCatalog.entry(id: pageID) {
             return await MacSystemSettingsPaneIcons.shared.icon(for: entry, points: points)
         }
         if let commandID = row.commandID, commandID.hasPrefix("extension:"),
-           let image = await ThunderstormExtensionCommandProvider.shared.loadIcon(forCommandID: commandID) {
+           let image = await VelaExtensionCommandProvider.shared.loadIcon(forCommandID: commandID) {
             return MacSystemSettingsPaneIcons.rowImage(image, points: points)
         }
         if row.kind != .app, let symbolName = row.symbolName {
             return MacSystemSettingsPaneIcons.symbolEnclosure(symbolName, points: points)
         }
-        guard let image = try? await ThunderstormIconProvider.shared.loadIcon(for: row) else { return nil }
+        guard let image = try? await VelaIconProvider.shared.loadIcon(for: row) else { return nil }
         return MacSystemSettingsPaneIcons.rowImage(image, points: points)
     }
 }
@@ -311,18 +311,18 @@ private enum EntryPickerMetrics {
 /// Searchable chooser of every entry an alias can be given: applications,
 /// System Settings pages, commands and droplet pages. Hosted by the Add
 /// alias button's popover.
-struct ThunderstormEntryPickerCard: View {
-    let onPick: (ThunderstormSearchResult) -> Void
+struct VelaEntryPickerCard: View {
+    let onPick: (VelaSearchResult) -> Void
     let onClose: () -> Void
 
-    @State private var entries: [ThunderstormSearchResult] = []
+    @State private var entries: [VelaSearchResult] = []
     @State private var isLoading = true
     @State private var query = ""
     // The popover retains resolved icons across searches without observing
     // each completion. The requesting row owns its image and hover state.
-    @State private var iconCache = ThunderstormEntryPickerIconCache()
+    @State private var iconCache = VelaEntryPickerIconCache()
 
-    private var filteredEntries: [ThunderstormSearchResult] {
+    private var filteredEntries: [VelaSearchResult] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return entries }
         return entries.filter { $0.title.localizedCaseInsensitiveContains(trimmed) }
@@ -394,7 +394,7 @@ struct ThunderstormEntryPickerCard: View {
             ScrollView {
                 LazyVStack(spacing: 2) {
                     ForEach(visible, id: \.id) { entry in
-                        ThunderstormEntryPickerRow(entry: entry, iconCache: iconCache, onPick: onPick)
+                        VelaEntryPickerRow(entry: entry, iconCache: iconCache, onPick: onPick)
                     }
                 }
                 .padding(.horizontal, 10)
@@ -407,16 +407,16 @@ struct ThunderstormEntryPickerCard: View {
     /// main thread), then every page, command and droplet page available now.
     private func loadEntries() async {
         let apps = await Task.detached(priority: .userInitiated) {
-            ThunderstormAppIndex.installedApplications()
+            VelaAppIndex.installedApplications()
         }.value
         guard !Task.isCancelled else { return }
 
-        var rows: [ThunderstormSearchResult] = apps.map { app in
-            ThunderstormEntryResolver.appRow(path: app.path, title: app.title, isRunning: false)
+        var rows: [VelaSearchResult] = apps.map { app in
+            VelaEntryResolver.appRow(path: app.path, title: app.title, isRunning: false)
         }
-        rows += MacSystemSettingsCatalog.allEntries.map { ThunderstormEntryResolver.settingsRow($0) }
-        rows += ThunderstormCommandCatalog.shared.launcherDescriptors.map { ThunderstormEntryResolver.commandRow($0) }
-        rows += ThunderstormIntegrationCatalog.shared.launcherDescriptors.map { ThunderstormEntryResolver.integrationRow($0) }
+        rows += MacSystemSettingsCatalog.allEntries.map { VelaEntryResolver.settingsRow($0) }
+        rows += VelaCommandCatalog.shared.launcherDescriptors.map { VelaEntryResolver.commandRow($0) }
+        rows += VelaIntegrationCatalog.shared.launcherDescriptors.map { VelaEntryResolver.integrationRow($0) }
 
         var seen = Set<String>()
         entries = rows
@@ -432,14 +432,14 @@ struct ThunderstormEntryPickerCard: View {
 /// A presentation-local cache, intentionally unobserved. Icon arrivals must
 /// not re-filter every entry or rebuild the picker.
 @MainActor
-private final class ThunderstormEntryPickerIconCache {
+private final class VelaEntryPickerIconCache {
     var images: [String: NSImage] = [:]
 }
 
-private struct ThunderstormEntryPickerRow: View {
-    let entry: ThunderstormSearchResult
-    let iconCache: ThunderstormEntryPickerIconCache
-    let onPick: (ThunderstormSearchResult) -> Void
+private struct VelaEntryPickerRow: View {
+    let entry: VelaSearchResult
+    let iconCache: VelaEntryPickerIconCache
+    let onPick: (VelaSearchResult) -> Void
 
     @State private var image: NSImage?
     @State private var isHovering = false
@@ -498,7 +498,7 @@ private struct ThunderstormEntryPickerRow: View {
             image = cached
             return
         }
-        guard let resolved = await ThunderstormEntrySettingsIcon.icon(for: entry), !Task.isCancelled else { return }
+        guard let resolved = await VelaEntrySettingsIcon.icon(for: entry), !Task.isCancelled else { return }
         iconCache.images[entry.id] = resolved
         image = resolved
     }

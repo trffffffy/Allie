@@ -1,13 +1,13 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormPalette.swift
+//  VelaPalette.swift
 //  Droppy
 //
 //  The launcher shell's own state, apart from the search model: the stack of
 //  pushed screens, the argument bar, the status pill, the compact bar's
 //  favourites, and whether the screen on top was opened on its own by a
 //  hotkey. The window controller owns one and hands it to the view; packages
-//  reach it through the controller (`ThunderstormWindowController.palette`).
+//  reach it through the controller (`VelaWindowController.palette`).
 //
 
 import AppKit
@@ -15,19 +15,19 @@ import Combine
 import SwiftUI
 
 @MainActor
-final class ThunderstormPaletteState: ObservableObject {
+final class VelaPaletteState: ObservableObject {
     /// Pushed screens, bottom to top, above whatever the launcher shows.
-    @Published private(set) var screens: [ThunderstormScreen] = [] {
+    @Published private(set) var screens: [VelaScreen] = [] {
         didSet { observeTopScreen() }
     }
     /// The argument bar, while an entry is waiting for values.
-    @Published private(set) var argumentBar: ThunderstormArgumentBarState? {
+    @Published private(set) var argumentBar: VelaArgumentBarState? {
         didSet { observeArgumentBar() }
     }
     /// The status pill on screen.
-    @Published private(set) var status: ThunderstormStatusMessage?
+    @Published private(set) var status: VelaStatusMessage?
     /// The compact bar's favourites, read when the launcher opens.
-    @Published private(set) var favorites: [ThunderstormSearchResult] = []
+    @Published private(set) var favorites: [VelaSearchResult] = []
     /// Sends with every open (a fresh one or a resumed one). A signal, not
     /// published state: the launcher observes the palette, and a published
     /// token made every open pay a full launcher body pass, inside the
@@ -40,7 +40,7 @@ final class ThunderstormPaletteState: ObservableObject {
     struct Standalone: Equatable {
         /// What opened it (its hotkey's entry id).
         let key: String
-        /// The screen it opened (`ThunderstormPaletteState.signature`).
+        /// The screen it opened (`VelaPaletteState.signature`).
         let signature: String
     }
 
@@ -48,19 +48,19 @@ final class ThunderstormPaletteState: ObservableObject {
 
     private var topScreenObserver: AnyCancellable?
     /// What the chrome last drew from the top screen.
-    private var topScreenChrome: ThunderstormScreenChrome?
+    private var topScreenChrome: VelaScreenChrome?
     private var topScreenChromeCheckScheduled = false
     private var argumentBarObserver: AnyCancellable?
     /// What the chrome last drew from the argument bar.
-    private var argumentBarChrome: ThunderstormArgumentBarChrome?
+    private var argumentBarChrome: VelaArgumentBarChrome?
     private var argumentBarChromeCheckScheduled = false
     private var statusDismissal: Task<Void, Never>?
 
-    var topScreen: ThunderstormScreen? { screens.last }
+    var topScreen: VelaScreen? { screens.last }
 
     // MARK: - Screens
 
-    func push(_ screen: ThunderstormScreen) {
+    func push(_ screen: VelaScreen) {
         argumentBar = nil
         screens.append(screen)
         screen.didAppear()
@@ -81,7 +81,7 @@ final class ThunderstormPaletteState: ObservableObject {
     }
 
     /// Swaps the top screen for `screen` (one Tab mode for the next).
-    func replaceTop(with screen: ThunderstormScreen) {
+    func replaceTop(with screen: VelaScreen) {
         if let top = screens.popLast() { top.willDisappear() }
         push(screen)
     }
@@ -89,13 +89,13 @@ final class ThunderstormPaletteState: ObservableObject {
     // MARK: - Argument bar
 
     func presentArguments(
-        _ request: ThunderstormArgumentRequest,
+        _ request: VelaArgumentRequest,
         prefill: String? = nil,
         restoreQuery: String,
         standalone: Bool,
         teachesRanking: Bool? = nil
     ) {
-        argumentBar = ThunderstormArgumentBarState(
+        argumentBar = VelaArgumentBarState(
             request: request,
             prefill: prefill,
             restoreQuery: restoreQuery,
@@ -112,7 +112,7 @@ final class ThunderstormPaletteState: ObservableObject {
 
     // MARK: - Status
 
-    func post(_ message: ThunderstormStatusMessage) {
+    func post(_ message: VelaStatusMessage) {
         statusDismissal?.cancel()
         status = message
         let id = message.id
@@ -143,7 +143,7 @@ final class ThunderstormPaletteState: ObservableObject {
     /// Which screen is up, as one string: the top pushed screen, else the
     /// command, droplet page, web page or folder the launcher shows, else
     /// the root.
-    static func signature(palette: ThunderstormPaletteState, model: ThunderstormSearchModel) -> String {
+    static func signature(palette: VelaPaletteState, model: VelaSearchModel) -> String {
         if let screen = palette.topScreen { return "screen:\(screen.id)#\(palette.screens.count)" }
         if let session = model.extensionSession { return "extension:\(session.id.uuidString)/\(session.depth)" }
         if let integrationID = model.activeIntegrationID { return "integration:\(integrationID)" }
@@ -155,7 +155,7 @@ final class ThunderstormPaletteState: ObservableObject {
     // MARK: - Favourites
 
     func reloadFavorites() {
-        let loaded = ThunderstormFavoritesStripLoader.load()
+        let loaded = VelaFavoritesStripLoader.load()
         if loaded.map(\.id) != favorites.map(\.id) {
             favorites = loaded
         }
@@ -173,7 +173,7 @@ final class ThunderstormPaletteState: ObservableObject {
 
     /// The launcher is on screen again (fresh or resumed).
     func beginPresentation() {
-        if ThunderstormWindowMode.isCompact, ThunderstormPaletteSettings.showsFavoritesStrip {
+        if VelaWindowMode.isCompact, VelaPaletteSettings.showsFavoritesStrip {
             reloadFavorites()
         } else if !favorites.isEmpty {
             favorites = []
@@ -192,11 +192,11 @@ final class ThunderstormPaletteState: ObservableObject {
     /// hit-tests outside clicks against it, so the two always agree.
     func surfaceHeight(modelHeight: CGFloat) -> CGFloat {
         if let screen = topScreen {
-            return screen.preferredSurfaceHeight ?? ThunderstormLayout.expandedHeight
+            return screen.preferredSurfaceHeight ?? VelaLayout.expandedHeight
         }
         if let bar = argumentBar, bar.showsOptions {
-            let collapsed = ThunderstormLayout.collapsedHeight
-            let list = ThunderstormArgumentOptionsList.height(for: bar.visibleOptions.count)
+            let collapsed = VelaLayout.collapsedHeight
+            let list = VelaArgumentOptionsList.height(for: bar.visibleOptions.count)
             return max(modelHeight, collapsed + list)
         }
         return modelHeight
@@ -216,7 +216,7 @@ final class ThunderstormPaletteState: ObservableObject {
             topScreenChrome = nil
             return
         }
-        topScreenChrome = ThunderstormScreenChrome(screen)
+        topScreenChrome = VelaScreenChrome(screen)
         topScreenObserver = screen.objectWillChange
             .sink { [weak self] _ in self?.scheduleTopScreenChromeCheck() }
     }
@@ -238,13 +238,13 @@ final class ThunderstormPaletteState: ObservableObject {
         guard topScreenChromeCheckScheduled else { return }
         topScreenChromeCheckScheduled = false
         guard let screen = topScreen else { return }
-        let chrome = ThunderstormScreenChrome(screen)
+        let chrome = VelaScreenChrome(screen)
         guard chrome != topScreenChrome else { return }
         topScreenChrome = chrome
         objectWillChange.send()
     }
 
-    /// The bar draws itself (`ThunderstormArgumentBarView` and its options
+    /// The bar draws itself (`VelaArgumentBarView` and its options
     /// list observe it); the launcher only follows its dropdown, which moves
     /// the surface's height. Typing and the highlight stay in the bar.
     private func observeArgumentBar() {
@@ -254,7 +254,7 @@ final class ThunderstormPaletteState: ObservableObject {
             argumentBarChrome = nil
             return
         }
-        argumentBarChrome = ThunderstormArgumentBarChrome(bar)
+        argumentBarChrome = VelaArgumentBarChrome(bar)
         argumentBarObserver = bar.objectWillChange
             .sink { [weak self] _ in self?.scheduleArgumentBarChromeCheck() }
     }
@@ -273,7 +273,7 @@ final class ThunderstormPaletteState: ObservableObject {
         guard argumentBarChromeCheckScheduled else { return }
         argumentBarChromeCheckScheduled = false
         guard let bar = argumentBar else { return }
-        let chrome = ThunderstormArgumentBarChrome(bar)
+        let chrome = VelaArgumentBarChrome(bar)
         guard chrome != argumentBarChrome else { return }
         argumentBarChrome = chrome
         objectWillChange.send()
@@ -283,7 +283,7 @@ final class ThunderstormPaletteState: ObservableObject {
 /// What the launcher's chrome reads off the top screen: the header's chip and
 /// field, the footer's buttons, the surface's height, and, while a menu is
 /// up, the ⌘K menu's rows.
-private struct ThunderstormScreenChrome: Equatable {
+private struct VelaScreenChrome: Equatable {
     struct MenuRow: Equatable {
         let id: String
         let title: String
@@ -310,7 +310,7 @@ private struct ThunderstormScreenChrome: Equatable {
     let menuRows: [MenuRow]?
 
     @MainActor
-    init(_ screen: ThunderstormScreen) {
+    init(_ screen: VelaScreen) {
         title = screen.title
         symbolName = screen.symbolName
         searchPlaceholder = screen.searchPlaceholder
@@ -322,7 +322,7 @@ private struct ThunderstormScreenChrome: Equatable {
         primaryActionTitle = primary?.title
         let actions = screen.actions
         hasActions = !actions.isEmpty
-        if ThunderstormPointerState.shared.menuOpen {
+        if VelaPointerState.shared.menuOpen {
             menuTitle = screen.actionsTitle
             menuRows = actions.map {
                 MenuRow(
@@ -344,12 +344,12 @@ private struct ThunderstormScreenChrome: Equatable {
 
 /// What the launcher reads off the argument bar: whether its options list
 /// is up, and how many rows it has (the surface's height).
-private struct ThunderstormArgumentBarChrome: Equatable {
+private struct VelaArgumentBarChrome: Equatable {
     let showsOptions: Bool
     let optionCount: Int
 
     @MainActor
-    init(_ bar: ThunderstormArgumentBarState) {
+    init(_ bar: VelaArgumentBarState) {
         showsOptions = bar.showsOptions
         optionCount = bar.showsOptions ? bar.visibleOptions.count : 0
     }

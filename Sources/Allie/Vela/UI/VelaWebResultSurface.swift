@@ -1,23 +1,23 @@
-import DroppyKit
+import AllieKit
 import AppKit
 import SwiftUI
 import WebKit
 
 @MainActor
-struct ThunderstormWebResultSurface: View {
-    let presentation: ThunderstormWebPresentation
+struct VelaWebResultSurface: View {
+    let presentation: VelaWebPresentation
 
-    @State private var googlePreview: ThunderstormGoogleSearchPreviewService.Preview?
+    @State private var googlePreview: VelaGoogleSearchPreviewService.Preview?
     @State private var websiteMetadata: RichLinkMetadata?
     @State private var websiteImage: NSImage?
     @State private var didFinishGoogleExtractionAttempt: Bool
     @State private var isLoading: Bool
 
-    init(presentation: ThunderstormWebPresentation) {
+    init(presentation: VelaWebPresentation) {
         self.presentation = presentation
 
         if let query = Self.normalizedQuery(from: presentation.query) {
-            let cachedPreview = ThunderstormGoogleSearchPreviewService.shared.cachedPreview(for: query)
+            let cachedPreview = VelaGoogleSearchPreviewService.shared.cachedPreview(for: query)
             _googlePreview = State(initialValue: cachedPreview)
             _didFinishGoogleExtractionAttempt = State(initialValue: cachedPreview != nil)
             _isLoading = State(initialValue: cachedPreview == nil)
@@ -38,16 +38,16 @@ struct ThunderstormWebResultSurface: View {
         }
         .background {
             // Google's own page, loaded out of sight, only while the user
-            // allows it (`ThunderstormWebSettings.readsGoogleResultsPage`).
+            // allows it (`VelaWebSettings.readsGoogleResultsPage`).
             if let query = normalizedQuery, googlePreview == nil, didFinishGoogleExtractionAttempt == false,
-               ThunderstormWebSettings.readsGoogleResultsPage {
-                ThunderstormInlineGoogleExtractor(
+               VelaWebSettings.readsGoogleResultsPage {
+                VelaInlineGoogleExtractor(
                     requestURL: presentation.initialURL,
                     query: query
                 ) { preview in
                     if let preview {
                         googlePreview = preview
-                        ThunderstormGoogleSearchPreviewService.shared.store(preview)
+                        VelaGoogleSearchPreviewService.shared.store(preview)
                     }
                     didFinishGoogleExtractionAttempt = true
                     isLoading = false
@@ -91,8 +91,8 @@ struct ThunderstormWebResultSurface: View {
                     .tint(.secondary)
             }
         }
-        .padding(.horizontal, ThunderstormLayout.integrationHeaderHorizontalPadding)
-        .padding(.top, ThunderstormLayout.integrationHeaderTopPadding)
+        .padding(.horizontal, VelaLayout.integrationHeaderHorizontalPadding)
+        .padding(.top, VelaLayout.integrationHeaderTopPadding)
     }
 
     private var contentCard: some View {
@@ -206,8 +206,8 @@ struct ThunderstormWebResultSurface: View {
             (String(localized: "Open in Google"), "google.com", URL(string: "https://www.google.com/search?q=\(encoded(query))")),
             (
                 String(localized: "Search Wikipedia"),
-                ThunderstormWebIntentEngine.localizedWikipediaHost,
-                ThunderstormWebIntentEngine.wikipediaSearchURL(for: query)
+                VelaWebIntentEngine.localizedWikipediaHost,
+                VelaWebIntentEngine.wikipediaSearchURL(for: query)
             ),
             (String(localized: "Search DuckDuckGo"), "duckduckgo.com", URL(string: "https://duckduckgo.com/?q=\(encoded(query))"))
         ]
@@ -454,7 +454,7 @@ struct ThunderstormWebResultSurface: View {
     }
 
     private func resolvedHeadline(
-        for preview: ThunderstormGoogleSearchPreviewService.Preview,
+        for preview: VelaGoogleSearchPreviewService.Preview,
         query: String
     ) -> String {
         let headline = preview.headline.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -462,7 +462,7 @@ struct ThunderstormWebResultSurface: View {
     }
 
     private func resolvedSnippet(
-        for preview: ThunderstormGoogleSearchPreviewService.Preview
+        for preview: VelaGoogleSearchPreviewService.Preview
     ) -> String {
         let headline = preview.headline.trimmingCharacters(in: .whitespacesAndNewlines)
         let snippet = preview.snippet.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -472,7 +472,7 @@ struct ThunderstormWebResultSurface: View {
     }
 
     private func resolvedSourceText(
-        for preview: ThunderstormGoogleSearchPreviewService.Preview
+        for preview: VelaGoogleSearchPreviewService.Preview
     ) -> String {
         if let sourceURL = preview.sourceURL {
             return sourceURL.absoluteString
@@ -481,7 +481,7 @@ struct ThunderstormWebResultSurface: View {
     }
 
     private func sourceDisplay(
-        for preview: ThunderstormGoogleSearchPreviewService.Preview
+        for preview: VelaGoogleSearchPreviewService.Preview
     ) -> String {
         let explicitDisplay = preview.sourceDisplay.trimmingCharacters(in: .whitespacesAndNewlines)
         if explicitDisplay.isEmpty == false {
@@ -496,14 +496,14 @@ struct ThunderstormWebResultSurface: View {
         isLoading = true
 
         if let normalizedQuery {
-            if let cachedPreview = ThunderstormGoogleSearchPreviewService.shared.cachedPreview(for: normalizedQuery) {
+            if let cachedPreview = VelaGoogleSearchPreviewService.shared.cachedPreview(for: normalizedQuery) {
                 googlePreview = cachedPreview
                 didFinishGoogleExtractionAttempt = true
                 isLoading = false
                 return
             }
 
-            if let preview = await ThunderstormGoogleSearchPreviewService.shared.preview(for: normalizedQuery) {
+            if let preview = await VelaGoogleSearchPreviewService.shared.preview(for: normalizedQuery) {
                 guard Task.isCancelled == false else { return }
                 googlePreview = preview
                 didFinishGoogleExtractionAttempt = true
@@ -544,10 +544,10 @@ struct ThunderstormWebResultSurface: View {
     }
 }
 
-private struct ThunderstormInlineGoogleExtractor: NSViewRepresentable {
+private struct VelaInlineGoogleExtractor: NSViewRepresentable {
     let requestURL: URL
     let query: String
-    let onResolved: @MainActor (ThunderstormGoogleSearchPreviewService.Preview?) -> Void
+    let onResolved: @MainActor (VelaGoogleSearchPreviewService.Preview?) -> Void
 
     private static let desktopUserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6_1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
@@ -579,7 +579,7 @@ private struct ThunderstormInlineGoogleExtractor: NSViewRepresentable {
         webView.navigationDelegate = context.coordinator
         webView.customUserAgent = Self.desktopUserAgent
         container.addSubview(webView)
-        WebViewLifetime.track(webView, owner: .thunderstormInlineExtractor)
+        WebViewLifetime.track(webView, owner: .velaInlineExtractor)
 
         context.coordinator.attach(webView)
         context.coordinator.loadIfNeeded(url: requestURL, query: query)
@@ -602,7 +602,7 @@ private struct ThunderstormInlineGoogleExtractor: NSViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         private weak var webView: WKWebView?
-        private let onResolved: @MainActor (ThunderstormGoogleSearchPreviewService.Preview?) -> Void
+        private let onResolved: @MainActor (VelaGoogleSearchPreviewService.Preview?) -> Void
         private var query: String
         private var loadTask: Task<Void, Never>?
         private var lastLoadedURLString: String?
@@ -610,7 +610,7 @@ private struct ThunderstormInlineGoogleExtractor: NSViewRepresentable {
 
         init(
             query: String,
-            onResolved: @escaping @MainActor (ThunderstormGoogleSearchPreviewService.Preview?) -> Void
+            onResolved: @escaping @MainActor (VelaGoogleSearchPreviewService.Preview?) -> Void
         ) {
             self.query = query
             self.onResolved = onResolved
@@ -630,7 +630,7 @@ private struct ThunderstormInlineGoogleExtractor: NSViewRepresentable {
             loadTask = nil
             guard let webView else { return }
             webView.navigationDelegate = nil
-            WebViewLifetime.dismantle(webView, owner: .thunderstormInlineExtractor)
+            WebViewLifetime.dismantle(webView, owner: .velaInlineExtractor)
             self.webView = nil
         }
 
@@ -674,10 +674,10 @@ private struct ThunderstormInlineGoogleExtractor: NSViewRepresentable {
                     try? await Task.sleep(nanoseconds: UInt64(delay))
 
                     let result = try? await webView.evaluateJavaScript(
-                        ThunderstormGoogleSearchPreviewService.extractionScript
+                        VelaGoogleSearchPreviewService.extractionScript
                     )
 
-                    if let preview = ThunderstormGoogleSearchPreviewService.preview(
+                    if let preview = VelaGoogleSearchPreviewService.preview(
                         fromEvaluationResult: result,
                         query: self.query
                     ) {
@@ -690,7 +690,7 @@ private struct ThunderstormInlineGoogleExtractor: NSViewRepresentable {
             }
         }
 
-        private func resolve(_ preview: ThunderstormGoogleSearchPreviewService.Preview?) {
+        private func resolve(_ preview: VelaGoogleSearchPreviewService.Preview?) {
             guard hasResolvedCurrentRequest == false else { return }
             hasResolvedCurrentRequest = true
             loadTask?.cancel()

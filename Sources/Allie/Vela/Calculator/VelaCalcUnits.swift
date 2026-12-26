@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCalcUnits.swift
+//  VelaCalcUnits.swift
 //  Droppy
 //
 //  The calculator's units. Every unit is a factor (and, for temperatures,
@@ -13,7 +13,7 @@ import DroppyKit
 import Foundation
 
 /// The exponents of the base quantities a unit measures.
-struct ThunderstormCalcDimension: Hashable, Sendable {
+struct VelaCalcDimension: Hashable, Sendable {
     var length = 0
     var mass = 0
     var time = 0
@@ -23,27 +23,27 @@ struct ThunderstormCalcDimension: Hashable, Sendable {
     var data = 0
     var angle = 0
 
-    static let none = ThunderstormCalcDimension()
-    static let length = ThunderstormCalcDimension(length: 1)
-    static let mass = ThunderstormCalcDimension(mass: 1)
-    static let time = ThunderstormCalcDimension(time: 1)
-    static let temperature = ThunderstormCalcDimension(temperature: 1)
-    static let current = ThunderstormCalcDimension(current: 1)
-    static let data = ThunderstormCalcDimension(data: 1)
-    static let angle = ThunderstormCalcDimension(angle: 1)
-    static let area = ThunderstormCalcDimension(length: 2)
-    static let volume = ThunderstormCalcDimension(length: 3)
-    static let speed = ThunderstormCalcDimension(length: 1, time: -1)
-    static let frequency = ThunderstormCalcDimension(time: -1)
-    static let force = ThunderstormCalcDimension(length: 1, mass: 1, time: -2)
-    static let pressure = ThunderstormCalcDimension(length: -1, mass: 1, time: -2)
-    static let energy = ThunderstormCalcDimension(length: 2, mass: 1, time: -2)
-    static let power = ThunderstormCalcDimension(length: 2, mass: 1, time: -3)
-    static let voltage = ThunderstormCalcDimension(length: 2, mass: 1, time: -3, current: -1)
-    static let resistance = ThunderstormCalcDimension(length: 2, mass: 1, time: -3, current: -2)
-    static let charge = ThunderstormCalcDimension(time: 1, current: 1)
-    static let dataRate = ThunderstormCalcDimension(time: -1, data: 1)
-    static let flow = ThunderstormCalcDimension(length: 3, time: -1)
+    static let none = VelaCalcDimension()
+    static let length = VelaCalcDimension(length: 1)
+    static let mass = VelaCalcDimension(mass: 1)
+    static let time = VelaCalcDimension(time: 1)
+    static let temperature = VelaCalcDimension(temperature: 1)
+    static let current = VelaCalcDimension(current: 1)
+    static let data = VelaCalcDimension(data: 1)
+    static let angle = VelaCalcDimension(angle: 1)
+    static let area = VelaCalcDimension(length: 2)
+    static let volume = VelaCalcDimension(length: 3)
+    static let speed = VelaCalcDimension(length: 1, time: -1)
+    static let frequency = VelaCalcDimension(time: -1)
+    static let force = VelaCalcDimension(length: 1, mass: 1, time: -2)
+    static let pressure = VelaCalcDimension(length: -1, mass: 1, time: -2)
+    static let energy = VelaCalcDimension(length: 2, mass: 1, time: -2)
+    static let power = VelaCalcDimension(length: 2, mass: 1, time: -3)
+    static let voltage = VelaCalcDimension(length: 2, mass: 1, time: -3, current: -1)
+    static let resistance = VelaCalcDimension(length: 2, mass: 1, time: -3, current: -2)
+    static let charge = VelaCalcDimension(time: 1, current: 1)
+    static let dataRate = VelaCalcDimension(time: -1, data: 1)
+    static let flow = VelaCalcDimension(length: 3, time: -1)
 
     var isNone: Bool { self == .none }
 
@@ -75,10 +75,10 @@ struct ThunderstormCalcDimension: Hashable, Sendable {
 
 /// One unit: what it measures, how big it is in base units, and how it is
 /// written.
-struct ThunderstormCalcUnit: Hashable, Sendable {
+struct VelaCalcUnit: Hashable, Sendable {
     let id: String
     let symbol: String
-    let dimension: ThunderstormCalcDimension
+    let dimension: VelaCalcDimension
     /// Base units per one of this unit (metres, kilograms, seconds, kelvin,
     /// amperes, bits, radians and their products).
     let factor: Double
@@ -123,7 +123,7 @@ struct ThunderstormCalcUnit: Hashable, Sendable {
         return Self(
             id: "(1/\(unit.id))",
             symbol: "1/\(symbol)",
-            dimension: ThunderstormCalcDimension.none - unit.dimension,
+            dimension: VelaCalcDimension.none - unit.dimension,
             factor: 1 / unit.factor
         )
     }
@@ -150,9 +150,9 @@ struct ThunderstormCalcUnit: Hashable, Sendable {
 }
 
 /// Every unit the calculator knows, by the names people type.
-enum ThunderstormCalcUnits {
+enum VelaCalcUnits {
     struct Entry: Sendable {
-        let unit: ThunderstormCalcUnit
+        let unit: VelaCalcUnit
         /// Matched without regard to case ("kilometers", "km").
         let names: [String]
         /// Matched exactly as written ("Mb" is megabits, "MB" megabytes).
@@ -160,11 +160,11 @@ enum ThunderstormCalcUnits {
     }
 
     private static func entry(
-        _ id: String, _ symbol: String, _ dimension: ThunderstormCalcDimension, _ factor: Double,
+        _ id: String, _ symbol: String, _ dimension: VelaCalcDimension, _ factor: Double,
         offset: Double = 0, names: [String] = [], symbols: [String] = []
     ) -> Entry {
         Entry(
-            unit: ThunderstormCalcUnit(id: id, symbol: symbol, dimension: dimension, factor: factor, offset: offset),
+            unit: VelaCalcUnit(id: id, symbol: symbol, dimension: dimension, factor: factor, offset: offset),
             names: names,
             symbols: symbols
         )
@@ -218,8 +218,8 @@ enum ThunderstormCalcUnits {
         ("rems", "rem", pixelsPerEm, ["rem", "rems"]),
     ]
 
-    static func pixelUnit(id: String, symbol: String, pixels: Double, pixelsPerInch: Double) -> ThunderstormCalcUnit {
-        ThunderstormCalcUnit(id: id, symbol: symbol, dimension: .length, factor: pixels * inch / pixelsPerInch)
+    static func pixelUnit(id: String, symbol: String, pixels: Double, pixelsPerInch: Double) -> VelaCalcUnit {
+        VelaCalcUnit(id: id, symbol: symbol, dimension: .length, factor: pixels * inch / pixelsPerInch)
     }
 
     private static let mass: [Entry] = [
@@ -237,7 +237,7 @@ enum ThunderstormCalcUnits {
     ]
 
     /// "ton" is a short ton in the United States and a tonne elsewhere.
-    static func tonUnit(for locale: Locale) -> ThunderstormCalcUnit {
+    static func tonUnit(for locale: Locale) -> VelaCalcUnit {
         let id = locale.region?.identifier == "US" ? "shortTons" : "metricTons"
         return unit(id: id)!
     }
@@ -288,11 +288,11 @@ enum ThunderstormCalcUnits {
     ]
 
     /// "gallon" and "pint" are the imperial ones in the United Kingdom.
-    static func gallonUnit(for locale: Locale) -> ThunderstormCalcUnit {
+    static func gallonUnit(for locale: Locale) -> VelaCalcUnit {
         unit(id: locale.region?.identifier == "GB" ? "imperialGallons" : "gallons")!
     }
 
-    static func pintUnit(for locale: Locale) -> ThunderstormCalcUnit {
+    static func pintUnit(for locale: Locale) -> VelaCalcUnit {
         unit(id: locale.region?.identifier == "GB" ? "imperialPints" : "pints")!
     }
 
@@ -430,13 +430,13 @@ enum ThunderstormCalcUnits {
 
     // MARK: Lookup
 
-    private static let byID: [String: ThunderstormCalcUnit] = {
-        var map: [String: ThunderstormCalcUnit] = [:]
+    private static let byID: [String: VelaCalcUnit] = {
+        var map: [String: VelaCalcUnit] = [:]
         for entry in entries { map[entry.unit.id] = entry.unit }
         return map
     }()
 
-    static func unit(id: String) -> ThunderstormCalcUnit? {
+    static func unit(id: String) -> VelaCalcUnit? {
         byID[id]
     }
 

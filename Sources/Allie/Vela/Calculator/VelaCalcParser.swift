@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCalcParser.swift
+//  VelaCalcParser.swift
 //  Droppy
 //
 //  The calculator's grammar and arithmetic, on values that carry a unit, a
@@ -20,9 +20,9 @@ import DroppyKit
 import Foundation
 
 /// A value as the calculator carries it.
-struct ThunderstormCalcValue: Sendable, Equatable {
+struct VelaCalcValue: Sendable, Equatable {
     var number: Double
-    var unit: ThunderstormCalcUnit?
+    var unit: VelaCalcUnit?
     var currency: String?
     var isPercent = false
     var isBoolean = false
@@ -30,7 +30,7 @@ struct ThunderstormCalcValue: Sendable, Equatable {
     var displayBase: Int?
     var isScientific = false
 
-    init(_ number: Double, unit: ThunderstormCalcUnit? = nil, currency: String? = nil, isPercent: Bool = false) {
+    init(_ number: Double, unit: VelaCalcUnit? = nil, currency: String? = nil, isPercent: Bool = false) {
         self.number = number
         self.unit = unit
         self.currency = currency
@@ -44,44 +44,44 @@ struct ThunderstormCalcValue: Sendable, Equatable {
 }
 
 /// What evaluating a query found.
-struct ThunderstormCalcEvaluation: Sendable {
-    let value: ThunderstormCalcValue
+struct VelaCalcEvaluation: Sendable {
+    let value: VelaCalcValue
     /// Nothing happened: a lone number, or a lone amount of something.
     let isLoneLiteral: Bool
     /// The kind of the lone literal (hex, scientific, "2.5 million"…).
-    let literal: ThunderstormCalcLiteral
+    let literal: VelaCalcLiteral
     /// A hex, binary or octal number was typed.
     let inputBase: Int?
 }
 
-struct ThunderstormCalcParser {
-    private let tokens: [ThunderstormCalcToken]
-    private let context: ThunderstormCalcContext
+struct VelaCalcParser {
+    private let tokens: [VelaCalcToken]
+    private let context: VelaCalcContext
     private var position = 0
     private var depth = 0
     private var didOperate = false
-    private var literal: ThunderstormCalcLiteral = .plain
+    private var literal: VelaCalcLiteral = .plain
     private var inputBase: Int?
 
     private static let maxDepth = 48
 
-    private init(tokens: [ThunderstormCalcToken], context: ThunderstormCalcContext) {
+    private init(tokens: [VelaCalcToken], context: VelaCalcContext) {
         self.tokens = tokens
         self.context = context
     }
 
-    static func evaluate(_ text: String, context: ThunderstormCalcContext) throws -> ThunderstormCalcEvaluation {
-        try evaluate(tokens: ThunderstormCalcLexer.tokenize(text, context: context), context: context)
+    static func evaluate(_ text: String, context: VelaCalcContext) throws -> VelaCalcEvaluation {
+        try evaluate(tokens: VelaCalcLexer.tokenize(text, context: context), context: context)
     }
 
     /// Tokens lexed already (the engine lexes each expression once, to find
     /// its currencies, and hands the same tokens here).
-    static func evaluate(tokens: [ThunderstormCalcToken], context: ThunderstormCalcContext) throws -> ThunderstormCalcEvaluation {
-        var parser = ThunderstormCalcParser(tokens: tokens, context: context)
+    static func evaluate(tokens: [VelaCalcToken], context: VelaCalcContext) throws -> VelaCalcEvaluation {
+        var parser = VelaCalcParser(tokens: tokens, context: context)
         let value = try parser.parseExpression()
-        guard parser.position == tokens.count else { throw ThunderstormCalcError.syntax }
-        guard value.number.isFinite else { throw ThunderstormCalcError.domain }
-        return ThunderstormCalcEvaluation(
+        guard parser.position == tokens.count else { throw VelaCalcError.syntax }
+        guard value.number.isFinite else { throw VelaCalcError.domain }
+        return VelaCalcEvaluation(
             value: value,
             isLoneLiteral: !parser.didOperate,
             literal: parser.literal,
@@ -91,14 +91,14 @@ struct ThunderstormCalcParser {
 
     // MARK: Grammar
 
-    private mutating func parseExpression() throws -> ThunderstormCalcValue {
+    private mutating func parseExpression() throws -> VelaCalcValue {
         depth += 1
         defer { depth -= 1 }
-        guard depth <= Self.maxDepth else { throw ThunderstormCalcError.syntax }
+        guard depth <= Self.maxDepth else { throw VelaCalcError.syntax }
         return try parseComparison()
     }
 
-    private mutating func parseComparison() throws -> ThunderstormCalcValue {
+    private mutating func parseComparison() throws -> VelaCalcValue {
         let lhs = try parseBitOr()
         guard case .op(let op)? = peek(), Self.isComparison(op) else { return lhs }
         position += 1
@@ -107,7 +107,7 @@ struct ThunderstormCalcParser {
         return try compare(lhs, rhs, op)
     }
 
-    private mutating func parseBitOr() throws -> ThunderstormCalcValue {
+    private mutating func parseBitOr() throws -> VelaCalcValue {
         var value = try parseBitXor()
         while match(.op(.bitOr)) {
             let rhs = try parseBitXor()
@@ -116,7 +116,7 @@ struct ThunderstormCalcParser {
         return value
     }
 
-    private mutating func parseBitXor() throws -> ThunderstormCalcValue {
+    private mutating func parseBitXor() throws -> VelaCalcValue {
         var value = try parseBitAnd()
         while match(.op(.bitXor)) {
             let rhs = try parseBitAnd()
@@ -125,7 +125,7 @@ struct ThunderstormCalcParser {
         return value
     }
 
-    private mutating func parseBitAnd() throws -> ThunderstormCalcValue {
+    private mutating func parseBitAnd() throws -> VelaCalcValue {
         var value = try parseShift()
         while match(.op(.bitAnd)) {
             let rhs = try parseShift()
@@ -134,7 +134,7 @@ struct ThunderstormCalcParser {
         return value
     }
 
-    private mutating func parseShift() throws -> ThunderstormCalcValue {
+    private mutating func parseShift() throws -> VelaCalcValue {
         var value = try parseAdditive()
         while true {
             if match(.op(.shiftLeft)) {
@@ -153,7 +153,7 @@ struct ThunderstormCalcParser {
         }
     }
 
-    private mutating func parseAdditive() throws -> ThunderstormCalcValue {
+    private mutating func parseAdditive() throws -> VelaCalcValue {
         var value = try parseMultiplicative()
         while true {
             if match(.op(.plus)) {
@@ -168,7 +168,7 @@ struct ThunderstormCalcParser {
         }
     }
 
-    private mutating func parseMultiplicative() throws -> ThunderstormCalcValue {
+    private mutating func parseMultiplicative() throws -> VelaCalcValue {
         var value = try parseUnary()
         while true {
             if match(.op(.times)) {
@@ -200,7 +200,7 @@ struct ThunderstormCalcParser {
         }
     }
 
-    private mutating func parseUnary() throws -> ThunderstormCalcValue {
+    private mutating func parseUnary() throws -> VelaCalcValue {
         // A sign alone is not a calculation: "-5" stays a lone number.
         if peek() == .op(.minus) {
             position += 1
@@ -214,26 +214,26 @@ struct ThunderstormCalcParser {
         }
         if match(.op(.bitNot)) {
             let value = try parseUnary()
-            return try integerOperation(value, ThunderstormCalcValue(0)) { lhs, _ in ~lhs }
+            return try integerOperation(value, VelaCalcValue(0)) { lhs, _ in ~lhs }
         }
         return try parsePower()
     }
 
-    private mutating func parsePower() throws -> ThunderstormCalcValue {
+    private mutating func parsePower() throws -> VelaCalcValue {
         let base = try parsePostfix()
         guard match(.op(.power)) else { return base }
         let exponent = try parseUnary()
         return try power(base, exponent)
     }
 
-    private mutating func parsePostfix() throws -> ThunderstormCalcValue {
+    private mutating func parsePostfix() throws -> VelaCalcValue {
         var value = try parsePrimary()
         while true {
             if match(.op(.factorial)) {
                 value = try factorial(value)
             } else if case .op(.percent)? = peek() {
                 guard !value.isPercent, !value.isBoolean, value.currency == nil, value.unit == nil else {
-                    throw ThunderstormCalcError.syntax
+                    throw VelaCalcError.syntax
                 }
                 position += 1
                 didOperate = true
@@ -244,13 +244,13 @@ struct ThunderstormCalcParser {
         }
     }
 
-    private mutating func parsePrimary() throws -> ThunderstormCalcValue {
-        guard let token = advance() else { throw ThunderstormCalcError.syntax }
+    private mutating func parsePrimary() throws -> VelaCalcValue {
+        guard let token = advance() else { throw VelaCalcError.syntax }
         switch token {
         case .number(let number, let kind):
             if kind != .plain { literal = kind }
             if let base = kind.base { inputBase = base }
-            var value = ThunderstormCalcValue(number)
+            var value = VelaCalcValue(number)
             attachUnit(to: &value)
             try addCompoundParts(to: &value)
             return value
@@ -258,26 +258,26 @@ struct ThunderstormCalcParser {
         case .identifier(let name):
             if let constant = Self.constants[name] {
                 didOperate = true
-                return ThunderstormCalcValue(constant)
+                return VelaCalcValue(constant)
             }
-            guard Self.isFunction(name) else { throw ThunderstormCalcError.syntax }
+            guard Self.isFunction(name) else { throw VelaCalcError.syntax }
             didOperate = true
-            var arguments: [ThunderstormCalcValue] = []
+            var arguments: [VelaCalcValue] = []
             if match(.leftParen) {
                 if !match(.rightParen) {
                     repeat {
                         arguments.append(try parseExpression())
                     } while match(.comma)
-                    guard match(.rightParen) else { throw ThunderstormCalcError.syntax }
+                    guard match(.rightParen) else { throw VelaCalcError.syntax }
                 }
             } else {
                 arguments.append(try parseUnary())
             }
-            return try ThunderstormCalcFunctions.apply(name, arguments, context: context)
+            return try VelaCalcFunctions.apply(name, arguments, context: context)
 
         case .leftParen:
             var value = try parseExpression()
-            guard match(.rightParen) else { throw ThunderstormCalcError.syntax }
+            guard match(.rightParen) else { throw VelaCalcError.syntax }
             if value.isPlain, case .unit(let unit)? = peek() {
                 position += 1
                 value.unit = unit
@@ -285,12 +285,12 @@ struct ThunderstormCalcParser {
             return value
 
         default:
-            throw ThunderstormCalcError.syntax
+            throw VelaCalcError.syntax
         }
     }
 
     /// The unit or currency typed after an amount.
-    private mutating func attachUnit(to value: inout ThunderstormCalcValue) {
+    private mutating func attachUnit(to value: inout VelaCalcValue) {
         switch peek() {
         case .unit(let unit)?:
             position += 1
@@ -311,18 +311,18 @@ struct ThunderstormCalcParser {
     }
 
     /// "5 ft 3 in", "1h 30min", "2 lb 3 oz": in the first unit.
-    private mutating func addCompoundParts(to value: inout ThunderstormCalcValue) throws {
+    private mutating func addCompoundParts(to value: inout VelaCalcValue) throws {
         guard let unit = value.unit, !unit.isTemperature else { return }
         while case .number(let number, _)? = peek(), position + 1 < tokens.count {
             let next = tokens[position + 1]
-            let partUnit: ThunderstormCalcUnit
+            let partUnit: VelaCalcUnit
             switch next {
             case .unit(let candidate): partUnit = candidate
             case .ambiguous(let candidate, _) where !context.prefersCurrency: partUnit = candidate
             default: return
             }
             guard partUnit.dimension == unit.dimension, !partUnit.isTemperature else {
-                throw ThunderstormCalcError.incompatible(unit.symbol, partUnit.symbol)
+                throw VelaCalcError.incompatible(unit.symbol, partUnit.symbol)
             }
             position += 2
             didOperate = true
@@ -332,8 +332,8 @@ struct ThunderstormCalcParser {
 
     // MARK: Arithmetic
 
-    private func add(_ lhs: ThunderstormCalcValue, _ rhs: ThunderstormCalcValue, sign: Double) throws -> ThunderstormCalcValue {
-        guard !lhs.isBoolean, !rhs.isBoolean else { throw ThunderstormCalcError.syntax }
+    private func add(_ lhs: VelaCalcValue, _ rhs: VelaCalcValue, sign: Double) throws -> VelaCalcValue {
+        guard !lhs.isBoolean, !rhs.isBoolean else { throw VelaCalcError.syntax }
         // "10kg + 20%": relative to what it is added to.
         if rhs.isPercent, !lhs.isPercent {
             var result = lhs
@@ -341,13 +341,13 @@ struct ThunderstormCalcParser {
             return result
         }
         if lhs.isPercent, rhs.isPercent {
-            return ThunderstormCalcValue(lhs.number + sign * rhs.number, isPercent: true)
+            return VelaCalcValue(lhs.number + sign * rhs.number, isPercent: true)
         }
-        let left = lhs.isPercent ? ThunderstormCalcValue(lhs.fraction) : lhs
+        let left = lhs.isPercent ? VelaCalcValue(lhs.fraction) : lhs
 
         if left.currency != nil || rhs.currency != nil {
             if left.unit != nil || rhs.unit != nil {
-                throw ThunderstormCalcError.incompatible(
+                throw VelaCalcError.incompatible(
                     left.currency ?? left.unit?.symbol ?? "",
                     rhs.currency ?? rhs.unit?.symbol ?? ""
                 )
@@ -356,34 +356,34 @@ struct ThunderstormCalcParser {
             let target = rhs.currency ?? left.currency!
             let l = try convert(left, toCurrency: target)
             let r = try convert(rhs, toCurrency: target)
-            return ThunderstormCalcValue(l + sign * r, currency: target)
+            return VelaCalcValue(l + sign * r, currency: target)
         }
 
         switch (left.unit, rhs.unit) {
         case (nil, nil):
-            return ThunderstormCalcValue(left.number + sign * rhs.number)
+            return VelaCalcValue(left.number + sign * rhs.number)
         case let (unit?, nil):
-            return ThunderstormCalcValue(left.number + sign * rhs.number, unit: unit)
+            return VelaCalcValue(left.number + sign * rhs.number, unit: unit)
         case let (nil, unit?):
-            return ThunderstormCalcValue(left.number + sign * rhs.number, unit: unit)
+            return VelaCalcValue(left.number + sign * rhs.number, unit: unit)
         case let (a?, b?):
             guard a.dimension == b.dimension else {
-                throw ThunderstormCalcError.incompatible(a.symbol, b.symbol)
+                throw VelaCalcError.incompatible(a.symbol, b.symbol)
             }
             if a.isTemperature || b.isTemperature {
                 // Temperatures only add within one scale.
-                guard a.id == b.id else { throw ThunderstormCalcError.incompatible(a.symbol, b.symbol) }
-                return ThunderstormCalcValue(left.number + sign * rhs.number, unit: a)
+                guard a.id == b.id else { throw VelaCalcError.incompatible(a.symbol, b.symbol) }
+                return VelaCalcValue(left.number + sign * rhs.number, unit: a)
             }
             let converted = left.number * a.factor / b.factor
-            return ThunderstormCalcValue(converted + sign * rhs.number, unit: b)
+            return VelaCalcValue(converted + sign * rhs.number, unit: b)
         }
     }
 
-    private func multiply(_ lhs: ThunderstormCalcValue, _ rhs: ThunderstormCalcValue) throws -> ThunderstormCalcValue {
-        guard !lhs.isBoolean, !rhs.isBoolean else { throw ThunderstormCalcError.syntax }
+    private func multiply(_ lhs: VelaCalcValue, _ rhs: VelaCalcValue) throws -> VelaCalcValue {
+        guard !lhs.isBoolean, !rhs.isBoolean else { throw VelaCalcError.syntax }
         if lhs.isPercent, rhs.isPercent {
-            return ThunderstormCalcValue(lhs.number * rhs.number / 100, isPercent: true)
+            return VelaCalcValue(lhs.number * rhs.number / 100, isPercent: true)
         }
         // "50 × 10%": absolute.
         if rhs.isPercent {
@@ -398,57 +398,57 @@ struct ThunderstormCalcParser {
         }
         if lhs.currency != nil || rhs.currency != nil {
             guard lhs.currency == nil || rhs.currency == nil, lhs.unit == nil, rhs.unit == nil else {
-                throw ThunderstormCalcError.syntax
+                throw VelaCalcError.syntax
             }
-            return ThunderstormCalcValue(lhs.number * rhs.number, currency: lhs.currency ?? rhs.currency)
+            return VelaCalcValue(lhs.number * rhs.number, currency: lhs.currency ?? rhs.currency)
         }
         switch (lhs.unit, rhs.unit) {
         case (nil, nil):
-            return ThunderstormCalcValue(lhs.number * rhs.number)
+            return VelaCalcValue(lhs.number * rhs.number)
         case let (unit?, nil), let (nil, unit?):
-            return ThunderstormCalcValue(lhs.number * rhs.number, unit: unit)
+            return VelaCalcValue(lhs.number * rhs.number, unit: unit)
         case let (a?, b?):
-            guard !a.isTemperature, !b.isTemperature else { throw ThunderstormCalcError.incompatible(a.symbol, b.symbol) }
+            guard !a.isTemperature, !b.isTemperature else { throw VelaCalcError.incompatible(a.symbol, b.symbol) }
             return Self.combined(lhs.number * rhs.number, unit: .product(a, b))
         }
     }
 
-    private func divide(_ lhs: ThunderstormCalcValue, _ rhs: ThunderstormCalcValue) throws -> ThunderstormCalcValue {
-        guard !lhs.isBoolean, !rhs.isBoolean else { throw ThunderstormCalcError.syntax }
-        guard rhs.number != 0 else { throw ThunderstormCalcError.domain }
+    private func divide(_ lhs: VelaCalcValue, _ rhs: VelaCalcValue) throws -> VelaCalcValue {
+        guard !lhs.isBoolean, !rhs.isBoolean else { throw VelaCalcError.syntax }
+        guard rhs.number != 0 else { throw VelaCalcError.domain }
         if rhs.isPercent {
-            if lhs.isPercent { return ThunderstormCalcValue(lhs.number / rhs.number) }
+            if lhs.isPercent { return VelaCalcValue(lhs.number / rhs.number) }
             var result = lhs
             result.number = lhs.number / rhs.fraction
             return result
         }
         if lhs.isPercent {
-            guard rhs.isPlain else { throw ThunderstormCalcError.syntax }
-            return ThunderstormCalcValue(lhs.number / rhs.number, isPercent: true)
+            guard rhs.isPlain else { throw VelaCalcError.syntax }
+            return VelaCalcValue(lhs.number / rhs.number, isPercent: true)
         }
         if lhs.currency != nil || rhs.currency != nil {
-            guard lhs.unit == nil, rhs.unit == nil else { throw ThunderstormCalcError.syntax }
+            guard lhs.unit == nil, rhs.unit == nil else { throw VelaCalcError.syntax }
             switch (lhs.currency, rhs.currency) {
             case (_?, let to?):
-                return ThunderstormCalcValue(try convert(lhs, toCurrency: to) / rhs.number)
+                return VelaCalcValue(try convert(lhs, toCurrency: to) / rhs.number)
             case let (code?, nil):
-                return ThunderstormCalcValue(lhs.number / rhs.number, currency: code)
+                return VelaCalcValue(lhs.number / rhs.number, currency: code)
             default:
-                throw ThunderstormCalcError.syntax
+                throw VelaCalcError.syntax
             }
         }
         switch (lhs.unit, rhs.unit) {
         case (nil, nil):
-            return ThunderstormCalcValue(lhs.number / rhs.number)
+            return VelaCalcValue(lhs.number / rhs.number)
         case let (unit?, nil):
-            return ThunderstormCalcValue(lhs.number / rhs.number, unit: unit)
+            return VelaCalcValue(lhs.number / rhs.number, unit: unit)
         case let (nil, unit?):
-            guard !unit.isTemperature else { throw ThunderstormCalcError.syntax }
+            guard !unit.isTemperature else { throw VelaCalcError.syntax }
             return Self.combined(lhs.number / rhs.number, unit: .reciprocal(unit))
         case let (a?, b?):
-            guard !a.isTemperature, !b.isTemperature else { throw ThunderstormCalcError.incompatible(a.symbol, b.symbol) }
+            guard !a.isTemperature, !b.isTemperature else { throw VelaCalcError.incompatible(a.symbol, b.symbol) }
             if a.dimension == b.dimension {
-                return ThunderstormCalcValue(lhs.number * a.factor / (rhs.number * b.factor))
+                return VelaCalcValue(lhs.number * a.factor / (rhs.number * b.factor))
             }
             return Self.combined(lhs.number / rhs.number, unit: .quotient(a, b))
         }
@@ -456,62 +456,62 @@ struct ThunderstormCalcParser {
 
     /// A product or quotient of units: a catalog unit when it is one, a
     /// plain number when the units cancel.
-    private static func combined(_ number: Double, unit: ThunderstormCalcUnit) -> ThunderstormCalcValue {
+    private static func combined(_ number: Double, unit: VelaCalcUnit) -> VelaCalcValue {
         if unit.dimension.isNone {
-            return ThunderstormCalcValue(number * unit.factor)
+            return VelaCalcValue(number * unit.factor)
         }
-        return ThunderstormCalcValue(number, unit: ThunderstormCalcLexer.canonical(unit))
+        return VelaCalcValue(number, unit: VelaCalcLexer.canonical(unit))
     }
 
-    private func modulo(_ lhs: ThunderstormCalcValue, _ rhs: ThunderstormCalcValue) throws -> ThunderstormCalcValue {
+    private func modulo(_ lhs: VelaCalcValue, _ rhs: VelaCalcValue) throws -> VelaCalcValue {
         guard !lhs.isBoolean, !rhs.isBoolean, !lhs.isPercent, !rhs.isPercent,
-              lhs.currency == nil || rhs.currency == nil else { throw ThunderstormCalcError.syntax }
-        guard rhs.number != 0 else { throw ThunderstormCalcError.domain }
+              lhs.currency == nil || rhs.currency == nil else { throw VelaCalcError.syntax }
+        guard rhs.number != 0 else { throw VelaCalcError.domain }
         var divisor = rhs.number
         if let a = lhs.unit, let b = rhs.unit {
-            guard a.dimension == b.dimension, !a.isTemperature else { throw ThunderstormCalcError.incompatible(a.symbol, b.symbol) }
+            guard a.dimension == b.dimension, !a.isTemperature else { throw VelaCalcError.incompatible(a.symbol, b.symbol) }
             divisor = rhs.number * b.factor / a.factor
         } else if rhs.unit != nil {
-            throw ThunderstormCalcError.syntax
+            throw VelaCalcError.syntax
         }
         var result = lhs
         result.number = lhs.number - divisor * (lhs.number / divisor).rounded(.down)
         return result
     }
 
-    private func power(_ base: ThunderstormCalcValue, _ exponent: ThunderstormCalcValue) throws -> ThunderstormCalcValue {
+    private func power(_ base: VelaCalcValue, _ exponent: VelaCalcValue) throws -> VelaCalcValue {
         guard exponent.isPlain || exponent.isPercent, !base.isBoolean, base.currency == nil else {
-            throw ThunderstormCalcError.syntax
+            throw VelaCalcError.syntax
         }
         let e = exponent.fraction
         if let unit = base.unit {
-            guard !unit.isTemperature, e == e.rounded(), abs(e) <= 6, e != 0 else { throw ThunderstormCalcError.syntax }
+            guard !unit.isTemperature, e == e.rounded(), abs(e) <= 6, e != 0 else { throw VelaCalcError.syntax }
             let n = Int(e)
             return Self.combined(Foundation.pow(base.number, e), unit: .power(unit, n))
         }
         let result = Foundation.pow(base.fraction, e)
-        guard result.isFinite else { throw ThunderstormCalcError.domain }
-        return ThunderstormCalcValue(result)
+        guard result.isFinite else { throw VelaCalcError.domain }
+        return VelaCalcValue(result)
     }
 
-    private func factorial(_ value: ThunderstormCalcValue) throws -> ThunderstormCalcValue {
+    private func factorial(_ value: VelaCalcValue) throws -> VelaCalcValue {
         guard value.isPlain, value.number >= 0, value.number == value.number.rounded(), value.number <= 170 else {
-            throw ThunderstormCalcError.domain
+            throw VelaCalcError.domain
         }
-        return ThunderstormCalcValue(Foundation.tgamma(value.number + 1).rounded())
+        return VelaCalcValue(Foundation.tgamma(value.number + 1).rounded())
     }
 
-    private func compare(_ lhs: ThunderstormCalcValue, _ rhs: ThunderstormCalcValue, _ op: ThunderstormCalcOperator) throws -> ThunderstormCalcValue {
-        guard !lhs.isBoolean, !rhs.isBoolean else { throw ThunderstormCalcError.syntax }
+    private func compare(_ lhs: VelaCalcValue, _ rhs: VelaCalcValue, _ op: VelaCalcOperator) throws -> VelaCalcValue {
+        guard !lhs.isBoolean, !rhs.isBoolean else { throw VelaCalcError.syntax }
         var l = lhs.fraction
         var r = rhs.fraction
         if lhs.currency != nil || rhs.currency != nil {
-            guard lhs.unit == nil, rhs.unit == nil else { throw ThunderstormCalcError.syntax }
+            guard lhs.unit == nil, rhs.unit == nil else { throw VelaCalcError.syntax }
             let target = rhs.currency ?? lhs.currency!
             l = try convert(lhs, toCurrency: target)
             r = try convert(rhs, toCurrency: target)
         } else if let a = lhs.unit, let b = rhs.unit {
-            guard a.dimension == b.dimension else { throw ThunderstormCalcError.incompatible(a.symbol, b.symbol) }
+            guard a.dimension == b.dimension else { throw VelaCalcError.incompatible(a.symbol, b.symbol) }
             l = a.toBase(lhs.number)
             r = b.toBase(rhs.number)
         }
@@ -524,24 +524,24 @@ struct ThunderstormCalcParser {
         case .lessEqual: result = l <= r || abs(l - r) <= tolerance
         case .greater: result = l > r && abs(l - r) > tolerance
         case .greaterEqual: result = l >= r || abs(l - r) <= tolerance
-        default: throw ThunderstormCalcError.syntax
+        default: throw VelaCalcError.syntax
         }
-        var value = ThunderstormCalcValue(result ? 1 : 0)
+        var value = VelaCalcValue(result ? 1 : 0)
         value.isBoolean = true
         return value
     }
 
     private mutating func integerOperation(
-        _ lhs: ThunderstormCalcValue,
-        _ rhs: ThunderstormCalcValue,
+        _ lhs: VelaCalcValue,
+        _ rhs: VelaCalcValue,
         _ operation: (Int64, Int64) -> Int64
-    ) throws -> ThunderstormCalcValue {
+    ) throws -> VelaCalcValue {
         didOperate = true
         guard lhs.isPlain, rhs.isPlain,
               let l = Self.exactInteger(lhs.number), let r = Self.exactInteger(rhs.number) else {
-            throw ThunderstormCalcError.syntax
+            throw VelaCalcError.syntax
         }
-        var value = ThunderstormCalcValue(Double(operation(l, r)))
+        var value = VelaCalcValue(Double(operation(l, r)))
         value.displayBase = inputBase
         return value
     }
@@ -551,7 +551,7 @@ struct ThunderstormCalcParser {
         return Int64(number)
     }
 
-    private func convert(_ value: ThunderstormCalcValue, toCurrency target: String) throws -> Double {
+    private func convert(_ value: VelaCalcValue, toCurrency target: String) throws -> Double {
         guard let source = value.currency, source != target else { return value.number }
         return try Self.convert(value.number, from: source, to: target, rates: context.rates)
     }
@@ -559,11 +559,11 @@ struct ThunderstormCalcParser {
     static func convert(_ amount: Double, from source: String, to target: String, rates: [String: Double]) throws -> Double {
         guard source != target else { return amount }
         guard let fromRate = rates[source], let toRate = rates[target], fromRate > 0 else {
-            throw ThunderstormCalcError.missingRate
+            throw VelaCalcError.missingRate
         }
         // An amount past what a Double holds has no answer to show.
         let converted = amount / fromRate * toRate
-        guard converted.isFinite else { throw ThunderstormCalcError.domain }
+        guard converted.isFinite else { throw VelaCalcError.domain }
         return converted
     }
 
@@ -572,15 +572,15 @@ struct ThunderstormCalcParser {
     /// What share `part` is of `whole`, both brought to the same unit or
     /// currency ("20 € of 80 €" is 0.25).
     static func evaluateRatio(
-        _ part: ThunderstormCalcValue,
-        of whole: ThunderstormCalcValue,
-        context: ThunderstormCalcContext
+        _ part: VelaCalcValue,
+        of whole: VelaCalcValue,
+        context: VelaCalcContext
     ) throws -> Double {
-        guard !part.isBoolean, !whole.isBoolean else { throw ThunderstormCalcError.syntax }
+        guard !part.isBoolean, !whole.isBoolean else { throw VelaCalcError.syntax }
         var numerator = part.fraction
         var denominator = whole.fraction
         if part.currency != nil || whole.currency != nil {
-            guard part.unit == nil, whole.unit == nil else { throw ThunderstormCalcError.syntax }
+            guard part.unit == nil, whole.unit == nil else { throw VelaCalcError.syntax }
             let target = whole.currency ?? part.currency ?? ""
             if let source = part.currency {
                 numerator = try convert(part.number, from: source, to: target, rates: context.rates)
@@ -589,46 +589,46 @@ struct ThunderstormCalcParser {
                 denominator = try convert(whole.number, from: source, to: target, rates: context.rates)
             }
         } else if let a = part.unit, let b = whole.unit {
-            guard a.dimension == b.dimension else { throw ThunderstormCalcError.incompatible(a.symbol, b.symbol) }
+            guard a.dimension == b.dimension else { throw VelaCalcError.incompatible(a.symbol, b.symbol) }
             numerator = a.toBase(part.number)
             denominator = b.toBase(whole.number)
         }
-        guard denominator != 0 else { throw ThunderstormCalcError.domain }
+        guard denominator != 0 else { throw VelaCalcError.domain }
         return numerator / denominator
     }
 
     /// The answer in what "to …" asked for.
     static func convert(
-        _ value: ThunderstormCalcValue,
-        to target: ThunderstormCalcTarget,
-        context: ThunderstormCalcContext
-    ) throws -> ThunderstormCalcValue {
+        _ value: VelaCalcValue,
+        to target: VelaCalcTarget,
+        context: VelaCalcContext
+    ) throws -> VelaCalcValue {
         switch target {
         case .unit(let unit), .ambiguous(let unit, _) where value.currency == nil:
-            guard let source = value.unit else { throw ThunderstormCalcError.syntax }
+            guard let source = value.unit else { throw VelaCalcError.syntax }
             guard source.dimension == unit.dimension else {
-                throw ThunderstormCalcError.incompatible(source.symbol, unit.symbol)
+                throw VelaCalcError.incompatible(source.symbol, unit.symbol)
             }
             // "1e300 km to nm" overflows to infinity, which has no answer.
             let converted = unit.fromBase(source.toBase(value.number))
-            guard converted.isFinite else { throw ThunderstormCalcError.domain }
-            return ThunderstormCalcValue(converted, unit: unit)
+            guard converted.isFinite else { throw VelaCalcError.domain }
+            return VelaCalcValue(converted, unit: unit)
         case .currency(let code), .ambiguous(_, let code):
             guard let source = value.currency else {
-                if let unit = value.unit { throw ThunderstormCalcError.incompatible(unit.symbol, code) }
-                throw ThunderstormCalcError.syntax
+                if let unit = value.unit { throw VelaCalcError.incompatible(unit.symbol, code) }
+                throw VelaCalcError.syntax
             }
-            return ThunderstormCalcValue(try convert(value.number, from: source, to: code, rates: context.rates), currency: code)
+            return VelaCalcValue(try convert(value.number, from: source, to: code, rates: context.rates), currency: code)
         case .base(let base):
-            guard value.isPlain, exactInteger(value.number) != nil else { throw ThunderstormCalcError.syntax }
+            guard value.isPlain, exactInteger(value.number) != nil else { throw VelaCalcError.syntax }
             var result = value
             result.displayBase = base
             return result
         case .percent:
-            guard value.isPlain || value.isPercent else { throw ThunderstormCalcError.syntax }
-            return ThunderstormCalcValue(value.isPercent ? value.number : value.number * 100, isPercent: true)
+            guard value.isPlain || value.isPercent else { throw VelaCalcError.syntax }
+            return VelaCalcValue(value.isPercent ? value.number : value.number * 100, isPercent: true)
         case .scientific:
-            guard !value.isBoolean else { throw ThunderstormCalcError.syntax }
+            guard !value.isBoolean else { throw VelaCalcError.syntax }
             var result = value
             result.isScientific = true
             return result
@@ -645,10 +645,10 @@ struct ThunderstormCalcParser {
     ]
 
     static func isFunction(_ name: String) -> Bool {
-        ThunderstormCalcFunctions.names.contains(name)
+        VelaCalcFunctions.names.contains(name)
     }
 
-    private static func isComparison(_ op: ThunderstormCalcOperator) -> Bool {
+    private static func isComparison(_ op: VelaCalcOperator) -> Bool {
         switch op {
         case .equal, .notEqual, .less, .lessEqual, .greater, .greaterEqual: return true
         default: return false
@@ -657,18 +657,18 @@ struct ThunderstormCalcParser {
 
     // MARK: Tokens
 
-    private func peek() -> ThunderstormCalcToken? {
+    private func peek() -> VelaCalcToken? {
         position < tokens.count ? tokens[position] : nil
     }
 
-    private mutating func advance() -> ThunderstormCalcToken? {
+    private mutating func advance() -> VelaCalcToken? {
         guard position < tokens.count else { return nil }
         defer { position += 1 }
         if case .op = tokens[position] { didOperate = true }
         return tokens[position]
     }
 
-    private mutating func match(_ token: ThunderstormCalcToken) -> Bool {
+    private mutating func match(_ token: VelaCalcToken) -> Bool {
         guard peek() == token else { return false }
         position += 1
         switch token {
@@ -680,7 +680,7 @@ struct ThunderstormCalcParser {
 }
 
 /// The calculator's functions.
-enum ThunderstormCalcFunctions {
+enum VelaCalcFunctions {
     static let names: Set<String> = [
         "sin", "cos", "tan", "asin", "acos", "atan", "arcsin", "arccos", "arctan", "atan2",
         "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "arsinh", "arcosh", "artanh",
@@ -693,23 +693,23 @@ enum ThunderstormCalcFunctions {
 
     static func apply(
         _ name: String,
-        _ arguments: [ThunderstormCalcValue],
-        context: ThunderstormCalcContext
-    ) throws -> ThunderstormCalcValue {
-        guard !arguments.isEmpty, !arguments.contains(where: \.isBoolean) else { throw ThunderstormCalcError.syntax }
+        _ arguments: [VelaCalcValue],
+        context: VelaCalcContext
+    ) throws -> VelaCalcValue {
+        guard !arguments.isEmpty, !arguments.contains(where: \.isBoolean) else { throw VelaCalcError.syntax }
         switch name {
         case "sum", "total", "average", "avg", "mean", "median", "min", "max", "hypot":
             return try aggregate(name, arguments, context: context)
         case "gcd", "lcm":
-            guard arguments.count >= 2, arguments.allSatisfy(\.isPlain) else { throw ThunderstormCalcError.syntax }
+            guard arguments.count >= 2, arguments.allSatisfy(\.isPlain) else { throw VelaCalcError.syntax }
             let integers = try arguments.map { argument -> Int64 in
-                guard let integer = ThunderstormCalcParser.exactInteger(argument.number) else { throw ThunderstormCalcError.domain }
+                guard let integer = VelaCalcParser.exactInteger(argument.number) else { throw VelaCalcError.domain }
                 return abs(integer)
             }
             let result = integers.dropFirst().reduce(integers[0]) { partial, next in
                 name == "gcd" ? gcd(partial, next) : lcm(partial, next)
             }
-            return ThunderstormCalcValue(Double(result))
+            return VelaCalcValue(Double(result))
         case "abs", "ceil", "floor", "trunc", "sign", "sgn", "round":
             return try rounding(name, arguments)
         default:
@@ -721,15 +721,15 @@ enum ThunderstormCalcFunctions {
         var x = first.fraction
         if let unit = first.unit {
             guard unit.dimension == .angle, ["sin", "cos", "tan", "sec", "csc", "cot"].contains(name) else {
-                throw ThunderstormCalcError.syntax
+                throw VelaCalcError.syntax
             }
             x = first.number * unit.factor
         } else if first.currency != nil {
-            throw ThunderstormCalcError.syntax
+            throw VelaCalcError.syntax
         }
         let second: Double? = arguments.count > 1 ? arguments[1].fraction : nil
-        if arguments.count > 1, !arguments[1].isPlain { throw ThunderstormCalcError.syntax }
-        guard arguments.count <= 2 else { throw ThunderstormCalcError.syntax }
+        if arguments.count > 1, !arguments[1].isPlain { throw VelaCalcError.syntax }
+        guard arguments.count <= 2 else { throw VelaCalcError.syntax }
 
         let result: Double
         switch name {
@@ -744,7 +744,7 @@ enum ThunderstormCalcFunctions {
         case "atan", "arctan":
             result = second.map { atan2(x, $0) } ?? atan(x)
         case "atan2":
-            guard let second else { throw ThunderstormCalcError.syntax }
+            guard let second else { throw VelaCalcError.syntax }
             result = atan2(x, second)
         case "sinh": result = sinh(x)
         case "cosh": result = cosh(x)
@@ -753,11 +753,11 @@ enum ThunderstormCalcFunctions {
         case "acosh", "arcosh": result = acosh(x)
         case "atanh", "artanh": result = atanh(x)
         case "sqrt":
-            guard x >= 0 else { throw ThunderstormCalcError.domain }
+            guard x >= 0 else { throw VelaCalcError.domain }
             result = x.squareRoot()
         case "cbrt": result = cbrt(x)
         case "root":
-            guard let n = second, n != 0 else { throw ThunderstormCalcError.syntax }
+            guard let n = second, n != 0 else { throw VelaCalcError.syntax }
             if x < 0, n.truncatingRemainder(dividingBy: 2) == 1 {
                 result = -Foundation.pow(-x, 1 / n)
             } else {
@@ -767,7 +767,7 @@ enum ThunderstormCalcFunctions {
         case "ln": result = Foundation.log(x)
         case "log":
             if let base = second {
-                guard base > 0, base != 1 else { throw ThunderstormCalcError.domain }
+                guard base > 0, base != 1 else { throw VelaCalcError.domain }
                 result = Foundation.log(x) / Foundation.log(base)
             } else {
                 result = log10(x)
@@ -775,28 +775,28 @@ enum ThunderstormCalcFunctions {
         case "log10", "lg": result = log10(x)
         case "log2": result = Foundation.log2(x)
         case "fact", "factorial":
-            guard x >= 0, x == x.rounded(), x <= 170 else { throw ThunderstormCalcError.domain }
+            guard x >= 0, x == x.rounded(), x <= 170 else { throw VelaCalcError.domain }
             result = Foundation.tgamma(x + 1).rounded()
         case "deg": result = x * 180 / Double.pi
         case "rad": result = x * Double.pi / 180
         case "pow":
-            guard let second else { throw ThunderstormCalcError.syntax }
+            guard let second else { throw VelaCalcError.syntax }
             result = Foundation.pow(x, second)
         default:
-            throw ThunderstormCalcError.syntax
+            throw VelaCalcError.syntax
         }
-        guard result.isFinite else { throw ThunderstormCalcError.domain }
-        return ThunderstormCalcValue(result)
+        guard result.isFinite else { throw VelaCalcError.domain }
+        return VelaCalcValue(result)
     }
 
-    private static func rounding(_ name: String, _ arguments: [ThunderstormCalcValue]) throws -> ThunderstormCalcValue {
+    private static func rounding(_ name: String, _ arguments: [VelaCalcValue]) throws -> VelaCalcValue {
         var value = arguments[0]
         var places = 0.0
         if arguments.count == 2 {
-            guard name == "round", arguments[1].isPlain else { throw ThunderstormCalcError.syntax }
+            guard name == "round", arguments[1].isPlain else { throw VelaCalcError.syntax }
             places = arguments[1].number.rounded()
         } else if arguments.count > 2 {
-            throw ThunderstormCalcError.syntax
+            throw VelaCalcError.syntax
         }
         let scale = Foundation.pow(10, places)
         switch name {
@@ -804,7 +804,7 @@ enum ThunderstormCalcFunctions {
         case "ceil": value.number = value.number.rounded(.up)
         case "floor": value.number = value.number.rounded(.down)
         case "trunc": value.number = value.number.rounded(.towardZero)
-        case "sign", "sgn": value = ThunderstormCalcValue(value.number > 0 ? 1 : (value.number < 0 ? -1 : 0))
+        case "sign", "sgn": value = VelaCalcValue(value.number > 0 ? 1 : (value.number < 0 ? -1 : 0))
         default: value.number = (value.number * scale).rounded() / scale
         }
         return value
@@ -814,25 +814,25 @@ enum ThunderstormCalcFunctions {
     /// currency; a bare number takes it too.
     private static func aggregate(
         _ name: String,
-        _ arguments: [ThunderstormCalcValue],
-        context: ThunderstormCalcContext
-    ) throws -> ThunderstormCalcValue {
+        _ arguments: [VelaCalcValue],
+        context: VelaCalcContext
+    ) throws -> VelaCalcValue {
         let lead = arguments.first(where: { $0.unit != nil || $0.currency != nil }) ?? arguments[0]
         let numbers = try arguments.map { argument -> Double in
             if let code = lead.currency {
-                guard argument.unit == nil else { throw ThunderstormCalcError.syntax }
+                guard argument.unit == nil else { throw VelaCalcError.syntax }
                 guard let source = argument.currency else { return argument.number }
-                return try ThunderstormCalcParser.convert(argument.number, from: source, to: code, rates: context.rates)
+                return try VelaCalcParser.convert(argument.number, from: source, to: code, rates: context.rates)
             }
             if let unit = lead.unit {
-                guard argument.currency == nil else { throw ThunderstormCalcError.syntax }
+                guard argument.currency == nil else { throw VelaCalcError.syntax }
                 guard let source = argument.unit else { return argument.number }
                 guard source.dimension == unit.dimension, !source.isTemperature || source.id == unit.id else {
-                    throw ThunderstormCalcError.incompatible(unit.symbol, source.symbol)
+                    throw VelaCalcError.incompatible(unit.symbol, source.symbol)
                 }
                 return source.isTemperature ? argument.number : argument.number * source.factor / unit.factor
             }
-            guard argument.isPlain || argument.isPercent else { throw ThunderstormCalcError.syntax }
+            guard argument.isPlain || argument.isPercent else { throw VelaCalcError.syntax }
             return argument.number
         }
         let result: Double
@@ -847,7 +847,7 @@ enum ThunderstormCalcFunctions {
         case "max": result = numbers.max() ?? 0
         default: result = numbers.reduce(0) { $0 + $1 * $1 }.squareRoot()
         }
-        var value = ThunderstormCalcValue(result, unit: lead.unit, currency: lead.currency)
+        var value = VelaCalcValue(result, unit: lead.unit, currency: lead.currency)
         value.isPercent = lead.isPercent && arguments.allSatisfy(\.isPercent)
         return value
     }

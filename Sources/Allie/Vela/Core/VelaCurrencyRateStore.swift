@@ -1,4 +1,4 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
 /// Exchange rates for the calculator, every rate as units per euro.
@@ -9,8 +9,8 @@ import Foundation
 /// source, fetched only when a query names one of them. Both are cached on
 /// disk, so answers work offline with the last rates, and both are fetched
 /// anonymously: no cookies, no identifiers, nothing but the request.
-actor ThunderstormCurrencyRateStore {
-    static let shared = ThunderstormCurrencyRateStore()
+actor VelaCurrencyRateStore {
+    static let shared = VelaCurrencyRateStore()
 
     struct Snapshot: Codable, Sendable {
         let baseCurrencyCode: String
@@ -96,13 +96,13 @@ actor ThunderstormCurrencyRateStore {
             in: .userDomainMask
         )[0]
         let legacyDirectory = applicationSupportURL.appendingPathComponent("Droppy", isDirectory: true)
-        storageURL = ThunderstormLibrary.storageFileURL(
+        storageURL = VelaLibrary.storageFileURL(
             named: "currency-rates.json",
-            legacyURL: legacyDirectory.appendingPathComponent("thunderstorm_currency_rates.json")
+            legacyURL: legacyDirectory.appendingPathComponent("vela_currency_rates.json")
         )
-        extendedStorageURL = ThunderstormLibrary.storageFileURL(
+        extendedStorageURL = VelaLibrary.storageFileURL(
             named: "currency-rates-extended.json",
-            legacyURL: legacyDirectory.appendingPathComponent("thunderstorm_currency_rates_extended.json")
+            legacyURL: legacyDirectory.appendingPathComponent("vela_currency_rates_extended.json")
         )
         snapshot = Self.loadSnapshot(from: storageURL)
         extendedSnapshot = Self.loadSnapshot(from: extendedStorageURL)

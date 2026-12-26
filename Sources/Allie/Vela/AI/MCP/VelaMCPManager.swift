@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMCPManager.swift
+//  VelaMCPManager.swift
 //  Droppy
 //
 //  The MCP servers that are running, and the tools they offer chats.
@@ -21,7 +21,7 @@ import Combine
 import Foundation
 
 /// One tool as a chat offers it to a model.
-struct ThunderstormMCPTool: Sendable {
+struct VelaMCPTool: Sendable {
     let serverID: UUID
     let serverName: String
     /// The server's name for it.
@@ -29,15 +29,15 @@ struct ThunderstormMCPTool: Sendable {
     /// Its name in the request: unique across servers.
     let exposedName: String
     let description: String
-    let inputSchema: ThunderstormJSON
+    let inputSchema: VelaJSON
 
     /// "server id/tool", the key a chat's allowance uses.
     var key: String { serverID.uuidString + "/" + name }
 }
 
 @MainActor
-final class ThunderstormMCPManager: ObservableObject {
-    static let shared = ThunderstormMCPManager()
+final class VelaMCPManager: ObservableObject {
+    static let shared = VelaMCPManager()
 
     /// Local servers idle this long are stopped.
     static let idleLimit: TimeInterval = 600
@@ -50,9 +50,9 @@ final class ThunderstormMCPManager: ObservableObject {
     /// Servers whose tools are being found now, for a chat's "starting" note.
     @Published private(set) var starting: Set<UUID> = []
 
-    private var connections: [UUID: ThunderstormMCPConnection] = [:]
+    private var connections: [UUID: VelaMCPConnection] = [:]
     private var initializations: [UUID: Task<Void, Error>] = [:]
-    private var toolLists: [UUID: [ThunderstormMCPToolInfo]] = [:]
+    private var toolLists: [UUID: [VelaMCPToolInfo]] = [:]
     /// The background search for a server's tools, by a token of its own so
     /// a stopped search never clears the one that replaced it.
     private var discoveries: [UUID: (token: UUID, task: Task<Void, Never>)] = [:]
@@ -67,11 +67,11 @@ final class ThunderstormMCPManager: ObservableObject {
 
     private init() {}
 
-    private var settings: ThunderstormMCPSettings { .shared }
+    private var settings: VelaMCPSettings { .shared }
 
     /// Chats may use tools now.
     var isActive: Bool {
-        ThunderstormAI.isEnabled && settings.isEnabled && settings.servers.contains(where: \.isEnabled)
+        VelaAI.isEnabled && settings.isEnabled && settings.servers.contains(where: \.isEnabled)
     }
 
     // MARK: Tools
@@ -81,10 +81,10 @@ final class ThunderstormMCPManager: ObservableObject {
     /// ready yet start in the background and join the next reply. Nothing
     /// here waits on a server, so a slow or unreachable one never holds up
     /// the first word of an answer.
-    func tools() -> [ThunderstormMCPTool] {
+    func tools() -> [VelaMCPTool] {
         guard isActive else { return [] }
         warmUp()
-        var result: [ThunderstormMCPTool] = []
+        var result: [VelaMCPTool] = []
         var used: Set<String> = []
         for server in settings.servers where server.isEnabled {
             guard let list = toolLists[server.id] else { continue }
@@ -96,7 +96,7 @@ final class ThunderstormMCPManager: ObservableObject {
                     suffix += 1
                 }
                 used.insert(exposed)
-                result.append(ThunderstormMCPTool(
+                result.append(VelaMCPTool(
                     serverID: server.id,
                     serverName: server.displayName,
                     name: tool.name,
@@ -136,7 +136,7 @@ final class ThunderstormMCPManager: ObservableObject {
     /// Whether a chat has tools on their way (for its "starting" note).
     var isStartingTools: Bool { isActive && !starting.isEmpty }
 
-    private func discover(_ server: ThunderstormMCPServer) {
+    private func discover(_ server: VelaMCPServer) {
         let id = server.id
         guard toolLists[id] == nil, discoveries[id] == nil else { return }
         if let failed = failedAt[id], Date().timeIntervalSince(failed) < Self.retryDelay { return }
@@ -159,7 +159,7 @@ final class ThunderstormMCPManager: ObservableObject {
         discoveries[id] = (token, task)
     }
 
-    private func tools(of server: ThunderstormMCPServer) async throws -> [ThunderstormMCPToolInfo] {
+    private func tools(of server: VelaMCPServer) async throws -> [VelaMCPToolInfo] {
         try Task.checkCancellation()
         if let cached = toolLists[server.id], let connection = connections[server.id], await connection.isOpen {
             try Task.checkCancellation()
@@ -167,7 +167,7 @@ final class ThunderstormMCPManager: ObservableObject {
             return cached
         }
         let connection = try await connect(server)
-        let list: [ThunderstormMCPToolInfo]
+        let list: [VelaMCPToolInfo]
         do {
             list = try await connection.listTools()
         } catch {
@@ -183,30 +183,30 @@ final class ThunderstormMCPManager: ObservableObject {
         return list
     }
 
-    func call(_ tool: ThunderstormMCPTool, arguments: String) async throws -> (text: String, isError: Bool) {
+    func call(_ tool: VelaMCPTool, arguments: String) async throws -> (text: String, isError: Bool) {
         try Task.checkCancellation()
         guard isActive, let server = settings.server(tool.serverID), server.isEnabled else {
-            throw ThunderstormMCPError(message: String(localized: "This server was switched off."))
+            throw VelaMCPError(message: String(localized: "This server was switched off."))
         }
         let connection = try await connect(server)
         try Task.checkCancellation()
         guard isActive, settings.server(tool.serverID)?.isEnabled == true,
               connections[server.id] === connection else { throw CancellationError() }
-        return try await connection.callTool(tool.name, arguments: ThunderstormJSON.thunderstormAIParse(arguments))
+        return try await connection.callTool(tool.name, arguments: VelaJSON.velaAIParse(arguments))
     }
 
-    func policy(for tool: ThunderstormMCPTool) -> ThunderstormMCPToolPolicy {
+    func policy(for tool: VelaMCPTool) -> VelaMCPToolPolicy {
         settings.policy(serverID: tool.serverID, tool: tool.name)
     }
 
-    func setPolicy(_ policy: ThunderstormMCPToolPolicy, for tool: ThunderstormMCPTool) {
+    func setPolicy(_ policy: VelaMCPToolPolicy, for tool: VelaMCPTool) {
         settings.setPolicy(policy, serverID: tool.serverID, tool: tool.name)
     }
 
     /// "Test connection": the number of tools the server offers.
     func test(_ serverID: UUID) async -> Result<Int, Error> {
         guard let server = settings.server(serverID) else {
-            return .failure(ThunderstormMCPError(message: String(localized: "This server is gone.")))
+            return .failure(VelaMCPError(message: String(localized: "This server is gone.")))
         }
         testing.insert(serverID)
         defer { testing.remove(serverID) }
@@ -224,7 +224,7 @@ final class ThunderstormMCPManager: ObservableObject {
 
     // MARK: Connections
 
-    private func connect(_ server: ThunderstormMCPServer) async throws -> ThunderstormMCPConnection {
+    private func connect(_ server: VelaMCPServer) async throws -> VelaMCPConnection {
         try Task.checkCancellation()
         if let existing = connections[server.id] {
             if let initialization = initializations[server.id] {
@@ -245,13 +245,13 @@ final class ThunderstormMCPManager: ObservableObject {
         // moment, or wait on the user, while a chat is opening or typed in.
         let stopsBefore = stops[server.id, default: 0]
         let built = await Task.detached(priority: .userInitiated) {
-            Result<ThunderstormMCPConnection.Endpoint, any Error> { try ThunderstormMCPManager.endpoint(for: current) }
+            Result<VelaMCPConnection.Endpoint, any Error> { try VelaMCPManager.endpoint(for: current) }
         }.value
         try Task.checkCancellation()
         // Stopped meanwhile (its settings changed, or a test began): what
         // was read is no longer what is wanted.
         guard stops[server.id, default: 0] == stopsBefore else { throw CancellationError() }
-        let configuredEndpoint: ThunderstormMCPConnection.Endpoint
+        let configuredEndpoint: VelaMCPConnection.Endpoint
         switch built {
         case .success(let endpoint):
             configuredEndpoint = endpoint
@@ -262,7 +262,7 @@ final class ThunderstormMCPManager: ObservableObject {
         // Another reply or a test started it meanwhile: that connection
         // serves this one too.
         if connections[server.id] != nil { return try await connect(server) }
-        let connection = ThunderstormMCPConnection(endpoint: configuredEndpoint, name: current.displayName)
+        let connection = VelaMCPConnection(endpoint: configuredEndpoint, name: current.displayName)
         connections[server.id] = connection
         let initialization = Task { @MainActor in
             do {
@@ -313,27 +313,27 @@ final class ThunderstormMCPManager: ObservableObject {
 
     /// What reaching `server` takes, its Keychain secrets read in. Off the
     /// main actor (`connect`).
-    private nonisolated static func endpoint(for server: ThunderstormMCPServer) throws -> ThunderstormMCPConnection.Endpoint {
-        let keychain = ThunderstormAIKeychain.mcpSecrets
+    private nonisolated static func endpoint(for server: VelaMCPServer) throws -> VelaMCPConnection.Endpoint {
+        let keychain = VelaAIKeychain.mcpSecrets
         switch server.transport {
         case .local:
             let command = server.command.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !command.isEmpty else {
-                throw ThunderstormMCPError(message: String(localized: "Add the command that starts this server."))
+                throw VelaMCPError(message: String(localized: "Add the command that starts this server."))
             }
             var environment: [String: String] = [:]
             for name in server.environmentNames {
-                environment[name] = keychain.read(ThunderstormMCPSettings.environmentAccount(server.id, name)) ?? ""
+                environment[name] = keychain.read(VelaMCPSettings.environmentAccount(server.id, name)) ?? ""
             }
             return .local(command: command, environment: environment)
         case .remote:
             guard let url = URL(string: server.url.trimmingCharacters(in: .whitespacesAndNewlines)),
                   let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
-                throw ThunderstormMCPError(message: String(localized: "The server address is not valid."))
+                throw VelaMCPError(message: String(localized: "The server address is not valid."))
             }
             var headers: [String: String] = [:]
             for name in server.headerNames {
-                headers[name] = keychain.read(ThunderstormMCPSettings.headerAccount(server.id, name)) ?? ""
+                headers[name] = keychain.read(VelaMCPSettings.headerAccount(server.id, name)) ?? ""
             }
             return .remote(url: url, headers: headers, serverID: server.id, usesOAuth: server.usesOAuth)
         }
@@ -373,7 +373,7 @@ final class ThunderstormMCPManager: ObservableObject {
     private func startIdleTimer() {
         guard idleTimer == nil else { return }
         let timer = Timer(timeInterval: 60, repeats: true) { _ in
-            Task { @MainActor in ThunderstormMCPManager.shared.stopIdleServers() }
+            Task { @MainActor in VelaMCPManager.shared.stopIdleServers() }
         }
         timer.tolerance = 15
         RunLoop.main.add(timer, forMode: .common)

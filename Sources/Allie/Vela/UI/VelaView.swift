@@ -1,4 +1,4 @@
-import DroppyKit
+import AllieKit
 import AppKit
 import SwiftUI
 
@@ -6,7 +6,7 @@ import SwiftUI
 /// the list, single-line rows on 24-point icons, a 52-point bottom bar that
 /// is nothing but a glass menu circle and a glass action capsule, and an
 /// edge dissolve that ghosts rows as they pass beneath the bars. The surface
-/// underneath is Droppy's own Dynamic Glass. See `ThunderstormStyle`.
+/// underneath is Droppy's own Dynamic Glass. See `VelaStyle`.
 ///
 /// Every key is decided in one place, the local key monitor
 /// (`handleKeyDown`), in a fixed order: an input method composing text keeps
@@ -15,22 +15,22 @@ import SwiftUI
 /// command, and finally the launcher's own list. Nothing is handled through
 /// SwiftUI key presses or hidden key-equivalent buttons, which needed the
 /// field focused and matched characters rather than keys.
-struct ThunderstormView: View {
-    @ObservedObject var model: ThunderstormSearchModel
-    @ObservedObject var palette: ThunderstormPaletteState
+struct VelaView: View {
+    @ObservedObject var model: VelaSearchModel
+    @ObservedObject var palette: VelaPaletteState
     /// Closes the panel; `true` makes the next open start over.
     let onClose: (_ resetting: Bool) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage(ThunderstormPaletteSettings.transparencyKey) private var backgroundTransparency = ThunderstormPaletteSettings.defaultTransparency
-    @AppStorage(ThunderstormPaletteSettings.velaLookKey) private var velaLookRaw = ThunderstormPaletteSettings.VelaLook.spotlight.rawValue
-    @AppStorage(ThunderstormPaletteSettings.openWithKey) private var openWithRaw = ThunderstormPaletteSettings.OpenWith.singleClick.rawValue
+    @AppStorage(VelaPaletteSettings.transparencyKey) private var backgroundTransparency = VelaPaletteSettings.defaultTransparency
+    @AppStorage(VelaPaletteSettings.velaLookKey) private var velaLookRaw = VelaPaletteSettings.VelaLook.spotlight.rawValue
+    @AppStorage(VelaPaletteSettings.openWithKey) private var openWithRaw = VelaPaletteSettings.OpenWith.singleClick.rawValue
     @FocusState private var isSearchFieldFocused: Bool
     /// What the key and change handlers remember between events and nothing
     /// draws: kept in a box, so writing it (on every keystroke, every step)
-    /// never re-renders the launcher. See `ThunderstormLauncherMemory`.
-    @State private var memory = ThunderstormLauncherMemory()
+    /// never re-renders the launcher. See `VelaLauncherMemory`.
+    @State private var memory = VelaLauncherMemory()
     private var isResultNavigationActive: Bool {
         get { memory.isResultNavigationActive }
         nonmutating set { memory.isResultNavigationActive = newValue }
@@ -48,15 +48,15 @@ struct ThunderstormView: View {
     @State private var keyMonitor = LocalEventMonitorHandle()
     /// Where the list's scroll requests go. Asked only when the list should
     /// scroll, so a mouse selection never yanks it, and asking re-renders
-    /// nothing (`ThunderstormScrollChannel`).
-    @State private var scroller = ThunderstormScrollChannel()
+    /// nothing (`VelaScrollChannel`).
+    @State private var scroller = VelaScrollChannel()
     /// Which in-window menu is up: the ⌘K actions for a row, the footer's
     /// app menu, a command's dropdown, or the compact bar's other
     /// favourites. At most one.
     @State private var shownMenu: ShownMenu?
     /// Held, not observed: the menu observes it, the key handlers read it.
-    /// See `ThunderstormMenuState`.
-    @State private var menuState = ThunderstormMenuState()
+    /// See `VelaMenuState`.
+    @State private var menuState = VelaMenuState()
     /// The root search's text and highlight, kept while a screen is above it
     /// and put back when the root shows again.
     private var rootQuery: String {
@@ -68,18 +68,18 @@ struct ThunderstormView: View {
         nonmutating set { memory.rootSelection = newValue }
     }
     /// A highlight to put back once the root's rows for `query` arrive.
-    private var pendingRootSelection: ThunderstormLauncherMemory.PendingSelection? {
+    private var pendingRootSelection: VelaLauncherMemory.PendingSelection? {
         get { memory.pendingRootSelection }
         nonmutating set { memory.pendingRootSelection = newValue }
     }
     /// The list's rows as drawn, rebuilt only when the results, their
-    /// sections or the entries' aliases change (`ThunderstormLauncherRowsCache`).
-    @State private var rowsCache = ThunderstormLauncherRowsCache()
+    /// sections or the entries' aliases change (`VelaLauncherRowsCache`).
+    @State private var rowsCache = VelaLauncherRowsCache()
     /// What a row does when clicked, right-clicked, dragged or renamed, held
-    /// by reference so the rows can compare equal (`ThunderstormResultRowActions`).
-    @State private var rowActions = ThunderstormResultRowActions()
-    /// What the footer's controls do, held the same way (`ThunderstormFooterBar`).
-    @State private var footerActions = ThunderstormFooterActions()
+    /// by reference so the rows can compare equal (`VelaResultRowActions`).
+    @State private var rowActions = VelaResultRowActions()
+    /// What the footer's controls do, held the same way (`VelaFooterBar`).
+    @State private var footerActions = VelaFooterActions()
 
     private enum ShownMenu: Equatable {
         case actions(String)
@@ -89,7 +89,7 @@ struct ThunderstormView: View {
         /// The compact bar's favourites past the first five.
         case favorites
 
-        /// Menus with a filter field (`ThunderstormActionMenu.isSearchable`).
+        /// Menus with a filter field (`VelaActionMenu.isSearchable`).
         var isSearchable: Bool {
             switch self {
             case .actions, .dropdown: return true
@@ -102,9 +102,9 @@ struct ThunderstormView: View {
         observingPalette(
             observingModel(
                 GeometryReader { proxy in
-                    thunderstormSurface(in: proxy.size)
+                    velaSurface(in: proxy.size)
                 }
-                .frame(width: ThunderstormLayout.windowWidth)
+                .frame(width: VelaLayout.windowWidth)
             )
         )
         .onAppear {
@@ -126,8 +126,8 @@ struct ThunderstormView: View {
                 focusSearchFieldForCommand()
             }
             // A command's ⌘K submenu opened or closed: the menu opens again
-            // on the new level (`ThunderstormExtensionMenu`).
-            .onReceive(NotificationCenter.default.publisher(for: ThunderstormExtensionMenu.reopenRequest)) { _ in
+            // on the new level (`VelaExtensionMenu`).
+            .onReceive(NotificationCenter.default.publisher(for: VelaExtensionMenu.reopenRequest)) { _ in
                 guard model.extensionSession != nil else { return }
                 menuState.reset()
                 setOpenMenu(.actions("extension"))
@@ -162,9 +162,9 @@ struct ThunderstormView: View {
             }
             // Keyboard nav keeps the highlight inside the band between the bars,
             // on whichever list is up; a mouse selection targets a visible row
-            // and never scrolls (`thunderstormKeepsSelectionInView`).
+            // and never scrolls (`velaKeepsSelectionInView`).
             .onChange(of: model.selectedItemID) { _, selectedItemID in
-                ThunderstormQuickLook.shared.follow(model.selectedResult?.url)
+                VelaQuickLook.shared.follow(model.selectedResult?.url)
                 noteRootState()
                 guard selectedItemID != nil, isSteppingSelectionWithKeys else { return }
                 isSteppingSelectionWithKeys = false
@@ -174,7 +174,7 @@ struct ThunderstormView: View {
                 // is worked out now (a meeting's countdown included), and a
                 // part with no words leaves no stray comma.
                 if NSWorkspace.shared.isVoiceOverEnabled, let result = model.selectedResult {
-                    ThunderstormAccessibility.announce(
+                    VelaAccessibility.announce(
                         [result.title, result.trailingLabel]
                             .filter { !$0.isEmpty }
                             .joined(separator: ", ")
@@ -193,7 +193,7 @@ struct ThunderstormView: View {
                 scroller.request(.resetToTop)
             }
             .onChange(of: model.activeIntegrationID) { _, id in
-                ThunderstormDiagnostics.log(
+                VelaDiagnostics.log(
                     "activeIntegrationID=\(id ?? "nil") showsResults=\(model.showsResults) library=\(model.isPresentingDropletsLibrary) items=\(model.dropletLibraryItems.count) height=\(Int(model.panelHeight))"
                 )
                 dismissMenus()
@@ -239,7 +239,7 @@ struct ThunderstormView: View {
             }
     }
 
-    private func thunderstormSurface(in size: CGSize) -> some View {
+    private func velaSurface(in size: CGSize) -> some View {
         let surfaceHeight = resolvedSurfaceHeight(in: size)
 
         return ZStack(alignment: .top) {
@@ -253,22 +253,22 @@ struct ThunderstormView: View {
         // Search payloads can arrive several times within the normal shelf
         // spring's settling window. Keep that high-frequency path short so
         // the surface catches the latest results instead of visibly chasing
-        // obsolete intermediate heights. Other Thunderstorm presentations
+        // obsolete intermediate heights. Other Vela presentations
         // retain the shelf container motion they already use.
         .animation(isIslandLook ? .spring(response: 0.34, dampingFraction: 0.80) : surfaceHeightAnimation, value: surfaceHeight)
         // Arrives and leaves at the search bar with a slight scale about the
         // bar's centre while the window fades, the way the system's own
         // search field comes and goes. That scale is Core Animation's, on
-        // the panel's container layer (`ThunderstormArrivalContainerView`):
+        // the panel's container layer (`VelaArrivalContainerView`):
         // nothing here re-renders or lays out for it.
     }
 
     private var isIslandLook: Bool {
-        velaLookRaw == ThunderstormPaletteSettings.VelaLook.island.rawValue
+        velaLookRaw == VelaPaletteSettings.VelaLook.island.rawValue
     }
 
     private func surfaceChrome(height: CGFloat) -> some View {
-        let headerHeight = ThunderstormLayout.collapsedHeight
+        let headerHeight = VelaLayout.collapsedHeight
         let isExpanded = isExpandedSurface(for: height)
         let cardGap: CGFloat = 12
 
@@ -290,7 +290,7 @@ struct ThunderstormView: View {
                             .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8)
                             .allowsHitTesting(false)
                     }
-                    .frame(width: ThunderstormLayout.width, height: headerHeight)
+                    .frame(width: VelaLayout.width, height: headerHeight)
                     .droppyFloatingSurfaceShadow(cornerRadius: headerHeight / 2)
 
                     if isExpanded && height > headerHeight + cardGap {
@@ -306,29 +306,29 @@ struct ThunderstormView: View {
                                 .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.9)
                                 .allowsHitTesting(false)
                         }
-                        .frame(width: ThunderstormLayout.width, height: max(0, height - headerHeight - cardGap))
+                        .frame(width: VelaLayout.width, height: max(0, height - headerHeight - cardGap))
                         .droppyFloatingSurfaceShadow(cornerRadius: 28)
                     }
                 }
-                .frame(width: ThunderstormLayout.width, height: height, alignment: .top)
+                .frame(width: VelaLayout.width, height: height, alignment: .top)
             } else {
                 // Classic Spotlight Look
-                DroppyFloatingSurface(cornerRadius: ThunderstormStyle.Corner.window, smokeScale: surfaceSmokeScale)
+                DroppyFloatingSurface(cornerRadius: VelaStyle.Corner.window, smokeScale: surfaceSmokeScale)
                 .overlay {
                     if surfaceDensity > 0 {
-                        RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.window, style: .continuous)
+                        RoundedRectangle(cornerRadius: VelaStyle.Corner.window, style: .continuous)
                             .fill(colorScheme == .dark ? Color.black : Color.white)
                             .opacity(surfaceDensity)
                             .allowsHitTesting(false)
                     }
                 }
-                .frame(width: ThunderstormLayout.width)
+                .frame(width: VelaLayout.width)
                 .frame(height: height, alignment: .top)
-                .droppyFloatingSurfaceShadow(cornerRadius: ThunderstormStyle.Corner.window)
+                .droppyFloatingSurfaceShadow(cornerRadius: VelaStyle.Corner.window)
             }
         }
-        .padding(.horizontal, ThunderstormLayout.animationOverflowHorizontalPadding)
-        .padding(.vertical, ThunderstormLayout.animationOverflowVerticalPadding)
+        .padding(.horizontal, VelaLayout.animationOverflowHorizontalPadding)
+        .padding(.vertical, VelaLayout.animationOverflowVerticalPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -344,8 +344,8 @@ struct ThunderstormView: View {
     /// the text.
     private var surfaceSmokeScale: CGFloat {
         let transparency = min(max(backgroundTransparency, 0), 1)
-        guard transparency > ThunderstormPaletteSettings.defaultTransparency else { return 1 }
-        let over = transparency - ThunderstormPaletteSettings.defaultTransparency
+        guard transparency > VelaPaletteSettings.defaultTransparency else { return 1 }
+        let over = transparency - VelaPaletteSettings.defaultTransparency
         let rendersGlass = DroppySurfaceAppearance.shared.floatingMaterial(in: colorScheme).rendersGlass
         return CGFloat(rendersGlass ? max(0.1, 1 - over * 1.8) : max(0.55, 1 - over * 0.9))
     }
@@ -353,8 +353,8 @@ struct ThunderstormView: View {
     /// Below its default, a veil of the appearance's own colour.
     private var surfaceDensity: Double {
         let transparency = min(max(backgroundTransparency, 0), 1)
-        guard transparency < ThunderstormPaletteSettings.defaultTransparency else { return 0 }
-        return (ThunderstormPaletteSettings.defaultTransparency - transparency) * 1.6
+        guard transparency < VelaPaletteSettings.defaultTransparency else { return 0 }
+        return (VelaPaletteSettings.defaultTransparency - transparency) * 1.6
     }
 
     private func surfaceContent(height: CGFloat) -> some View {
@@ -389,21 +389,21 @@ struct ThunderstormView: View {
         }
         .overlay(alignment: .bottomLeading) {
             if shownMenu == .app {
-                ThunderstormActionMenu(
+                VelaActionMenu(
                     items: model.appMenuItems,
                     state: menuState,
                     attachment: .bottomLeading,
-                    width: ThunderstormStyle.Metric.footerMenuWidth
+                    width: VelaStyle.Metric.footerMenuWidth
                 ) { index in
                     activateMenuItem(at: index)
                 }
-                .padding(ThunderstormStyle.Metric.menuMargin)
+                .padding(VelaStyle.Metric.menuMargin)
                 .transition(menuTransition(anchor: .bottomLeading))
             }
         }
         .overlay(alignment: .bottomTrailing) {
             if let actionsMenu {
-                ThunderstormActionMenu(
+                VelaActionMenu(
                     header: actionsMenu.header,
                     items: actionsMenu.items,
                     state: menuState,
@@ -412,31 +412,31 @@ struct ThunderstormView: View {
                 ) { index in
                     activateMenuItem(at: index)
                 }
-                .padding(ThunderstormStyle.Metric.menuMargin)
+                .padding(VelaStyle.Metric.menuMargin)
                 .transition(menuTransition(anchor: .bottomTrailing))
             }
         }
         .overlay(alignment: .topTrailing) {
             if shownMenu == .dropdown || shownMenu == .favorites {
-                ThunderstormActionMenu(
+                VelaActionMenu(
                     items: shownMenu == .dropdown ? dropdownMenuItems : favoritesMenuItems,
                     state: menuState,
                     attachment: .topTrailing,
-                    width: ThunderstormStyle.Metric.footerMenuWidth,
+                    width: VelaStyle.Metric.footerMenuWidth,
                     isSearchable: shownMenu == .dropdown
                 ) { index in
                     activateMenuItem(at: index)
                 }
-                .padding(.top, ThunderstormStyle.Metric.searchRowInset + ThunderstormStyle.Metric.searchRowHeight)
-                .padding(.trailing, ThunderstormStyle.Metric.menuMargin)
+                .padding(.top, VelaStyle.Metric.searchRowInset + VelaStyle.Metric.searchRowHeight)
+                .padding(.trailing, VelaStyle.Metric.menuMargin)
                 .transition(menuTransition(anchor: .topTrailing))
             }
         }
         .animation(menuMotion, value: shownMenu)
-        .frame(width: ThunderstormLayout.width)
+        .frame(width: VelaLayout.width)
         .frame(height: height, alignment: .top)
-        .padding(.horizontal, ThunderstormLayout.animationOverflowHorizontalPadding)
-        .padding(.vertical, ThunderstormLayout.animationOverflowVerticalPadding)
+        .padding(.horizontal, VelaLayout.animationOverflowHorizontalPadding)
+        .padding(.vertical, VelaLayout.animationOverflowVerticalPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .mask {
             surfaceMask(for: height)
@@ -461,23 +461,23 @@ struct ThunderstormView: View {
     private var menuMotion: Animation? {
         if reduceMotion { return nil }
         return shownMenu == nil
-            ? .timingCurve(0.4, 0, 1, 1, duration: ThunderstormStyle.Motion.menuOut)
-            : .timingCurve(0.2, 0.7, 0.2, 1, duration: ThunderstormStyle.Motion.menuIn)
+            ? .timingCurve(0.4, 0, 1, 1, duration: VelaStyle.Motion.menuOut)
+            : .timingCurve(0.2, 0.7, 0.2, 1, duration: VelaStyle.Motion.menuIn)
     }
 
     private func surfaceMask(for height: CGFloat) -> some View {
         let isExpanded = isExpandedSurface(for: height)
-        let bleed = isExpanded ? ThunderstormLayout.animationMaskBleed : 0
+        let bleed = isExpanded ? VelaLayout.animationMaskBleed : 0
 
         return RoundedRectangle(
-            cornerRadius: ThunderstormStyle.Corner.window + bleed,
+            cornerRadius: VelaStyle.Corner.window + bleed,
             style: .continuous
         )
             .inset(by: -bleed)
-            .frame(width: ThunderstormLayout.width)
+            .frame(width: VelaLayout.width)
             .frame(height: height, alignment: .top)
-            .padding(.horizontal, ThunderstormLayout.animationOverflowHorizontalPadding)
-            .padding(.vertical, ThunderstormLayout.animationOverflowVerticalPadding)
+            .padding(.horizontal, VelaLayout.animationOverflowHorizontalPadding)
+            .padding(.vertical, VelaLayout.animationOverflowVerticalPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -508,7 +508,7 @@ struct ThunderstormView: View {
     /// The screen on top was opened on its own by a hotkey, and this is it.
     private var isAtStandaloneBase: Bool {
         guard let standalone = palette.standalone else { return false }
-        return standalone.signature == ThunderstormPaletteState.signature(palette: palette, model: model)
+        return standalone.signature == VelaPaletteState.signature(palette: palette, model: model)
     }
 
     // MARK: - Header
@@ -516,39 +516,39 @@ struct ThunderstormView: View {
     /// A margin or gap of the search bar, which is also a grip that moves
     /// the launcher.
     private func searchRowSideColumn(width: CGFloat) -> some View {
-        ThunderstormWindowDragRegion().frame(width: width)
+        VelaWindowDragRegion().frame(width: width)
     }
 
     /// The bar's other empty stretches (the strips above and, on the
     /// compact bar, below the row, and the search glyph) grip the launcher
     /// too. The field's stretch away from the typed text does as well, from
-    /// the panel (`ThunderstormPanel.dragLauncher(with:)`).
+    /// the panel (`VelaPanel.dragLauncher(with:)`).
     private var searchBarGrip: some View {
-        ThunderstormWindowDragRegion()
+        VelaWindowDragRegion()
     }
 
     private func header(isExpanded: Bool) -> some View {
         HStack(alignment: .center, spacing: 0) {
             // Matches the list rows and section headers' own indent below.
-            searchRowSideColumn(width: ThunderstormStyle.Gap.standard * 2)
+            searchRowSideColumn(width: VelaStyle.Gap.standard * 2)
             // Every sub-screen leaves the same way, so the slot reads the
             // same on all of them.
             if isSubScreen || palette.argumentBar != nil {
-                ThunderstormHeaderBackButton(depth: screenDepth, action: headerBack)
+                VelaHeaderBackButton(depth: screenDepth, action: headerBack)
                     .notchButtonTransition()
             } else {
                 Image(systemName: "magnifyingglass")
-                    .font(ThunderstormStyle.Fonts.searchGlyph)
+                    .font(VelaStyle.Fonts.searchGlyph)
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(.secondary)
-                    .frame(width: ThunderstormStyle.Metric.searchGlyphSlot)
+                    .frame(width: VelaStyle.Metric.searchGlyphSlot)
                     .contentTransition(.symbolEffect(.replace))
                     .overlay { searchBarGrip }
             }
-            searchRowSideColumn(width: ThunderstormStyle.Gap.standard)
+            searchRowSideColumn(width: VelaStyle.Gap.standard)
 
             if let bar = palette.argumentBar {
-                ThunderstormArgumentBarView(state: bar)
+                VelaArgumentBarView(state: bar)
                     .notchElementTransition()
             } else {
                 headerChips
@@ -556,21 +556,21 @@ struct ThunderstormView: View {
                 if let session = model.extensionSession, palette.topScreen == nil {
                     // The command's dropdown ends its search bar, where a
                     // command's own search bar keeps it.
-                    ThunderstormExtensionHeaderDropdown(session: session, isOpen: shownMenu == .dropdown) {
+                    VelaExtensionHeaderDropdown(session: session, isOpen: shownMenu == .dropdown) {
                         toggleDropdownMenu()
                     }
                 }
             }
 
             if showsFavoritesStrip {
-                ThunderstormFavoritesStrip(
+                VelaFavoritesStrip(
                     favorites: palette.favorites,
                     isOverflowOpen: shownMenu == .favorites,
                     onOpen: { favorite in openFavorite(favorite) },
                     onOverflow: { toggleFavoritesMenu() }
                 )
                 .transition(.opacity)
-                searchRowSideColumn(width: ThunderstormStyle.Gap.standard)
+                searchRowSideColumn(width: VelaStyle.Gap.standard)
             }
 
             if !isExpanded, let status = shownStatus {
@@ -580,15 +580,15 @@ struct ThunderstormView: View {
             } else {
                 trailingAccessory
             }
-            searchRowSideColumn(width: ThunderstormStyle.Gap.standard * 2)
+            searchRowSideColumn(width: VelaStyle.Gap.standard * 2)
         }
         // Identical metrics in both states, so typing can't move the search bar.
-        .frame(height: ThunderstormStyle.Metric.searchRowHeight)
-        .padding(.top, ThunderstormStyle.Metric.searchRowInset)
+        .frame(height: VelaStyle.Metric.searchRowHeight)
+        .padding(.top, VelaStyle.Metric.searchRowInset)
         .frame(maxWidth: .infinity)
         .overlay(alignment: .top) {
             searchBarGrip
-                .frame(height: ThunderstormStyle.Metric.searchRowInset)
+                .frame(height: VelaStyle.Metric.searchRowInset)
         }
         .animation(DroppyAnimation.blurReplace, value: searchFieldMotionKey)
     }
@@ -600,13 +600,13 @@ struct ThunderstormView: View {
         if let screen = palette.topScreen {
             modeChip(title: screen.title, symbolName: screen.symbolName)
                 .notchElementTransition()
-            searchRowSideColumn(width: ThunderstormStyle.Gap.standard)
+            searchRowSideColumn(width: VelaStyle.Gap.standard)
         } else {
             if let scopeTitle = model.activeFolderScopeTitle,
                let scopePath = model.activeFolderScopePath {
                 scopeChip(title: scopeTitle, path: scopePath)
                     .notchElementTransition()
-                searchRowSideColumn(width: ThunderstormStyle.Gap.standard)
+                searchRowSideColumn(width: VelaStyle.Gap.standard)
             }
 
             if let session = model.extensionSession {
@@ -614,7 +614,7 @@ struct ThunderstormView: View {
                 // names itself in its own search bar.
                 extensionChip(title: session.title)
                     .notchElementTransition()
-                searchRowSideColumn(width: ThunderstormStyle.Gap.standard)
+                searchRowSideColumn(width: VelaStyle.Gap.standard)
             }
         }
     }
@@ -622,8 +622,8 @@ struct ThunderstormView: View {
     /// The compact bar's favourites: compact, nothing typed, nothing above
     /// the root, and the setting on.
     private var showsFavoritesStrip: Bool {
-        ThunderstormWindowMode.isCompact
-            && ThunderstormPaletteSettings.showsFavoritesStrip
+        VelaWindowMode.isCompact
+            && VelaPaletteSettings.showsFavoritesStrip
             && !palette.favorites.isEmpty
             && isOnRootScreen
             && model.query.isEmpty
@@ -679,16 +679,16 @@ struct ThunderstormView: View {
     private var searchField: some View {
         TextField("", text: queryBinding)
             .textFieldStyle(.plain)
-            .font(ThunderstormStyle.Fonts.query)
-            .tint(ThunderstormStyle.Ink.primary)
+            .font(VelaStyle.Fonts.query)
+            .tint(VelaStyle.Ink.primary)
             .focused($isSearchFieldFocused)
             .disabled(!isSearchFieldEnabled)
             .frame(maxHeight: .infinity)
             .background(alignment: .leading) {
                 if activeQuery.isEmpty {
                     Text(verbatim: activePlaceholder)
-                        .font(ThunderstormStyle.Fonts.query)
-                        .foregroundStyle(ThunderstormStyle.Ink.tertiary)
+                        .font(VelaStyle.Fonts.query)
+                        .foregroundStyle(VelaStyle.Ink.tertiary)
                         .lineLimit(1)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -711,7 +711,7 @@ struct ThunderstormView: View {
             } else if showsClearButton {
                 Button(action: clearQuery) {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: ThunderstormStyle.scaled(16), weight: .medium))
+                        .font(.system(size: VelaStyle.scaled(16), weight: .medium))
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
@@ -725,7 +725,7 @@ struct ThunderstormView: View {
                 .transition(DroppyAnimation.notchSurfaceSwapTransition(for: nil))
             }
         }
-        .frame(width: ThunderstormStyle.scaled(18), height: ThunderstormStyle.scaled(18))
+        .frame(width: VelaStyle.scaled(18), height: VelaStyle.scaled(18))
     }
 
     private var showsClearButton: Bool {
@@ -737,9 +737,9 @@ struct ThunderstormView: View {
     /// The pill on screen: what the search model just said about an entry
     /// (hidden, alias set, ranking reset), with its Undo, else the
     /// launcher's own status.
-    private var shownStatus: ThunderstormStatusMessage? {
+    private var shownStatus: VelaStatusMessage? {
         if let feedback = model.entryFeedback {
-            return ThunderstormStatusMessage(
+            return VelaStatusMessage(
                 id: feedback.id,
                 kind: .success,
                 title: feedback.message,
@@ -750,8 +750,8 @@ struct ThunderstormView: View {
         return palette.status
     }
 
-    private func statusPill(_ status: ThunderstormStatusMessage) -> some View {
-        ThunderstormStatusPill(message: status) {
+    private func statusPill(_ status: VelaStatusMessage) -> some View {
+        VelaStatusPill(message: status) {
             if status.id == model.entryFeedback?.id {
                 model.undoEntryFeedback()
                 return
@@ -788,13 +788,13 @@ struct ThunderstormView: View {
         return model.selectedResultHasActions
     }
 
-    /// The footer: a screen's own (`ThunderstormScreen.makeFooter`, the AI
+    /// The footer: a screen's own (`VelaScreen.makeFooter`, the AI
     /// chat's composer), or the launcher's controls.
     @ViewBuilder
     private var bottomBar: some View {
         if let footer = palette.topScreen?.makeFooter() {
             let _ = configureFooterActions()
-            ThunderstormScreenFooter(content: footer, status: shownStatus, actions: footerActions)
+            VelaScreenFooter(content: footer, status: shownStatus, actions: footerActions)
         } else {
             controlsBar
         }
@@ -803,7 +803,7 @@ struct ThunderstormView: View {
     /// The launcher's controls, as one value worked out once per launcher
     /// pass: each flag above reads the highlighted row, and the footer used
     /// to read each of them twice. It draws again only when what it shows
-    /// changed (`ThunderstormFooterBar`).
+    /// changed (`VelaFooterBar`).
     private var controlsBar: some View {
         let _ = configureFooterActions()
         let primaryTitle: String? = hasPrimaryAction ? primaryActionTitle : nil
@@ -814,7 +814,7 @@ struct ThunderstormView: View {
         } else {
             keyCaps = nil
         }
-        return ThunderstormFooterBar(
+        return VelaFooterBar(
             primaryTitle: primaryTitle,
             primaryKeyCaps: keyCaps,
             hasActions: primaryTitle != nil && hasActions,
@@ -862,7 +862,7 @@ struct ThunderstormView: View {
     /// The open ⌘K menu's header and rows, for whichever list is up: a
     /// pushed screen, a running command, a search result, or a droplet in
     /// the droplet list. Nil once the row it belonged to is gone.
-    private var actionsMenu: (header: String, items: [ThunderstormMenuItem])? {
+    private var actionsMenu: (header: String, items: [VelaMenuItem])? {
         guard case .actions(let id) = shownMenu else { return nil }
         if let screen = palette.topScreen {
             return (screen.actionsTitle ?? screen.title, screen.actions)
@@ -881,7 +881,7 @@ struct ThunderstormView: View {
 
     /// A row's ⌘K actions, with Open going the launcher's way: an entry that
     /// takes values asks for them first.
-    private func resultActionItems(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
+    private func resultActionItems(for result: VelaSearchResult) -> [VelaMenuItem] {
         model.actionMenuItems(for: result).map { item in
             guard item.id == "open" else { return item }
             return item.replacingAction { openResult(result) }
@@ -890,8 +890,8 @@ struct ThunderstormView: View {
 
     /// The rows of the menu that is up, as drawn: a searchable menu's
     /// filter applied.
-    private var openMenuItems: [ThunderstormMenuItem] {
-        let items: [ThunderstormMenuItem]
+    private var openMenuItems: [VelaMenuItem] {
+        let items: [VelaMenuItem]
         switch shownMenu {
         case .app: items = model.appMenuItems
         case .actions: items = actionsMenu?.items ?? []
@@ -900,16 +900,16 @@ struct ThunderstormView: View {
         case nil: items = []
         }
         guard shownMenu?.isSearchable == true else { return items }
-        return ThunderstormMenuFilter.apply(items, query: menuState.filter)
+        return VelaMenuFilter.apply(items, query: menuState.filter)
     }
 
     /// The command's dropdown values, the chosen one ticked, grouped by its
     /// sections.
-    private var dropdownMenuItems: [ThunderstormMenuItem] {
+    private var dropdownMenuItems: [VelaMenuItem] {
         guard let session = model.extensionSession, let dropdown = session.searchBarDropdown else { return [] }
-        var items: [ThunderstormMenuItem] = []
+        var items: [VelaMenuItem] = []
         var startsSection = false
-        func add(_ node: ThunderstormExtensionNode) {
+        func add(_ node: VelaExtensionNode) {
             for child in node.content {
                 if child.type == "dropdown-section" {
                     startsSection = !items.isEmpty
@@ -917,7 +917,7 @@ struct ThunderstormView: View {
                     startsSection = true
                 } else if child.type == "dropdown-item", let value = child.string("value") {
                     let isChosen = value == session.dropdownValue
-                    items.append(ThunderstormMenuItem(
+                    items.append(VelaMenuItem(
                         id: "dropdown:" + value,
                         title: child.string("title") ?? value,
                         symbolName: isChosen ? "checkmark" : "",
@@ -934,9 +934,9 @@ struct ThunderstormView: View {
     }
 
     /// The compact bar's favourites that did not fit on it.
-    private var favoritesMenuItems: [ThunderstormMenuItem] {
-        palette.favorites.dropFirst(ThunderstormFavoritesStripLoader.visibleCount).map { favorite in
-            ThunderstormMenuItem(
+    private var favoritesMenuItems: [VelaMenuItem] {
+        palette.favorites.dropFirst(VelaFavoritesStripLoader.visibleCount).map { favorite in
+            VelaMenuItem(
                 id: "favorite:" + favorite.id,
                 title: favorite.title,
                 symbolName: favorite.symbolName ?? favorite.kind.symbolName
@@ -996,7 +996,7 @@ struct ThunderstormView: View {
         openActions(forItemID: selected.id)
     }
 
-    private func openActions(for result: ThunderstormSearchResult) {
+    private func openActions(for result: VelaSearchResult) {
         openActions(forItemID: result.id)
     }
 
@@ -1025,9 +1025,9 @@ struct ThunderstormView: View {
     private func setOpenMenu(_ menu: ShownMenu?) {
         let wasSearchable = shownMenu?.isSearchable == true
         shownMenu = menu
-        ThunderstormPointerState.shared.menuOpen = menu != nil
+        VelaPointerState.shared.menuOpen = menu != nil
         if menu != nil {
-            ThunderstormPointerState.shared.disarmHoverHighlight(pointerAt: NSEvent.mouseLocation, reason: "menuOpen")
+            VelaPointerState.shared.disarmHoverHighlight(pointerAt: NSEvent.mouseLocation, reason: "menuOpen")
         } else if wasSearchable {
             palette.requestFocus()
         }
@@ -1058,7 +1058,7 @@ struct ThunderstormView: View {
 
     private func activateMenuItem(at index: Int) {
         let items = openMenuItems
-        ThunderstormDiagnostics.log(
+        VelaDiagnostics.log(
             "menu activate index=\(index) rows=\(items.count) menu=\(String(describing: shownMenu)) id=\(items.indices.contains(index) ? items[index].id : "-") enabled=\(items.indices.contains(index) ? items[index].isEnabled : false)"
         )
         guard items.indices.contains(index), items[index].isEnabled else { return }
@@ -1069,25 +1069,25 @@ struct ThunderstormView: View {
 
     /// Runs a menu row, from the menu or by its chord, and confirms the ones
     /// that have nothing else to show for themselves.
-    private func perform(_ item: ThunderstormMenuItem) {
+    private func perform(_ item: VelaMenuItem) {
         let subject = model.selectedResult
         item.action()
         confirmSilentAction(id: item.id, subject: subject)
     }
 
     /// The status pill after an action that changes nothing on screen.
-    private func confirmSilentAction(id: String, subject: ThunderstormSearchResult?) {
+    private func confirmSilentAction(id: String, subject: VelaSearchResult?) {
         guard palette.topScreen == nil, model.extensionSession == nil else { return }
         switch id {
         case "copyPath":
-            ThunderstormStatus.success(String(localized: "Path copied"))
+            VelaStatus.success(String(localized: "Path copied"))
         case "copyName":
-            ThunderstormStatus.success(String(localized: "Name copied"))
+            VelaStatus.success(String(localized: "Name copied"))
         case "duplicate":
-            ThunderstormStatus.success(String(localized: "Duplicated"))
+            VelaStatus.success(String(localized: "Duplicated"))
         case "favorite":
             guard let subject else { return }
-            ThunderstormStatus.success(
+            VelaStatus.success(
                 model.isFavorite(subject)
                     ? String(localized: "Added to Favorites")
                     : String(localized: "Removed from Favorites")
@@ -1100,21 +1100,21 @@ struct ThunderstormView: View {
     // MARK: - Geometry
 
     private func isExpandedSurface(for height: CGFloat) -> Bool {
-        height > (ThunderstormLayout.collapsedHeight + 0.5)
+        height > (VelaLayout.collapsedHeight + 0.5)
     }
 
     private func resolvedSurfaceHeight(in size: CGSize) -> CGFloat {
         let available = max(
-            ThunderstormLayout.collapsedHeight,
-            size.height - (ThunderstormLayout.animationOverflowVerticalPadding * 2)
+            VelaLayout.collapsedHeight,
+            size.height - (VelaLayout.animationOverflowVerticalPadding * 2)
         )
         // The surface height follows the MODEL inside a fixed window, so
         // SwiftUI springs animate every grow/shrink and the window itself
         // never resizes (per-frame setFrame churn was the typing stutter). A
         // pushed screen or the argument bar's options set their own
-        // (`ThunderstormPaletteState.surfaceHeight`).
+        // (`VelaPaletteState.surfaceHeight`).
         let wanted = palette.surfaceHeight(modelHeight: model.panelHeight)
-        return min(max(ThunderstormLayout.collapsedHeight, wanted), available)
+        return min(max(VelaLayout.collapsedHeight, wanted), available)
     }
 
     private var resultsPresentationKey: String {
@@ -1139,15 +1139,15 @@ struct ThunderstormView: View {
     private var bodySurface: some View {
         if let bar = palette.argumentBar {
             if bar.showsOptions {
-                ThunderstormArgumentOptionsList(state: bar)
-                    .padding(.horizontal, ThunderstormStyle.Gap.standard)
+                VelaArgumentOptionsList(state: bar)
+                    .padding(.horizontal, VelaStyle.Gap.standard)
             } else {
-                ThunderstormArgumentHint(request: bar.request)
+                VelaArgumentHint(request: bar.request)
             }
         } else if let screen = palette.topScreen {
             screen.makeBody()
         } else if let session = model.extensionSession {
-            ThunderstormExtensionSurface(
+            VelaExtensionSurface(
                 session: session,
                 onOpenActions: {
                     isResultNavigationActive = true
@@ -1157,7 +1157,7 @@ struct ThunderstormView: View {
             )
             .environmentObject(model.surfaceArrival)
         } else if model.isInEmojiMode {
-            ThunderstormEmojiSurface(
+            VelaEmojiSurface(
                 layout: model.emojiLayout,
                 selectedIndex: model.emojiSelectionIndex,
                 navigationTick: model.emojiNavigationTick,
@@ -1165,9 +1165,9 @@ struct ThunderstormView: View {
                 onPick: { emoji in model.commitEmoji(emoji) },
                 onTagsChanged: { model.reloadEmojiResultsAfterTagChange() }
             )
-            .padding(.horizontal, ThunderstormStyle.Metric.emojiGridMargin - ThunderstormStyle.Gap.tight)
+            .padding(.horizontal, VelaStyle.Metric.emojiGridMargin - VelaStyle.Gap.tight)
         } else if model.isPresentingDropletsLibrary {
-            ThunderstormDropletsLibraryView(
+            VelaDropletsLibraryView(
                 items: model.dropletLibraryItems,
                 selectedItemID: model.selectedItemID,
                 scroll: scroller,
@@ -1185,12 +1185,12 @@ struct ThunderstormView: View {
                 }
             )
         } else if let activeWebPresentation = model.activeWebPresentation {
-            ThunderstormWebResultSurface(presentation: activeWebPresentation)
-                .padding(.horizontal, ThunderstormStyle.Gap.standard)
+            VelaWebResultSurface(presentation: activeWebPresentation)
+                .padding(.horizontal, VelaStyle.Gap.standard)
         } else if let activeIntegrationDescriptor = model.activeIntegrationDescriptor {
-            ThunderstormIntegrationSurface(
+            VelaIntegrationSurface(
                 descriptor: activeIntegrationDescriptor,
-                relatedDescriptor: activeIntegrationDescriptor.relatedDescriptorID.flatMap { ThunderstormIntegrationCatalog.shared.descriptor(for: $0) },
+                relatedDescriptor: activeIntegrationDescriptor.relatedDescriptorID.flatMap { VelaIntegrationCatalog.shared.descriptor(for: $0) },
                 onOpenDescriptor: { descriptorID in
                     model.presentIntegration(id: descriptorID)
                 },
@@ -1222,7 +1222,7 @@ struct ThunderstormView: View {
     private var searchResultsSurface: some View {
         Group {
             if let emptyListText {
-                ThunderstormEmptyResults(
+                VelaEmptyResults(
                     text: emptyListText,
                     isSearching: model.isSearching || (model.isShowingIdleListing && model.results.isEmpty),
                     symbolName: model.hasActiveFolderScope ? "folder" : "magnifyingglass"
@@ -1235,7 +1235,7 @@ struct ThunderstormView: View {
                 // the list's own inputs alone (a keystroke before its rows
                 // arrive, the footer, a status pill) skips the list entirely,
                 // and inside it only the rows whose own values changed draw.
-                ThunderstormResultsList(
+                VelaResultsList(
                     rows: rows.rows,
                     rowsRevision: rows.revision,
                     selectedID: model.selectedItemID,
@@ -1297,7 +1297,7 @@ struct ThunderstormView: View {
     }
 
     private var opensOnDoubleClick: Bool {
-        openWithRaw == ThunderstormPaletteSettings.OpenWith.doubleClick.rawValue
+        openWithRaw == VelaPaletteSettings.OpenWith.doubleClick.rawValue
     }
 
     private var statusText: String? {
@@ -1351,58 +1351,58 @@ struct ThunderstormView: View {
     private func scopeChip(title: String, path: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(verbatim: title)
-                .font(ThunderstormStyle.Fonts.chip)
+                .font(VelaStyle.Fonts.chip)
                 .lineLimit(1)
 
             Text(verbatim: path)
-                .font(.system(size: ThunderstormStyle.scaled(10), weight: .medium))
+                .font(.system(size: VelaStyle.scaled(10), weight: .medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
-        .padding(.horizontal, ThunderstormStyle.Gap.relaxed)
-        .padding(.vertical, ThunderstormStyle.Gap.tight)
+        .padding(.horizontal, VelaStyle.Gap.relaxed)
+        .padding(.vertical, VelaStyle.Gap.tight)
         .background(
-            RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.footerButton, style: .continuous)
-                .fill(ThunderstormStyle.Ink.controlFill)
+            RoundedRectangle(cornerRadius: VelaStyle.Corner.footerButton, style: .continuous)
+                .fill(VelaStyle.Ink.controlFill)
         )
     }
 
     /// A running command's chip: its name, and the stage extensions are at.
     private func extensionChip(title: String) -> some View {
-        HStack(spacing: ThunderstormStyle.Gap.snug) {
+        HStack(spacing: VelaStyle.Gap.snug) {
             Image(systemName: "puzzlepiece.extension")
-                .font(ThunderstormStyle.Fonts.chipGlyph)
+                .font(VelaStyle.Fonts.chipGlyph)
 
             // The language picker's alpha mark: two spaces, italic, secondary.
             Text(DroppyAppLanguage.optionLabel(title, markedAlpha: true))
-                .font(ThunderstormStyle.Fonts.chip)
+                .font(VelaStyle.Fonts.chip)
                 .lineLimit(1)
         }
         .foregroundStyle(.secondary)
-        .padding(.horizontal, ThunderstormStyle.Gap.relaxed)
-        .padding(.vertical, ThunderstormStyle.Gap.snug)
+        .padding(.horizontal, VelaStyle.Gap.relaxed)
+        .padding(.vertical, VelaStyle.Gap.snug)
         .background(
-            RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.footerButton, style: .continuous)
-                .fill(ThunderstormStyle.Ink.controlFill)
+            RoundedRectangle(cornerRadius: VelaStyle.Corner.footerButton, style: .continuous)
+                .fill(VelaStyle.Ink.controlFill)
         )
         .fixedSize()
     }
 
     private func modeChip(title: String, symbolName: String) -> some View {
-        HStack(spacing: ThunderstormStyle.Gap.snug) {
+        HStack(spacing: VelaStyle.Gap.snug) {
             Image(systemName: symbolName)
-                .font(ThunderstormStyle.Fonts.chipGlyph)
+                .font(VelaStyle.Fonts.chipGlyph)
 
             Text(verbatim: title)
-                .font(ThunderstormStyle.Fonts.chip)
+                .font(VelaStyle.Fonts.chip)
                 .lineLimit(1)
         }
         .foregroundStyle(.secondary)
-        .padding(.horizontal, ThunderstormStyle.Gap.relaxed)
-        .padding(.vertical, ThunderstormStyle.Gap.snug)
+        .padding(.horizontal, VelaStyle.Gap.relaxed)
+        .padding(.vertical, VelaStyle.Gap.snug)
         .background(
-            RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.footerButton, style: .continuous)
-                .fill(ThunderstormStyle.Ink.controlFill)
+            RoundedRectangle(cornerRadius: VelaStyle.Corner.footerButton, style: .continuous)
+                .fill(VelaStyle.Ink.controlFill)
         )
     }
 
@@ -1421,7 +1421,7 @@ struct ThunderstormView: View {
     /// Opens a row the launcher's way: an entry that takes values asks for
     /// them in the argument bar first. A number key or a hotkey is habit,
     /// not a choice among matches, so it does not teach the ranking.
-    private func openResult(_ result: ThunderstormSearchResult, teachesRanking: Bool = true) {
+    private func openResult(_ result: VelaSearchResult, teachesRanking: Bool = true) {
         dismissMenus()
         isSteppingSelectionWithKeys = false
         if presentArgumentsIfNeeded(for: result, teachesRanking: teachesRanking) { return }
@@ -1445,15 +1445,15 @@ struct ThunderstormView: View {
 
     /// A compact-bar favourite: opened as its row would be (by ⌘1 to ⌘5
     /// without teaching the ranking).
-    private func openFavorite(_ favorite: ThunderstormSearchResult, teachesRanking: Bool = true) {
+    private func openFavorite(_ favorite: VelaSearchResult, teachesRanking: Bool = true) {
         openResult(favorite, teachesRanking: teachesRanking)
     }
 
     // MARK: - Argument bar
 
     @discardableResult
-    private func presentArgumentsIfNeeded(for result: ThunderstormSearchResult, teachesRanking: Bool = true) -> Bool {
-        guard let request = ThunderstormArguments.request(for: result) else { return false }
+    private func presentArgumentsIfNeeded(for result: VelaSearchResult, teachesRanking: Bool = true) -> Bool {
+        guard let request = VelaArguments.request(for: result) else { return false }
         dismissMenus()
         palette.presentArguments(
             request,
@@ -1470,31 +1470,31 @@ struct ThunderstormView: View {
         guard isOnRootScreen, !model.isInEmojiMode,
               query.hasSuffix(" "), !query.hasSuffix("  ") else { return }
         if let entry = model.aliasArgumentEntry, entry.remainder.isEmpty,
-           let request = ThunderstormArguments.request(forEntryID: entry.entryID) {
+           let request = VelaArguments.request(forEntryID: entry.entryID) {
             palette.presentArguments(request, restoreQuery: entry.alias, standalone: false)
             return
         }
         let keyword = query.trimmingCharacters(in: .whitespaces)
         guard !keyword.isEmpty, !keyword.contains(" "),
-              let request = ThunderstormArguments.request(forKeyword: keyword) else { return }
+              let request = VelaArguments.request(forKeyword: keyword) else { return }
         palette.presentArguments(request, restoreQuery: keyword, standalone: false)
     }
 
     /// What is typed in root search, read as an entry that takes values: an
     /// alias with what follows it ("g cats"), or an alias or keyword alone.
     /// What follows fills the first field.
-    private func typedArgumentMatch() -> (request: ThunderstormArgumentRequest, prefill: String, restoreQuery: String)? {
+    private func typedArgumentMatch() -> (request: VelaArgumentRequest, prefill: String, restoreQuery: String)? {
         if let entry = model.aliasArgumentEntry,
-           let request = ThunderstormArguments.request(forEntryID: entry.entryID) {
+           let request = VelaArguments.request(forEntryID: entry.entryID) {
             return (request, entry.remainder, entry.alias)
         }
         let typed = model.query.trimmingCharacters(in: .whitespaces)
         guard !typed.isEmpty else { return nil }
         if !typed.contains(" ") {
-            guard let request = ThunderstormArguments.request(forKeyword: typed) else { return nil }
+            guard let request = VelaArguments.request(forKeyword: typed) else { return nil }
             return (request, "", typed)
         }
-        guard let match = ThunderstormArguments.request(forTypedText: typed) else { return nil }
+        guard let match = VelaArguments.request(forTypedText: typed) else { return nil }
         return (match.request, match.prefill, String(typed.prefix { $0 != " " }))
     }
 
@@ -1508,15 +1508,15 @@ struct ThunderstormView: View {
         let perform = request.perform
         let restoreQuery = bar.restoreQuery
         if bar.teachesRanking {
-            ThunderstormUsageStore.shared.recordSelection(
-                for: ThunderstormSearchResult.UsageIdentifier.command(request.commandID)
+            VelaUsageStore.shared.recordSelection(
+                for: VelaSearchResult.UsageIdentifier.command(request.commandID)
             )
         }
         palette.dismissArguments()
         switch request.completion {
         case .closesPanel:
             if !model.query.isEmpty, model.query != restoreQuery { model.query = restoreQuery }
-            ThunderstormWindowController.shared.dismissForExternalAction {
+            VelaWindowController.shared.dismissForExternalAction {
                 perform(values)
             }
         case .keepsPanelOpen:
@@ -1554,11 +1554,11 @@ struct ThunderstormView: View {
     /// makes this needed; one that left it alone changes nothing here.
     private func restoreRootState() {
         if let rootSelection {
-            pendingRootSelection = ThunderstormLauncherMemory.PendingSelection(query: rootQuery, id: rootSelection)
+            pendingRootSelection = VelaLauncherMemory.PendingSelection(query: rootQuery, id: rootSelection)
         }
         if model.query.isEmpty, !rootQuery.isEmpty {
             model.query = rootQuery
-        } else if model.query.isEmpty, model.results.isEmpty, !ThunderstormWindowMode.isCompact {
+        } else if model.query.isEmpty, model.results.isEmpty, !VelaWindowMode.isCompact {
             // A folder left the list empty: the idle listing again.
             model.handleQueryChange(from: "")
         }
@@ -1639,14 +1639,14 @@ struct ThunderstormView: View {
         palette.requestFocus()
     }
 
-    /// ⌘, : Thunderstorm's settings, in the launcher.
-    private func openThunderstormSettings() {
+    /// ⌘, : Vela's settings, in the launcher.
+    private func openVelaSettings() {
         dismissMenus()
         palette.dismissArguments()
         palette.popAll()
         palette.clearStandalone()
         if model.extensionSession != nil { model.closeExtensionSession() }
-        model.presentIntegration(id: "settings:thunderstorm")
+        model.presentIntegration(id: "settings:vela")
     }
 
     /// Escape: a menu, a screen's own overlay (Search Files' filter menu) or
@@ -1660,7 +1660,7 @@ struct ThunderstormView: View {
             renameTargetResultID = nil
             return
         }
-        if ThunderstormPaletteSettings.escapeBehavior == .closeAndReset {
+        if VelaPaletteSettings.escapeBehavior == .closeAndReset {
             onClose(true)
             return
         }
@@ -1703,7 +1703,7 @@ struct ThunderstormView: View {
     /// The Tab cycle: in emoji mode Tab inserts the emoji; text typed in
     /// root search goes to an alias's argument bar, else to the first mode
     /// that takes text (a new AI chat); otherwise Tab and ⇧Tab cycle root
-    /// search and the enabled modes (`ThunderstormTabModes`).
+    /// search and the enabled modes (`VelaTabModes`).
     private func handleTab(backward: Bool) -> Bool {
         if model.isInEmojiMode {
             if !backward { model.commitSelectedEmoji() }
@@ -1721,7 +1721,7 @@ struct ThunderstormView: View {
                 palette.presentArguments(match.request, prefill: match.prefill, restoreQuery: match.restoreQuery, standalone: false)
                 return true
             }
-            if !backward, let mode = ThunderstormTabModes.enabled.first(where: \.acceptsTypedText) {
+            if !backward, let mode = VelaTabModes.enabled.first(where: \.acceptsTypedText) {
                 openTabMode(mode, typedText: typed)
             }
             return true
@@ -1731,7 +1731,7 @@ struct ThunderstormView: View {
     }
 
     private func cycleTabMode(from currentID: String?, backward: Bool) {
-        let modes = ThunderstormTabModes.enabled
+        let modes = VelaTabModes.enabled
         // Root is position 0, each mode the one after.
         let positions = modes.count + 1
         guard positions > 1 else { return }
@@ -1744,7 +1744,7 @@ struct ThunderstormView: View {
         }
     }
 
-    private func openTabMode(_ mode: ThunderstormTabMode, typedText: String?) {
+    private func openTabMode(_ mode: VelaTabMode, typedText: String?) {
         dismissMenus()
         let screen = mode.make(typedText)
         screen.tabModeID = mode.id
@@ -1831,9 +1831,9 @@ struct ThunderstormView: View {
             return true
         }
         // ↓ on the empty compact bar opens the list under it.
-        if step > 0, ThunderstormWindowMode.isCompact, isOnRootScreen,
+        if step > 0, VelaWindowMode.isCompact, isOnRootScreen,
            model.query.isEmpty, !model.showsResults {
-            ThunderstormWindowMode.beginTemporaryExpansion()
+            VelaWindowMode.beginTemporaryExpansion()
             isResultNavigationActive = true
             model.handleQueryChange(from: "")
             return true
@@ -1858,7 +1858,7 @@ struct ThunderstormView: View {
         // The token lives in a `LocalEventMonitorHandle`, never in `Any?`
         // state: this handler captures the view struct, and a token stored in
         // a @State box formed box -> token -> block -> view copy -> box, which
-        // `savedValues` kept alive past removal. Every Thunderstorm session
+        // `savedValues` kept alive past removal. Every Vela session
         // leaked one full view copy that way (René's leaks run, 15.0.8).
         keyMonitor.install(matching: .keyDown, handler: NotchWindowController.makeMainThreadLocalEventMonitorHandler { [self] event in
             guard model.isHostWindowVisible else { return event }
@@ -1878,22 +1878,22 @@ struct ThunderstormView: View {
         // A key used up here never reaches the panel's `sendEvent`, and
         // arrowing through the list is still the user at work: an idle
         // listing update waits for them (`offerIdleListingWhileVisible`).
-        (hostWindow as? ThunderstormPanel)?.noteInput()
+        (hostWindow as? VelaPanel)?.noteInput()
 
         // An input method composing text keeps every key: the arrows,
         // Return, Escape and Delete belong to the composition.
         if let editor = hostWindow.firstResponder as? NSTextView, editor.hasMarkedText() { return false }
 
         // Everywhere: close, settings, back to the root.
-        if ThunderstormKeyChord.closePanel.matches(event) {
+        if VelaKeyChord.closePanel.matches(event) {
             onClose(false)
             return true
         }
-        if ThunderstormKeyChord.settings.matches(event) {
-            openThunderstormSettings()
+        if VelaKeyChord.settings.matches(event) {
+            openVelaSettings()
             return true
         }
-        if ThunderstormKeyChord.backToRoot.matches(event) {
+        if VelaKeyChord.backToRoot.matches(event) {
             returnToRoot()
             return true
         }
@@ -1922,7 +1922,7 @@ struct ThunderstormView: View {
             return handleMenuKey(event)
         }
 
-        if ThunderstormKeyChord.actions.matches(event) {
+        if VelaKeyChord.actions.matches(event) {
             toggleActionsMenu()
             return true
         }
@@ -1942,7 +1942,7 @@ struct ThunderstormView: View {
     /// Whether the search field holds the keyboard, or nothing does. A
     /// field of a droplet's page (or a form) holding it keeps its keys.
     private func searchFieldOwnsKeys(in hostWindow: NSWindow) -> Bool {
-        if (hostWindow as? ThunderstormPanel)?.isSearchFieldEditing == true { return true }
+        if (hostWindow as? VelaPanel)?.isSearchFieldEditing == true { return true }
         return !(hostWindow.firstResponder is NSText)
     }
 
@@ -1955,15 +1955,15 @@ struct ThunderstormView: View {
 
     /// ⌘1 to ⌘0, by the number row.
     private func quickOpenSlot(for event: NSEvent) -> Int? {
-        (0..<ThunderstormSearchModel.quickOpenSlotCount).first { ThunderstormKeyChord.quickOpen(slot: $0).matches(event) }
+        (0..<VelaSearchModel.quickOpenSlotCount).first { VelaKeyChord.quickOpen(slot: $0).matches(event) }
     }
 
     /// The highlighted row's ⌘K actions, for its chords.
-    private var currentActionItems: [ThunderstormMenuItem] {
+    private var currentActionItems: [VelaMenuItem] {
         if palette.argumentBar != nil { return [] }
         if let screen = palette.topScreen { return screen.actions }
         // A command's chords reach the actions inside its submenus too.
-        if let session = model.extensionSession { return ThunderstormExtensionMenu.chordItems(for: session) }
+        if let session = model.extensionSession { return VelaExtensionMenu.chordItems(for: session) }
         if model.isPresentingDropletsLibrary {
             return model.selectedDropletLibraryItem.map { model.actionMenuItems(forLibraryItem: $0) } ?? []
         }
@@ -1985,7 +1985,7 @@ struct ThunderstormView: View {
             guard let chord = item.chord, chord.matches(event) else { continue }
             if hasCommandOrControl {
                 guard chord.isDispatchable else { continue }
-            } else if ThunderstormKeyChord.reservedForText.contains(chord) {
+            } else if VelaKeyChord.reservedForText.contains(chord) {
                 continue
             }
             dismissMenus()
@@ -1999,11 +1999,11 @@ struct ThunderstormView: View {
     /// closes it, a row's chord runs that row, and the key that opened it
     /// (⌘K, ⌘P) closes it again. Typing goes to its filter field.
     private func handleMenuKey(_ event: NSEvent) -> Bool {
-        if ThunderstormKeyChord.dropdown.matches(event), shownMenu == .dropdown {
+        if VelaKeyChord.dropdown.matches(event), shownMenu == .dropdown {
             dismissMenus()
             return true
         }
-        if ThunderstormKeyChord.actions.matches(event) {
+        if VelaKeyChord.actions.matches(event) {
             if case .actions = shownMenu {
                 dismissMenus()
             } else {
@@ -2011,11 +2011,11 @@ struct ThunderstormView: View {
             }
             return true
         }
-        if ThunderstormKeyChord.nextRow.matches(event) {
+        if VelaKeyChord.nextRow.matches(event) {
             moveMenuSelection(by: 1)
             return true
         }
-        if ThunderstormKeyChord.previousRow.matches(event) {
+        if VelaKeyChord.previousRow.matches(event) {
             moveMenuSelection(by: -1)
             return true
         }
@@ -2043,14 +2043,14 @@ struct ThunderstormView: View {
 
     /// A pushed screen: it sees its keys first; then Escape, Delete on an
     /// empty field, ⌘[, Return, Tab and the chords of its actions.
-    private func handleScreenKey(_ event: NSEvent, screen: ThunderstormScreen, in hostWindow: NSWindow) -> Bool {
+    private func handleScreenKey(_ event: NSEvent, screen: VelaScreen, in hostWindow: NSWindow) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         if event.keyCode == 53, modifiers.isEmpty {
             handleEscape()
             return true
         }
         if screen.handleKey(event) { return true }
-        if ThunderstormKeyChord.previousScreen.matches(event) {
+        if VelaKeyChord.previousScreen.matches(event) {
             goBack()
             return true
         }
@@ -2079,16 +2079,16 @@ struct ThunderstormView: View {
     /// submits on both), ⎋ clears the search and then steps back, as ⌘[,
     /// ← and Delete on an empty search do, and ⌘P opens the search bar's
     /// dropdown.
-    private func handleExtensionKey(_ event: NSEvent, session: ThunderstormExtensionSession, in hostWindow: NSWindow) -> Bool {
+    private func handleExtensionKey(_ event: NSEvent, session: VelaExtensionSession, in hostWindow: NSWindow) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         let type = session.screen?.type
         var keyCode = event.keyCode
         var effectiveModifiers = modifiers
         // The Emacs keys move as the arrows do.
-        if ThunderstormKeyChord.nextRow.matches(event) { keyCode = 125; effectiveModifiers = [] }
-        else if ThunderstormKeyChord.previousRow.matches(event) { keyCode = 126; effectiveModifiers = [] }
-        else if type == "grid", ThunderstormKeyChord.forwardInGrid.matches(event) { keyCode = 124; effectiveModifiers = [] }
-        else if type == "grid", ThunderstormKeyChord.backwardInGrid.matches(event) { keyCode = 123; effectiveModifiers = [] }
+        if VelaKeyChord.nextRow.matches(event) { keyCode = 125; effectiveModifiers = [] }
+        else if VelaKeyChord.previousRow.matches(event) { keyCode = 126; effectiveModifiers = [] }
+        else if type == "grid", VelaKeyChord.forwardInGrid.matches(event) { keyCode = 124; effectiveModifiers = [] }
+        else if type == "grid", VelaKeyChord.backwardInGrid.matches(event) { keyCode = 123; effectiveModifiers = [] }
         switch (keyCode, effectiveModifiers) {
         case (125, []), (126, []):
             let step = keyCode == 125 ? 1 : -1
@@ -2149,7 +2149,7 @@ struct ThunderstormView: View {
         }
     }
 
-    private func stepExtensionSelection(_ session: ThunderstormExtensionSession, by offset: Int) {
+    private func stepExtensionSelection(_ session: VelaExtensionSession, by offset: Int) {
         guard let type = session.screen?.type, type == "list" || type == "grid" else { return }
         isResultNavigationActive = true
         isSteppingSelectionWithKeys = true
@@ -2169,7 +2169,7 @@ struct ThunderstormView: View {
             return true
         }
 
-        if ThunderstormKeyChord.previousScreen.matches(event), isSubScreen {
+        if VelaKeyChord.previousScreen.matches(event), isSubScreen {
             goBack()
             return true
         }
@@ -2178,7 +2178,7 @@ struct ThunderstormView: View {
         // favourites.
         if let slot = quickOpenSlot(for: event) {
             if showsFavoritesStrip {
-                guard slot < ThunderstormFavoritesStripLoader.visibleCount, palette.favorites.indices.contains(slot) else { return true }
+                guard slot < VelaFavoritesStripLoader.visibleCount, palette.favorites.indices.contains(slot) else { return true }
                 openFavorite(palette.favorites[slot], teachesRanking: false)
                 return true
             }
@@ -2192,24 +2192,24 @@ struct ThunderstormView: View {
         // A hover the emoji grid has not handed over yet (it waits for the
         // pointer to rest) is the selection every key below acts on.
         if model.isInEmojiMode {
-            ThunderstormEmojiPointerSelection.shared.commit(to: model)
+            VelaEmojiPointerSelection.shared.commit(to: model)
         }
 
         // ⌃N ⌃P step like ↓ ↑; ⌃F ⌃B like → ← in the emoji grid.
-        if ThunderstormKeyChord.nextRow.matches(event), fieldOwnsKeys {
+        if VelaKeyChord.nextRow.matches(event), fieldOwnsKeys {
             return handleVerticalStep(1)
         }
-        if ThunderstormKeyChord.previousRow.matches(event), fieldOwnsKeys {
+        if VelaKeyChord.previousRow.matches(event), fieldOwnsKeys {
             return handleVerticalStep(-1)
         }
-        if model.isInEmojiMode, ThunderstormKeyChord.forwardInGrid.matches(event) {
+        if model.isInEmojiMode, VelaKeyChord.forwardInGrid.matches(event) {
             return handleRightArrow()
         }
-        if model.isInEmojiMode, ThunderstormKeyChord.backwardInGrid.matches(event) {
+        if model.isInEmojiMode, VelaKeyChord.backwardInGrid.matches(event) {
             return handleLeftArrow()
         }
-        // The emoji grid's ⌘↵ and ⌥↵ (`ThunderstormEmojiActions`).
-        if model.isInEmojiMode, ThunderstormEmojiActions.handleKey(event, model: model) {
+        // The emoji grid's ⌘↵ and ⌥↵ (`VelaEmojiActions`).
+        if model.isInEmojiMode, VelaEmojiActions.handleKey(event, model: model) {
             return true
         }
 
@@ -2252,7 +2252,7 @@ struct ThunderstormView: View {
     private func handleSpaceOnEmptyRoot() -> Bool {
         guard isOnRootScreen, model.query.isEmpty, !model.isInEmojiMode else { return false }
         dismissMenus()
-        palette.push(ThunderstormFileSearchScreen())
+        palette.push(VelaFileSearchScreen())
         return true
     }
 
@@ -2285,7 +2285,7 @@ struct ThunderstormView: View {
         guard palette.argumentBar == nil, shownMenu == nil, isSearchFieldEnabled else { return }
         DispatchQueue.main.async {
             guard palette.argumentBar == nil, shownMenu == nil else { return }
-            (model.currentHostWindow as? ThunderstormPanel)?.focusSearchField()
+            (model.currentHostWindow as? VelaPanel)?.focusSearchField()
             isSearchFieldFocused = true
         }
     }
@@ -2315,11 +2315,11 @@ struct ThunderstormView: View {
                 // pass has nothing to do. When they disagree the write still
                 // happens (the arrow keys read this state), and it can no
                 // longer select what is typed: the panel keeps a running edit
-                // as it is (`ThunderstormPanel.makeFirstResponder`).
-                let panel = model.currentHostWindow as? ThunderstormPanel
+                // as it is (`VelaPanel.makeFirstResponder`).
+                let panel = model.currentHostWindow as? VelaPanel
                 let isEditing = panel?.isSearchFieldEditing == true
                 if isSearchFieldFocused, isEditing { continue }
-                ThunderstormDiagnostics.log("focus retry swiftUI=\(isSearchFieldFocused) editing=\(isEditing)")
+                VelaDiagnostics.log("focus retry swiftUI=\(isSearchFieldFocused) editing=\(isEditing)")
                 if isSearchFieldFocused {
                     // SwiftUI already names the field, so writing true again
                     // changes nothing, while AppKit has not started its edit:
@@ -2336,11 +2336,11 @@ struct ThunderstormView: View {
 // MARK: - Handler memory
 
 /// The launcher view's memory between key presses and changes that nothing
-/// draws (`ThunderstormView.memory`). A reference held in `@State`, so the
+/// draws (`VelaView.memory`). A reference held in `@State`, so the
 /// handlers write it freely: a plain `@State` for each of these re-rendered
 /// the whole launcher on every keystroke for values no body reads.
 @MainActor
-private final class ThunderstormLauncherMemory {
+private final class VelaLauncherMemory {
     struct PendingSelection: Equatable {
         let query: String
         let id: String
@@ -2351,7 +2351,7 @@ private final class ThunderstormLauncherMemory {
     var rootQuery = ""
     var rootSelection: String?
     var pendingRootSelection: PendingSelection?
-    /// The focus retries under way (`ThunderstormView.focusSearchField`),
+    /// The focus retries under way (`VelaView.focusSearchField`),
     /// and the request they answer.
     var focusTask: Task<Void, Never>?
     var focusRequestToken = UUID()
@@ -2360,14 +2360,14 @@ private final class ThunderstormLauncherMemory {
 // MARK: - Footer
 
 /// What the footer's controls do, pointed at the launcher on every pass
-/// (`ThunderstormView.configureFooterActions`) and held by reference, so the
+/// (`VelaView.configureFooterActions`) and held by reference, so the
 /// footer's value compares equal while what it shows stays the same.
 @MainActor
-final class ThunderstormFooterActions {
+final class VelaFooterActions {
     var openAppMenu: () -> Void = {}
     var runPrimary: () -> Void = {}
     var toggleActions: () -> Void = {}
-    var statusAction: (ThunderstormStatusMessage) -> Void = { _ in }
+    var statusAction: (VelaStatusMessage) -> Void = { _ in }
 }
 
 /// The footer: floating controls, no bar. The app menu circle, the primary
@@ -2375,15 +2375,15 @@ final class ThunderstormFooterActions {
 /// the middle. The edge dissolve ghosts the rows passing beneath. An
 /// equatable value of what it shows, so a launcher pass that changes none of
 /// it skips it.
-private struct ThunderstormFooterBar: View, Equatable {
+private struct VelaFooterBar: View, Equatable {
     /// The primary action's verb, or nil when Return does nothing here.
     let primaryTitle: String?
     /// A command's own keys for its primary action, when it has more than
     /// Return.
     let primaryKeyCaps: [String]?
     let hasActions: Bool
-    let status: ThunderstormStatusMessage?
-    let actions: ThunderstormFooterActions
+    let status: VelaStatusMessage?
+    let actions: VelaFooterActions
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.primaryTitle == rhs.primaryTitle
@@ -2394,24 +2394,24 @@ private struct ThunderstormFooterBar: View, Equatable {
     }
 
     var body: some View {
-        ThunderstormFooterLayout(gap: ThunderstormStyle.Gap.standard) {
-            ThunderstormMenuCircleButton { actions.openAppMenu() }
-                .layoutValue(key: ThunderstormFooterSlot.self, value: .leading)
+        VelaFooterLayout(gap: VelaStyle.Gap.standard) {
+            VelaMenuCircleButton { actions.openAppMenu() }
+                .layoutValue(key: VelaFooterSlot.self, value: .leading)
             if let primaryTitle {
                 actionGroup(primaryTitle: primaryTitle)
-                    .layoutValue(key: ThunderstormFooterSlot.self, value: .trailing)
+                    .layoutValue(key: VelaFooterSlot.self, value: .trailing)
             }
             // The status pill takes the footer's middle, above the rest.
             if let status {
-                ThunderstormStatusPill(message: status, fitsOfferedWidth: true) {
+                VelaStatusPill(message: status, fitsOfferedWidth: true) {
                     actions.statusAction(status)
                 }
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                .layoutValue(key: ThunderstormFooterSlot.self, value: .middle)
+                .layoutValue(key: VelaFooterSlot.self, value: .middle)
             }
         }
-        .padding(.horizontal, ThunderstormStyle.Gap.standard)
-        .frame(height: ThunderstormStyle.Metric.footerHeight)
+        .padding(.horizontal, VelaStyle.Gap.standard)
+        .frame(height: VelaStyle.Metric.footerHeight)
         .frame(maxWidth: .infinity)
         .animation(DroppyAnimation.hoverQuick, value: primaryTitle != nil)
         .animation(DroppyAnimation.hoverQuick, value: hasActions)
@@ -2421,57 +2421,57 @@ private struct ThunderstormFooterBar: View, Equatable {
     /// The primary action and the Actions toggle sharing one glass capsule.
     private func actionGroup(primaryTitle: String) -> some View {
         HStack(spacing: 2) {
-            ThunderstormBarButton(action: { actions.runPrimary() }) {
-                HStack(spacing: ThunderstormStyle.Gap.snug) {
+            VelaBarButton(action: { actions.runPrimary() }) {
+                HStack(spacing: VelaStyle.Gap.snug) {
                     Text(verbatim: primaryTitle)
-                        .font(ThunderstormStyle.Fonts.footer)
+                        .font(VelaStyle.Fonts.footer)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     if let primaryKeyCaps {
-                        ThunderstormKeyCaps(caps: primaryKeyCaps)
+                        VelaKeyCaps(caps: primaryKeyCaps)
                     } else {
-                        ThunderstormKeyCap(text: "↵")
+                        VelaKeyCap(text: "↵")
                     }
                 }
             }
             if hasActions {
-                ThunderstormBarButton(action: { actions.toggleActions() }) {
-                    HStack(spacing: ThunderstormStyle.Gap.snug) {
+                VelaBarButton(action: { actions.toggleActions() }) {
+                    HStack(spacing: VelaStyle.Gap.snug) {
                         Text(verbatim: String(localized: "Actions"))
-                            .font(ThunderstormStyle.Fonts.footer)
-                            .foregroundStyle(ThunderstormStyle.Ink.secondary)
-                        ThunderstormKeyCaps(caps: ["⌘", "K"])
+                            .font(VelaStyle.Fonts.footer)
+                            .foregroundStyle(VelaStyle.Ink.secondary)
+                        VelaKeyCaps(caps: ["⌘", "K"])
                     }
                 }
             }
         }
-        .padding(ThunderstormStyle.Gap.tight)
-        .thunderstormFrostedGlass(in: Capsule())
+        .padding(VelaStyle.Gap.tight)
+        .velaFrostedGlass(in: Capsule())
     }
 }
 
-/// A screen's own footer (`ThunderstormScreen.makeFooter`): its content
+/// A screen's own footer (`VelaScreen.makeFooter`): its content
 /// across the footer at the insets the launcher's controls keep (the menu
 /// circle sat 8 points from the bottom and the leading edge), at least the
 /// footer's height and growing upward past it. The status pill floats just
 /// above it, over the screen, since the footer keeps no middle free for it.
-private struct ThunderstormScreenFooter: View {
+private struct VelaScreenFooter: View {
     let content: AnyView
-    let status: ThunderstormStatusMessage?
-    let actions: ThunderstormFooterActions
+    let status: VelaStatusMessage?
+    let actions: VelaFooterActions
 
     var body: some View {
-        let height = ThunderstormStyle.Metric.footerHeight
+        let height = VelaStyle.Metric.footerHeight
         content
-            .padding(.horizontal, ThunderstormStyle.Gap.standard)
-            .padding(.vertical, (height - ThunderstormStyle.Metric.footerCircle) / 2)
+            .padding(.horizontal, VelaStyle.Gap.standard)
+            .padding(.vertical, (height - VelaStyle.Metric.footerCircle) / 2)
             .frame(maxWidth: .infinity, minHeight: height, alignment: .bottom)
             .overlay(alignment: .top) {
                 if let status {
-                    ThunderstormStatusPill(message: status) {
+                    VelaStatusPill(message: status) {
                         actions.statusAction(status)
                     }
-                    .alignmentGuide(.top) { $0[.bottom] + ThunderstormStyle.Gap.standard }
+                    .alignmentGuide(.top) { $0[.bottom] + VelaStyle.Gap.standard }
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
             }
@@ -2479,8 +2479,8 @@ private struct ThunderstormScreenFooter: View {
     }
 }
 
-/// Where a footer control sits (`ThunderstormFooterLayout`).
-private enum ThunderstormFooterSlot: LayoutValueKey {
+/// Where a footer control sits (`VelaFooterLayout`).
+private enum VelaFooterSlot: LayoutValueKey {
     enum Slot {
         case leading
         case middle
@@ -2497,7 +2497,7 @@ private enum ThunderstormFooterSlot: LayoutValueKey {
 /// now slides toward the leading side just far enough to keep `gap` clear
 /// of both controls, and narrows, its message truncating, only when even
 /// the whole room between them is too small.
-private struct ThunderstormFooterLayout: Layout {
+private struct VelaFooterLayout: Layout {
     /// The room kept between the pill and the control beside it.
     var gap: CGFloat
 
@@ -2517,7 +2517,7 @@ private struct ThunderstormFooterLayout: Layout {
         var roomEnd = bounds.maxX
         for subview in subviews {
             let size = subview.sizeThatFits(.unspecified)
-            switch subview[ThunderstormFooterSlot.self] {
+            switch subview[VelaFooterSlot.self] {
             case .leading:
                 subview.place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(size))
                 roomStart = max(roomStart, bounds.minX + size.width + gap)
@@ -2529,7 +2529,7 @@ private struct ThunderstormFooterLayout: Layout {
             }
         }
         let room = max(0, roomEnd - roomStart)
-        for subview in subviews where subview[ThunderstormFooterSlot.self] == .middle {
+        for subview in subviews where subview[VelaFooterSlot.self] == .middle {
             let ideal = subview.sizeThatFits(.unspecified)
             let width = min(ideal.width, room)
             let centred = bounds.midX - width / 2
@@ -2548,10 +2548,10 @@ private struct ThunderstormFooterLayout: Layout {
 /// One flat list of headers and rows, so the lazy stack diffs by identity
 /// and headers never consume a selection index. A result row carries what
 /// it draws beside the result: its ⌘ slot and its alias.
-private enum ThunderstormLauncherListRow: Identifiable, Equatable {
+private enum VelaLauncherListRow: Identifiable, Equatable {
     /// A heading, keyed by its section's id: titles can repeat.
     case header(id: String, title: String, isFirst: Bool)
-    case result(ThunderstormSearchResult, slotKey: String?, alias: String?)
+    case result(VelaSearchResult, slotKey: String?, alias: String?)
 
     var id: String {
         switch self {
@@ -2566,18 +2566,18 @@ private enum ThunderstormLauncherListRow: Identifiable, Equatable {
 /// only when the results, their sections or the entries change; every other
 /// body pass of the launcher reuses it, and `revision` says when it changed.
 @MainActor
-private final class ThunderstormLauncherRowsCache {
+private final class VelaLauncherRowsCache {
     private struct Key: Equatable {
         let resultsRevision: UInt64
         let entryRevision: UInt64
-        let sections: [ThunderstormListSection]
+        let sections: [VelaListSection]
     }
 
     private var key: Key?
-    private var rows: [ThunderstormLauncherListRow] = []
+    private var rows: [VelaLauncherListRow] = []
     private var revision: UInt64 = 0
 
-    func rows(for model: ThunderstormSearchModel) -> (rows: [ThunderstormLauncherListRow], revision: UInt64) {
+    func rows(for model: VelaSearchModel) -> (rows: [VelaLauncherListRow], revision: UInt64) {
         let sections = model.listSections
         let key = Key(resultsRevision: model.resultsRevision, entryRevision: model.entryRevision, sections: sections)
         if key != self.key {
@@ -2589,20 +2589,20 @@ private final class ThunderstormLauncherRowsCache {
     }
 
     private static func build(
-        model: ThunderstormSearchModel,
-        sections: [ThunderstormListSection]
-    ) -> [ThunderstormLauncherListRow] {
+        model: VelaSearchModel,
+        sections: [VelaListSection]
+    ) -> [VelaLauncherListRow] {
         let results = model.results
         guard !results.isEmpty else { return [] }
-        func row(_ index: Int) -> ThunderstormLauncherListRow {
+        func row(_ index: Int) -> VelaLauncherListRow {
             let result = results[index]
             // "1" to "0" for the first ten rows.
-            let slotKey = index < ThunderstormSearchModel.quickOpenSlotCount
+            let slotKey = index < VelaSearchModel.quickOpenSlotCount
                 ? model.quickOpenHint(forResultID: result.id).map { String($0.dropFirst()) }
                 : nil
             return .result(result, slotKey: slotKey, alias: model.alias(for: result))
         }
-        var rows: [ThunderstormLauncherListRow] = []
+        var rows: [VelaLauncherListRow] = []
         rows.reserveCapacity(results.count + sections.count)
         var covered = 0
         for section in sections {
@@ -2624,33 +2624,33 @@ private final class ThunderstormLauncherRowsCache {
 
 /// What a result row does, keyed by the row's result rather than captured
 /// per row: one object the launcher points at itself on every pass
-/// (`ThunderstormView.configureRowActions`). Rows hold it by reference, so a
+/// (`VelaView.configureRowActions`). Rows hold it by reference, so a
 /// row's value stays equal across passes and only rows that changed redraw.
 @MainActor
-final class ThunderstormResultRowActions {
-    var open: (ThunderstormSearchResult) -> Void = { _ in }
+final class VelaResultRowActions {
+    var open: (VelaSearchResult) -> Void = { _ in }
     /// A click with "Open with: Double click": selects without opening.
-    var select: (ThunderstormSearchResult) -> Void = { _ in }
-    var openActions: (ThunderstormSearchResult) -> Void = { _ in }
-    var beginDrag: (ThunderstormSearchResult) -> Void = { _ in }
+    var select: (VelaSearchResult) -> Void = { _ in }
+    var openActions: (VelaSearchResult) -> Void = { _ in }
+    var beginDrag: (VelaSearchResult) -> Void = { _ in }
     var endRename: () -> Void = {}
-    var saveRename: (ThunderstormSearchResult) -> Void = { _ in }
+    var saveRename: (VelaSearchResult) -> Void = { _ in }
 }
 
 /// The launcher's result list. An equatable value: it draws again only when
 /// its rows, the highlight, the rename or the click setting changed, never
 /// for the rest of the launcher's state, and never for a scroll request
 /// (those go through `scroller`, by reference).
-private struct ThunderstormResultsList: View, Equatable {
-    let rows: [ThunderstormLauncherListRow]
+private struct VelaResultsList: View, Equatable {
+    let rows: [VelaLauncherListRow]
     let rowsRevision: UInt64
     let selectedID: String?
     let firstResultID: String?
-    let scroller: ThunderstormScrollChannel
+    let scroller: VelaScrollChannel
     let renamingID: String?
     let opensOnDoubleClick: Bool
     let entryRevision: UInt64
-    let actions: ThunderstormResultRowActions
+    let actions: VelaResultRowActions
     let renameText: Binding<String>
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
@@ -2672,7 +2672,7 @@ private struct ThunderstormResultsList: View, Equatable {
                     // template the rows by id; ForEach's identity is the
                     // row's id, which `scrollTo` finds.
                     ForEach(rows) { row in
-                        ThunderstormLauncherListRowView(
+                        VelaLauncherListRowView(
                             row: row,
                             isSelected: row.id == selectedID,
                             isRenaming: row.id == renamingID,
@@ -2684,15 +2684,15 @@ private struct ThunderstormResultsList: View, Equatable {
                         .equatable()
                     }
                 }
-                .padding(.horizontal, ThunderstormStyle.Gap.standard)
-                .padding(.top, ThunderstormStyle.Gap.tight)
-                .padding(.bottom, ThunderstormStyle.Gap.standard)
-                .thunderstormSuppressesSystemScrollers()
+                .padding(.horizontal, VelaStyle.Gap.standard)
+                .padding(.top, VelaStyle.Gap.tight)
+                .padding(.bottom, VelaStyle.Gap.standard)
+                .velaSuppressesSystemScrollers()
             }
-            .thunderstormEdgeDissolve()
-            .thunderstormSlimScrollbar()
+            .velaEdgeDissolve()
+            .velaSlimScrollbar()
             // Snap to the origin on the first row so its header shows too.
-            .thunderstormKeepsSelectionInView(
+            .velaKeepsSelectionInView(
                 scroller,
                 selectedID: selectedID,
                 isFirstRow: selectedID != nil && selectedID == firstResultID,
@@ -2704,13 +2704,13 @@ private struct ThunderstormResultsList: View, Equatable {
 
 /// One element of the list, a heading or a result, as a single view: the
 /// row's own switch lives here rather than at the top of ForEach's content.
-private struct ThunderstormLauncherListRowView: View, Equatable {
-    let row: ThunderstormLauncherListRow
+private struct VelaLauncherListRowView: View, Equatable {
+    let row: VelaLauncherListRow
     let isSelected: Bool
     let isRenaming: Bool
     let opensOnDoubleClick: Bool
     let entryRevision: UInt64
-    let actions: ThunderstormResultRowActions
+    let actions: VelaResultRowActions
     let renameText: Binding<String>
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
@@ -2725,9 +2725,9 @@ private struct ThunderstormLauncherListRowView: View, Equatable {
     var body: some View {
         switch row {
         case .header(_, let title, let isFirst):
-            ThunderstormSectionHeader(title: title, isFirst: isFirst)
+            VelaSectionHeader(title: title, isFirst: isFirst)
         case .result(let result, let slotKey, let alias):
-            ThunderstormResultCell(
+            VelaResultCell(
                 result: result,
                 isSelected: isSelected,
                 slotKey: slotKey,
@@ -2739,25 +2739,25 @@ private struct ThunderstormLauncherListRowView: View, Equatable {
                 renameText: renameText
             )
             .equatable()
-            .frame(height: ThunderstormLayout.resultsRowHeight)
-            .thunderstormMeasuresSelection(isSelected)
+            .frame(height: VelaLayout.resultsRowHeight)
+            .velaMeasuresSelection(isSelected)
         }
     }
 }
 
 /// One result row with everything it answers to: a click, a double click,
 /// a right click, a drag, and the rename popover. Its actions come from
-/// `ThunderstormResultRowActions` by reference, so the value compares equal
+/// `VelaResultRowActions` by reference, so the value compares equal
 /// until something the row draws changes.
-private struct ThunderstormResultCell: View, Equatable {
-    let result: ThunderstormSearchResult
+private struct VelaResultCell: View, Equatable {
+    let result: VelaSearchResult
     let isSelected: Bool
     let slotKey: String?
     let alias: String?
     let entryRevision: UInt64
     let isRenaming: Bool
     let opensOnDoubleClick: Bool
-    let actions: ThunderstormResultRowActions
+    let actions: VelaResultRowActions
     let renameText: Binding<String>
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
@@ -2774,7 +2774,7 @@ private struct ThunderstormResultCell: View, Equatable {
     var body: some View {
         let result = result
         let actions = actions
-        let row = ThunderstormLauncherRow(
+        let row = VelaLauncherRow(
             result: result,
             isSelected: isSelected,
             slotKey: slotKey,
@@ -2803,7 +2803,7 @@ private struct ThunderstormResultCell: View, Equatable {
                 actions.open(result)
             }
         )
-        .thunderstormRightClick {
+        .velaRightClick {
             actions.openActions(result)
         }
         .droppyPopover(
@@ -2830,14 +2830,14 @@ private struct ThunderstormResultCell: View, Equatable {
             )
         }
 
-        if ThunderstormClipboardService.canDrag(result) {
+        if VelaClipboardService.canDrag(result) {
             row.onDrag {
                 actions.beginDrag(result)
                 // SwiftUI's drag puts its file types on the pasteboard only at
                 // the drop, so Droppy's drag watcher is told up front and the
                 // basket reveals on jiggle.
                 DragMonitor.shared.forceSetDragging(true, location: NSEvent.mouseLocation)
-                return ThunderstormClipboardService.dragItemProvider(for: result)!
+                return VelaClipboardService.dragItemProvider(for: result)!
             }
         } else {
             row

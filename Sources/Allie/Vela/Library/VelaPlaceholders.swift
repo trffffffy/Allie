@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormPlaceholders.swift
+//  VelaPlaceholders.swift
 //  Droppy
 //
 //  The placeholder engine quicklinks and snippets share, and any other
@@ -27,7 +27,7 @@ import DroppyKit
 //  may be quoted with straight quotes or with the curly ones smart quotes
 //  type in their place (`closingQuotes(for:)`).
 //
-//  A token Thunderstorm cannot read (an unknown name, a modifier or option
+//  A token Vela cannot read (an unknown name, a modifier or option
 //  it does not know, a value it cannot parse) is left in the output exactly
 //  as it was written, so a typo shows where it is instead of quietly
 //  becoming nothing. Each one is reported as an issue, which the editors
@@ -35,15 +35,15 @@ import DroppyKit
 //
 //  Using it:
 //
-//  - `ThunderstormPlaceholders.arguments(in:snippets:)` lists the arguments
+//  - `VelaPlaceholders.arguments(in:snippets:)` lists the arguments
 //    a template asks for, once each, in the order they first appear,
 //    nested snippets included. `argumentFields(...)` turns them into the
 //    argument bar's fields, and `argumentValues(from:)` reads the bar's
-//    answer back into `ThunderstormPlaceholderContext.arguments`.
-//  - `ThunderstormPlaceholders.render(_:context:)` fills a template.
-//  - `ThunderstormPlaceholders.preview(_:target:snippets:)` fills it with
+//    answer back into `VelaPlaceholderContext.arguments`.
+//  - `VelaPlaceholders.render(_:context:)` fills a template.
+//  - `VelaPlaceholders.preview(_:target:snippets:)` fills it with
 //    sample values, for an editor's live preview.
-//  - `ThunderstormPlaceholders.issues(in:snippets:)` lists what is wrong.
+//  - `VelaPlaceholders.issues(in:snippets:)` lists what is wrong.
 //
 
 import AppKit
@@ -53,7 +53,7 @@ import Foundation
 // MARK: - Pieces of a template
 
 /// A modifier, applied to a token's value after it is worked out.
-enum ThunderstormPlaceholderModifier: String, CaseIterable, Sendable {
+enum VelaPlaceholderModifier: String, CaseIterable, Sendable {
     case uppercase
     case lowercase
     case trim
@@ -71,9 +71,9 @@ enum ThunderstormPlaceholderModifier: String, CaseIterable, Sendable {
         case .trim:
             return value.trimmingCharacters(in: .whitespacesAndNewlines)
         case .percentEncode:
-            return ThunderstormPlaceholders.percentEncoded(value)
+            return VelaPlaceholders.percentEncoded(value)
         case .jsonStringify:
-            return ThunderstormPlaceholders.jsonStringLiteral(value)
+            return VelaPlaceholders.jsonStringLiteral(value)
         case .raw:
             return value
         }
@@ -81,7 +81,7 @@ enum ThunderstormPlaceholderModifier: String, CaseIterable, Sendable {
 }
 
 /// One placeholder as written: what it is, its options and its modifiers.
-struct ThunderstormPlaceholderToken: Hashable, Sendable {
+struct VelaPlaceholderToken: Hashable, Sendable {
     enum Kind: String, CaseIterable, Sendable {
         case argument
         case selection
@@ -109,13 +109,13 @@ struct ThunderstormPlaceholderToken: Hashable, Sendable {
     let kind: Kind
     /// Option names lowercased, values as written (quotes removed).
     let options: [String: String]
-    let modifiers: [ThunderstormPlaceholderModifier]
+    let modifiers: [VelaPlaceholderModifier]
     /// The token exactly as written, braces included.
     let source: String
 }
 
 /// What is wrong with a token, for the editors' preview.
-struct ThunderstormPlaceholderIssue: Hashable, Sendable {
+struct VelaPlaceholderIssue: Hashable, Sendable {
     enum Reason: Hashable, Sendable {
         case unknownPlaceholder(String)
         case unknownModifier(String)
@@ -152,15 +152,15 @@ struct ThunderstormPlaceholderIssue: Hashable, Sendable {
 }
 
 /// A template, read into text and tokens.
-enum ThunderstormPlaceholderSegment: Hashable, Sendable {
+enum VelaPlaceholderSegment: Hashable, Sendable {
     case text(String)
-    case token(ThunderstormPlaceholderToken)
+    case token(VelaPlaceholderToken)
     /// Reads like a placeholder but is not one: kept exactly as written.
-    case invalid(String, ThunderstormPlaceholderIssue)
+    case invalid(String, VelaPlaceholderIssue)
 }
 
 /// An argument a template asks for.
-struct ThunderstormPlaceholderArgument: Hashable, Sendable {
+struct VelaPlaceholderArgument: Hashable, Sendable {
     /// The argument's name lowercased, or "" for a plain `{argument}`. Every
     /// token with the same key is one argument, asked once.
     let key: String
@@ -178,7 +178,7 @@ struct ThunderstormPlaceholderArgument: Hashable, Sendable {
 
 /// How a template is filled.
 @MainActor
-struct ThunderstormPlaceholderContext {
+struct VelaPlaceholderContext {
     enum Target: Sendable {
         /// Text to paste or type.
         case text
@@ -187,16 +187,16 @@ struct ThunderstormPlaceholderContext {
     }
 
     var target: Target = .text
-    /// Argument values by argument key (`ThunderstormPlaceholderArgument.key`).
+    /// Argument values by argument key (`VelaPlaceholderArgument.key`).
     var arguments: [String: String] = [:]
     /// The moment `{date}` and its kin describe.
     var now = Date()
     /// The clipboard's text, `offset` copies back (0 is the clipboard itself).
-    var clipboard: @MainActor (Int) -> String = { ThunderstormPlaceholderSources.clipboardText(offset: $0) }
+    var clipboard: @MainActor (Int) -> String = { VelaPlaceholderSources.clipboardText(offset: $0) }
     /// The text selected in the app in front, empty when there is none.
-    var selection: @MainActor () -> String = { ThunderstormPlaceholderSources.selectedText() ?? "" }
+    var selection: @MainActor () -> String = { VelaPlaceholderSources.selectedText() ?? "" }
     /// A snippet's text by its name (or keyword), for `{snippet name=…}`.
-    var snippet: @MainActor (String) -> String? = { ThunderstormSnippetStore.shared.placeholderText(named: $0) }
+    var snippet: @MainActor (String) -> String? = { VelaSnippetStore.shared.placeholderText(named: $0) }
 
     init(target: Target = .text) {
         self.target = target
@@ -204,11 +204,11 @@ struct ThunderstormPlaceholderContext {
 }
 
 /// A filled template.
-struct ThunderstormPlaceholderRendering: Sendable {
+struct VelaPlaceholderRendering: Sendable {
     let text: String
     /// Characters from the end of `text` to where `{cursor}` was, 0 for none.
     let cursorOffsetFromEnd: Int
-    let issues: [ThunderstormPlaceholderIssue]
+    let issues: [VelaPlaceholderIssue]
     /// Whether the template read the selection (and found it empty).
     let selectionWasEmpty: Bool
     let usesSelection: Bool
@@ -216,7 +216,7 @@ struct ThunderstormPlaceholderRendering: Sendable {
 
 // MARK: - The engine
 
-enum ThunderstormPlaceholders {
+enum VelaPlaceholders {
     /// Snippets nest at most this deep.
     static let maximumNesting = 5
 
@@ -227,8 +227,8 @@ enum ThunderstormPlaceholders {
     // MARK: Reading
 
     /// The template as text and tokens, in order.
-    static func parse(_ template: String) -> [ThunderstormPlaceholderSegment] {
-        var segments: [ThunderstormPlaceholderSegment] = []
+    static func parse(_ template: String) -> [VelaPlaceholderSegment] {
+        var segments: [VelaPlaceholderSegment] = []
         var literal = ""
         var index = template.startIndex
 
@@ -309,7 +309,7 @@ enum ThunderstormPlaceholders {
         }
     }
 
-    private static func readToken(_ inner: String, source: String) -> ThunderstormPlaceholderSegment {
+    private static func readToken(_ inner: String, source: String) -> VelaPlaceholderSegment {
         let parts = splitOutsideQuotes(inner, separator: "|")
         let head = parts.first?.trimmingCharacters(in: .whitespaces) ?? ""
 
@@ -318,29 +318,29 @@ enum ThunderstormPlaceholders {
         let writtenName = String(head[..<nameEnd])
         var name = writtenName.lowercased()
         if name == "query" { name = "argument" }
-        guard let kind = ThunderstormPlaceholderToken.Kind(rawValue: name) else {
-            return .invalid(source, ThunderstormPlaceholderIssue(token: source, reason: .unknownPlaceholder(writtenName)))
+        guard let kind = VelaPlaceholderToken.Kind(rawValue: name) else {
+            return .invalid(source, VelaPlaceholderIssue(token: source, reason: .unknownPlaceholder(writtenName)))
         }
 
         guard let options = readOptions(String(head[nameEnd...])) else {
-            return .invalid(source, ThunderstormPlaceholderIssue(token: source, reason: .invalidValue(writtenName)))
+            return .invalid(source, VelaPlaceholderIssue(token: source, reason: .invalidValue(writtenName)))
         }
         for key in options.keys where !kind.allowedOptions.contains(key) {
-            return .invalid(source, ThunderstormPlaceholderIssue(token: source, reason: .unknownOption(key)))
+            return .invalid(source, VelaPlaceholderIssue(token: source, reason: .unknownOption(key)))
         }
         if let invalid = invalidOption(of: kind, options: options) {
-            return .invalid(source, ThunderstormPlaceholderIssue(token: source, reason: .invalidValue(invalid)))
+            return .invalid(source, VelaPlaceholderIssue(token: source, reason: .invalidValue(invalid)))
         }
 
-        var modifiers: [ThunderstormPlaceholderModifier] = []
+        var modifiers: [VelaPlaceholderModifier] = []
         for part in parts.dropFirst() {
             let written = part.trimmingCharacters(in: .whitespaces)
-            guard let modifier = ThunderstormPlaceholderModifier(rawValue: written.lowercased()) else {
-                return .invalid(source, ThunderstormPlaceholderIssue(token: source, reason: .unknownModifier(written)))
+            guard let modifier = VelaPlaceholderModifier(rawValue: written.lowercased()) else {
+                return .invalid(source, VelaPlaceholderIssue(token: source, reason: .unknownModifier(written)))
             }
             modifiers.append(modifier)
         }
-        return .token(ThunderstormPlaceholderToken(kind: kind, options: options, modifiers: modifiers, source: source))
+        return .token(VelaPlaceholderToken(kind: kind, options: options, modifiers: modifiers, source: source))
     }
 
     /// `key=value key="value with spaces"`, or nil when it does not read.
@@ -404,7 +404,7 @@ enum ThunderstormPlaceholders {
     }
 
     /// The option whose value cannot be used, if any.
-    private static func invalidOption(of kind: ThunderstormPlaceholderToken.Kind, options: [String: String]) -> String? {
+    private static func invalidOption(of kind: VelaPlaceholderToken.Kind, options: [String: String]) -> String? {
         switch kind {
         case .clipboard:
             if let offset = options["offset"], Int(offset.trimmingCharacters(in: .whitespaces)).map({ $0 < 0 }) ?? true {
@@ -462,8 +462,8 @@ enum ThunderstormPlaceholders {
     static func arguments(
         in template: String,
         snippets: (String) -> String? = { _ in nil }
-    ) -> [ThunderstormPlaceholderArgument] {
-        var found: [ThunderstormPlaceholderArgument] = []
+    ) -> [VelaPlaceholderArgument] {
+        var found: [VelaPlaceholderArgument] = []
         collectArguments(in: template, snippets: snippets, chain: [], into: &found)
         return found
     }
@@ -472,7 +472,7 @@ enum ThunderstormPlaceholders {
         in template: String,
         snippets: (String) -> String?,
         chain: [String],
-        into found: inout [ThunderstormPlaceholderArgument]
+        into found: inout [VelaPlaceholderArgument]
     ) {
         for segment in parse(template) {
             guard case .token(let token) = segment else { continue }
@@ -489,14 +489,14 @@ enum ThunderstormPlaceholders {
                 let defaultValue = token.options["default"]
                 if let index = found.firstIndex(where: { $0.key == key }) {
                     let existing = found[index]
-                    found[index] = ThunderstormPlaceholderArgument(
+                    found[index] = VelaPlaceholderArgument(
                         key: key,
                         name: existing.name ?? name,
                         defaultValue: existing.defaultValue ?? defaultValue,
                         options: existing.options.isEmpty ? options : existing.options
                     )
                 } else {
-                    found.append(ThunderstormPlaceholderArgument(key: key, name: name, defaultValue: defaultValue, options: options))
+                    found.append(VelaPlaceholderArgument(key: key, name: name, defaultValue: defaultValue, options: options))
                 }
             case .snippet:
                 let name = token.options["name"] ?? ""
@@ -521,7 +521,7 @@ enum ThunderstormPlaceholders {
     }
 
     private static func uses(
-        _ kind: ThunderstormPlaceholderToken.Kind,
+        _ kind: VelaPlaceholderToken.Kind,
         in template: String,
         snippets: (String) -> String?,
         chain: [String]
@@ -543,14 +543,14 @@ enum ThunderstormPlaceholders {
     /// The argument bar's fields for `arguments`. A plain `{argument}`
     /// shows `fallbackPlaceholder` ("Query" for a link).
     static func argumentFields(
-        _ arguments: [ThunderstormPlaceholderArgument],
+        _ arguments: [VelaPlaceholderArgument],
         fallbackPlaceholder: String = String(localized: "Argument")
-    ) -> [ThunderstormArgument] {
+    ) -> [VelaArgument] {
         arguments.map { argument in
-            let kind: ThunderstormArgument.Kind = argument.options.isEmpty
+            let kind: VelaArgument.Kind = argument.options.isEmpty
                 ? .text
-                : .dropdown(argument.options.map { ThunderstormArgument.Option(title: $0, value: $0) })
-            return ThunderstormArgument(
+                : .dropdown(argument.options.map { VelaArgument.Option(title: $0, value: $0) })
+            return VelaArgument(
                 id: argument.fieldID,
                 placeholder: argument.name ?? fallbackPlaceholder,
                 kind: kind,
@@ -560,10 +560,10 @@ enum ThunderstormPlaceholders {
         }
     }
 
-    /// The bar's answer as `ThunderstormPlaceholderContext.arguments`.
+    /// The bar's answer as `VelaPlaceholderContext.arguments`.
     static func argumentValues(
-        from values: ThunderstormArgumentValues,
-        for arguments: [ThunderstormPlaceholderArgument]
+        from values: VelaArgumentValues,
+        for arguments: [VelaPlaceholderArgument]
     ) -> [String: String] {
         var result: [String: String] = [:]
         for argument in arguments {
@@ -578,7 +578,7 @@ enum ThunderstormPlaceholders {
     /// Fills `template`. Values are read only for the tokens it holds: a
     /// template without `{selection}` never asks the app in front.
     @MainActor
-    static func render(_ template: String, context: ThunderstormPlaceholderContext) -> ThunderstormPlaceholderRendering {
+    static func render(_ template: String, context: VelaPlaceholderContext) -> VelaPlaceholderRendering {
         var state = RenderState(context: context)
         let filled = fill(template, state: &state, chain: [])
 
@@ -591,7 +591,7 @@ enum ThunderstormPlaceholders {
         if context.target == .link {
             text = text.replacingOccurrences(of: percentEncoded(cursorMark), with: "")
         }
-        return ThunderstormPlaceholderRendering(
+        return VelaPlaceholderRendering(
             text: text,
             cursorOffsetFromEnd: offset,
             issues: state.issues,
@@ -605,10 +605,10 @@ enum ThunderstormPlaceholders {
     @MainActor
     static func preview(
         _ template: String,
-        target: ThunderstormPlaceholderContext.Target = .text,
-        snippets: @escaping @MainActor (String) -> String? = { ThunderstormSnippetStore.shared.placeholderText(named: $0) }
-    ) -> ThunderstormPlaceholderRendering {
-        var context = ThunderstormPlaceholderContext(target: target)
+        target: VelaPlaceholderContext.Target = .text,
+        snippets: @escaping @MainActor (String) -> String? = { VelaSnippetStore.shared.placeholderText(named: $0) }
+    ) -> VelaPlaceholderRendering {
+        var context = VelaPlaceholderContext(target: target)
         context.snippet = snippets
         context.clipboard = { offset in
             offset == 0
@@ -626,19 +626,19 @@ enum ThunderstormPlaceholders {
 
     /// Everything wrong with `template`, nested snippets included.
     @MainActor
-    static func issues(in template: String, snippets: @escaping @MainActor (String) -> String?) -> [ThunderstormPlaceholderIssue] {
+    static func issues(in template: String, snippets: @escaping @MainActor (String) -> String?) -> [VelaPlaceholderIssue] {
         preview(template, snippets: snippets).issues
     }
 
     @MainActor
     private struct RenderState {
-        let context: ThunderstormPlaceholderContext
-        var issues: [ThunderstormPlaceholderIssue] = []
+        let context: VelaPlaceholderContext
+        var issues: [VelaPlaceholderIssue] = []
         var clipboardValues: [Int: String] = [:]
         var selectionValue: String?
         var selectionWasEmpty = false
 
-        init(context: ThunderstormPlaceholderContext) {
+        init(context: VelaPlaceholderContext) {
             self.context = context
         }
 
@@ -657,7 +657,7 @@ enum ThunderstormPlaceholders {
             return value
         }
 
-        mutating func report(_ issue: ThunderstormPlaceholderIssue) {
+        mutating func report(_ issue: VelaPlaceholderIssue) {
             if !issues.contains(issue) { issues.append(issue) }
         }
     }
@@ -696,7 +696,7 @@ enum ThunderstormPlaceholders {
     /// A token's value before its modifiers, or nil when it cannot be
     /// worked out (the issue is reported and the token stays as written).
     @MainActor
-    private static func value(of token: ThunderstormPlaceholderToken, state: inout RenderState, chain: [String]) -> String? {
+    private static func value(of token: VelaPlaceholderToken, state: inout RenderState, chain: [String]) -> String? {
         switch token.kind {
         case .argument:
             let key = (token.options["name"] ?? "").trimmingCharacters(in: .whitespaces).lowercased()
@@ -716,15 +716,15 @@ enum ThunderstormPlaceholders {
             let name = token.options["name"] ?? ""
             let normalized = name.lowercased()
             if chain.contains(normalized) {
-                state.report(ThunderstormPlaceholderIssue(token: token.source, reason: .snippetLoop(name)))
+                state.report(VelaPlaceholderIssue(token: token.source, reason: .snippetLoop(name)))
                 return nil
             }
             guard chain.count < maximumNesting else {
-                state.report(ThunderstormPlaceholderIssue(token: token.source, reason: .nestingTooDeep))
+                state.report(VelaPlaceholderIssue(token: token.source, reason: .nestingTooDeep))
                 return nil
             }
             guard let text = state.context.snippet(name) else {
-                state.report(ThunderstormPlaceholderIssue(token: token.source, reason: .missingSnippet(name)))
+                state.report(VelaPlaceholderIssue(token: token.source, reason: .missingSnippet(name)))
                 return nil
             }
             // A nested snippet is text, whatever the outer template is
@@ -748,7 +748,7 @@ enum ThunderstormPlaceholders {
 
     // MARK: Dates
 
-    private static func dateValue(_ token: ThunderstormPlaceholderToken, now: Date) -> String? {
+    private static func dateValue(_ token: VelaPlaceholderToken, now: Date) -> String? {
         var date = now
         if let offset = token.options["offset"] {
             guard let components = dateOffsetComponents(offset),
@@ -890,7 +890,7 @@ enum ThunderstormPlaceholders {
 // MARK: - Where the values come from
 
 @MainActor
-enum ThunderstormPlaceholderSources {
+enum VelaPlaceholderSources {
     /// The clipboard's text, or an older copy from Droppy's clipboard
     /// history: `offset` 1 is the copy before the current one. Text and
     /// links only; anything Droppy keeps concealed (a password) is skipped.
@@ -912,7 +912,7 @@ enum ThunderstormPlaceholderSources {
     /// a short timeout so a busy app never stalls Droppy.
     static func selectedText() -> String? {
         // The launcher's own search field is never what a template means.
-        if let keyWindow = NSApp.keyWindow, !(keyWindow is ThunderstormPanel),
+        if let keyWindow = NSApp.keyWindow, !(keyWindow is VelaPanel),
            let textView = keyWindow.firstResponder as? NSTextView {
             let range = textView.selectedRange()
             guard range.length > 0, NSMaxRange(range) <= (textView.string as NSString).length else { return nil }
@@ -921,7 +921,7 @@ enum ThunderstormPlaceholderSources {
         // Never ask Droppy itself through Accessibility from the main thread:
         // the request would wait on this very thread until it timed out.
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier != ProcessInfo.processInfo.processIdentifier,
-              let element = ThunderstormAccessibility.focusedElement() else { return nil }
+              let element = VelaAccessibility.focusedElement() else { return nil }
         var selected: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &selected) == .success,
               let text = selected as? String, !text.isEmpty else { return nil }
@@ -931,7 +931,7 @@ enum ThunderstormPlaceholderSources {
 
 /// Small Accessibility reads, each with a short timeout.
 @MainActor
-enum ThunderstormAccessibility {
+enum VelaAccessibility {
     static let timeout: Float = 0.3
 
     /// The focused element of the app in front.
@@ -991,8 +991,8 @@ enum ThunderstormAccessibility {
 
 /// The template functions the library used before the engine. Kept so
 /// nothing that still calls them breaks; new code calls
-/// `ThunderstormPlaceholders` directly.
-enum ThunderstormTemplate {
+/// `VelaPlaceholders` directly.
+enum VelaTemplate {
     struct Expansion {
         let text: String
         let cursorOffsetFromEnd: Int
@@ -1000,13 +1000,13 @@ enum ThunderstormTemplate {
 
     @MainActor
     static func expand(_ template: String, argument: String = "") -> Expansion {
-        var context = ThunderstormPlaceholderContext(target: .text)
+        var context = VelaPlaceholderContext(target: .text)
         context.arguments[""] = argument
-        let rendering = ThunderstormPlaceholders.render(template, context: context)
+        let rendering = VelaPlaceholders.render(template, context: context)
         return Expansion(text: rendering.text, cursorOffsetFromEnd: rendering.cursorOffsetFromEnd)
     }
 
     static func takesArgument(_ template: String) -> Bool {
-        ThunderstormPlaceholders.takesArguments(template)
+        VelaPlaceholders.takesArguments(template)
     }
 }

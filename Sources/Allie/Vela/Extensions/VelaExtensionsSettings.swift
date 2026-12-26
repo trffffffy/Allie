@@ -1,15 +1,15 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionsSettings.swift
+//  VelaExtensionsSettings.swift
 //  Droppy
 //
-//  Settings, Thunderstorm, Extensions: the switch extensions run behind,
+//  Settings, Vela, Extensions: the switch extensions run behind,
 //  the runtime they run on, the installed extensions (each with a page of
 //  its own, and a page per command), updates, the store to browse by
 //  category and page (searched from the toolbar, each listing with a detail
 //  page), and developer mode.
 //
-//  Pages under "extension:" (`ThunderstormSettingsPages.extensionPage`):
+//  Pages under "extension:" (`VelaSettingsPages.extensionPage`):
 //  "<extension id>" is an installed extension, "<extension id>#<command>"
 //  one of its commands, and "@listing:<listing id>" a store listing.
 //
@@ -21,21 +21,21 @@ import UniformTypeIdentifiers
 
 /// The pages under "extension:".
 @MainActor
-enum ThunderstormExtensionPages {
+enum VelaExtensionPages {
     static func commandPage(_ extensionID: String, _ commandName: String) -> String {
-        ThunderstormSettingsPages.extensionPage(extensionID + "#" + commandName)
+        VelaSettingsPages.extensionPage(extensionID + "#" + commandName)
     }
 
     static func listingPage(_ listingID: String) -> String {
-        ThunderstormSettingsPages.extensionPage("@listing:" + listingID)
+        VelaSettingsPages.extensionPage("@listing:" + listingID)
     }
 }
 
 // MARK: - Store browsing
 
 @MainActor
-final class ThunderstormExtensionStoreBrowser: ObservableObject {
-    static let shared = ThunderstormExtensionStoreBrowser()
+final class VelaExtensionStoreBrowser: ObservableObject {
+    static let shared = VelaExtensionStoreBrowser()
 
     /// The store's categories, as it names them.
     static let categories = [
@@ -56,13 +56,13 @@ final class ThunderstormExtensionStoreBrowser: ObservableObject {
             fillCategory()
         }
     }
-    @Published private(set) var listings: [ThunderstormStoreListing] = []
+    @Published private(set) var listings: [VelaStoreListing] = []
     @Published private(set) var isLoading = false
     @Published private(set) var failure: String?
     @Published private(set) var hasMore = false
 
     /// Every listing seen, by id, for the detail pages.
-    private var seen: [String: ThunderstormStoreListing] = [:]
+    private var seen: [String: VelaStoreListing] = [:]
     private var page = 1
     /// The debounced search for what was typed.
     private var searchTask: Task<Void, Never>?
@@ -79,12 +79,12 @@ final class ThunderstormExtensionStoreBrowser: ObservableObject {
     private var loadedOnce = false
 
     /// The listings on screen: all of them, or the chosen category's.
-    var shown: [ThunderstormStoreListing] {
+    var shown: [VelaStoreListing] {
         guard let category else { return listings }
         return listings.filter { $0.categories?.contains(category) == true }
     }
 
-    func listing(id: String) -> ThunderstormStoreListing? {
+    func listing(id: String) -> VelaStoreListing? {
         seen[id]
     }
 
@@ -137,7 +137,7 @@ final class ThunderstormExtensionStoreBrowser: ObservableObject {
         isLoading = true
         defer { if loadToken == token { isLoading = false } }
         do {
-            let found = try await ThunderstormExtensionStore.shared.listings(matching: text, page: page)
+            let found = try await VelaExtensionStore.shared.listings(matching: text, page: page)
             // A newer load (another query, another page) owns the list now.
             guard !Task.isCancelled, loadToken == token else { return }
             for listing in found { seen[listing.id] = listing }
@@ -176,12 +176,12 @@ final class ThunderstormExtensionStoreBrowser: ObservableObject {
 
 // MARK: - Extensions page
 
-struct ThunderstormExtensionsSettingsPage: View {
-    @ObservedObject private var runtime = ThunderstormExtensionRuntime.shared
-    @ObservedObject private var store = ThunderstormExtensionStore.shared
-    @ObservedObject private var browser = ThunderstormExtensionStoreBrowser.shared
-    @ObservedObject private var configuration = ThunderstormExtensionConfiguration.shared
-    @ObservedObject private var updates = ThunderstormExtensionUpdates.shared
+struct VelaExtensionsSettingsPage: View {
+    @ObservedObject private var runtime = VelaExtensionRuntime.shared
+    @ObservedObject private var store = VelaExtensionStore.shared
+    @ObservedObject private var browser = VelaExtensionStoreBrowser.shared
+    @ObservedObject private var configuration = VelaExtensionConfiguration.shared
+    @ObservedObject private var updates = VelaExtensionUpdates.shared
 
     var body: some View {
         Group {
@@ -237,7 +237,7 @@ struct ThunderstormExtensionsSettingsPage: View {
                     }
                 )
             )
-            .settingsSearchAnchor("droplet-thunderstorm-extensions-enabled")
+            .settingsSearchAnchor("droplet-vela-extensions-enabled")
         }
         // Raycast's folder can change while Droppy runs: read it again,
         // off the main thread, each time the page opens.
@@ -270,7 +270,7 @@ struct ThunderstormExtensionsSettingsPage: View {
                         } else {
                             Button(String(localized: "Import All")) {
                                 Task {
-                                    guard await ThunderstormExtensionConfiguration.shared.enable() else { return }
+                                    guard await VelaExtensionConfiguration.shared.enable() else { return }
                                     await store.importAllFromRaycast()
                                 }
                             }
@@ -338,7 +338,7 @@ struct ThunderstormExtensionsSettingsPage: View {
         if !pending.isEmpty {
             Section {
                 ForEach(pending) { installedExtension in
-                    ThunderstormExtensionUpdateRow(installedExtension: installedExtension)
+                    VelaExtensionUpdateRow(installedExtension: installedExtension)
                 }
             } header: {
                 settingsSectionHeader("Updates")
@@ -366,7 +366,7 @@ struct ThunderstormExtensionsSettingsPage: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(store.installed) { installedExtension in
-                        ThunderstormInstalledExtensionLink(installedExtension: installedExtension)
+                        VelaInstalledExtensionLink(installedExtension: installedExtension)
                     }
                 }
             }
@@ -388,7 +388,7 @@ struct ThunderstormExtensionsSettingsPage: View {
                 localizesInfoTip: false,
                 isOn: $configuration.updatesAutomatically
             )
-            .settingsSearchAnchor("droplet-thunderstorm-extension-updates")
+            .settingsSearchAnchor("droplet-vela-extension-updates")
         }
     }
 
@@ -410,11 +410,11 @@ struct ThunderstormExtensionsSettingsPage: View {
                     localizesInfoTip: false,
                     isOn: $configuration.isDeveloperMode
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-extension-developer")
+                .settingsSearchAnchor("droplet-vela-extension-developer")
             }
         }
         if configuration.isDeveloperMode {
-            ThunderstormExtensionDeveloperSections()
+            VelaExtensionDeveloperSections()
         }
     }
 
@@ -428,7 +428,7 @@ struct ThunderstormExtensionsSettingsPage: View {
             ) {
                 SettingsPopoverPicker(
                     selection: $browser.category,
-                    options: [String?.none] + ThunderstormExtensionStoreBrowser.categories.map { String?.some($0) },
+                    options: [String?.none] + VelaExtensionStoreBrowser.categories.map { String?.some($0) },
                     title: { $0 ?? String(localized: "All") },
                     accessibilityTitle: String(localized: "Category")
                 )
@@ -452,7 +452,7 @@ struct ThunderstormExtensionsSettingsPage: View {
                 Text(String(localized: "No extensions match.")).foregroundStyle(.secondary)
             } else {
                 ForEach(shown) { listing in
-                    ThunderstormStoreListingRow(listing: listing)
+                    VelaStoreListingRow(listing: listing)
                 }
             }
         } header: {
@@ -477,9 +477,9 @@ struct ThunderstormExtensionsSettingsPage: View {
     }
 }
 
-private struct ThunderstormStoreListingRow: View {
-    let listing: ThunderstormStoreListing
-    @ObservedObject private var store = ThunderstormExtensionStore.shared
+private struct VelaStoreListingRow: View {
+    let listing: VelaStoreListing
+    @ObservedObject private var store = VelaExtensionStore.shared
 
     var body: some View {
         LabeledContent {
@@ -489,23 +489,23 @@ private struct ThunderstormStoreListingRow: View {
                 Text(String(localized: "Installed")).foregroundStyle(.secondary)
             } else {
                 Button(String(localized: "Install")) {
-                    Task { await ThunderstormExtensionInstallFlow.install(listing) }
+                    Task { await VelaExtensionInstallFlow.install(listing) }
                 }
             }
         } label: {
             // The whole leading area opens the listing's page, with the
             // chevron every page link in Settings ends with.
-            ThunderstormExtensionPageOpener(
-                page: ThunderstormExtensionPages.listingPage(listing.id),
+            VelaExtensionPageOpener(
+                page: VelaExtensionPages.listingPage(listing.id),
                 title: listing.title,
-                accessibilityValue: ThunderstormStoreListingRow.subtitle(listing)
+                accessibilityValue: VelaStoreListingRow.subtitle(listing)
             ) {
                 HStack(spacing: 10) {
-                    ThunderstormStoreListingIcon(url: listing.iconURL, side: 28)
+                    VelaStoreListingIcon(url: listing.iconURL, side: 28)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(verbatim: listing.title)
                             .lineLimit(1)
-                        Text(verbatim: ThunderstormStoreListingRow.subtitle(listing))
+                        Text(verbatim: VelaStoreListingRow.subtitle(listing))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -525,7 +525,7 @@ private struct ThunderstormStoreListingRow: View {
         .help(listing.description ?? "")
     }
 
-    static func subtitle(_ listing: ThunderstormStoreListing) -> String {
+    static func subtitle(_ listing: VelaStoreListing) -> String {
         let downloads = listing.download_count.map { $0.formatted(.number.notation(.compactName)) }
         return [listing.makerName, downloads.map { String(localized: "\($0) installs") }]
             .compactMap { $0 }
@@ -537,16 +537,16 @@ private struct ThunderstormStoreListingRow: View {
 /// Installing from the store: extensions turn on first (asking the first
 /// time), then the runtime and the extension arrive.
 @MainActor
-enum ThunderstormExtensionInstallFlow {
-    static func install(_ listing: ThunderstormStoreListing) async {
-        guard await ThunderstormExtensionConfiguration.shared.enable() else { return }
-        await ThunderstormExtensionStore.shared.install(listing)
+enum VelaExtensionInstallFlow {
+    static func install(_ listing: VelaStoreListing) async {
+        guard await VelaExtensionConfiguration.shared.enable() else { return }
+        await VelaExtensionStore.shared.install(listing)
     }
 }
 
-private struct ThunderstormExtensionUpdateRow: View {
-    let installedExtension: ThunderstormInstalledExtension
-    @ObservedObject private var updates = ThunderstormExtensionUpdates.shared
+private struct VelaExtensionUpdateRow: View {
+    let installedExtension: VelaInstalledExtension
+    @ObservedObject private var updates = VelaExtensionUpdates.shared
     @State private var showsChanges = false
     @State private var changes: String?
 
@@ -557,7 +557,7 @@ private struct ThunderstormExtensionUpdateRow: View {
                     showsChanges = true
                 }
                 .popover(isPresented: $showsChanges, arrowEdge: .bottom) {
-                    ThunderstormExtensionChangesPopover(text: changes)
+                    VelaExtensionChangesPopover(text: changes)
                         .task {
                             guard changes == nil, let listing = updates.available[installedExtension.id] else { return }
                             changes = await updates.changelog(for: listing) ?? String(localized: "This extension keeps no changelog.")
@@ -573,7 +573,7 @@ private struct ThunderstormExtensionUpdateRow: View {
             }
         } label: {
             HStack(spacing: 10) {
-                ThunderstormExtensionTile(installedExtension: installedExtension, side: 22)
+                VelaExtensionTile(installedExtension: installedExtension, side: 22)
                     .frame(width: 22, height: 22)
                 Text(verbatim: installedExtension.title)
             }
@@ -581,13 +581,13 @@ private struct ThunderstormExtensionUpdateRow: View {
     }
 }
 
-private struct ThunderstormExtensionChangesPopover: View {
+private struct VelaExtensionChangesPopover: View {
     let text: String?
 
     var body: some View {
         ScrollView {
             if let text {
-                ThunderstormExtensionMarkdown(markdown: text, assets: URL(fileURLWithPath: "/"))
+                VelaExtensionMarkdown(markdown: text, assets: URL(fileURLWithPath: "/"))
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -600,8 +600,8 @@ private struct ThunderstormExtensionChangesPopover: View {
 
 // MARK: - Developer mode
 
-private struct ThunderstormExtensionDeveloperSections: View {
-    @ObservedObject private var developer = ThunderstormExtensionDeveloper.shared
+private struct VelaExtensionDeveloperSections: View {
+    @ObservedObject private var developer = VelaExtensionDeveloper.shared
     @State private var registryAddress = ""
 
     var body: some View {
@@ -657,7 +657,7 @@ private struct ThunderstormExtensionDeveloperSections: View {
 
             Section {
                 ForEach(developer.registries) { registry in
-                    ThunderstormExtensionRegistryRows(registry: registry)
+                    VelaExtensionRegistryRows(registry: registry)
                 }
                 LabeledContent {
                     HStack(spacing: 8) {
@@ -702,10 +702,10 @@ private struct ThunderstormExtensionDeveloperSections: View {
     }
 }
 
-private struct ThunderstormExtensionRegistryRows: View {
-    let registry: ThunderstormExtensionDeveloper.Registry
-    @ObservedObject private var developer = ThunderstormExtensionDeveloper.shared
-    @ObservedObject private var store = ThunderstormExtensionStore.shared
+private struct VelaExtensionRegistryRows: View {
+    let registry: VelaExtensionDeveloper.Registry
+    @ObservedObject private var developer = VelaExtensionDeveloper.shared
+    @ObservedObject private var store = VelaExtensionStore.shared
 
     var body: some View {
         LabeledContent {
@@ -772,32 +772,32 @@ private struct ThunderstormExtensionRegistryRows: View {
         }
     }
 
-    private func install(_ candidate: ThunderstormExtensionDeveloper.RegistryExtension) async {
-        guard await ThunderstormExtensionConfiguration.shared.enable() else { return }
+    private func install(_ candidate: VelaExtensionDeveloper.RegistryExtension) async {
+        guard await VelaExtensionConfiguration.shared.enable() else { return }
         await developer.install(candidate)
     }
 }
 
 // MARK: - The pages under "extension:"
 
-struct ThunderstormInstalledExtensionPage: View {
+struct VelaInstalledExtensionPage: View {
     let extensionID: String
-    @ObservedObject private var store = ThunderstormExtensionStore.shared
+    @ObservedObject private var store = VelaExtensionStore.shared
 
     var body: some View {
         if extensionID.hasPrefix("@listing:") {
-            ThunderstormStoreListingPage(listingID: String(extensionID.dropFirst("@listing:".count)))
+            VelaStoreListingPage(listingID: String(extensionID.dropFirst("@listing:".count)))
         } else if let hash = extensionID.firstIndex(of: "#") {
             let owner = String(extensionID[..<hash])
             let commandName = String(extensionID[extensionID.index(after: hash)...])
             if let installedExtension = store.installedExtension(id: owner),
                let command = installedExtension.manifest.commands.first(where: { $0.name == commandName }) {
-                ThunderstormExtensionCommandPage(installedExtension: installedExtension, command: command)
+                VelaExtensionCommandPage(installedExtension: installedExtension, command: command)
             } else {
                 missing
             }
         } else if let installedExtension = store.installedExtension(id: extensionID) {
-            ThunderstormInstalledExtensionContent(installedExtension: installedExtension)
+            VelaInstalledExtensionContent(installedExtension: installedExtension)
         } else {
             missing
         }
@@ -811,14 +811,14 @@ struct ThunderstormInstalledExtensionPage: View {
     }
 }
 
-private struct ThunderstormInstalledExtensionContent: View {
-    let installedExtension: ThunderstormInstalledExtension
-    @ObservedObject private var runtime = ThunderstormExtensionRuntime.shared
-    @ObservedObject private var configuration = ThunderstormExtensionConfiguration.shared
-    @ObservedObject private var updates = ThunderstormExtensionUpdates.shared
-    @State private var signIns: [ThunderstormExtensionSignIn] = []
-    /// Whether it may use AI, once the user answered (`ThunderstormExtensionAI`).
-    @State private var aiDecision: ThunderstormExtensionAI.Decision?
+private struct VelaInstalledExtensionContent: View {
+    let installedExtension: VelaInstalledExtension
+    @ObservedObject private var runtime = VelaExtensionRuntime.shared
+    @ObservedObject private var configuration = VelaExtensionConfiguration.shared
+    @ObservedObject private var updates = VelaExtensionUpdates.shared
+    @State private var signIns: [VelaExtensionSignIn] = []
+    /// Whether it may use AI, once the user answered (`VelaExtensionAI`).
+    @State private var aiDecision: VelaExtensionAI.Decision?
     @State private var showsIconPicker = false
     /// Picks the icon's light or dark variant for Settings' appearance.
     @Environment(\.colorScheme) private var colorScheme
@@ -832,7 +832,7 @@ private struct ThunderstormInstalledExtensionContent: View {
                     // the icon takes to decode off the main thread.
                     icon: "puzzlepiece.extension",
                     // Drawn at 20 points by the native row.
-                    leadingImage: ThunderstormExtensionCommandProvider.extensionImage(installedExtension, side: 20, dark: colorScheme == .dark),
+                    leadingImage: VelaExtensionCommandProvider.extensionImage(installedExtension, side: 20, dark: colorScheme == .dark),
                     subtitle: installedExtension.manifest.description ?? installedExtension.listing?.description,
                     localizesTitle: false
                 ) {
@@ -840,7 +840,7 @@ private struct ThunderstormInstalledExtensionContent: View {
                         showsIconPicker = true
                     }
                     .popover(isPresented: $showsIconPicker, arrowEdge: .bottom) {
-                        ThunderstormExtensionIconPicker(extensionID: installedExtension.id)
+                        VelaExtensionIconPicker(extensionID: installedExtension.id)
                     }
                 }
                 if !runtime.isReady {
@@ -855,7 +855,7 @@ private struct ThunderstormInstalledExtensionContent: View {
                     }
                 }
                 if updates.available[installedExtension.id] != nil {
-                    ThunderstormExtensionUpdateRow(installedExtension: installedExtension)
+                    VelaExtensionUpdateRow(installedExtension: installedExtension)
                 }
                 if installedExtension.isDevelopment, let source = installedExtension.sourceFolder {
                     DropletControlRow(
@@ -887,7 +887,7 @@ private struct ThunderstormInstalledExtensionContent: View {
                         ForEach(signIns) { signIn in
                             DropletControlRow(title: signIn.providerName, localizesTitle: false) {
                                 Button(String(localized: "Sign out")) {
-                                    ThunderstormExtensionOAuth.removeTokens(providerID: signIn.providerID, for: installedExtension)
+                                    VelaExtensionOAuth.removeTokens(providerID: signIn.providerID, for: installedExtension)
                                     loadSignIns()
                                 }
                             }
@@ -911,7 +911,7 @@ private struct ThunderstormInstalledExtensionContent: View {
                             localizesTitle: false
                         ) {
                             Button(String(localized: "Remove")) {
-                                ThunderstormExtensionAI.forget(installedExtension.id)
+                                VelaExtensionAI.forget(installedExtension.id)
                                 loadAIDecision()
                             }
                         }
@@ -926,7 +926,7 @@ private struct ThunderstormInstalledExtensionContent: View {
                 } content: {
                     DropletSettingsCard {
                         ForEach(preferences, id: \.name) { preference in
-                            ThunderstormExtensionPreferenceRow(installedExtension: installedExtension, preference: preference)
+                            VelaExtensionPreferenceRow(installedExtension: installedExtension, preference: preference)
                         }
                     }
                 }
@@ -934,7 +934,7 @@ private struct ThunderstormInstalledExtensionContent: View {
 
             Section {
                 ForEach(installedExtension.launchableCommands, id: \.name) { command in
-                    ThunderstormExtensionCommandLink(installedExtension: installedExtension, command: command)
+                    VelaExtensionCommandLink(installedExtension: installedExtension, command: command)
                 }
             } header: {
                 Text(String(localized: "Commands"))
@@ -942,7 +942,7 @@ private struct ThunderstormInstalledExtensionContent: View {
                         loadSignIns()
                         loadAIDecision()
                     }
-                    .onReceive(NotificationCenter.default.publisher(for: ThunderstormExtensionAI.didChange)) { _ in
+                    .onReceive(NotificationCenter.default.publisher(for: VelaExtensionAI.didChange)) { _ in
                         loadAIDecision()
                     }
             } footer: {
@@ -956,11 +956,11 @@ private struct ThunderstormInstalledExtensionContent: View {
     }
 
     private func loadSignIns() {
-        signIns = ThunderstormExtensionOAuth.signIns(for: installedExtension)
+        signIns = VelaExtensionOAuth.signIns(for: installedExtension)
     }
 
     private func loadAIDecision() {
-        aiDecision = ThunderstormExtensionAI.decision(for: installedExtension.id)
+        aiDecision = VelaExtensionAI.decision(for: installedExtension.id)
     }
 
     private func confirmUninstall() {
@@ -975,23 +975,23 @@ private struct ThunderstormInstalledExtensionContent: View {
         alert.buttons.first?.hasDestructiveAction = true
         DroppyNativeAlert.present(alert, for: NSApp.keyWindow) { response in
             guard response == .alertFirstButtonReturn else { return }
-            ThunderstormExtensionStore.shared.uninstall(installedExtension)
-            BuiltInDropletSettingsPages.goBack(from: .thunderstorm)
+            VelaExtensionStore.shared.uninstall(installedExtension)
+            BuiltInDropletSettingsPages.goBack(from: .vela)
         }
     }
 }
 
 // MARK: - One command
 
-private struct ThunderstormExtensionCommandPage: View {
-    let installedExtension: ThunderstormInstalledExtension
-    let command: ThunderstormExtensionManifest.Command
-    @ObservedObject private var configuration = ThunderstormExtensionConfiguration.shared
-    @ObservedObject private var entries = ThunderstormEntryStore.shared
-    @ObservedObject private var background = ThunderstormExtensionBackground.shared
+private struct VelaExtensionCommandPage: View {
+    let installedExtension: VelaInstalledExtension
+    let command: VelaExtensionManifest.Command
+    @ObservedObject private var configuration = VelaExtensionConfiguration.shared
+    @ObservedObject private var entries = VelaEntryStore.shared
+    @ObservedObject private var background = VelaExtensionBackground.shared
 
     private var entryID: String {
-        ThunderstormEntryID.command(ThunderstormExtensionCommandProvider.commandID(installedExtension, command))
+        VelaEntryID.command(VelaExtensionCommandProvider.commandID(installedExtension, command))
     }
 
     private var mode: String { command.mode ?? "view" }
@@ -1037,7 +1037,7 @@ private struct ThunderstormExtensionCommandPage: View {
                             Text(verbatim: hotkey.description).foregroundStyle(.secondary)
                         }
                         Button(entries.hotkey(for: entryID) == nil ? String(localized: "Set hotkey…") : String(localized: "Change hotkey…")) {
-                            ThunderstormHotkeyNavigation.open(entryID: entryID, title: command.title)
+                            VelaHotkeyNavigation.open(entryID: entryID, title: command.title)
                         }
                     }
                 } label: {
@@ -1056,9 +1056,9 @@ private struct ThunderstormExtensionCommandPage: View {
                             get: { configuration.showsInMenuBar(installedExtension.id, command.name) },
                             set: { shows in
                                 if shows {
-                                    ThunderstormExtensionMenuBar.shared.activate(installedExtension, command, launchType: .background)
+                                    VelaExtensionMenuBar.shared.activate(installedExtension, command, launchType: .background)
                                 } else {
-                                    ThunderstormExtensionMenuBar.shared.hide(installedExtension, command)
+                                    VelaExtensionMenuBar.shared.hide(installedExtension, command)
                                 }
                             }
                         )
@@ -1088,7 +1088,7 @@ private struct ThunderstormExtensionCommandPage: View {
                 } content: {
                     DropletSettingsCard {
                         ForEach(preferences, id: \.name) { preference in
-                            ThunderstormExtensionPreferenceRow(installedExtension: installedExtension, preference: preference)
+                            VelaExtensionPreferenceRow(installedExtension: installedExtension, preference: preference)
                         }
                     }
                 }
@@ -1111,7 +1111,7 @@ private struct ThunderstormExtensionCommandPage: View {
     }
 
     private var backgroundNote: String {
-        let state = background.states[ThunderstormExtensionBackground.key(installedExtension.id, command.name)]
+        let state = background.states[VelaExtensionBackground.key(installedExtension.id, command.name)]
         if let error = state?.lastError.flatMap({ Self.firstLine(of: $0) }) {
             return String(localized: "The last run failed: \(error)")
         }
@@ -1132,7 +1132,7 @@ private struct ThunderstormExtensionCommandPage: View {
     private func setAlias(_ text: String) {
         let result = entries.setAlias(text, for: entryID, title: command.title)
         guard case .conflict(let owner) = result else { return }
-        let ownerTitle = ThunderstormEntryResolver.title(for: owner)
+        let ownerTitle = VelaEntryResolver.title(for: owner)
         Task {
             let takeOver = await DroppyNativeAlert.confirm(
                 title: String(localized: "\u{201C}\(text)\u{201D} is the alias of \(ownerTitle)"),
@@ -1149,10 +1149,10 @@ private struct ThunderstormExtensionCommandPage: View {
 
 // MARK: - A store listing
 
-private struct ThunderstormStoreListingPage: View {
+private struct VelaStoreListingPage: View {
     let listingID: String
-    @ObservedObject private var browser = ThunderstormExtensionStoreBrowser.shared
-    @ObservedObject private var store = ThunderstormExtensionStore.shared
+    @ObservedObject private var browser = VelaExtensionStoreBrowser.shared
+    @ObservedObject private var store = VelaExtensionStore.shared
 
     var body: some View {
         if let listing = browser.listing(id: listingID) {
@@ -1166,7 +1166,7 @@ private struct ThunderstormStoreListingPage: View {
     }
 
     @ViewBuilder
-    private func content(_ listing: ThunderstormStoreListing) -> some View {
+    private func content(_ listing: VelaStoreListing) -> some View {
         DropletSettingsCard {
             LabeledContent {
                 if store.installing.contains(listing.id) {
@@ -1175,16 +1175,16 @@ private struct ThunderstormStoreListingPage: View {
                     Text(String(localized: "Installed")).foregroundStyle(.secondary)
                 } else {
                     Button(String(localized: "Install")) {
-                        Task { await ThunderstormExtensionInstallFlow.install(listing) }
+                        Task { await VelaExtensionInstallFlow.install(listing) }
                     }
                     .buttonStyle(.borderedProminent)
                 }
             } label: {
                 HStack(spacing: 12) {
-                    ThunderstormStoreListingIcon(url: listing.iconURL, side: 40)
+                    VelaStoreListingIcon(url: listing.iconURL, side: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: listing.title).font(.headline)
-                        Text(verbatim: ThunderstormStoreListingRow.subtitle(listing))
+                        Text(verbatim: VelaStoreListingRow.subtitle(listing))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                         if let categories = listing.categories, !categories.isEmpty {
@@ -1258,9 +1258,9 @@ private struct ThunderstormStoreListingPage: View {
 
 // MARK: - Custom icon
 
-private struct ThunderstormExtensionIconPicker: View {
+private struct VelaExtensionIconPicker: View {
     let extensionID: String
-    @ObservedObject private var configuration = ThunderstormExtensionConfiguration.shared
+    @ObservedObject private var configuration = VelaExtensionConfiguration.shared
     @State private var symbol = "puzzlepiece.extension.fill"
     @State private var color = "blue"
 
@@ -1292,13 +1292,13 @@ private struct ThunderstormExtensionIconPicker: View {
                 }
             }
             HStack(spacing: 8) {
-                ForEach(ThunderstormExtensionCustomIcon.colorNames, id: \.self) { name in
+                ForEach(VelaExtensionCustomIcon.colorNames, id: \.self) { name in
                     Button {
                         color = name
                         apply()
                     } label: {
                         Circle()
-                            .fill(Color(nsColor: ThunderstormExtensionCustomIcon.color(named: name)))
+                            .fill(Color(nsColor: VelaExtensionCustomIcon.color(named: name)))
                             .frame(width: 18, height: 18)
                             .overlay(Circle().strokeBorder(Color.primary.opacity(name == color ? 0.8 : 0), lineWidth: 2))
                     }
@@ -1306,7 +1306,7 @@ private struct ThunderstormExtensionIconPicker: View {
                 }
             }
             HStack {
-                Image(nsImage: ThunderstormExtensionCustomIcon(symbol: symbol, color: color).image(side: 40))
+                Image(nsImage: VelaExtensionCustomIcon(symbol: symbol, color: color).image(side: 40))
                 Spacer()
                 Button(String(localized: "Use original")) {
                     configuration.setCustomIcon(nil, for: extensionID)
@@ -1325,15 +1325,15 @@ private struct ThunderstormExtensionIconPicker: View {
     }
 
     private func apply() {
-        configuration.setCustomIcon(ThunderstormExtensionCustomIcon(symbol: symbol, color: color), for: extensionID)
+        configuration.setCustomIcon(VelaExtensionCustomIcon(symbol: symbol, color: color), for: extensionID)
     }
 }
 
 // MARK: - Preferences
 
-private struct ThunderstormExtensionPreferenceRow: View {
-    let installedExtension: ThunderstormInstalledExtension
-    let preference: ThunderstormExtensionPreference
+private struct VelaExtensionPreferenceRow: View {
+    let installedExtension: VelaInstalledExtension
+    let preference: VelaExtensionPreference
 
     @State private var text = ""
     @State private var isOn = false
@@ -1412,13 +1412,13 @@ private struct ThunderstormExtensionPreferenceRow: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
-        let value = ThunderstormExtensionPreferences.value(preference, in: installedExtension)
+        let value = VelaExtensionPreferences.value(preference, in: installedExtension)
         text = value.string ?? ""
         isOn = value.bool ?? (value.string == "true")
     }
 
-    private func save(_ value: ThunderstormJSON) {
-        ThunderstormExtensionPreferences.setValue(value, for: preference, in: installedExtension)
+    private func save(_ value: VelaJSON) {
+        VelaExtensionPreferences.setValue(value, for: preference, in: installedExtension)
     }
 
     private func choosePath() {

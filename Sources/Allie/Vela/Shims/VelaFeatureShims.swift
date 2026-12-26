@@ -1,6 +1,6 @@
 import AppKit
 import AVFoundation
-import DroppyKit
+import AllieKit
 import EventKit
 import SwiftUI
 
@@ -1020,14 +1020,14 @@ struct MarkdownTextEditor: NSViewRepresentable {
 
 // MARK: - Emoji picker shims
 
-struct ThunderstormEmoji: Identifiable, Hashable, Sendable {
+struct VelaEmoji: Identifiable, Hashable, Sendable {
     var id: String { character }
     var character: String
     var name: String
     var keywords: [String] = []
 }
 
-enum ThunderstormEmojiCustomTags {
+enum VelaEmojiCustomTags {
     static func tags(for _: String) -> [String] { [] }
     static func allTags() -> [String: [String]] { [:] }
     @discardableResult static func add(_ _: String, for _: String) -> Bool { true }
@@ -1040,33 +1040,33 @@ final class EmojiPickerPreferences: ObservableObject {
     static let isEnabled: Bool = true
     static let textTriggerEnabled: Bool = false
     static let copiesToClipboard: Bool = true
-    static func character(for emoji: ThunderstormEmoji) -> String { emoji.character }
+    static func character(for emoji: VelaEmoji) -> String { emoji.character }
     static func character(for name: String) -> String { name }
     @Published var recent: [String] = []
     private init() {}
 }
 
-struct ThunderstormEmojiGridLayout: Sendable {
+struct VelaEmojiGridLayout: Sendable {
     struct SectionRange: Identifiable, Sendable {
         var id: String
         var title: String?
-        var emojis: [ThunderstormEmoji]
+        var emojis: [VelaEmoji]
         var range: Range<Int> { 0..<emojis.count }
     }
 
     var sections: [SectionRange] = []
     var columns: Int = 8
-    var flat: [ThunderstormEmoji] { sections.flatMap(\.emojis) }
+    var flat: [VelaEmoji] { sections.flatMap(\.emojis) }
     var isEmpty: Bool { flat.isEmpty }
     var count: Int { flat.count }
 
-    func emoji(at index: Int) -> ThunderstormEmoji? {
+    func emoji(at index: Int) -> VelaEmoji? {
         let all = flat
         guard all.indices.contains(index) else { return nil }
         return all[index]
     }
 
-    func index(of emoji: ThunderstormEmoji) -> Int? {
+    func index(of emoji: VelaEmoji) -> Int? {
         flat.firstIndex(of: emoji)
     }
 
@@ -1077,57 +1077,57 @@ struct ThunderstormEmojiGridLayout: Sendable {
     }
 }
 
-enum ThunderstormEmojiCatalogWarmer {
+enum VelaEmojiCatalogWarmer {
     static func warm() {}
     static func warmIfNeeded() {}
 }
 
-struct ThunderstormEmojiGrid: View {
-    let layout: ThunderstormEmojiGridLayout
-    let section: ThunderstormEmojiGridLayout.SectionRange
+struct VelaEmojiGrid: View {
+    let layout: VelaEmojiGridLayout
+    let section: VelaEmojiGridLayout.SectionRange
 
-    private static let catalog: [(title: String, emojis: [ThunderstormEmoji])] = [
+    private static let catalog: [(title: String, emojis: [VelaEmoji])] = [
         ("Smileys", [
-            ThunderstormEmoji(character: "😀", name: "grinning face", keywords: ["smile", "happy"]),
-            ThunderstormEmoji(character: "😄", name: "grinning face with smiling eyes", keywords: ["happy", "joy"]),
-            ThunderstormEmoji(character: "😂", name: "face with tears of joy", keywords: ["laugh", "lol"]),
-            ThunderstormEmoji(character: "🥰", name: "smiling face with hearts", keywords: ["love", "cute"]),
-            ThunderstormEmoji(character: "😎", name: "smiling face with sunglasses", keywords: ["cool"]),
-            ThunderstormEmoji(character: "🤔", name: "thinking face", keywords: ["hmm", "think"]),
-            ThunderstormEmoji(character: "🙌", name: "raising hands", keywords: ["celebrate", "praise"]),
-            ThunderstormEmoji(character: "👍", name: "thumbs up", keywords: ["ok", "yes", "like"]),
-            ThunderstormEmoji(character: "👎", name: "thumbs down", keywords: ["no", "dislike"]),
-            ThunderstormEmoji(character: "👏", name: "clapping hands", keywords: ["applause", "bravo"]),
-            ThunderstormEmoji(character: "🙏", name: "folded hands", keywords: ["please", "thanks"]),
-            ThunderstormEmoji(character: "🔥", name: "fire", keywords: ["hot", "lit"]),
-            ThunderstormEmoji(character: "✨", name: "sparkles", keywords: ["magic", "shine"]),
-            ThunderstormEmoji(character: "🎉", name: "party popper", keywords: ["celebrate", "congrats"]),
-            ThunderstormEmoji(character: "❤️", name: "red heart", keywords: ["love"]),
-            ThunderstormEmoji(character: "🚀", name: "rocket", keywords: ["launch", "fast"]),
+            VelaEmoji(character: "😀", name: "grinning face", keywords: ["smile", "happy"]),
+            VelaEmoji(character: "😄", name: "grinning face with smiling eyes", keywords: ["happy", "joy"]),
+            VelaEmoji(character: "😂", name: "face with tears of joy", keywords: ["laugh", "lol"]),
+            VelaEmoji(character: "🥰", name: "smiling face with hearts", keywords: ["love", "cute"]),
+            VelaEmoji(character: "😎", name: "smiling face with sunglasses", keywords: ["cool"]),
+            VelaEmoji(character: "🤔", name: "thinking face", keywords: ["hmm", "think"]),
+            VelaEmoji(character: "🙌", name: "raising hands", keywords: ["celebrate", "praise"]),
+            VelaEmoji(character: "👍", name: "thumbs up", keywords: ["ok", "yes", "like"]),
+            VelaEmoji(character: "👎", name: "thumbs down", keywords: ["no", "dislike"]),
+            VelaEmoji(character: "👏", name: "clapping hands", keywords: ["applause", "bravo"]),
+            VelaEmoji(character: "🙏", name: "folded hands", keywords: ["please", "thanks"]),
+            VelaEmoji(character: "🔥", name: "fire", keywords: ["hot", "lit"]),
+            VelaEmoji(character: "✨", name: "sparkles", keywords: ["magic", "shine"]),
+            VelaEmoji(character: "🎉", name: "party popper", keywords: ["celebrate", "congrats"]),
+            VelaEmoji(character: "❤️", name: "red heart", keywords: ["love"]),
+            VelaEmoji(character: "🚀", name: "rocket", keywords: ["launch", "fast"]),
         ]),
         ("Objects & Tech", [
-            ThunderstormEmoji(character: "💻", name: "laptop", keywords: ["mac", "computer", "code"]),
-            ThunderstormEmoji(character: "📱", name: "mobile phone", keywords: ["iphone", "app"]),
-            ThunderstormEmoji(character: "⚡️", name: "high voltage", keywords: ["bolt", "fast", "vela"]),
-            ThunderstormEmoji(character: "🔍", name: "magnifying glass", keywords: ["search", "find"]),
-            ThunderstormEmoji(character: "📋", name: "clipboard", keywords: ["copy", "paste"]),
-            ThunderstormEmoji(character: "📌", name: "pushpin", keywords: ["pin"]),
-            ThunderstormEmoji(character: "📝", name: "memo", keywords: ["note", "write"]),
-            ThunderstormEmoji(character: "📅", name: "calendar", keywords: ["date", "event"]),
-            ThunderstormEmoji(character: "⏰", name: "alarm clock", keywords: ["timer", "time"]),
-            ThunderstormEmoji(character: "🎵", name: "musical note", keywords: ["music", "song"]),
-            ThunderstormEmoji(character: "☀️", name: "sun", keywords: ["weather", "bright"]),
-            ThunderstormEmoji(character: "🌙", name: "crescent moon", keywords: ["night", "dark"]),
-            ThunderstormEmoji(character: "⚙️", name: "gear", keywords: ["settings", "config"]),
-            ThunderstormEmoji(character: "🔒", name: "locked", keywords: ["security", "private"]),
-            ThunderstormEmoji(character: "✅", name: "check mark button", keywords: ["done", "ok"]),
-            ThunderstormEmoji(character: "❌", name: "cross mark", keywords: ["cancel", "close"]),
+            VelaEmoji(character: "💻", name: "laptop", keywords: ["mac", "computer", "code"]),
+            VelaEmoji(character: "📱", name: "mobile phone", keywords: ["iphone", "app"]),
+            VelaEmoji(character: "⚡️", name: "high voltage", keywords: ["bolt", "fast", "vela"]),
+            VelaEmoji(character: "🔍", name: "magnifying glass", keywords: ["search", "find"]),
+            VelaEmoji(character: "📋", name: "clipboard", keywords: ["copy", "paste"]),
+            VelaEmoji(character: "📌", name: "pushpin", keywords: ["pin"]),
+            VelaEmoji(character: "📝", name: "memo", keywords: ["note", "write"]),
+            VelaEmoji(character: "📅", name: "calendar", keywords: ["date", "event"]),
+            VelaEmoji(character: "⏰", name: "alarm clock", keywords: ["timer", "time"]),
+            VelaEmoji(character: "🎵", name: "musical note", keywords: ["music", "song"]),
+            VelaEmoji(character: "☀️", name: "sun", keywords: ["weather", "bright"]),
+            VelaEmoji(character: "🌙", name: "crescent moon", keywords: ["night", "dark"]),
+            VelaEmoji(character: "⚙️", name: "gear", keywords: ["settings", "config"]),
+            VelaEmoji(character: "🔒", name: "locked", keywords: ["security", "private"]),
+            VelaEmoji(character: "✅", name: "check mark button", keywords: ["done", "ok"]),
+            VelaEmoji(character: "❌", name: "cross mark", keywords: ["cancel", "close"]),
         ]),
     ]
 
-    static func idleSections(columns _: Int = 8) -> [ThunderstormEmojiGridLayout.SectionRange] {
+    static func idleSections(columns _: Int = 8) -> [VelaEmojiGridLayout.SectionRange] {
         catalog.map { section in
-            ThunderstormEmojiGridLayout.SectionRange(
+            VelaEmojiGridLayout.SectionRange(
                 id: section.title,
                 title: section.title,
                 emojis: section.emojis
@@ -1135,14 +1135,14 @@ struct ThunderstormEmojiGrid: View {
         }
     }
 
-    static func searchSections(_ query: String, columns _: Int = 8) -> [ThunderstormEmojiGridLayout.SectionRange] {
+    static func searchSections(_ query: String, columns _: Int = 8) -> [VelaEmojiGridLayout.SectionRange] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !q.isEmpty else { return idleSections() }
         let matched = catalog.flatMap(\.emojis).filter {
             $0.name.lowercased().contains(q) || $0.keywords.contains(where: { $0.contains(q) })
         }
         guard !matched.isEmpty else { return [] }
-        return [ThunderstormEmojiGridLayout.SectionRange(id: "search", title: "Results", emojis: matched)]
+        return [VelaEmojiGridLayout.SectionRange(id: "search", title: "Results", emojis: matched)]
     }
 
     var body: some View {
@@ -1157,16 +1157,16 @@ struct ThunderstormEmojiGrid: View {
 }
 
 @MainActor
-final class ThunderstormEmojiPickerController: ObservableObject {
-    static let shared = ThunderstormEmojiPickerController()
+final class VelaEmojiPickerController: ObservableObject {
+    static let shared = VelaEmojiPickerController()
     private init() {}
 
     func reloadConfiguration() {}
-    func setThunderstormSuppression(_ _: Bool) {}
+    func setVelaSuppression(_ _: Bool) {}
     func typeEmoji(_ character: String) {
         VoiceTranscribeTextInserter.shared.insert(character)
     }
-    func typeEmoji(_ emoji: ThunderstormEmoji) {
+    func typeEmoji(_ emoji: VelaEmoji) {
         VoiceTranscribeTextInserter.shared.insert(emoji.character)
     }
 
@@ -1195,7 +1195,7 @@ extension CameraPreviewLayerHosting {
     static func adoptIfOrphaned(_ _: CALayer? = nil, into _: NSView? = nil) {}
 }
 
-enum ThunderstormHotkeyNavigation {
+enum VelaHotkeyNavigation {
     @MainActor
     static func open(entryID _: String, title _: String) {}
 }

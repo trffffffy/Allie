@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormLibraryProviders.swift
+//  VelaLibraryProviders.swift
 //  Droppy
 //
-//  Thunderstorm's library: the things people add to a launcher themselves
+//  Vela's library: the things people add to a launcher themselves
 //  (quicklinks, snippets, script commands) and the things it finds for them
 //  (Apple Shortcuts, open windows, the menu bar, the dictionary, notes).
 //
@@ -17,24 +17,24 @@ import AppKit
 import Foundation
 
 @MainActor
-protocol ThunderstormLibraryProvider: AnyObject {
+protocol VelaLibraryProvider: AnyObject {
     /// The prefix every command id of this provider starts with, followed by
     /// a colon ("quicklink:…"). How the catalog routes an id back here.
     var commandPrefix: String { get }
 
     /// Commands found by their name and keywords, like any other command.
-    var commandDescriptors: [ThunderstormCommandDescriptor] { get }
+    var commandDescriptors: [VelaCommandDescriptor] { get }
 
     /// Rows that only exist for a particular query: a quicklink whose
     /// argument is the rest of the query, a word's definition.
-    func queryResults(for query: String) -> [ThunderstormSearchResult]
+    func queryResults(for query: String) -> [VelaSearchResult]
 
     /// What pressing Return on one of this provider's commands does.
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)?
 }
 
-extension ThunderstormLibraryProvider {
-    func queryResults(for query: String) -> [ThunderstormSearchResult] { [] }
+extension VelaLibraryProvider {
+    func queryResults(for query: String) -> [VelaSearchResult] { [] }
 
     func owns(_ commandID: String) -> Bool {
         commandID.hasPrefix(commandPrefix + ":")
@@ -46,39 +46,39 @@ extension ThunderstormLibraryProvider {
 }
 
 @MainActor
-enum ThunderstormLibrary {
+enum VelaLibrary {
     /// Posted whenever a provider's commands change (a quicklink added, a
     /// script folder rescanned), so the catalog rebuilds its cache.
-    static let didChange = Notification.Name("ThunderstormLibrary.didChange")
+    static let didChange = Notification.Name("VelaLibrary.didChange")
 
-    static let providers: [ThunderstormLibraryProvider] = [
-        ThunderstormQuicklinkProvider.shared,
-        ThunderstormSnippetProvider.shared,
-        ThunderstormScriptCommandProvider.shared,
-        ThunderstormCustomCommandProvider.shared,
-        ThunderstormAppleShortcutsProvider.shared,
-        ThunderstormQuickToggleProvider.shared,
-        ThunderstormWindowSwitcherProvider.shared,
-        ThunderstormMenuSearchProvider.shared,
-        ThunderstormDictionaryProvider.shared,
-        ThunderstormMarkdownNotesProvider.shared,
-        ThunderstormColorProvider.shared,
-        ThunderstormCalculatorHistory.shared,
-        ThunderstormQuickAddProvider.shared,
-        ThunderstormExtensionCommandProvider.shared,
-        ThunderstormWindowLayoutProvider.shared,
-        ThunderstormWorkspaceProvider.shared,
-        ThunderstormClipboardCommands.shared,
-        ThunderstormFileSearchProvider.shared,
-        ThunderstormAIChatCommands.shared,
-        ThunderstormQuickActionProvider.shared,
-        ThunderstormMeetingsProvider.shared,
-        ThunderstormInputSourceProvider.shared,
-        ThunderstormBackupCommandProvider.shared,
-        ThunderstormAllieCommandsProvider.shared,
+    static let providers: [VelaLibraryProvider] = [
+        VelaQuicklinkProvider.shared,
+        VelaSnippetProvider.shared,
+        VelaScriptCommandProvider.shared,
+        VelaCustomCommandProvider.shared,
+        VelaAppleShortcutsProvider.shared,
+        VelaQuickToggleProvider.shared,
+        VelaWindowSwitcherProvider.shared,
+        VelaMenuSearchProvider.shared,
+        VelaDictionaryProvider.shared,
+        VelaMarkdownNotesProvider.shared,
+        VelaColorProvider.shared,
+        VelaCalculatorHistory.shared,
+        VelaQuickAddProvider.shared,
+        VelaExtensionCommandProvider.shared,
+        VelaWindowLayoutProvider.shared,
+        VelaWorkspaceProvider.shared,
+        VelaClipboardCommands.shared,
+        VelaFileSearchProvider.shared,
+        VelaAIChatCommands.shared,
+        VelaQuickActionProvider.shared,
+        VelaMeetingsProvider.shared,
+        VelaInputSourceProvider.shared,
+        VelaBackupCommandProvider.shared,
+        VelaAllieCommandsProvider.shared,
     ]
 
-    static func provider(for commandID: String) -> ThunderstormLibraryProvider? {
+    static func provider(for commandID: String) -> VelaLibraryProvider? {
         providers.first { $0.owns(commandID) }
     }
 
@@ -87,14 +87,14 @@ enum ThunderstormLibrary {
     }
 
     /// Vela's persisted data belongs to Allie. Older Vela installs used
-    /// Droppy's Thunderstorm directory, so copy that data once when the new
+    /// Droppy's Vela directory, so copy that data once when the new
     /// directory has not been created yet.
     nonisolated static var storageDirectory: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
         let fileManager = FileManager.default
         let destination = base.appendingPathComponent("Allie/Vela", isDirectory: true)
-        let legacy = base.appendingPathComponent("Droppy/Thunderstorm", isDirectory: true)
+        let legacy = base.appendingPathComponent("Droppy/Vela", isDirectory: true)
 
         if !fileManager.fileExists(atPath: destination.path),
            fileManager.fileExists(atPath: legacy.path) {
@@ -119,10 +119,10 @@ enum ThunderstormLibrary {
 }
 
 /// A small JSON file of `Codable` records, written atomically.
-struct ThunderstormJSONFile<Value: Codable> {
+struct VelaJSONFile<Value: Codable> {
     let name: String
 
-    var url: URL { ThunderstormLibrary.storageDirectory.appendingPathComponent(name) }
+    var url: URL { VelaLibrary.storageDirectory.appendingPathComponent(name) }
 
     func load() -> Value? {
         guard let data = try? Data(contentsOf: url) else { return nil }
@@ -140,17 +140,17 @@ struct ThunderstormJSONFile<Value: Codable> {
 /// The scoring every library provider shares with the command catalog:
 /// a whole-title match beats a prefix beats a word prefix beats a substring,
 /// and keywords count almost as much as the title.
-enum ThunderstormLibraryScoring {
+enum VelaLibraryScoring {
     static func score(title: String, keywords: [String], query: String) -> Double {
-        let q = ThunderstormStringUtilities.normalized(query)
+        let q = VelaStringUtilities.normalized(query)
         guard !q.isEmpty else { return 0 }
-        let t = ThunderstormStringUtilities.normalized(title)
+        let t = VelaStringUtilities.normalized(title)
         var score = 0.0
         if t == q { score += 1900 }
         else if t.hasPrefix(q) { score += 1500 }
-        else if ThunderstormStringUtilities.containsWordPrefix(t, query: q) { score += 1150 }
+        else if VelaStringUtilities.containsWordPrefix(t, query: q) { score += 1150 }
         else if t.contains(q) { score += 700 }
-        for keyword in keywords.map(ThunderstormStringUtilities.normalized) where !keyword.isEmpty {
+        for keyword in keywords.map(VelaStringUtilities.normalized) where !keyword.isEmpty {
             if keyword == q { score = max(score, 1800) }
             else if keyword.hasPrefix(q) { score = max(score, 1200) }
         }
@@ -168,7 +168,7 @@ enum ThunderstormLibraryScoring {
     }
 }
 
-extension ThunderstormSearchResult {
+extension VelaSearchResult {
     /// A library command row: runs through the command catalog like any
     /// other command.
     static func libraryCommand(
@@ -178,8 +178,8 @@ extension ThunderstormSearchResult {
         detail: String = "",
         symbolName: String,
         score: Double
-    ) -> ThunderstormSearchResult {
-        ThunderstormSearchResult(
+    ) -> VelaSearchResult {
+        VelaSearchResult(
             kind: .command,
             title: title,
             subtitle: subtitle,

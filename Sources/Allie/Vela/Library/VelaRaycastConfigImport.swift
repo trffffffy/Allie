@@ -1,21 +1,21 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormRaycastConfigImport.swift
+//  VelaRaycastConfigImport.swift
 //  Droppy
 //
 //  Import from Raycast: a Raycast 2.x ".rayconfig" export (Export Settings &
 //  Data in Raycast), unlocked with the passphrase the user chose when
-//  exporting. The passphrase is typed in Thunderstorm's import page, used
+//  exporting. The passphrase is typed in Vela's import page, used
 //  once, and never stored or looked up in the Keychain. Droppy's clipboard
 //  import already opens this format (`ClipboardRaycastArchive`); this reads
-//  the same decrypted file for everything else Thunderstorm has a place
+//  the same decrypted file for everything else Vela has a place
 //  for:
 //
 //  - quicklinks, with `{Query}` turned into `{argument}` and the app each
 //    opens with kept when it is on this Mac;
 //  - snippets, with their keywords (snippet expansion is never turned on);
 //  - aliases, hotkeys and favourites, on the apps, quicklinks, snippets and
-//    commands Droppy has too; a hotkey with a modifier or key Thunderstorm
+//    commands Droppy has too; a hotkey with a modifier or key Vela
 //    does not know (fn, Hyper) is skipped;
 //  - clipboard history, through the clipboard's own import;
 //  - a few settings: the launcher's appearance and compact window.
@@ -24,7 +24,7 @@ import DroppyKit
 //  one: it walks the whole file and recognises each thing by its own fields
 //  (a link and a name under a quicklinks key, a text and a name under a
 //  snippets key, an alias or a hotkey beside an app's bundle identifier).
-//  What it finds becomes a Thunderstorm backup in memory, and the import
+//  What it finds becomes a Vela backup in memory, and the import
 //  page shows it and brings it in like any other backup: the same choice of
 //  categories, the same additive rules, the same summary. Importing a
 //  quicklink turns quicklinks on in search.
@@ -34,9 +34,9 @@ import AppKit
 import Carbon.HIToolbox
 import Foundation
 
-/// What a decrypted export holds that Thunderstorm can use: plain values,
+/// What a decrypted export holds that Vela can use: plain values,
 /// read off the main thread.
-struct ThunderstormRaycastScan: Sendable {
+struct VelaRaycastScan: Sendable {
     struct Quicklink: Sendable {
         var name: String
         var link: String
@@ -78,7 +78,7 @@ struct ThunderstormRaycastScan: Sendable {
     var clipboard: ClipboardImportReader.Batch?
 }
 
-enum ThunderstormRaycastConfigImport {
+enum VelaRaycastConfigImport {
     /// The file type the open panel offers.
     static let fileExtension = "rayconfig"
 
@@ -88,7 +88,7 @@ enum ThunderstormRaycastConfigImport {
     /// stretched before it opens anything): call it off the main thread. A
     /// wrong passphrase throws `ClipboardImportReader.ImportError.passphrase`,
     /// whose message says so.
-    static func scan(file: URL, passphrase: String) throws -> ThunderstormRaycastScan {
+    static func scan(file: URL, passphrase: String) throws -> VelaRaycastScan {
         let payload = try ClipboardRaycastArchive.read(file: file, passphrase: passphrase)
         guard let root = try JSONSerialization.jsonObject(with: payload) as? [String: Any] else {
             throw ClipboardImportReader.ImportError.corruptExport
@@ -102,7 +102,7 @@ enum ThunderstormRaycastConfigImport {
 
     /// Walks the decrypted file once and keeps what it recognises.
     private struct Walker {
-        var scan = ThunderstormRaycastScan()
+        var scan = VelaRaycastScan()
         private var visited = 0
         private static let nodeLimit = 2_000_000
         private static let depthLimit = 48
@@ -162,14 +162,14 @@ enum ThunderstormRaycastConfigImport {
             }
         }
 
-        private static func quicklink(_ fields: Fields, index: Int) -> ThunderstormRaycastScan.Quicklink? {
+        private static func quicklink(_ fields: Fields, index: Int) -> VelaRaycastScan.Quicklink? {
             guard let link = fields.string(["link", "url"]),
                   !link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             var application = fields.string(["openwith", "openwithbundleid", "applicationbundleid", "appbundleid", "application"])
             if application == nil, let app = fields.object("application") {
                 application = Fields(app).string(["bundleid", "bundleidentifier", "path", "name"])
             }
-            return ThunderstormRaycastScan.Quicklink(
+            return VelaRaycastScan.Quicklink(
                 name: fields.string(["name", "title"]) ?? "",
                 link: link,
                 keyword: fields.string(["keyword"]) ?? "",
@@ -178,9 +178,9 @@ enum ThunderstormRaycastConfigImport {
             )
         }
 
-        private static func snippet(_ fields: Fields, index: Int) -> ThunderstormRaycastScan.Snippet? {
+        private static func snippet(_ fields: Fields, index: Int) -> VelaRaycastScan.Snippet? {
             guard let text = fields.string(["text", "snippet", "content"]), !text.isEmpty else { return nil }
-            return ThunderstormRaycastScan.Snippet(
+            return VelaRaycastScan.Snippet(
                 name: fields.string(["name", "title"]) ?? "",
                 text: text,
                 keyword: fields.string(["keyword"]) ?? "",
@@ -190,8 +190,8 @@ enum ThunderstormRaycastConfigImport {
 
         /// What an object says about itself: whose it is, its aliases, its
         /// hotkey, whether it is a favourite.
-        private static func hint(_ fields: Fields) -> ThunderstormRaycastScan.EntryHint {
-            var hint = ThunderstormRaycastScan.EntryHint()
+        private static func hint(_ fields: Fields) -> VelaRaycastScan.EntryHint {
+            var hint = VelaRaycastScan.EntryHint()
             hint.bundleIDs = fields.strings(["bundleid", "bundleidentifier", "bundle_id", "appbundleid", "applicationbundleid"])
             hint.appPaths = fields.strings(["path", "apppath", "applicationpath", "url", "fileurl"]).filter {
                 let folded = $0.lowercased()
@@ -205,7 +205,7 @@ enum ThunderstormRaycastConfigImport {
             hint.aliases = hint.aliases.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
             for key in ["hotkey", "shortcut", "keyboardshortcut", "globalhotkey", "keybinding"] {
                 guard let value = fields.value(key) else { continue }
-                switch ThunderstormRaycastConfigImport.parseHotkey(value) {
+                switch VelaRaycastConfigImport.parseHotkey(value) {
                 case .shortcut(let shortcut): hint.hotkey = shortcut
                 case .unreadable: hint.hasUnreadableHotkey = true
                 case .absent: break
@@ -219,10 +219,10 @@ enum ThunderstormRaycastConfigImport {
 
         /// Maps whose keys say whose: `{"aliases": {"com.apple.Safari": "sf"}}`,
         /// `{"hotkeys": {"<id>": "cmd+opt+s"}}`, `{"favorites": ["<id>"]}`.
-        private static func mapHints(key: String, value: Any, into scan: inout ThunderstormRaycastScan) {
+        private static func mapHints(key: String, value: Any, into scan: inout VelaRaycastScan) {
             if key.contains("favorite") || key.contains("favourite"), let list = value as? [String] {
                 for id in list where !id.isEmpty {
-                    var hint = ThunderstormRaycastScan.EntryHint()
+                    var hint = VelaRaycastScan.EntryHint()
                     hint.identifiers = [id]
                     hint.isFavorite = true
                     scan.hints.append(hint)
@@ -232,7 +232,7 @@ enum ThunderstormRaycastConfigImport {
             guard let map = value as? [String: Any] else { return }
             if key.contains("alias") {
                 for (id, raw) in map {
-                    var hint = ThunderstormRaycastScan.EntryHint()
+                    var hint = VelaRaycastScan.EntryHint()
                     hint.identifiers = [id]
                     if let alias = raw as? String {
                         hint.aliases = [alias]
@@ -244,9 +244,9 @@ enum ThunderstormRaycastConfigImport {
                 }
             } else if key.contains("hotkey") || key.contains("shortcut") {
                 for (id, raw) in map {
-                    var hint = ThunderstormRaycastScan.EntryHint()
+                    var hint = VelaRaycastScan.EntryHint()
                     hint.identifiers = [id]
-                    switch ThunderstormRaycastConfigImport.parseHotkey(raw) {
+                    switch VelaRaycastConfigImport.parseHotkey(raw) {
                     case .shortcut(let shortcut): hint.hotkey = shortcut
                     case .unreadable: hint.hasUnreadableHotkey = true
                     case .absent: continue
@@ -292,7 +292,7 @@ enum ThunderstormRaycastConfigImport {
     enum HotkeyReading: Equatable {
         case absent
         case shortcut(SavedShortcut)
-        /// There is one, but with a modifier or key Thunderstorm does not
+        /// There is one, but with a modifier or key Vela does not
         /// have (fn, Hyper), or a bare letter that would take the key from
         /// every app.
         case unreadable
@@ -415,52 +415,52 @@ enum ThunderstormRaycastConfigImport {
     // MARK: As a backup
 
     /// What the scan found, as a backup the import page shows and brings
-    /// in. Nil when it found nothing Thunderstorm has a place for.
+    /// in. Nil when it found nothing Vela has a place for.
     @MainActor
-    static func document(from scan: ThunderstormRaycastScan, fileName: String) -> ThunderstormBackupDocument? {
+    static func document(from scan: VelaRaycastScan, fileName: String) -> VelaBackupDocument? {
         var payloads: [String: Any] = [:]
         var notes: [String] = []
         /// Marker -> the command id of the item made for it.
         var commandIDs: [String: String] = [:]
 
-        var quicklinks: [ThunderstormQuicklink] = []
+        var quicklinks: [VelaQuicklink] = []
         for item in scan.quicklinks {
-            let link = ThunderstormPlaceholders.importedTemplate(item.link.trimmingCharacters(in: .whitespacesAndNewlines))
-            let quicklink = ThunderstormQuicklink(
-                name: item.name.isEmpty ? (ThunderstormQuicklinkProvider.host(of: link) ?? link) : item.name,
+            let link = VelaPlaceholders.importedTemplate(item.link.trimmingCharacters(in: .whitespacesAndNewlines))
+            let quicklink = VelaQuicklink(
+                name: item.name.isEmpty ? (VelaQuicklinkProvider.host(of: link) ?? link) : item.name,
                 link: link,
                 keyword: item.keyword,
-                preferredAppBundleID: ThunderstormQuicklinkOpener.bundleID(forApplication: item.application)
+                preferredAppBundleID: VelaQuicklinkOpener.bundleID(forApplication: item.application)
             )
             quicklinks.append(quicklink)
             commandIDs[item.marker] = quicklink.commandID
         }
         if !quicklinks.isEmpty {
-            payloads[ThunderstormBackupCategoryID.quicklinks] = ThunderstormLibraryBackup.jsonValue(quicklinks)
+            payloads[VelaBackupCategoryID.quicklinks] = VelaLibraryBackup.jsonValue(quicklinks)
         }
 
-        var snippets: [ThunderstormSnippet] = []
+        var snippets: [VelaSnippet] = []
         for item in scan.snippets {
-            let text = ThunderstormPlaceholders.importedTemplate(item.text)
-            let snippet = ThunderstormSnippet(
-                name: item.name.isEmpty ? ThunderstormLibraryEditors.suggestedName(for: text) : item.name,
+            let text = VelaPlaceholders.importedTemplate(item.text)
+            let snippet = VelaSnippet(
+                name: item.name.isEmpty ? VelaLibraryEditors.suggestedName(for: text) : item.name,
                 text: text,
                 keyword: item.keyword
             )
             snippets.append(snippet)
             commandIDs[item.marker] = snippet.commandID
         }
-        if !snippets.isEmpty, let items = ThunderstormLibraryBackup.jsonValue(snippets) {
-            payloads[ThunderstormBackupCategoryID.snippets] = ["items": items]
+        if !snippets.isEmpty, let items = VelaLibraryBackup.jsonValue(snippets) {
+            payloads[VelaBackupCategoryID.snippets] = ["items": items]
         }
 
         // Aliases, hotkeys and favourites, on what Droppy has too.
         let commandTitles = Dictionary(
-            ThunderstormCommandCatalog.shared.launcherDescriptors.map { ($0.title.lowercased(), $0.id) },
+            VelaCommandCatalog.shared.launcherDescriptors.map { ($0.title.lowercased(), $0.id) },
             uniquingKeysWith: { first, _ in first }
         )
-        var aliases: [String: ThunderstormEntryRecord] = [:]
-        var hotkeys: [String: ThunderstormBackupHotkeyRecord] = [:]
+        var aliases: [String: VelaEntryRecord] = [:]
+        var hotkeys: [String: VelaBackupHotkeyRecord] = [:]
         var favorites: [String] = []
         var unmatched = 0
         var unreadable = 0
@@ -472,9 +472,9 @@ enum ThunderstormRaycastConfigImport {
                 continue
             }
             if !hint.aliases.isEmpty {
-                var record = aliases[entryID] ?? ThunderstormEntryRecord()
+                var record = aliases[entryID] ?? VelaEntryRecord()
                 for alias in hint.aliases {
-                    let clean = ThunderstormEntryStore.sanitizedAlias(alias)
+                    let clean = VelaEntryStore.sanitizedAlias(alias)
                     guard !clean.isEmpty, !record.aliases.contains(where: { $0.lowercased() == clean.lowercased() }) else { continue }
                     record.aliases.append(clean)
                 }
@@ -482,20 +482,20 @@ enum ThunderstormRaycastConfigImport {
                 if !record.aliases.isEmpty { aliases[entryID] = record }
             }
             if let hotkey = hint.hotkey, hotkeys[entryID] == nil {
-                hotkeys[entryID] = ThunderstormBackupHotkeyRecord(hotkey: hotkey, title: hint.titles.first)
+                hotkeys[entryID] = VelaBackupHotkeyRecord(hotkey: hotkey, title: hint.titles.first)
             }
             if hint.isFavorite, !favorites.contains(entryID) {
                 favorites.append(entryID)
             }
         }
         if !aliases.isEmpty {
-            payloads[ThunderstormBackupCategoryID.aliases] = ThunderstormLibraryBackup.jsonValue(aliases)
+            payloads[VelaBackupCategoryID.aliases] = VelaLibraryBackup.jsonValue(aliases)
         }
         if !hotkeys.isEmpty {
-            payloads[ThunderstormBackupCategoryID.hotkeys] = ThunderstormLibraryBackup.jsonValue(hotkeys)
+            payloads[VelaBackupCategoryID.hotkeys] = VelaLibraryBackup.jsonValue(hotkeys)
         }
         if !favorites.isEmpty {
-            payloads[ThunderstormBackupCategoryID.favorites] = favorites
+            payloads[VelaBackupCategoryID.favorites] = favorites
         }
         if unreadable > 0 {
             notes.append(String(localized: "\(unreadable) hotkeys use a key or modifier Vela does not have."))
@@ -505,8 +505,8 @@ enum ThunderstormRaycastConfigImport {
         }
 
         if let batch = scan.clipboard {
-            if let part = ThunderstormLibraryBackup.clipboardHistoryPart(from: batch.items) {
-                payloads[ThunderstormBackupCategoryID.clipboardHistory] = part
+            if let part = VelaLibraryBackup.clipboardHistoryPart(from: batch.items) {
+                payloads[VelaBackupCategoryID.clipboardHistory] = part
             }
             if batch.unsupported > 0 {
                 notes.append(String(localized: "\(batch.unsupported) clipboard entries are images, files or groups Allie cannot bring in."))
@@ -517,22 +517,22 @@ enum ThunderstormRaycastConfigImport {
         var settings: [String: Any] = [:]
         if let appearance = scan.appearance?.lowercased() {
             if appearance.contains("dark") {
-                settings[ThunderstormPaletteSettings.appearanceKey] = ThunderstormPaletteSettings.Appearance.dark.rawValue
+                settings[VelaPaletteSettings.appearanceKey] = VelaPaletteSettings.Appearance.dark.rawValue
             } else if appearance.contains("light") {
-                settings[ThunderstormPaletteSettings.appearanceKey] = ThunderstormPaletteSettings.Appearance.light.rawValue
+                settings[VelaPaletteSettings.appearanceKey] = VelaPaletteSettings.Appearance.light.rawValue
             } else if appearance.contains("system") || appearance.contains("auto") {
-                settings[ThunderstormPaletteSettings.appearanceKey] = ThunderstormPaletteSettings.Appearance.system.rawValue
+                settings[VelaPaletteSettings.appearanceKey] = VelaPaletteSettings.Appearance.system.rawValue
             }
         }
         if let compact = scan.compactWindow {
-            settings[ThunderstormWindowMode.compactKey] = compact
+            settings[VelaWindowMode.compactKey] = compact
         }
         if !settings.isEmpty {
-            payloads[ThunderstormBackupCategoryID.settings] = settings
+            payloads[VelaBackupCategoryID.settings] = settings
         }
 
         guard !payloads.isEmpty else { return nil }
-        return ThunderstormBackupDocument(
+        return VelaBackupDocument(
             version: 0,
             created: nil,
             droppyVersion: nil,
@@ -547,45 +547,45 @@ enum ThunderstormRaycastConfigImport {
     /// first, then an app on this Mac, then a Droppy command by its name.
     @MainActor
     private static func entryID(
-        for hint: ThunderstormRaycastScan.EntryHint,
+        for hint: VelaRaycastScan.EntryHint,
         commandIDs: [String: String],
         sourceIDs: [String: String],
         commandTitles: [String: String]
     ) -> String? {
         for identifier in hint.identifiers {
             if let commandID = commandIDs[identifier] {
-                return ThunderstormEntryID.command(commandID)
+                return VelaEntryID.command(commandID)
             }
             if let marker = sourceIDs[identifier], let commandID = commandIDs[marker] {
-                return ThunderstormEntryID.command(commandID)
+                return VelaEntryID.command(commandID)
             }
             for (sourceID, marker) in sourceIDs where sourceID.count >= 8 && identifier.contains(sourceID) {
-                if let commandID = commandIDs[marker] { return ThunderstormEntryID.command(commandID) }
+                if let commandID = commandIDs[marker] { return VelaEntryID.command(commandID) }
             }
         }
         for candidate in hint.bundleIDs + hint.identifiers where isInstalledApp(candidate) {
-            return ThunderstormEntryID.app(bundleIdentifier: candidate)
+            return VelaEntryID.app(bundleIdentifier: candidate)
         }
         for rawPath in hint.appPaths {
             var path = rawPath
             if path.lowercased().hasPrefix("file://") { path = URL(string: path)?.path ?? path }
             path = (path as NSString).expandingTildeInPath
             guard FileManager.default.fileExists(atPath: path) else { continue }
-            return ThunderstormEntryID.app(path: URL(fileURLWithPath: path).standardizedFileURL.path)
+            return VelaEntryID.app(path: URL(fileURLWithPath: path).standardizedFileURL.path)
         }
         for identifier in hint.identifiers {
             for candidate in embeddedBundleIdentifiers(in: identifier) where isInstalledApp(candidate) {
-                return ThunderstormEntryID.app(bundleIdentifier: candidate)
+                return VelaEntryID.app(bundleIdentifier: candidate)
             }
         }
         for title in hint.titles {
             if let commandID = commandTitles[title.lowercased()] {
-                return ThunderstormEntryID.command(commandID)
+                return VelaEntryID.command(commandID)
             }
         }
         for title in hint.titles {
-            if let bundleID = ThunderstormQuicklinkOpener.bundleID(forApplication: title), isInstalledApp(bundleID) {
-                return ThunderstormEntryID.app(bundleIdentifier: bundleID)
+            if let bundleID = VelaQuicklinkOpener.bundleID(forApplication: title), isInstalledApp(bundleID) {
+                return VelaEntryID.app(bundleIdentifier: bundleID)
             }
         }
         return nil

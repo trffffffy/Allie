@@ -7,7 +7,6 @@
 //
 
 import Foundation
-import DroppyKit
 
 public struct WingManifest: Codable, Equatable, Sendable {
     public let id: WingID

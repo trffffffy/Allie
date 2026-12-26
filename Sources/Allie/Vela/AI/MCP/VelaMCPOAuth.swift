@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMCPOAuth.swift
+//  VelaMCPOAuth.swift
 //  Droppy
 //
 //  Signing in to a remote MCP server, the way the MCP specification's
@@ -23,7 +23,7 @@ import AuthenticationServices
 import CryptoKit
 import Foundation
 
-enum ThunderstormMCPOAuth {
+enum VelaMCPOAuth {
     static let callbackScheme = "droppy-mcp"
     static let redirectURI = "droppy-mcp://oauth/callback"
 
@@ -49,7 +49,7 @@ enum ThunderstormMCPOAuth {
     // MARK: Tokens
 
     static func isSignedIn(serverID: UUID) -> Bool {
-        ThunderstormAIKeychain.mcpSecrets.contains(ThunderstormMCPSettings.oauthAccount(serverID))
+        VelaAIKeychain.mcpSecrets.contains(VelaMCPSettings.oauthAccount(serverID))
     }
 
     /// The token for a request, refreshed when it ran out; nil when the
@@ -57,8 +57,8 @@ enum ThunderstormMCPOAuth {
     @MainActor
     static func accessToken(serverID: UUID, resource: URL) async throws -> String? {
         try Task.checkCancellation()
-        let account = ThunderstormMCPSettings.oauthAccount(serverID)
-        guard let stored = ThunderstormAIKeychain.mcpSecrets.read(account),
+        let account = VelaMCPSettings.oauthAccount(serverID)
+        guard let stored = VelaAIKeychain.mcpSecrets.read(account),
               let data = stored.data(using: .utf8),
               let tokens = try? decoder.decode(Tokens.self, from: data),
               tokens.resource == resource.absoluteString else { return nil }
@@ -96,7 +96,7 @@ enum ThunderstormMCPOAuth {
         ])
         // Sign-out or a changed server address owns the newer Keychain
         // value. Never restore credentials after that change.
-        guard ThunderstormAIKeychain.mcpSecrets.read(account) == stored,
+        guard VelaAIKeychain.mcpSecrets.read(account) == stored,
               let access = answer["access_token"]?.string else { return nil }
         var tokens = original
         tokens.accessToken = access
@@ -116,15 +116,15 @@ enum ThunderstormMCPOAuth {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(tokens), let text = String(data: data, encoding: .utf8) else { return }
-        ThunderstormAIKeychain.mcpSecrets.write(account, value: text, label: "Allie Vela MCP")
+        VelaAIKeychain.mcpSecrets.write(account, value: text, label: "Allie Vela MCP")
     }
 
     // MARK: Signing in
 
     @MainActor
-    static func signIn(server: ThunderstormMCPServer) async throws {
+    static func signIn(server: VelaMCPServer) async throws {
         guard let resource = URL(string: server.url.trimmingCharacters(in: .whitespacesAndNewlines)), resource.scheme?.lowercased() == "https" || resource.host == "localhost" || resource.host == "127.0.0.1" else {
-            throw ThunderstormMCPError(message: String(localized: "The server address is not valid."))
+            throw VelaMCPError(message: String(localized: "The server address is not valid."))
         }
         let endpoints = try await discover(resource: resource)
         let clientID = try await register(endpoints)
@@ -138,7 +138,7 @@ enum ThunderstormMCPOAuth {
         let state = base64URL(Data(stateBytes))
 
         guard var components = URLComponents(url: endpoints.authorization, resolvingAgainstBaseURL: false) else {
-            throw ThunderstormMCPError(message: String(localized: "The sign-in address is not valid."))
+            throw VelaMCPError(message: String(localized: "The sign-in address is not valid."))
         }
         var items = components.queryItems ?? []
         items += [
@@ -155,17 +155,17 @@ enum ThunderstormMCPOAuth {
         }
         components.queryItems = items
         guard let authorizationURL = components.url else {
-            throw ThunderstormMCPError(message: String(localized: "The sign-in address is not valid."))
+            throw VelaMCPError(message: String(localized: "The sign-in address is not valid."))
         }
 
         let callback = try await authenticate(authorizationURL)
         let query = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { query.first { $0.name == name }?.value }
         if let refusal = value("error") {
-            throw ThunderstormMCPError(message: String(localized: "The sign-in was refused: \(value("error_description") ?? refusal)"))
+            throw VelaMCPError(message: String(localized: "The sign-in was refused: \(value("error_description") ?? refusal)"))
         }
         guard value("state") == state, let code = value("code") else {
-            throw ThunderstormMCPError(message: String(localized: "The sign-in answer did not match the request."))
+            throw VelaMCPError(message: String(localized: "The sign-in answer did not match the request."))
         }
         let answer = try await tokenRequest(endpoints.token, form: [
             "grant_type": "authorization_code",
@@ -176,10 +176,10 @@ enum ThunderstormMCPOAuth {
             "resource": resource.absoluteString,
         ])
         guard let access = answer["access_token"]?.string else {
-            throw ThunderstormMCPError(message: String(localized: "The server sent no access token."))
+            throw VelaMCPError(message: String(localized: "The server sent no access token."))
         }
         try Task.checkCancellation()
-        guard let current = ThunderstormMCPSettings.shared.server(server.id),
+        guard let current = VelaMCPSettings.shared.server(server.id),
               current.transport == .remote, current.usesOAuth,
               URL(string: current.url.trimmingCharacters(in: .whitespacesAndNewlines))?.absoluteString == resource.absoluteString else {
             throw CancellationError()
@@ -191,7 +191,7 @@ enum ThunderstormMCPOAuth {
             expiresAt: answer["expires_in"]?.number.map { Date().addingTimeInterval($0) },
             tokenEndpoint: endpoints.token.absoluteString,
             resource: resource.absoluteString
-        ), account: ThunderstormMCPSettings.oauthAccount(server.id))
+        ), account: VelaMCPSettings.oauthAccount(server.id))
     }
 
     // MARK: Discovery
@@ -205,7 +205,7 @@ enum ThunderstormMCPOAuth {
         probe.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
         probe.httpBody = Data("{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"ping\"}".utf8)
         var metadataURLs: [URL] = []
-        if let probed = try? await ThunderstormAIHTTP.session.data(for: probe),
+        if let probed = try? await VelaAIHTTP.session.data(for: probe),
            let header = (probed.1 as? HTTPURLResponse)?.value(forHTTPHeaderField: "WWW-Authenticate"),
            let range = header.range(of: "resource_metadata=\"") {
             let rest = header[range.upperBound...]
@@ -268,33 +268,33 @@ enum ThunderstormMCPOAuth {
         return components.url ?? url
     }
 
-    private static func getJSON(_ url: URL) async throws -> ThunderstormJSON {
+    private static func getJSON(_ url: URL) async throws -> VelaJSON {
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue(ThunderstormMCPConnection.protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
-        return try await ThunderstormAIHTTP.json(request, providerName: url.host ?? "")
+        request.setValue(VelaMCPConnection.protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
+        return try await VelaAIHTTP.json(request, providerName: url.host ?? "")
     }
 
     /// A client id: registered on the spot when the server allows it.
     private static func register(_ endpoints: Endpoints) async throws -> String {
         guard let registration = endpoints.registration else {
-            throw ThunderstormMCPError(message: String(localized: "This server does not let apps register for sign-in."))
+            throw VelaMCPError(message: String(localized: "This server does not let apps register for sign-in."))
         }
-        let request = ThunderstormAIHTTP.request(registration, json: .object([
+        let request = VelaAIHTTP.request(registration, json: .object([
             "client_name": .string("Droppy"),
             "redirect_uris": .array([.string(redirectURI)]),
             "grant_types": .array([.string("authorization_code"), .string("refresh_token")]),
             "response_types": .array([.string("code")]),
             "token_endpoint_auth_method": .string("none"),
         ]))
-        let answer = try await ThunderstormAIHTTP.json(request, providerName: registration.host ?? "")
+        let answer = try await VelaAIHTTP.json(request, providerName: registration.host ?? "")
         guard let clientID = answer["client_id"]?.string else {
-            throw ThunderstormMCPError(message: String(localized: "This server does not let apps register for sign-in."))
+            throw VelaMCPError(message: String(localized: "This server does not let apps register for sign-in."))
         }
         return clientID
     }
 
-    private static func tokenRequest(_ endpoint: URL, form: [String: String]) async throws -> ThunderstormJSON {
+    private static func tokenRequest(_ endpoint: URL, form: [String: String]) async throws -> VelaJSON {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -304,7 +304,7 @@ enum ThunderstormMCPOAuth {
         request.httpBody = Data(form.map { key, value in
             key + "=" + (value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value)
         }.joined(separator: "&").utf8)
-        return try await ThunderstormAIHTTP.json(request, providerName: endpoint.host ?? "")
+        return try await VelaAIHTTP.json(request, providerName: endpoint.host ?? "")
     }
 
     private static func base64URL(_ data: Data) -> String {
@@ -318,16 +318,16 @@ enum ThunderstormMCPOAuth {
 
     @MainActor
     private static func authenticate(_ url: URL) async throws -> URL {
-        let anchor = ThunderstormMCPAuthAnchor()
+        let anchor = VelaMCPAuthAnchor()
         NSApp.activate(ignoringOtherApps: true)
         return try await withOneShotThrowingContinuation { continuation in
             let session = ASWebAuthenticationSession(url: url, callbackURLScheme: callbackScheme) { callback, error in
                 if let callback {
                     continuation.resume(returning: callback)
                 } else if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {
-                    continuation.resume(throwing: ThunderstormMCPError(message: String(localized: "The sign-in was canceled.")))
+                    continuation.resume(throwing: VelaMCPError(message: String(localized: "The sign-in was canceled.")))
                 } else {
-                    continuation.resume(throwing: error ?? ThunderstormMCPError(message: String(localized: "The sign-in was canceled.")))
+                    continuation.resume(throwing: error ?? VelaMCPError(message: String(localized: "The sign-in was canceled.")))
                 }
             }
             session.presentationContextProvider = anchor
@@ -335,18 +335,18 @@ enum ThunderstormMCPOAuth {
             activeSession = session
             activeAnchor = anchor
             if !session.start() {
-                continuation.resume(throwing: ThunderstormMCPError(message: String(localized: "The sign-in window could not open.")))
+                continuation.resume(throwing: VelaMCPError(message: String(localized: "The sign-in window could not open.")))
             }
         }
     }
 
     /// Kept alive while the window is up.
     @MainActor private static var activeSession: ASWebAuthenticationSession?
-    @MainActor private static var activeAnchor: ThunderstormMCPAuthAnchor?
+    @MainActor private static var activeAnchor: VelaMCPAuthAnchor?
 }
 
 /// Places the sign-in window against Droppy's front window.
-private final class ThunderstormMCPAuthAnchor: NSObject, ASWebAuthenticationPresentationContextProviding {
+private final class VelaMCPAuthAnchor: NSObject, ASWebAuthenticationPresentationContextProviding {
     let window: NSWindow
 
     @MainActor

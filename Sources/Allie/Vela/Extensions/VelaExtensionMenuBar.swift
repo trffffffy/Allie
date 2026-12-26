@@ -1,12 +1,12 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionMenuBar.swift
+//  VelaExtensionMenuBar.swift
 //  Droppy
 //
 //  Menu bar commands (`MenuBarExtra`), hosted by Droppy in its Command Center:
 //
 //  - Running one from the launcher, or its switch on the extension's page,
-//    gives it a Command Center tile (`thunderstorm.menubar.<key>`) with its
+//    gives it a Command Center tile (`vela.menubar.<key>`) with its
 //    icon, its title and what it last drew as its title. The switch takes the
 //    tile away again.
 //  - Pressing the tile builds a native menu from what the command last drew
@@ -39,28 +39,28 @@ import Foundation
 import SwiftUI
 
 @MainActor
-final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCenterTileProvider {
-    static let shared = ThunderstormExtensionMenuBar()
+final class VelaExtensionMenuBar: NSObject, NSMenuDelegate, CommandCenterTileProvider {
+    static let shared = VelaExtensionMenuBar()
 
     /// One menu bar command.
     private final class Entry {
         let key: String
-        var installedExtension: ThunderstormInstalledExtension {
+        var installedExtension: VelaInstalledExtension {
             didSet { resolvedIcon = nil }
         }
-        var command: ThunderstormExtensionManifest.Command
+        var command: VelaExtensionManifest.Command
         /// The last tree the command drew (the whole render).
-        var tree: ThunderstormJSON? {
+        var tree: VelaJSON? {
             didSet {
                 node = Entry.menuBarNode(of: tree)
                 resolvedIcon = nil
             }
         }
         /// The tree's menu bar node, parsed once per render for every reader.
-        private(set) var node: ThunderstormExtensionNode?
+        private(set) var node: VelaExtensionNode?
         /// The tile's icon as the render names it, resolved once per render
         /// and menu bar appearance (resolving can look for a file).
-        var resolvedIcon: (dark: Bool, image: ThunderstormExtensionImage?)?
+        var resolvedIcon: (dark: Bool, image: VelaExtensionImage?)?
         /// The tree came from the process running now, so its handlers work.
         var treeIsLive = false
         /// What the tile shows, rebuilt only when the render changed it.
@@ -68,7 +68,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         /// What `tile.icon` was made from. The tile keeps its picture when
         /// the shared image cache lets it go.
         var drawnIconIdentity: String?
-        var session: ThunderstormExtensionSession?
+        var session: VelaExtensionSession?
         /// When `session` started, for the run limit.
         var sessionStartedAt: Date?
         var runDeadline: Task<Void, Never>?
@@ -81,14 +81,14 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         var save: DispatchWorkItem?
         weak var openMenu: NSMenu?
 
-        init(key: String, installedExtension: ThunderstormInstalledExtension, command: ThunderstormExtensionManifest.Command) {
+        init(key: String, installedExtension: VelaInstalledExtension, command: VelaExtensionManifest.Command) {
             self.key = key
             self.installedExtension = installedExtension
             self.command = command
         }
 
-        static func menuBarNode(of tree: ThunderstormJSON?) -> ThunderstormExtensionNode? {
-            guard let tree, let node = ThunderstormExtensionNode(json: tree).screen, node.type == "menubar" else { return nil }
+        static func menuBarNode(of tree: VelaJSON?) -> VelaExtensionNode? {
+            guard let tree, let node = VelaExtensionNode(json: tree).screen, node.type == "menubar" else { return nil }
             return node
         }
     }
@@ -140,7 +140,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
     private static let iconSide: CGFloat = 16
     /// A render's tree is written this long after the renders settle.
     private static let saveDelay: TimeInterval = 2
-    nonisolated private static let treeWriter = DispatchQueue(label: "app.getdroppy.thunderstorm.extension.menubar-trees", qos: .utility)
+    nonisolated private static let treeWriter = DispatchQueue(label: "app.getdroppy.vela.extension.menubar-trees", qos: .utility)
 
     static func key(_ extensionID: String, _ commandName: String) -> String {
         extensionID + "/" + commandName
@@ -148,35 +148,35 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
 
     // MARK: - Lifecycle
 
-    /// From `ThunderstormBootstrap`, at launch: the commands that were shown
+    /// From `VelaBootstrap`, at launch: the commands that were shown
     /// come back as tiles, and every switch is followed from then on.
     func start() {
         guard !isStarted else { return }
         isStarted = true
         for name in [
-            ThunderstormExtensionConfiguration.didChange,
-            ThunderstormLibrary.didChange,
+            VelaExtensionConfiguration.didChange,
+            VelaLibrary.didChange,
             .extensionStateChanged,
             // A lapsed license stops the commands and takes their tiles out;
             // a restored one brings them back.
             .licensedFeatureGateDidChange,
         ] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
-                withMainThreadIsolation { ThunderstormExtensionMenuBar.shared.sync() }
+                withMainThreadIsolation { VelaExtensionMenuBar.shared.sync() }
             })
         }
         // Icons decoded off the main thread: the tiles and an open menu
         // show them as they land.
         observers.append(NotificationCenter.default.addObserver(
-            forName: ThunderstormExtensionImageCache.didLoadImages,
+            forName: VelaExtensionImageCache.didLoadImages,
             object: nil,
             queue: .main
         ) { _ in
-            withMainThreadIsolation { ThunderstormExtensionMenuBar.shared.imagesDidLoad() }
+            withMainThreadIsolation { VelaExtensionMenuBar.shared.imagesDidLoad() }
         })
         // The runtime back after a reinstall or a "Try again": every tile
         // that was waiting on it refreshes now, not one interval later.
-        ThunderstormExtensionRuntime.shared.$state
+        VelaExtensionRuntime.shared.$state
             .removeDuplicates()
             .dropFirst()
             .receive(on: DispatchQueue.main)
@@ -191,11 +191,11 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
     /// Running a menu bar command: it goes into the Command Center (staying
     /// there) and draws itself now.
     func activate(
-        _ installedExtension: ThunderstormInstalledExtension,
-        _ command: ThunderstormExtensionManifest.Command,
-        launchType: ThunderstormExtensionLaunchOptions.LaunchType
+        _ installedExtension: VelaInstalledExtension,
+        _ command: VelaExtensionManifest.Command,
+        launchType: VelaExtensionLaunchOptions.LaunchType
     ) {
-        let configuration = ThunderstormExtensionConfiguration.shared
+        let configuration = VelaExtensionConfiguration.shared
         let wasShown = configuration.showsInMenuBar(installedExtension.id, command.name)
         if !wasShown {
             configuration.setShowsInMenuBar(true, installedExtension.id, command.name)
@@ -209,16 +209,16 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
             placeTileIfMissing(for: key)
         }
         if !wasShown, launchType == .userInitiated {
-            ThunderstormExtensionFeedback.showHUD(String(localized: "\(command.title) is in the Command Center"))
+            VelaExtensionFeedback.showHUD(String(localized: "\(command.title) is in the Command Center"))
         }
         refresh(entry, launchType: launchType)
     }
 
     /// The extension page's switch turned off: the command stops, and its
     /// tile leaves the Command Center.
-    func hide(_ installedExtension: ThunderstormInstalledExtension, _ command: ThunderstormExtensionManifest.Command) {
-        ThunderstormExtensionConfiguration.shared.setShowsInMenuBar(false, installedExtension.id, command.name)
-        let kind = CommandCenterTileKindID.thunderstormMenuBar(Self.key(installedExtension.id, command.name))
+    func hide(_ installedExtension: VelaInstalledExtension, _ command: VelaExtensionManifest.Command) {
+        VelaExtensionConfiguration.shared.setShowsInMenuBar(false, installedExtension.id, command.name)
+        let kind = CommandCenterTileKindID.velaMenuBar(Self.key(installedExtension.id, command.name))
         let store = CommandCenterStore.shared
         let tileIDs = store.pages.flatMap { $0.tiles.filter { $0.kind == kind }.map(\.id) }
         isHidingTiles = true
@@ -234,28 +234,28 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
     /// command not running right now (extensions off), so it does not come
     /// back invisible. Not while `hide` takes the tiles away itself.
     func tileKindWasRemoved(_ kindID: String) {
-        let prefix = CommandCenterTileKindID.thunderstormMenuBarPrefix
+        let prefix = CommandCenterTileKindID.velaMenuBarPrefix
         guard !isHidingTiles, kindID.hasPrefix(prefix) else { return }
         // "<extension id>/<command name>" (`key`).
         let key = kindID.dropFirst(prefix.count)
         guard let slash = key.lastIndex(of: "/") else { return }
         let extensionID = String(key[..<slash])
         let commandName = String(key[key.index(after: slash)...])
-        let configuration = ThunderstormExtensionConfiguration.shared
+        let configuration = VelaExtensionConfiguration.shared
         guard configuration.showsInMenuBar(extensionID, commandName) else { return }
         configuration.setShowsInMenuBar(false, extensionID, commandName)
         sync()
     }
 
     /// The commands that should be shown, there; the others gone. Off with
-    /// Thunderstorm, which reads the license gate too
-    /// (`ThunderstormWindowController.isOn`): unlicensed, no command runs on
+    /// Vela, which reads the license gate too
+    /// (`VelaWindowController.isOn`): unlicensed, no command runs on
     /// its interval.
     func sync() {
-        let configuration = ThunderstormExtensionConfiguration.shared
-        var wanted: [String: (ThunderstormInstalledExtension, ThunderstormExtensionManifest.Command)] = [:]
-        if ThunderstormWindowController.isOn, configuration.isEnabled {
-            for installedExtension in ThunderstormExtensionStore.shared.installed {
+        let configuration = VelaExtensionConfiguration.shared
+        var wanted: [String: (VelaInstalledExtension, VelaExtensionManifest.Command)] = [:]
+        if VelaWindowController.isOn, configuration.isEnabled {
+            for installedExtension in VelaExtensionStore.shared.installed {
                 for command in installedExtension.manifest.commands where command.mode == "menu-bar" {
                     guard configuration.isCommandEnabled(installedExtension, command),
                           configuration.showsInMenuBar(installedExtension.id, command.name) else { continue }
@@ -331,7 +331,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
 
     // MARK: - Command Center tiles
 
-    nonisolated var providerID: String { "thunderstorm.menubar" }
+    nonisolated var providerID: String { "vela.menubar" }
 
     func tileKinds() -> [CommandCenterTileKind] {
         let sorted = entries.values.sorted {
@@ -342,7 +342,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
             let title = entry.command.title
             let extensionTitle = entry.installedExtension.title
             return CommandCenterTileKind(
-                id: .thunderstormMenuBar(key),
+                id: .velaMenuBar(key),
                 title: title,
                 subtitle: extensionTitle,
                 symbol: Self.gallerySymbol(entry.tile.icon),
@@ -350,14 +350,14 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
                 supportedSizes: [.small, .wide, .banner],
                 defaultSize: .wide,
                 keywords: [extensionTitle, String(localized: "menu bar"), String(localized: "extension")],
-                isAvailable: { ThunderstormExtensionMenuBar.shared.entries[key] != nil },
+                isAvailable: { VelaExtensionMenuBar.shared.entries[key] != nil },
                 primaryAction: { context in
                     guard !context.isEditing, !context.isPreview else { return }
-                    ThunderstormExtensionMenuBar.shared.openMenu(key)
+                    VelaExtensionMenuBar.shared.openMenu(key)
                 },
                 makeView: { context in
-                    let state = ThunderstormExtensionMenuBar.shared.entries[key]?.tile ?? TileState()
-                    return AnyView(ThunderstormMenuBarCommandTile(
+                    let state = VelaExtensionMenuBar.shared.entries[key]?.tile ?? TileState()
+                    return AnyView(VelaMenuBarCommandTile(
                         key: key,
                         title: title,
                         extensionTitle: extensionTitle,
@@ -399,7 +399,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
     /// A tile for `key` on a page, when there is none: on the page contributed
     /// tiles land on, else the first.
     private func placeTileIfMissing(for key: String) {
-        let kindID = CommandCenterTileKindID.thunderstormMenuBar(key)
+        let kindID = CommandCenterTileKindID.velaMenuBar(key)
         let store = CommandCenterStore.shared
         guard !store.pages.contains(where: { $0.tiles.contains { $0.kind == kindID } }) else { return }
         let pageID = store.pages.first?.id
@@ -408,7 +408,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
 
     // MARK: - Running the command
 
-    private func refresh(_ entry: Entry, launchType: ThunderstormExtensionLaunchOptions.LaunchType) {
+    private func refresh(_ entry: Entry, launchType: VelaExtensionLaunchOptions.LaunchType) {
         if let session = entry.session, session.isRunning {
             // A click while a quiet refresh runs: the click's run replaces it,
             // so what the menu does may show a HUD.
@@ -416,7 +416,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
             session.stop(immediately: true)
             entry.session = nil
         }
-        guard ThunderstormExtensionRuntime.shared.isReady else {
+        guard VelaExtensionRuntime.shared.isReady else {
             // The runtime is being removed or installed again: the next
             // refresh is planned as usual, so the tile does not freeze.
             if launchType == .background, entry.refreshTimer == nil {
@@ -426,7 +426,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         }
         entry.unload?.cancel()
         let key = entry.key
-        let session = ThunderstormExtensionSession(
+        let session = VelaExtensionSession(
             installedExtension: entry.installedExtension,
             command: entry.command,
             presentation: .menuBar
@@ -435,7 +435,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         entry.sessionStartedAt = Date()
         entry.runDeadline?.cancel()
         entry.runDeadline = Task { @MainActor [weak self, weak session] in
-            try? await Task.sleep(for: .seconds(ThunderstormExtensionBackground.runLimit))
+            try? await Task.sleep(for: .seconds(VelaExtensionBackground.runLimit))
             guard !Task.isCancelled, let self, let session,
                   self.entries[key]?.session === session else { return }
             session.stop(immediately: true)
@@ -450,10 +450,10 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         session.onFinish = { [weak self, weak session] succeeded in
             self?.finished(key, session: session, succeeded: succeeded)
         }
-        session.start(ThunderstormExtensionLaunchOptions(launchType: launchType))
+        session.start(VelaExtensionLaunchOptions(launchType: launchType))
     }
 
-    private func received(_ tree: ThunderstormJSON, for key: String, session: ThunderstormExtensionSession?) {
+    private func received(_ tree: VelaJSON, for key: String, session: VelaExtensionSession?) {
         guard let session, let entry = entries[key], entry.session === session else { return }
         entry.tree = tree
         entry.treeIsLive = true
@@ -470,7 +470,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         scheduleUnloadIfSettled(entry)
     }
 
-    private func keepAlive(_ key: String, session: ThunderstormExtensionSession?) {
+    private func keepAlive(_ key: String, session: VelaExtensionSession?) {
         guard let session, let entry = entries[key], entry.session === session else { return }
         scheduleUnloadIfSettled(entry)
     }
@@ -495,7 +495,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
                 // never clears isLoading, gives its process back. The tile
                 // keeps what it drew last.
                 if self.isLoading(entry),
-                   Date().timeIntervalSince(entry.sessionStartedAt ?? .distantPast) < ThunderstormExtensionBackground.runLimit {
+                   Date().timeIntervalSince(entry.sessionStartedAt ?? .distantPast) < VelaExtensionBackground.runLimit {
                     self.scheduleUnloadIfSettled(entry)
                     return
                 }
@@ -506,7 +506,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
-    private func finished(_ key: String, session: ThunderstormExtensionSession?, succeeded: Bool) {
+    private func finished(_ key: String, session: VelaExtensionSession?, succeeded: Bool) {
         guard let session, let entry = entries[key], entry.session === session else { return }
         entry.runDeadline?.cancel()
         entry.runDeadline = nil
@@ -540,7 +540,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         let key = entry.key
         let timer = Timer(fire: Date().addingTimeInterval(wait), interval: 0, repeats: false) { _ in
             withMainThreadIsolation {
-                let menuBar = ThunderstormExtensionMenuBar.shared
+                let menuBar = VelaExtensionMenuBar.shared
                 guard let entry = menuBar.entries[key] else { return }
                 entry.refreshTimer = nil
                 menuBar.refresh(entry, launchType: .background)
@@ -553,7 +553,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
 
     // MARK: - The tree
 
-    private func menuBarNode(_ entry: Entry) -> ThunderstormExtensionNode? {
+    private func menuBarNode(_ entry: Entry) -> VelaExtensionNode? {
         entry.node
     }
 
@@ -573,15 +573,15 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
     }
 
     private func treeURL(_ entry: Entry) -> URL {
-        ThunderstormExtensionStore.supportDirectory
+        VelaExtensionStore.supportDirectory
             .appendingPathComponent(entry.installedExtension.id, isDirectory: true)
             .appendingPathComponent("menubar-\(entry.command.name).json")
     }
 
-    private func loadTree(_ entry: Entry) -> ThunderstormJSON? {
+    private func loadTree(_ entry: Entry) -> VelaJSON? {
         guard let data = try? Data(contentsOf: treeURL(entry)),
               let object = try? JSONSerialization.jsonObject(with: data) else { return nil }
-        return ThunderstormJSON(any: object)
+        return VelaJSON(any: object)
     }
 
     /// Writes the tree once the renders settle, not on every one: a
@@ -590,7 +590,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         entry.save?.cancel()
         let key = entry.key
         let work = DispatchWorkItem {
-            withMainThreadIsolation { ThunderstormExtensionMenuBar.shared.saveNow(key) }
+            withMainThreadIsolation { VelaExtensionMenuBar.shared.saveNow(key) }
         }
         entry.save = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.saveDelay, execute: work)
@@ -605,7 +605,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
     }
 
     /// Serialised and written on a queue of its own, in the order asked.
-    nonisolated private static func writeTree(_ tree: ThunderstormJSON, to url: URL) {
+    nonisolated private static func writeTree(_ tree: VelaJSON, to url: URL) {
         treeWriter.async {
             guard let data = try? JSONSerialization.data(withJSONObject: tree.foundationValue) else { return }
             try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -661,11 +661,11 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     }
 
-    private func tileImage(_ entry: Entry) -> ThunderstormExtensionImage? {
+    private func tileImage(_ entry: Entry) -> VelaExtensionImage? {
         let dark = isDarkMenuBar
         if let resolved = entry.resolvedIcon, resolved.dark == dark { return resolved.image }
         let image = menuBarNode(entry)?["icon"].map {
-            ThunderstormExtensionImage.resolve($0, assets: entry.installedExtension.assetsDirectory, appearanceIsDark: dark)
+            VelaExtensionImage.resolve($0, assets: entry.installedExtension.assetsDirectory, appearanceIsDark: dark)
         }
         entry.resolvedIcon = (dark, image)
         return image
@@ -680,7 +680,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
     }
 
     /// What the tile shows for `image` once everything it needs is loaded.
-    private func primaryIdentity(of image: ThunderstormExtensionImage?, entry: Entry) -> String {
+    private func primaryIdentity(of image: VelaExtensionImage?, entry: Entry) -> String {
         switch image {
         case .symbol(let name, _)?:
             if NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil { return "symbol:" + name }
@@ -702,8 +702,8 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
     /// decoded, else its fallback, else the extension's own icon, else a
     /// puzzle piece. A picture not decoded yet is asked for, and lands
     /// through `imagesDidLoad`.
-    private func pickTileIcon(_ image: ThunderstormExtensionImage?, entry: Entry) -> (String, IconPick) {
-        let cache = ThunderstormExtensionImageCache.shared
+    private func pickTileIcon(_ image: VelaExtensionImage?, entry: Entry) -> (String, IconPick) {
+        let cache = VelaExtensionImageCache.shared
         let pixels = cache.pixels(forPoints: Self.iconSide)
         switch image {
         case .symbol(let name, _)?:
@@ -725,7 +725,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         default:
             break
         }
-        if let own = ThunderstormExtensionCommandProvider.extensionImage(
+        if let own = VelaExtensionCommandProvider.extensionImage(
             entry.installedExtension,
             side: Self.iconSide,
             dark: isDarkMenuBar
@@ -757,14 +757,14 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
 
     private func fileIdentity(_ url: URL, template: Bool) -> String {
         // An update can replace the file at the same path.
-        "file:\(url.path):\(template):\(ThunderstormExtensionStore.shared.revision)"
+        "file:\(url.path):\(template):\(VelaExtensionStore.shared.revision)"
     }
 
     private func ownIdentity(_ entry: Entry) -> String {
-        let custom = ThunderstormExtensionConfiguration.shared.customIcon(entry.installedExtension.id)
+        let custom = VelaExtensionConfiguration.shared.customIcon(entry.installedExtension.id)
         return "own:\(entry.installedExtension.id):\(isDarkMenuBar):"
             + (custom.map { $0.symbol + "/" + $0.color } ?? "file")
-            + ":\(ThunderstormExtensionStore.shared.revision)"
+            + ":\(VelaExtensionStore.shared.revision)"
     }
 
     private static func remoteIdentity(_ url: URL) -> String {
@@ -780,7 +780,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
 
     /// A web or `data:` picture at `pixels`, if decoded; asked for otherwise.
     private func remotePicture(_ url: URL, pixels: Int) -> NSImage? {
-        let cache = ThunderstormExtensionImageCache.shared
+        let cache = VelaExtensionImageCache.shared
         if url.scheme == "data" {
             return cache.image(dataURI: url.absoluteString, pixels: pixels)
         }
@@ -895,7 +895,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         while let last = menu.items.last, last.isSeparatorItem { menu.removeItem(last) }
     }
 
-    private func addEntries(_ nodes: [ThunderstormExtensionNode], to menu: NSMenu, path: [Int], entry: Entry) {
+    private func addEntries(_ nodes: [VelaExtensionNode], to menu: NSMenu, path: [Int], entry: Entry) {
         for (index, node) in nodes.enumerated() {
             let nodePath = path + [index]
             switch node.type {
@@ -937,16 +937,16 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         }
     }
 
-    private func resolvedIcon(_ node: ThunderstormExtensionNode, _ entry: Entry) -> ThunderstormExtensionImage? {
+    private func resolvedIcon(_ node: VelaExtensionNode, _ entry: Entry) -> VelaExtensionImage? {
         guard let icon = node["icon"], !icon.isNull else { return nil }
-        return ThunderstormExtensionImage.resolve(
-            ThunderstormExtensionTooltip.split(icon).value,
+        return VelaExtensionImage.resolve(
+            VelaExtensionTooltip.split(icon).value,
             assets: entry.installedExtension.assetsDirectory,
             appearanceIsDark: isDarkMenuBar
         )
     }
 
-    private func menuItem(_ node: ThunderstormExtensionNode, path: [Int], entry: Entry, isAlternate: Bool) -> NSMenuItem {
+    private func menuItem(_ node: VelaExtensionNode, path: [Int], entry: Entry, isAlternate: Bool) -> NSMenuItem {
         let title = node.string("title") ?? ""
         let item = NSMenuItem(title: title, action: #selector(choose(_:)), keyEquivalent: "")
         item.target = self
@@ -972,7 +972,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         return item
     }
 
-    private func menuImage(_ image: ThunderstormExtensionImage?) -> NSImage? {
+    private func menuImage(_ image: VelaExtensionImage?) -> NSImage? {
         guard let image else { return nil }
         let side: CGFloat = 16
         switch image {
@@ -987,12 +987,12 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
             template?.isTemplate = true
             return template
         case .file(let url, _, _):
-            let cache = ThunderstormExtensionImageCache.shared
+            let cache = VelaExtensionImageCache.shared
             guard let loaded = cache.image(file: url, pixels: cache.pixels(forPoints: side))?.copy() as? NSImage else { return nil }
             loaded.size = fitted(loaded.size, side: side)
             return loaded
         case .remote(let url, _, let fallback):
-            let pixels = ThunderstormExtensionImageCache.shared.pixels(forPoints: side)
+            let pixels = VelaExtensionImageCache.shared.pixels(forPoints: side)
             guard let loaded = remotePicture(url, pixels: pixels)?.copy() as? NSImage else {
                 // Its fallback while it loads, or when it cannot.
                 return fallback.flatMap { menuImage($0) }
@@ -1015,7 +1015,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
     }
 
     /// A shortcut as a menu's key equivalent.
-    private static func keyEquivalent(_ shortcut: ThunderstormJSON?) -> (String, NSEvent.ModifierFlags)? {
+    private static func keyEquivalent(_ shortcut: VelaJSON?) -> (String, NSEvent.ModifierFlags)? {
         guard let shortcut else { return nil }
         let value = shortcut["macOS"] ?? shortcut
         guard let key = value["key"]?.string, !key.isEmpty else { return nil }
@@ -1069,7 +1069,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
     /// where it sits, or by its title when the menu moved.
     private func perform(_ pick: Pick) {
         guard let entry = entries[pick.key], let session = entry.session, let root = menuBarNode(entry) else { return }
-        var node: ThunderstormExtensionNode? = root
+        var node: VelaExtensionNode? = root
         for index in pick.path {
             guard let current = node, current.content.indices.contains(index) else { node = nil; break }
             node = current.content[index]
@@ -1082,7 +1082,7 @@ final class ThunderstormExtensionMenuBar: NSObject, NSMenuDelegate, CommandCente
         session.call(handler, [["type": "left-click"]])
     }
 
-    private static func find(title: String, in node: ThunderstormExtensionNode, alternate: Bool) -> ThunderstormExtensionNode? {
+    private static func find(title: String, in node: VelaExtensionNode, alternate: Bool) -> VelaExtensionNode? {
         for child in node.content {
             if child.type == "menubar-item" {
                 let candidate = alternate ? child.slot("alternate") : child

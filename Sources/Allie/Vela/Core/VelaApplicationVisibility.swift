@@ -1,17 +1,17 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
-/// The one copy of Thunderstorm's "this entry is hidden, may we still index it?"
+/// The one copy of Vela's "this entry is hidden, may we still index it?"
 /// rule.
 ///
 /// macOS ships `/Applications/Safari.app` as a symlink into
 /// `/System/Cryptexes/App/System/Applications/Safari.app` and stamps that link
 /// `UF_HIDDEN`, so any index that drops hidden entries wholesale loses Safari.
-/// `ThunderstormSearchIndex` and `ThunderstormSearchService` carved the case out
-/// in v13.1 with a copy each; `ThunderstormAppIndex` never got one and kept
+/// `VelaSearchIndex` and `VelaSearchService` carved the case out
+/// in v13.1 with a copy each; `VelaAppIndex` never got one and kept
 /// Safari out of the launcher entirely. Three copies is how that drift happened,
 /// so there is now one.
-enum ThunderstormApplicationVisibility {
+enum VelaApplicationVisibility {
     /// A symlink or alias pointing at an application bundle. This is the exact
     /// carve-out the Spotlight-backed index applies to hidden entries.
     static func isVisibleApplicationLink(url: URL, values: URLResourceValues) -> Bool {

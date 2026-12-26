@@ -1,37 +1,37 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormFallbacksSettingsPage.swift
+//  VelaFallbacksSettingsPage.swift
 //  Droppy
 //
-//  Settings, Thunderstorm, Fallbacks and web: the fallbacks a search ends
-//  with (a switch and an order each, `ThunderstormFallbacks`), whether the
+//  Settings, Vela, Fallbacks and web: the fallbacks a search ends
+//  with (a switch and an order each, `VelaFallbacks`), whether the
 //  one picked most moves up, and how web rows behave: what Return does, and
 //  what a web search may send before it is opened. A category page of
-//  Thunderstorm's droplet page (`ThunderstormSettingsPages`), so a native
+//  Vela's droplet page (`VelaSettingsPages`), so a native
 //  Form: a `Group` of sections.
 //
 
 import SwiftUI
 
-struct ThunderstormFallbacksSettingsPage: View {
-    static let fallbacksAnchor = "droplet-thunderstorm-fallbacks"
-    static let learningAnchor = "droplet-thunderstorm-fallback-learning"
-    static let webReturnAnchor = "droplet-thunderstorm-web-return"
-    static let answersAnchor = "droplet-thunderstorm-web-answers"
-    static let googlePageAnchor = "droplet-thunderstorm-google-page"
+struct VelaFallbacksSettingsPage: View {
+    static let fallbacksAnchor = "droplet-vela-fallbacks"
+    static let learningAnchor = "droplet-vela-fallback-learning"
+    static let webReturnAnchor = "droplet-vela-web-return"
+    static let answersAnchor = "droplet-vela-web-answers"
+    static let googlePageAnchor = "droplet-vela-google-page"
 
-    @ObservedObject private var settings = ThunderstormFallbackSettings.shared
-    @ObservedObject private var learning = ThunderstormFallbackLearning.shared
+    @ObservedObject private var settings = VelaFallbackSettings.shared
+    @ObservedObject private var learning = VelaFallbackLearning.shared
     // What decides which fallbacks are listed: the quicklinks, and the
     // search sources the fallbacks' features answer to.
-    @ObservedObject private var quicklinks = ThunderstormQuicklinkStore.shared
-    @ObservedObject private var sources = ThunderstormSearchSources.shared
+    @ObservedObject private var quicklinks = VelaQuicklinkStore.shared
+    @ObservedObject private var sources = VelaSearchSources.shared
 
-    @AppStorage(ThunderstormWebSettings.returnActionKey)
-    private var returnActionRaw = ThunderstormWebSettings.ReturnAction.previewInPanel.rawValue
-    @AppStorage(ThunderstormWebSettings.answersWhileTypingKey)
+    @AppStorage(VelaWebSettings.returnActionKey)
+    private var returnActionRaw = VelaWebSettings.ReturnAction.previewInPanel.rawValue
+    @AppStorage(VelaWebSettings.answersWhileTypingKey)
     private var answersWhileTyping = false
-    @AppStorage(ThunderstormWebSettings.googleResultsPageKey)
+    @AppStorage(VelaWebSettings.googleResultsPageKey)
     private var readsGoogleResultsPage = false
 
     var body: some View {
@@ -45,7 +45,7 @@ struct ThunderstormFallbacksSettingsPage: View {
     // MARK: - Fallbacks
 
     private var fallbacksSection: some View {
-        let listed = ThunderstormFallbacks.listed
+        let listed = VelaFallbacks.listed
         let listedIDs = listed.map(\.id)
         return DropletSettingsSection {
             VStack(alignment: .leading, spacing: 2) {
@@ -73,7 +73,7 @@ struct ThunderstormFallbacksSettingsPage: View {
     }
 
     /// One fallback: its glyph and name, up and down, and its switch.
-    private func fallbackRow(_ fallback: ThunderstormFallback, index: Int, listedIDs: [String]) -> some View {
+    private func fallbackRow(_ fallback: VelaFallback, index: Int, listedIDs: [String]) -> some View {
         let name = fallback.name()
         return DropletControlRow(
             title: name,
@@ -162,7 +162,7 @@ struct ThunderstormFallbacksSettingsPage: View {
                 destructive: true
             )
             guard forgets else { return }
-            ThunderstormFallbackLearning.shared.reset()
+            VelaFallbackLearning.shared.reset()
         }
     }
 
@@ -179,7 +179,7 @@ struct ThunderstormFallbacksSettingsPage: View {
                 settingsUnifiedPickerRow(
                     title: String(localized: "Return on a web row"),
                     subtitle: String(localized: "Preview it in the launcher or open the browser; ⌘Return does the other."),
-                    options: ThunderstormWebSettings.ReturnAction.allCases,
+                    options: VelaWebSettings.ReturnAction.allCases,
                     localizesTitle: false,
                     localizesInfoTip: false,
                     localizesAccessibilityText: false,

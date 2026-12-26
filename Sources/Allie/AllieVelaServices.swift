@@ -7,7 +7,7 @@ import Observation
 import PDFKit
 import UniformTypeIdentifiers
 @preconcurrency import Vision
-import DroppyKit
+import AllieKit
 
 // MARK: - Global shortcuts
 
@@ -288,7 +288,7 @@ typealias WindowSnapWindowInfo = AllieWindowInfo
 // MARK: - OCR
 
 enum OCRRecognitionOptions: Sendable { case userPreferred }
-enum OCRHistorySource: String, Codable, Sendable { case thunderstorm }
+enum OCRHistorySource: String, Codable, Sendable { case vela }
 
 struct OCRExtraction: Identifiable, Codable, Hashable, Sendable {
     var id: UUID

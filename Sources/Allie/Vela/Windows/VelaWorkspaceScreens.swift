@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormWorkspaceScreens.swift
+//  VelaWorkspaceScreens.swift
 //  Droppy
 //
 //  The workspace screens inside the launcher:
@@ -23,11 +23,11 @@ import Combine
 import SwiftUI
 
 @MainActor
-enum ThunderstormWorkspaceScreens {
+enum VelaWorkspaceScreens {
     static func presentCreate() {
-        guard ThunderstormWindowAccess.isGranted() else { return }
-        let screen = ThunderstormWorkspaceCreateScreen()
-        let controller = ThunderstormWindowController.shared
+        guard VelaWindowAccess.isGranted() else { return }
+        let screen = VelaWorkspaceCreateScreen()
+        let controller = VelaWindowController.shared
         guard !controller.isVisible else {
             controller.push(screen)
             return
@@ -41,54 +41,54 @@ enum ThunderstormWorkspaceScreens {
     /// Asks in the glass dialog, then removes the workspace. Its windows
     /// stay where they are.
     static func confirmRemove(id: UUID, name: String) {
-        ThunderstormConfirmation.ask(ThunderstormConfirmationQuestion(
+        VelaConfirmation.ask(VelaConfirmationQuestion(
             title: String(localized: "Remove “\(name)”?"),
             message: String(localized: "Its windows stay where they are."),
             actionTitle: String(localized: "Remove"),
             isDestructive: true,
             symbolName: "trash"
         )) {
-            ThunderstormWorkspaceStore.shared.delete(id)
-            ThunderstormStatus.success(String(localized: "Workspace removed"))
+            VelaWorkspaceStore.shared.delete(id)
+            VelaStatus.success(String(localized: "Workspace removed"))
         }
     }
 
     /// Enters a workspace once the launcher has stepped aside. The screens
     /// are popped after the panel is gone, never while it fades: popping
     /// first redrew root search (at its own height) during the fade.
-    static func enter(_ id: UUID, arrangement: ThunderstormWorkspace.Arrangement) {
-        ThunderstormWindowController.shared.dismissForExternalAction {
-            ThunderstormWindowController.shared.palette.popAll()
-            ThunderstormWorkspaces.shared.enter(id, arrangement: arrangement)
+    static func enter(_ id: UUID, arrangement: VelaWorkspace.Arrangement) {
+        VelaWindowController.shared.dismissForExternalAction {
+            VelaWindowController.shared.palette.popAll()
+            VelaWorkspaces.shared.enter(id, arrangement: arrangement)
         }
     }
 }
 
 // MARK: - Desktop picture
 
-private struct ThunderstormWallpaperImage: @unchecked Sendable {
+private struct VelaWallpaperImage: @unchecked Sendable {
     let image: CGImage
 }
 
 @MainActor
-enum ThunderstormWorkspaceWallpaper {
+enum VelaWorkspaceWallpaper {
     private static var images: [String: NSImage] = [:]
 
     /// The display's desktop picture at preview size, read once.
     static func image(for displayID: String) async -> NSImage? {
         if let cached = images[displayID] { return cached }
         var legacyURL: URL?
-        if let screen = NSScreen.screens.first(where: { ThunderstormDisplays.identifier(of: $0) == displayID }) {
+        if let screen = NSScreen.screens.first(where: { VelaDisplays.identifier(of: $0) == displayID }) {
             legacyURL = NSWorkspace.shared.desktopImageURL(for: screen)
         }
         let fallback = legacyURL
-        let loaded = await Task.detached(priority: .utility) { () -> ThunderstormWallpaperImage? in
+        let loaded = await Task.detached(priority: .utility) { () -> VelaWallpaperImage? in
             var url = ModernWallpaperStore.wallpaperURL(forDisplayUUID: displayID)
             if url == nil, let fallback, !DesktopWallpaperService.isStockSystemWallpaper(fallback) {
                 url = fallback
             }
             guard let url, let image = DesktopWallpaperService.decode(url: url, maxDimension: 640) else { return nil }
-            return ThunderstormWallpaperImage(image: image)
+            return VelaWallpaperImage(image: image)
         }.value
         guard let loaded else { return nil }
         let image = NSImage(cgImage: loaded.image, size: NSSize(width: loaded.image.width, height: loaded.image.height))
@@ -100,7 +100,7 @@ enum ThunderstormWorkspaceWallpaper {
 // MARK: - The picker
 
 @MainActor
-final class ThunderstormWorkspacePickerScreen: ThunderstormScreen {
+final class VelaWorkspacePickerScreen: VelaScreen {
     static let screenID = "workspaces"
 
     @Published var highlightedID: UUID? = nil
@@ -109,42 +109,42 @@ final class ThunderstormWorkspacePickerScreen: ThunderstormScreen {
     /// members that stand for all of an app's windows, by bundle id.
     @Published private(set) var windowCounts: [String: Int] = [:]
     /// The display the workspace will be arranged on: under the pointer.
-    let display: ThunderstormDisplay?
+    let display: VelaDisplay?
     private var storeObserver: AnyCancellable?
 
     init() {
-        display = ThunderstormDisplays.underPointer(in: ThunderstormDisplays.current())
+        display = VelaDisplays.underPointer(in: VelaDisplays.current())
         super.init(
             id: Self.screenID,
             title: String(localized: "Workspaces"),
             symbolName: "square.stack.3d.up",
             searchPlaceholder: String(localized: "Search workspaces…")
         )
-        storeObserver = ThunderstormWorkspaceStore.shared.objectWillChange.sink { [weak self] _ in
+        storeObserver = VelaWorkspaceStore.shared.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
         }
-        highlightedID = ThunderstormWorkspaces.shared.activeWorkspaceID ?? visible.first?.id
+        highlightedID = VelaWorkspaces.shared.activeWorkspaceID ?? visible.first?.id
     }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormWorkspacePickerView(screen: self))
+        AnyView(VelaWorkspacePickerView(screen: self))
     }
 
     override func didAppear() {
         loadWindowCounts()
         guard wallpaper == nil, let displayID = display?.id else { return }
         Task { @MainActor [weak self] in
-            let image = await ThunderstormWorkspaceWallpaper.image(for: displayID)
+            let image = await VelaWorkspaceWallpaper.image(for: displayID)
             self?.wallpaper = image
         }
     }
 
     /// Counts, off the main thread, the windows entering would place for
     /// every member that stands for all of its app's windows: the same
-    /// windows `ThunderstormWorkspaces` picks (full-screen ones left out).
+    /// windows `VelaWorkspaces` picks (full-screen ones left out).
     private func loadWindowCounts() {
         var bundleIDs = Set<String>()
-        for workspace in ThunderstormWorkspaceStore.shared.workspaces {
+        for workspace in VelaWorkspaceStore.shared.workspaces {
             for member in workspace.members where member.windowTitle?.isEmpty ?? true {
                 bundleIDs.insert(member.bundleID)
             }
@@ -159,7 +159,7 @@ final class ThunderstormWorkspacePickerScreen: ThunderstormScreen {
         guard !pids.isEmpty else { return }
         let targets = pids
         Task { @MainActor [weak self] in
-            let counts = await ThunderstormWindowWork.run { () -> [String: Int] in
+            let counts = await VelaWindowWork.run { () -> [String: Int] in
                 var counts: [String: Int] = [:]
                 for target in targets {
                     var count = 0
@@ -175,19 +175,19 @@ final class ThunderstormWorkspacePickerScreen: ThunderstormScreen {
         }
     }
 
-    var visible: [ThunderstormWorkspace] {
-        let all = ThunderstormWorkspaceStore.shared.workspaces
+    var visible: [VelaWorkspace] {
+        let all = VelaWorkspaceStore.shared.workspaces
         let typed = query.trimmingCharacters(in: .whitespaces)
         guard !typed.isEmpty else { return all }
         return all.filter { $0.name.localizedCaseInsensitiveContains(typed) }
     }
 
-    var highlighted: ThunderstormWorkspace? {
+    var highlighted: VelaWorkspace? {
         guard let highlightedID else { return nil }
-        return ThunderstormWorkspaceStore.shared.workspace(id: highlightedID)
+        return VelaWorkspaceStore.shared.workspace(id: highlightedID)
     }
 
-    func arrangement(of workspace: ThunderstormWorkspace) -> ThunderstormWorkspace.Arrangement {
+    func arrangement(of workspace: VelaWorkspace) -> VelaWorkspace.Arrangement {
         let arrangement = workspace.arrangement(on: display?.id ?? "")
         return workspace.availableArrangements.contains(arrangement) ? arrangement : .bestFit
     }
@@ -211,25 +211,25 @@ final class ThunderstormWorkspacePickerScreen: ThunderstormScreen {
         let options = workspace.availableArrangements
         guard let index = options.firstIndex(of: arrangement(of: workspace)) else { return }
         let next = options[(index + (backward ? -1 : 1) + options.count) % options.count]
-        ThunderstormWorkspaceStore.shared.setArrangement(next, for: workspace.id, on: display?.id ?? "")
+        VelaWorkspaceStore.shared.setArrangement(next, for: workspace.id, on: display?.id ?? "")
     }
 
     func enterHighlighted() {
         guard let workspace = highlighted else { return }
         guard !workspace.members.isEmpty else {
-            ThunderstormStatus.neutral(String(localized: "This workspace has no windows"))
+            VelaStatus.neutral(String(localized: "This workspace has no windows"))
             return
         }
-        ThunderstormWorkspaceScreens.enter(workspace.id, arrangement: arrangement(of: workspace))
+        VelaWorkspaceScreens.enter(workspace.id, arrangement: arrangement(of: workspace))
     }
 
     override func handleKey(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        if ThunderstormKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) {
+        if VelaKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) {
             moveHighlight(by: 1)
             return true
         }
-        if ThunderstormKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) {
+        if VelaKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) {
             moveHighlight(by: -1)
             return true
         }
@@ -240,15 +240,15 @@ final class ThunderstormWorkspacePickerScreen: ThunderstormScreen {
         // ⌘⌫ removes the workspace while nothing is typed; with a filter it
         // edits the filter, as in any field.
         if modifiers == [.command], event.keyCode == 51, query.isEmpty, let workspace = highlighted {
-            ThunderstormWorkspaceScreens.confirmRemove(id: workspace.id, name: workspace.name)
+            VelaWorkspaceScreens.confirmRemove(id: workspace.id, name: workspace.name)
             return true
         }
         return false
     }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         guard highlighted != nil else { return nil }
-        return ThunderstormMenuItem(
+        return VelaMenuItem(
             id: "workspace.enter",
             title: String(localized: "Enter Workspace"),
             symbolName: "square.stack.3d.up"
@@ -259,19 +259,19 @@ final class ThunderstormWorkspacePickerScreen: ThunderstormScreen {
 
     override var actionsTitle: String? { highlighted?.name }
 
-    override var actions: [ThunderstormMenuItem] {
-        var items: [ThunderstormMenuItem] = []
+    override var actions: [VelaMenuItem] {
+        var items: [VelaMenuItem] = []
         if let primary = primaryAction {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: primary.id,
                 title: primary.title,
                 symbolName: primary.symbolName,
-                chord: ThunderstormKeyChord(.returnKey),
+                chord: VelaKeyChord(.returnKey),
                 action: primary.action
             ))
         }
         if highlighted != nil {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "workspace.arrangement",
                 title: String(localized: "Next Arrangement"),
                 symbolName: "rectangle.3.group",
@@ -280,57 +280,57 @@ final class ThunderstormWorkspacePickerScreen: ThunderstormScreen {
                 self?.cycleArrangement(backward: false)
             })
         }
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "workspace.create",
             title: String(localized: "Create Workspace"),
             symbolName: "plus",
             startsSection: true,
-            chord: ThunderstormKeyChord("n", [.command])
+            chord: VelaKeyChord("n", [.command])
         ) {
-            ThunderstormWindowController.shared.push(ThunderstormWorkspaceCreateScreen())
+            VelaWindowController.shared.push(VelaWorkspaceCreateScreen())
         })
-        if ThunderstormWorkspaces.shared.activeSession != nil {
-            items.append(ThunderstormMenuItem(
+        if VelaWorkspaces.shared.activeSession != nil {
+            items.append(VelaMenuItem(
                 id: "workspace.leave",
                 title: String(localized: "Leave Workspace"),
                 symbolName: "arrow.uturn.backward.square"
             ) {
-                ThunderstormWindowController.shared.dismissForExternalAction {
-                    ThunderstormWorkspaces.shared.leave()
+                VelaWindowController.shared.dismissForExternalAction {
+                    VelaWorkspaces.shared.leave()
                 }
             })
         }
         if let workspace = highlighted {
             let id = workspace.id
             let name = workspace.name
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "workspace.remove",
                 title: String(localized: "Remove Workspace…"),
                 symbolName: "trash",
                 startsSection: true,
-                chord: ThunderstormKeyChord(.delete, [.command]),
+                chord: VelaKeyChord(.delete, [.command]),
                 isDestructive: true
             ) {
-                ThunderstormWorkspaceScreens.confirmRemove(id: id, name: name)
+                VelaWorkspaceScreens.confirmRemove(id: id, name: name)
             })
         }
         return items
     }
 }
 
-private struct ThunderstormWorkspacePickerView: View {
-    @ObservedObject var screen: ThunderstormWorkspacePickerScreen
-    @ObservedObject private var workspaces = ThunderstormWorkspaces.shared
+private struct VelaWorkspacePickerView: View {
+    @ObservedObject var screen: VelaWorkspacePickerScreen
+    @ObservedObject private var workspaces = VelaWorkspaces.shared
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         let rows = screen.visible
         Group {
-            if ThunderstormWorkspaceStore.shared.workspaces.isEmpty {
-                ThunderstormEmptyResults(text: String(localized: "No workspaces yet. Create one with ⌘N."), symbolName: "square.stack.3d.up")
+            if VelaWorkspaceStore.shared.workspaces.isEmpty {
+                VelaEmptyResults(text: String(localized: "No workspaces yet. Create one with ⌘N."), symbolName: "square.stack.3d.up")
             } else if rows.isEmpty {
-                ThunderstormEmptyResults(text: String(localized: "No workspaces match"), symbolName: "square.stack.3d.up")
+                VelaEmptyResults(text: String(localized: "No workspaces match"), symbolName: "square.stack.3d.up")
             } else {
                 HStack(alignment: .top, spacing: Style.Gap.loose) {
                     list(rows)
@@ -346,17 +346,17 @@ private struct ThunderstormWorkspacePickerView: View {
         }
     }
 
-    private func list(_ rows: [ThunderstormWorkspace]) -> some View {
+    private func list(_ rows: [VelaWorkspace]) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(rows) { workspace in
-                        ThunderstormWorkspaceRow(
+                        VelaWorkspaceRow(
                             workspace: workspace,
                             isHighlighted: workspace.id == screen.highlightedID,
                             isActive: workspace.id == workspaces.activeWorkspaceID
                         )
-                        .frame(height: ThunderstormLayout.resultsRowHeight)
+                        .frame(height: VelaLayout.resultsRowHeight)
                         .id(workspace.id)
                         .onTapGesture {
                             if screen.highlightedID == workspace.id {
@@ -367,10 +367,10 @@ private struct ThunderstormWorkspacePickerView: View {
                         }
                     }
                 }
-                .thunderstormSuppressesSystemScrollers()
+                .velaSuppressesSystemScrollers()
             }
-            .thunderstormEdgeDissolve()
-            .thunderstormSlimScrollbar()
+            .velaEdgeDissolve()
+            .velaSlimScrollbar()
             .onChange(of: screen.highlightedID) { _, id in
                 guard let id else { return }
                 proxy.scrollTo(id)
@@ -378,7 +378,7 @@ private struct ThunderstormWorkspacePickerView: View {
         }
     }
 
-    private func preview(_ workspace: ThunderstormWorkspace) -> some View {
+    private func preview(_ workspace: VelaWorkspace) -> some View {
         let arrangement = screen.arrangement(of: workspace)
         return VStack(alignment: .leading, spacing: Style.Gap.standard) {
             HStack(spacing: Style.Gap.snug) {
@@ -392,7 +392,7 @@ private struct ThunderstormWorkspacePickerView: View {
                     .font(Style.Fonts.listAccessory)
                     .foregroundStyle(Style.Ink.tertiary)
             }
-            ThunderstormWorkspacePreview(
+            VelaWorkspacePreview(
                 workspace: workspace,
                 arrangement: arrangement,
                 display: screen.display,
@@ -404,14 +404,14 @@ private struct ThunderstormWorkspacePickerView: View {
     }
 }
 
-private struct ThunderstormWorkspaceRow: View {
-    let workspace: ThunderstormWorkspace
+private struct VelaWorkspaceRow: View {
+    let workspace: VelaWorkspace
     let isHighlighted: Bool
     let isActive: Bool
 
     @State private var hovered = false
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         HStack(spacing: Style.Gap.relaxed) {
@@ -440,7 +440,7 @@ private struct ThunderstormWorkspaceRow: View {
                 .fill(isHighlighted ? Style.Ink.selectedRow : (hovered ? Style.Ink.hoveredRow : .clear))
         )
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }
@@ -448,10 +448,10 @@ private struct ThunderstormWorkspaceRow: View {
 
 /// The workspace's windows as an arrangement places them, over the
 /// display's desktop picture.
-private struct ThunderstormWorkspacePreview: View {
-    let workspace: ThunderstormWorkspace
-    let arrangement: ThunderstormWorkspace.Arrangement
-    let display: ThunderstormDisplay?
+private struct VelaWorkspacePreview: View {
+    let workspace: VelaWorkspace
+    let arrangement: VelaWorkspace.Arrangement
+    let display: VelaDisplay?
     let wallpaper: NSImage?
     let windowCounts: [String: Int]
 
@@ -460,7 +460,7 @@ private struct ThunderstormWorkspacePreview: View {
     /// is not open yet), in the order entering places them.
     private struct Tile: Identifiable {
         let id: String
-        let member: ThunderstormWorkspace.Member
+        let member: VelaWorkspace.Member
         /// The member's first window, the only one its saved frame places.
         let isFirst: Bool
     }
@@ -477,7 +477,7 @@ private struct ThunderstormWorkspacePreview: View {
         return tiles
     }
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     private var width: CGFloat { Style.scaled(360) }
 
@@ -504,7 +504,7 @@ private struct ThunderstormWorkspacePreview: View {
                     )
                     .overlay(
                         VStack(spacing: 2) {
-                            Image(nsImage: ThunderstormWindowAppIcons.icon(bundleID: member.bundleID, path: member.appPath))
+                            Image(nsImage: VelaWindowAppIcons.icon(bundleID: member.bundleID, path: member.appPath))
                                 .resizable()
                                 .frame(width: 22, height: 22)
                             if rect.height > 46 {
@@ -548,7 +548,7 @@ private struct ThunderstormWorkspacePreview: View {
     private func frames(for tiles: [Tile], in box: CGRect) -> [CGRect] {
         let count = tiles.count
         guard let display, display.frame.width > 0 else {
-            return ThunderstormWorkspaceArranger.frames(arrangement, count: count, area: box.insetBy(dx: 6, dy: 6), gap: 3)
+            return VelaWorkspaceArranger.frames(arrangement, count: count, area: box.insetBy(dx: 6, dy: 6), gap: 3)
         }
         let scale = box.width / display.frame.width
         let visible = display.visibleFrame
@@ -560,7 +560,7 @@ private struct ThunderstormWorkspacePreview: View {
         )
         // As entering places them: a member's saved frame for its first
         // window only, the rest tiled.
-        let memberFrames: [ThunderstormUnitRect?] = tiles.map { tile in
+        let memberFrames: [VelaUnitRect?] = tiles.map { tile in
             guard tile.isFirst else { return nil }
             switch arrangement {
             case .asLeft: return workspace.customFrames[tile.member.id]
@@ -568,11 +568,11 @@ private struct ThunderstormWorkspacePreview: View {
             default: return nil
             }
         }
-        return ThunderstormWorkspaceArranger.frames(
+        return VelaWorkspaceArranger.frames(
             arrangement,
             count: count,
             area: area,
-            gap: ThunderstormWindowSettings.gap * scale,
+            gap: VelaWindowSettings.gap * scale,
             memberFrames: memberFrames
         )
     }
@@ -581,7 +581,7 @@ private struct ThunderstormWorkspacePreview: View {
 // MARK: - Create
 
 @MainActor
-final class ThunderstormWorkspaceCreateScreen: ThunderstormScreen {
+final class VelaWorkspaceCreateScreen: VelaScreen {
     /// A row: an open window, or an installed app that is not open.
     struct Candidate: Identifiable {
         let id: String
@@ -604,9 +604,9 @@ final class ThunderstormWorkspaceCreateScreen: ThunderstormScreen {
     var closesPanelWhenDone = false
 
     init() {
-        name = ThunderstormWorkspaceStore.shared.nextName()
+        name = VelaWorkspaceStore.shared.nextName()
         super.init(
-            id: "thunderstorm.workspaceCreate",
+            id: "vela.workspaceCreate",
             title: String(localized: "Create Workspace"),
             symbolName: "square.stack.3d.up.badge.automatic",
             searchPlaceholder: String(localized: "Search windows, or type an app's name…")
@@ -614,7 +614,7 @@ final class ThunderstormWorkspaceCreateScreen: ThunderstormScreen {
     }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormWorkspaceCreateView(screen: self))
+        AnyView(VelaWorkspaceCreateView(screen: self))
     }
 
     override func didAppear() {
@@ -625,9 +625,9 @@ final class ThunderstormWorkspaceCreateScreen: ThunderstormScreen {
     }
 
     private func load() async {
-        let apps = ThunderstormWindowInventory.runningApps().filter { !$0.isHidden }
-        let snapshot = await ThunderstormWindowWork.run {
-            ThunderstormWindowInventory.windows(of: apps).filter { !$0.info.isMinimized && !$0.info.isFullScreen }
+        let apps = VelaWindowInventory.runningApps().filter { !$0.isHidden }
+        let snapshot = await VelaWindowWork.run {
+            VelaWindowInventory.windows(of: apps).filter { !$0.info.isMinimized && !$0.info.isFullScreen }
         }
         windows = snapshot.enumerated().map { index, item in
             let title = item.info.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -645,7 +645,7 @@ final class ThunderstormWorkspaceCreateScreen: ThunderstormScreen {
         isLoading = false
 
         let items = await Task.detached(priority: .utility) {
-            ThunderstormAppIndex.installedApplications()
+            VelaAppIndex.installedApplications()
         }.value
         let openBundles = Set(apps.map(\.bundleID))
         var seen = Set<String>()
@@ -711,12 +711,12 @@ final class ThunderstormWorkspaceCreateScreen: ThunderstormScreen {
             problem = String(localized: "Pick at least one window or app.")
             return
         }
-        let displays = ThunderstormDisplays.current()
-        var workspace = ThunderstormWorkspace(name: "", members: [])
+        let displays = VelaDisplays.current()
+        var workspace = VelaWorkspace(name: "", members: [])
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        workspace.name = trimmed.isEmpty ? ThunderstormWorkspaceStore.shared.nextName() : trimmed
+        workspace.name = trimmed.isEmpty ? VelaWorkspaceStore.shared.nextName() : trimmed
         for candidate in chosen {
-            let member = ThunderstormWorkspace.Member(
+            let member = VelaWorkspace.Member(
                 bundleID: candidate.bundleID,
                 appName: candidate.appName,
                 appPath: candidate.appPath,
@@ -724,17 +724,17 @@ final class ThunderstormWorkspaceCreateScreen: ThunderstormScreen {
             )
             workspace.members.append(member)
             if let frame = candidate.frame,
-               let display = ThunderstormWindowGeometry.display(containing: frame, in: displays) {
-                workspace.arrangedFrames[member.id] = ThunderstormUnitRect(frame, in: display.visibleFrame)
+               let display = VelaWindowGeometry.display(containing: frame, in: displays) {
+                workspace.arrangedFrames[member.id] = VelaUnitRect(frame, in: display.visibleFrame)
             }
         }
-        ThunderstormWorkspaceStore.shared.save(workspace)
-        ThunderstormWorkspaceScreens.enter(workspace.id, arrangement: .bestFit)
+        VelaWorkspaceStore.shared.save(workspace)
+        VelaWorkspaceScreens.enter(workspace.id, arrangement: .bestFit)
     }
 
     private var isEditingName: Bool {
         guard let window = NSApp.keyWindow, window.firstResponder is NSText else { return false }
-        return (window as? ThunderstormPanel)?.isSearchFieldEditing != true
+        return (window as? VelaPanel)?.isSearchFieldEditing != true
     }
 
     override func handleKey(_ event: NSEvent) -> Bool {
@@ -744,11 +744,11 @@ final class ThunderstormWorkspaceCreateScreen: ThunderstormScreen {
             return true
         }
         guard !isEditingName else { return false }
-        if ThunderstormKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) {
+        if VelaKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) {
             moveHighlight(by: 1)
             return true
         }
-        if ThunderstormKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) {
+        if VelaKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) {
             moveHighlight(by: -1)
             return true
         }
@@ -759,8 +759,8 @@ final class ThunderstormWorkspaceCreateScreen: ThunderstormScreen {
         return false
     }
 
-    override var primaryAction: ThunderstormMenuItem? {
-        ThunderstormMenuItem(
+    override var primaryAction: VelaMenuItem? {
+        VelaMenuItem(
             id: "workspace.save",
             title: String(localized: "Save and Enter"),
             symbolName: "checkmark.circle",
@@ -772,12 +772,12 @@ final class ThunderstormWorkspaceCreateScreen: ThunderstormScreen {
 
     override var actionsTitle: String? { name.isEmpty ? nil : name }
 
-    override var actions: [ThunderstormMenuItem] {
-        var items: [ThunderstormMenuItem] = []
+    override var actions: [VelaMenuItem] {
+        var items: [VelaMenuItem] = []
         if let primary = primaryAction { items.append(primary) }
         if let id = highlightedID {
             let isPicked = picked.contains(id)
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "workspace.toggle",
                 title: isPicked ? String(localized: "Leave Out") : String(localized: "Include"),
                 symbolName: isPicked ? "circle" : "checkmark.circle",
@@ -790,10 +790,10 @@ final class ThunderstormWorkspaceCreateScreen: ThunderstormScreen {
     }
 }
 
-private struct ThunderstormWorkspaceCreateView: View {
-    @ObservedObject var screen: ThunderstormWorkspaceCreateScreen
+private struct VelaWorkspaceCreateView: View {
+    @ObservedObject var screen: VelaWorkspaceCreateScreen
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         let rows = screen.visibleRows
@@ -820,20 +820,20 @@ private struct ThunderstormWorkspaceCreateView: View {
                     .padding(.horizontal, Style.Gap.loose)
             }
             if screen.isLoading {
-                ThunderstormEmptyResults(text: String(localized: "Looking for windows…"), isSearching: true)
+                VelaEmptyResults(text: String(localized: "Looking for windows…"), isSearching: true)
             } else if rows.isEmpty {
-                ThunderstormEmptyResults(text: String(localized: "No windows or apps match"), symbolName: "macwindow")
+                VelaEmptyResults(text: String(localized: "No windows or apps match"), symbolName: "macwindow")
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 0) {
                             ForEach(rows) { candidate in
-                                ThunderstormWorkspaceCandidateRow(
+                                VelaWorkspaceCandidateRow(
                                     candidate: candidate,
                                     isPicked: screen.picked.contains(candidate.id),
                                     isHighlighted: candidate.id == screen.highlightedID
                                 )
-                                .frame(height: ThunderstormLayout.resultsRowHeight)
+                                .frame(height: VelaLayout.resultsRowHeight)
                                 .id(candidate.id)
                                 .onTapGesture {
                                     screen.highlightedID = candidate.id
@@ -843,10 +843,10 @@ private struct ThunderstormWorkspaceCreateView: View {
                         }
                         .padding(.horizontal, Style.Gap.standard)
                         .padding(.bottom, Style.Metric.footerHeight)
-                        .thunderstormSuppressesSystemScrollers()
+                        .velaSuppressesSystemScrollers()
                     }
-                    .thunderstormEdgeDissolve()
-                    .thunderstormSlimScrollbar()
+                    .velaEdgeDissolve()
+                    .velaSlimScrollbar()
                     .onChange(of: screen.highlightedID) { _, id in
                         guard let id else { return }
                         proxy.scrollTo(id)
@@ -857,14 +857,14 @@ private struct ThunderstormWorkspaceCreateView: View {
     }
 }
 
-private struct ThunderstormWorkspaceCandidateRow: View {
-    let candidate: ThunderstormWorkspaceCreateScreen.Candidate
+private struct VelaWorkspaceCandidateRow: View {
+    let candidate: VelaWorkspaceCreateScreen.Candidate
     let isPicked: Bool
     let isHighlighted: Bool
 
     @State private var hovered = false
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         HStack(spacing: Style.Gap.relaxed) {
@@ -872,7 +872,7 @@ private struct ThunderstormWorkspaceCandidateRow: View {
                 .font(.system(size: Style.scaled(15), weight: .medium))
                 .foregroundStyle(isPicked ? Color.accentColor : Style.Ink.tertiary)
                 .frame(width: Style.scaled(18))
-            Image(nsImage: ThunderstormWindowAppIcons.icon(bundleID: candidate.bundleID, path: candidate.appPath))
+            Image(nsImage: VelaWindowAppIcons.icon(bundleID: candidate.bundleID, path: candidate.appPath))
                 .resizable()
                 .frame(width: Style.Metric.listIcon, height: Style.Metric.listIcon)
             VStack(alignment: .leading, spacing: 1) {
@@ -895,7 +895,7 @@ private struct ThunderstormWorkspaceCandidateRow: View {
                 .fill(isHighlighted ? Style.Ink.selectedRow : (hovered ? Style.Ink.hoveredRow : .clear))
         )
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityValue(Text(verbatim: isPicked ? String(localized: "Included") : String(localized: "Left out")))

@@ -1,19 +1,19 @@
 //
-//  ThunderstormSearchSources.swift
+//  VelaSearchSources.swift
 //  Droppy
 //
-//  What a Thunderstorm search may return, picked and mixed on Thunderstorm's
+//  What a Vela search may return, picked and mixed on Vela's
 //  settings page: whole kinds of result, single droplets, and single System
 //  Settings pages. Only what the user typed is filtered; the idle listing
 //  (favourites and applications) is the launcher's home, not a result.
 //
 
 import Combine
-import DroppyKit
+import AllieKit
 import Foundation
 
 /// A kind of result that can be switched off as a whole.
-enum ThunderstormSearchCategory: String, CaseIterable, Identifiable, Sendable {
+enum VelaSearchCategory: String, CaseIterable, Identifiable, Sendable {
     case applications
     case files
     case systemSettings
@@ -78,8 +78,8 @@ enum ThunderstormSearchCategory: String, CaseIterable, Identifiable, Sendable {
 
 /// The switch a result answers to. `nil` from `owner(of:)` means none: the
 /// result always shows.
-enum ThunderstormSearchSourceOwner: Hashable {
-    case category(ThunderstormSearchCategory)
+enum VelaSearchSourceOwner: Hashable {
+    case category(VelaSearchCategory)
     /// `ExtensionType.rawValue` for Droppy's own droplets, `droplet:<id>`
     /// for a droplet somebody else made.
     case droplet(String)
@@ -89,13 +89,13 @@ enum ThunderstormSearchSourceOwner: Hashable {
 /// The switches. Stored as what is OFF, so anything that arrives later (a
 /// droplet installed tomorrow, a page added to the catalog) shows up on.
 @MainActor
-final class ThunderstormSearchSources: ObservableObject {
-    static let shared = ThunderstormSearchSources()
+final class VelaSearchSources: ObservableObject {
+    static let shared = VelaSearchSources()
 
     private enum Key {
-        static let categories = "thunderstormDisabledSearchCategories"
-        static let droplets = "thunderstormDisabledSearchDroplets"
-        static let systemSettingsPages = "thunderstormDisabledSystemSettingsPages"
+        static let categories = "velaDisabledSearchCategories"
+        static let droplets = "velaDisabledSearchDroplets"
+        static let systemSettingsPages = "velaDisabledSystemSettingsPages"
     }
 
     @Published private(set) var disabledCategories: Set<String>
@@ -109,7 +109,7 @@ final class ThunderstormSearchSources: ObservableObject {
         disabledCategories = Set(defaults.stringArray(forKey: Key.categories) ?? [])
         disabledDroplets = Set(defaults.stringArray(forKey: Key.droplets) ?? [])
         disabledSystemSettingsPages = Set(defaults.stringArray(forKey: Key.systemSettingsPages) ?? [])
-        // The Store's Thunderstorm writes these same keys from its own
+        // The Store's Vela writes these same keys from its own
         // settings pages, in Droppy's process but through its own copy of
         // this type, and Droppy's launcher bridge filters by this one. Read
         // once, a switch turned back on there stayed off here until Droppy
@@ -127,7 +127,7 @@ final class ThunderstormSearchSources: ObservableObject {
             queue: nil
         ) { _ in
             DispatchQueue.main.async {
-                withMainThreadIsolation { ThunderstormSearchSources.shared.reloadFromDefaults() }
+                withMainThreadIsolation { VelaSearchSources.shared.reloadFromDefaults() }
             }
         }
     }
@@ -146,11 +146,11 @@ final class ThunderstormSearchSources: ObservableObject {
 
     // MARK: - Switches
 
-    func isEnabled(_ category: ThunderstormSearchCategory) -> Bool {
+    func isEnabled(_ category: VelaSearchCategory) -> Bool {
         !disabledCategories.contains(category.rawValue)
     }
 
-    func setEnabled(_ enabled: Bool, for category: ThunderstormSearchCategory) {
+    func setEnabled(_ enabled: Bool, for category: VelaSearchCategory) {
         Self.update(&disabledCategories, key: Key.categories, member: category.rawValue, enabled: enabled)
     }
 
@@ -186,7 +186,7 @@ final class ThunderstormSearchSources: ObservableObject {
 
     // MARK: - Filtering
 
-    func allows(_ owner: ThunderstormSearchSourceOwner?) -> Bool {
+    func allows(_ owner: VelaSearchSourceOwner?) -> Bool {
         switch owner {
         case nil:
             return true
@@ -199,7 +199,7 @@ final class ThunderstormSearchSources: ObservableObject {
         }
     }
 
-    func allows(_ result: ThunderstormSearchResult) -> Bool {
+    func allows(_ result: VelaSearchResult) -> Bool {
         allows(Self.owner(of: result))
     }
 
@@ -211,7 +211,7 @@ final class ThunderstormSearchSources: ObservableObject {
 
     /// The results every switch lets through. Free while nothing is off,
     /// which is how almost everyone runs it.
-    func filter(_ results: [ThunderstormSearchResult]) -> [ThunderstormSearchResult] {
+    func filter(_ results: [VelaSearchResult]) -> [VelaSearchResult] {
         guard !isEverythingEnabled else { return results }
         return results.filter { allows($0) }
     }
@@ -230,7 +230,7 @@ final class ThunderstormSearchSources: ObservableObject {
     /// say where it came from. The order matters: a droplet row, a utility
     /// answer and an integration each also carry a kind, and the kind alone
     /// would file them wrongly.
-    static func owner(of result: ThunderstormSearchResult) -> ThunderstormSearchSourceOwner? {
+    static func owner(of result: VelaSearchResult) -> VelaSearchSourceOwner? {
         if let itemKind = result.dropletItemKind {
             return owner(of: itemKind)
         }
@@ -238,7 +238,7 @@ final class ThunderstormSearchSources: ObservableObject {
             return .category(.calculator)
         }
         if let integrationID = result.integrationID {
-            return ThunderstormIntegrationCatalog.shared.descriptor(for: integrationID).flatMap { owner(of: $0) }
+            return VelaIntegrationCatalog.shared.descriptor(for: integrationID).flatMap { owner(of: $0) }
         }
         if let entryID = result.settingsSearchEntryID {
             return MacSystemSettingsCatalog.entry(id: entryID) == nil
@@ -265,7 +265,7 @@ final class ThunderstormSearchSources: ObservableObject {
         }
     }
 
-    static func owner(of descriptor: ThunderstormIntegrationDescriptor) -> ThunderstormSearchSourceOwner? {
+    static func owner(of descriptor: VelaIntegrationDescriptor) -> VelaSearchSourceOwner? {
         if descriptor.builtInSettingsKind != nil {
             return .category(.droppySettings)
         }
@@ -279,7 +279,7 @@ final class ThunderstormSearchSources: ObservableObject {
         return widget == .clipboard ? .category(.clipboard) : nil
     }
 
-    private static func owner(of itemKind: ThunderstormDropletItemKind) -> ThunderstormSearchSourceOwner {
+    private static func owner(of itemKind: VelaDropletItemKind) -> VelaSearchSourceOwner {
         switch itemKind {
         case .clipboard: return .category(.clipboard)
         case .shelfItem: return .category(.shelf)
@@ -295,20 +295,20 @@ final class ThunderstormSearchSources: ObservableObject {
     /// `system.*`, `eject:` and `uninstall:` are the Mac's own commands; a
     /// droplet's commands are named after it (`voiceTranscribe.quickRecord`,
     /// `elementCapture.area`). Window commands keep Window Snap's names
-    /// (`windowSnap.leftHalf`) but are Thunderstorm's own.
-    private static func owner(ofCommand commandID: String) -> ThunderstormSearchSourceOwner {
-        // Window commands, layouts and workspaces are Thunderstorm's own
+    /// (`windowSnap.leftHalf`) but are Vela's own.
+    private static func owner(ofCommand commandID: String) -> VelaSearchSourceOwner {
+        // Window commands, layouts and workspaces are Vela's own
         // (they work without the Window Snap droplet), so they answer to
         // their own switch rather than that droplet's.
-        if ThunderstormWindowsFeature.ownsCommand(commandID) {
+        if VelaWindowsFeature.ownsCommand(commandID) {
             return .category(.windows)
         }
         // Extensions are a library provider underneath, but they are their
         // own switch: turning off the library hid every installed extension.
-        if ThunderstormExtensionCommandProvider.shared.owns(commandID) {
+        if VelaExtensionCommandProvider.shared.owns(commandID) {
             return .category(.extensions)
         }
-        if ThunderstormLibrary.provider(for: commandID) != nil {
+        if VelaLibrary.provider(for: commandID) != nil {
             return .category(.library)
         }
         if let separator = commandID.firstIndex(of: "."),

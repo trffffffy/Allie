@@ -1,7 +1,7 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
-enum ThunderstormResultKind: String, Hashable, Sendable {
+enum VelaResultKind: String, Hashable, Sendable {
     case utility
     case web
     case command
@@ -59,11 +59,11 @@ enum ThunderstormResultKind: String, Hashable, Sendable {
     }
 }
 
-enum ThunderstormCommand: String, Hashable, Sendable {
+enum VelaCommand: String, Hashable, Sendable {
     case openDroppySettings
 }
 
-enum ThunderstormDropletItemKind: Hashable, Sendable {
+enum VelaDropletItemKind: Hashable, Sendable {
     case clipboard(id: UUID)
     case ocr(id: UUID)
     case voiceRecording(url: URL)
@@ -76,19 +76,19 @@ enum ThunderstormDropletItemKind: Hashable, Sendable {
     case dropletAction(extensionTypeRaw: String)
 }
 
-struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
-    let kind: ThunderstormResultKind
+struct VelaSearchResult: Identifiable, Hashable, Sendable {
+    let kind: VelaResultKind
     let title: String
     let subtitle: String
     let detail: String
     let url: URL?
-    let command: ThunderstormCommand?
+    let command: VelaCommand?
     let commandID: String?
     let quitBundleIdentifier: String?
     let score: Double
     /// Whether the app was running when the row was made, for ranking. Not
     /// part of the row's equality: the dot a row draws follows the app live
-    /// (`ThunderstormRunningApps`), so an app launching or quitting never
+    /// (`VelaRunningApps`), so an app launching or quitting never
     /// makes a list differ and never re-renders it.
     let isRunning: Bool
     let symbolName: String?
@@ -96,7 +96,7 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
     let settingsSearchEntryID: String?
     let utilityIdentifier: String?
     let utilityCopyText: String?
-    let dropletItemKind: ThunderstormDropletItemKind?
+    let dropletItemKind: VelaDropletItemKind?
     /// The row's identity, the key the usage store records it under
     /// (`UsageIdentifier`). Built once here: every list diff, every
     /// selection lookup and every rows-cache pass reads it, and building it
@@ -109,12 +109,12 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
     let entryIDCandidate: String?
 
     init(
-        kind: ThunderstormResultKind,
+        kind: VelaResultKind,
         title: String,
         subtitle: String,
         detail: String,
         url: URL? = nil,
-        command: ThunderstormCommand? = nil,
+        command: VelaCommand? = nil,
         commandID: String? = nil,
         quitBundleIdentifier: String? = nil,
         score: Double,
@@ -124,7 +124,7 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
         settingsSearchEntryID: String? = nil,
         utilityIdentifier: String? = nil,
         utilityCopyText: String? = nil,
-        dropletItemKind: ThunderstormDropletItemKind? = nil
+        dropletItemKind: VelaDropletItemKind? = nil
     ) {
         self.kind = kind
         self.title = title
@@ -171,7 +171,7 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
 
     /// Everything the row is, except `isRunning` (see there). `id` and
     /// `entryIDCandidate` are built from the fields compared here.
-    static func == (lhs: ThunderstormSearchResult, rhs: ThunderstormSearchResult) -> Bool {
+    static func == (lhs: VelaSearchResult, rhs: VelaSearchResult) -> Bool {
         lhs.id == rhs.id
             && lhs.kind == rhs.kind
             && lhs.title == rhs.title
@@ -201,16 +201,16 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
     // MARK: Identity
 
     private static func makeID(
-        kind: ThunderstormResultKind,
+        kind: VelaResultKind,
         title: String,
         url: URL?,
-        command: ThunderstormCommand?,
+        command: VelaCommand?,
         commandID: String?,
         quitBundleIdentifier: String?,
         integrationID: String?,
         settingsSearchEntryID: String?,
         utilityIdentifier: String?,
-        dropletItemKind: ThunderstormDropletItemKind?
+        dropletItemKind: VelaDropletItemKind?
     ) -> String {
         if let dropletItemKind {
             return UsageIdentifier.dropletItem(dropletItemKind)
@@ -243,39 +243,39 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
     }
 
     /// The rules of `entryID`, without the command catalog's say. See the
-    /// file comment of ThunderstormEntryIdentity.swift.
+    /// file comment of VelaEntryIdentity.swift.
     private static func makeEntryIDCandidate(
-        kind: ThunderstormResultKind,
+        kind: VelaResultKind,
         url: URL?,
-        command: ThunderstormCommand?,
+        command: VelaCommand?,
         commandID: String?,
         quitBundleIdentifier: String?,
         integrationID: String?,
         settingsSearchEntryID: String?,
         utilityIdentifier: String?,
-        dropletItemKind: ThunderstormDropletItemKind?
+        dropletItemKind: VelaDropletItemKind?
     ) -> String? {
         if dropletItemKind != nil || utilityIdentifier != nil || quitBundleIdentifier != nil {
             return nil
         }
         if let integrationID {
-            return ThunderstormEntryID.integration(integrationID)
+            return VelaEntryID.integration(integrationID)
         }
         if let settingsSearchEntryID {
-            return ThunderstormEntryID.setting(settingsSearchEntryID)
+            return VelaEntryID.setting(settingsSearchEntryID)
         }
         if let commandID {
-            return ThunderstormEntryID.command(ThunderstormEntryID.baseCommandID(commandID))
+            return VelaEntryID.command(VelaEntryID.baseCommandID(commandID))
         }
         if command != nil { return nil }
         if kind == .app, let url, url.isFileURL {
-            return ThunderstormEntryID.app(path: url.standardizedFileURL.path)
+            return VelaEntryID.app(path: url.standardizedFileURL.path)
         }
         return nil
     }
 
     /// The bundle path an application row's running dot follows
-    /// (`ThunderstormRunningApps`), or nil for every other row. Read off the
+    /// (`VelaRunningApps`), or nil for every other row. Read off the
     /// stored id, so a row's body never standardizes its URL for it.
     var runningIndicatorPath: String? {
         guard kind == .app, quitBundleIdentifier == nil, url?.isFileURL == true else { return nil }
@@ -284,9 +284,9 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
         return String(id.dropFirst(prefix.count))
     }
 
-    /// The one vocabulary for `ThunderstormUsageStore` keys.
+    /// The one vocabulary for `VelaUsageStore` keys.
     ///
-    /// `ThunderstormSearchModel` records a selection under `result.id`, so the
+    /// `VelaSearchModel` records a selection under `result.id`, so the
     /// store is keyed by `id` and nothing else. Every boost lookup therefore has
     /// to reconstruct an `id`, and the only safe way to do that is to build both
     /// sides from the same functions — which is what `id` below now does.
@@ -340,11 +340,11 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
         /// The key for a droplet-content row, from the row's own kind.
         ///
         /// `id` below and every boost lookup in
-        /// `ThunderstormDropletContentSearch` both come through here, so the
+        /// `VelaDropletContentSearch` both come through here, so the
         /// two cannot drift the way the file-side keys did. Scoring the rows
         /// off the main actor is what made a second, hand-inlined copy of these
         /// formats attractive; this is that copy, deleted.
-        static func dropletItem(_ kind: ThunderstormDropletItemKind) -> String {
+        static func dropletItem(_ kind: VelaDropletItemKind) -> String {
             switch kind {
             case .clipboard(let id):
                 return dropletItem("clipboard:\(id.uuidString)")
@@ -371,7 +371,7 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
 
         /// Results with nothing addressable to key on (no URL, no command, no
         /// catalog id) fall back to kind + title.
-        static func fallback(kind: ThunderstormResultKind, title: String) -> String {
+        static func fallback(kind: VelaResultKind, title: String) -> String {
             "\(kind.rawValue):\(title)"
         }
     }
@@ -409,7 +409,7 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
     /// came from, since "Droplet" alone says nothing about what pressing it does.
     var trailingLabel: String {
         // Calendar, meetings and camera: a meeting counts down to its start.
-        if let countdown = ThunderstormMeetingRow.trailingLabel(commandID: commandID) { return countdown }
+        if let countdown = VelaMeetingRow.trailingLabel(commandID: commandID) { return countdown }
         if isUninstall { return String(localized: "Uninstall") }
         if quitBundleIdentifier != nil { return String(localized: "Running App") }
         if let dropletItemKind {
@@ -429,7 +429,7 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
         switch kind {
         // Calculator, conversions and colours: what the answer is (Tip,
         // Ratio, Time zone…).
-        case .utility: return ThunderstormCalcLabel(utilityIdentifier: utilityIdentifier)?.title ?? String(localized: "Calculator")
+        case .utility: return VelaCalcLabel(utilityIdentifier: utilityIdentifier)?.title ?? String(localized: "Calculator")
         case .web: return String(localized: "Web Search")
         case .command: return String(localized: "Command")
         case .settings: return String(localized: "System Setting")
@@ -445,7 +445,7 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
     /// what the row acts on: a file's folder, a note's first line, a web
     /// search's query. An application's install folder is not that, so app
     /// rows read as one clean name.
-    /// Part of Thunderstorm's extensions, which are in alpha.
+    /// Part of Vela's extensions, which are in alpha.
     var isAlphaFeature: Bool {
         commandID?.hasPrefix("extension:") == true
     }
@@ -456,7 +456,7 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
         switch kind {
         case .app, .settings, .integration, .command:
             // Calendar, meetings and camera: a meeting shows its time.
-            return ThunderstormMeetingRow.isMeeting(commandID) ? trimmed : nil
+            return VelaMeetingRow.isMeeting(commandID) ? trimmed : nil
         default:
             return trimmed
         }
@@ -466,16 +466,16 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
     var openVerb: String {
         // Fallbacks and web: the Open in Browser row, and web rows while
         // Return opens the browser.
-        if let webVerb = ThunderstormWebRowVerb.verb(for: self) {
+        if let webVerb = VelaWebRowVerb.verb(for: self) {
             return webVerb
         }
         // Calendar, meetings and camera: Join Meeting, or Open in Calendar.
-        if let meetingVerb = ThunderstormMeetingRow.openVerb(commandID: commandID) {
+        if let meetingVerb = VelaMeetingRow.openVerb(commandID: commandID) {
             return meetingVerb
         }
         // Clipboard in the launcher: Paste, or Copy to Clipboard.
         if case .clipboard = dropletItemKind {
-            return ThunderstormClipboardActions.returnVerb
+            return VelaClipboardActions.returnVerb
         }
         if utilityCopyText != nil {
             return String(localized: "Copy Answer")
@@ -571,8 +571,8 @@ struct ThunderstormSearchResult: Identifiable, Hashable, Sendable {
         subtitle: String? = nil,
         detail: String? = nil,
         score: Double? = nil
-    ) -> ThunderstormSearchResult {
-        ThunderstormSearchResult(
+    ) -> VelaSearchResult {
+        VelaSearchResult(
             kind: kind,
             title: title ?? self.title,
             subtitle: subtitle ?? self.subtitle,

@@ -1,18 +1,18 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAISettings.swift
+//  VelaAISettings.swift
 //  Droppy
 //
 //  What the user chose for AI: whether it is on at all (off until they turn
 //  it on, and a backup can never turn it on), which providers, which model
 //  by default and for quick questions, their own instructions, how chats are
 //  kept, and whether a model may search the web. Providers' keys are never
-//  here: they live in the Keychain (`ThunderstormAIKeychain`).
+//  here: they live in the Keychain (`VelaAIKeychain`).
 //
 //  Settings keys, for the backup (WP-R). Never backed up or restored:
 //  `enabledKey` (consent), `providersKey` (endpoints, which could point a
 //  restored Mac's prompts elsewhere), the Keychain, the chats folder and
-//  the MCP servers (`ThunderstormMCPSettings`). The rest are ordinary
+//  the MCP servers (`VelaMCPSettings`). The rest are ordinary
 //  preferences.
 //
 
@@ -22,7 +22,7 @@ import Foundation
 
 // MARK: - Providers
 
-enum ThunderstormAIProviderID {
+enum VelaAIProviderID {
     static let apple = "apple"
     static let openAI = "openai"
     static let anthropic = "anthropic"
@@ -34,7 +34,7 @@ enum ThunderstormAIProviderID {
     static let commandLinePrefix = "cli."
 }
 
-enum ThunderstormAIProviderKind: String, Codable, Sendable {
+enum VelaAIProviderKind: String, Codable, Sendable {
     case apple
     case openAI
     case anthropic
@@ -48,9 +48,9 @@ enum ThunderstormAIProviderKind: String, Codable, Sendable {
 
 /// One provider as the user set it up. Its key is in the Keychain under its
 /// id; switching it off keeps the key.
-struct ThunderstormAIProviderConfig: Codable, Hashable, Identifiable, Sendable {
+struct VelaAIProviderConfig: Codable, Hashable, Identifiable, Sendable {
     var id: String
-    var kind: ThunderstormAIProviderKind
+    var kind: VelaAIProviderKind
     /// A custom endpoint's own name. Built-ins are named by kind.
     var customName: String = ""
     var isEnabled: Bool = false
@@ -69,7 +69,7 @@ struct ThunderstormAIProviderConfig: Codable, Hashable, Identifiable, Sendable {
         case .google: return "Google Gemini"
         case .openRouter: return "OpenRouter"
         case .compatible: return customName.isEmpty ? String(localized: "Custom server") : customName
-        case .commandLine: return ThunderstormAICommandLineTool.tool(forProviderID: id)?.name ?? id
+        case .commandLine: return VelaAICommandLineTool.tool(forProviderID: id)?.name ?? id
         }
     }
 
@@ -117,34 +117,34 @@ struct ThunderstormAIProviderConfig: Codable, Hashable, Identifiable, Sendable {
 // MARK: - Settings
 
 @MainActor
-final class ThunderstormAISettings: ObservableObject {
-    static let shared = ThunderstormAISettings()
+final class VelaAISettings: ObservableObject {
+    static let shared = VelaAISettings()
 
     // Keys (see the file comment for which are never backed up).
-    nonisolated static let enabledKey = "thunderstormAIEnabled"
-    nonisolated static let providersKey = "thunderstormAIProviders"
-    nonisolated static let defaultModelKey = "thunderstormAIDefaultModel"
-    nonisolated static let quickModelKey = "thunderstormAIQuickModel"
-    nonisolated static let reasoningEffortKey = "thunderstormAIReasoningEffort"
-    nonisolated static let systemPromptKey = "thunderstormAISystemPrompt"
-    nonisolated static let continueChatKey = "thunderstormAIContinueChatMinutes"
-    nonisolated static let retentionKey = "thunderstormAIHistoryRetentionDays"
-    nonisolated static let notifiesKey = "thunderstormAINotifiesWhenDone"
-    nonisolated static let webSearchKey = "thunderstormAIWebSearchAllowed"
-    nonisolated static let toolRoundLimitKey = "thunderstormAIToolRoundLimit"
+    nonisolated static let enabledKey = "velaAIEnabled"
+    nonisolated static let providersKey = "velaAIProviders"
+    nonisolated static let defaultModelKey = "velaAIDefaultModel"
+    nonisolated static let quickModelKey = "velaAIQuickModel"
+    nonisolated static let reasoningEffortKey = "velaAIReasoningEffort"
+    nonisolated static let systemPromptKey = "velaAISystemPrompt"
+    nonisolated static let continueChatKey = "velaAIContinueChatMinutes"
+    nonisolated static let retentionKey = "velaAIHistoryRetentionDays"
+    nonisolated static let notifiesKey = "velaAINotifiesWhenDone"
+    nonisolated static let webSearchKey = "velaAIWebSearchAllowed"
+    nonisolated static let toolRoundLimitKey = "velaAIToolRoundLimit"
 
     /// Every key above, for the backup's exclusion list.
     nonisolated static let consentAndSecretKeys: Set<String> = [enabledKey, providersKey]
 
     /// AI is off until the user turns it on.
     @Published private(set) var isEnabled: Bool
-    @Published private(set) var providers: [ThunderstormAIProviderConfig]
+    @Published private(set) var providers: [VelaAIProviderConfig]
     /// "provider/model"; empty for the automatic choice.
     @Published var defaultModelKey: String { didSet { store(defaultModelKey, Self.defaultModelKey) } }
     /// For a question typed in root search and sent with Tab; empty for the
     /// default model.
     @Published var quickModelKey: String { didSet { store(quickModelKey, Self.quickModelKey) } }
-    @Published var reasoningEffort: ThunderstormAIReasoningEffort {
+    @Published var reasoningEffort: VelaAIReasoningEffort {
         didSet { store(reasoningEffort.rawValue, Self.reasoningEffortKey) }
     }
     /// The user's own instructions, sent with every chat.
@@ -156,7 +156,7 @@ final class ThunderstormAISettings: ObservableObject {
     @Published var retentionDays: Int {
         didSet {
             store(retentionDays, Self.retentionKey)
-            ThunderstormAIHistory.shared.applyRetention()
+            VelaAIHistory.shared.applyRetention()
         }
     }
     /// A reply that finishes while no chat shows it says so in the notch.
@@ -183,7 +183,7 @@ final class ThunderstormAISettings: ObservableObject {
         defaultModelKey = defaults.string(forKey: Self.defaultModelKey) ?? ""
         quickModelKey = defaults.string(forKey: Self.quickModelKey) ?? ""
         reasoningEffort = defaults.string(forKey: Self.reasoningEffortKey)
-            .flatMap(ThunderstormAIReasoningEffort.init(rawValue:)) ?? .automatic
+            .flatMap(VelaAIReasoningEffort.init(rawValue:)) ?? .automatic
         systemPrompt = defaults.string(forKey: Self.systemPromptKey) ?? ""
         continueChatMinutes = defaults.object(forKey: Self.continueChatKey) as? Int ?? 10
         retentionDays = defaults.object(forKey: Self.retentionKey) as? Int ?? 0
@@ -225,43 +225,43 @@ final class ThunderstormAISettings: ObservableObject {
         isEnabled = enabled
         UserDefaults.standard.set(enabled, forKey: Self.enabledKey)
         if !enabled {
-            ThunderstormAIChats.shared.stopAll()
-            ThunderstormMCPManager.shared.stopAll()
+            VelaAIChats.shared.stopAll()
+            VelaMCPManager.shared.stopAll()
         }
-        ThunderstormLibrary.notifyChanged()
+        VelaLibrary.notifyChanged()
     }
 
     // MARK: Providers
 
-    private static let builtInKinds: [(String, ThunderstormAIProviderKind)] = [
-        (ThunderstormAIProviderID.apple, .apple),
-        (ThunderstormAIProviderID.openAI, .openAI),
-        (ThunderstormAIProviderID.anthropic, .anthropic),
-        (ThunderstormAIProviderID.google, .google),
-        (ThunderstormAIProviderID.openRouter, .openRouter),
+    private static let builtInKinds: [(String, VelaAIProviderKind)] = [
+        (VelaAIProviderID.apple, .apple),
+        (VelaAIProviderID.openAI, .openAI),
+        (VelaAIProviderID.anthropic, .anthropic),
+        (VelaAIProviderID.google, .google),
+        (VelaAIProviderID.openRouter, .openRouter),
     ]
 
-    private static func loadProviders() -> [ThunderstormAIProviderConfig] {
-        var stored: [ThunderstormAIProviderConfig] = []
+    private static func loadProviders() -> [VelaAIProviderConfig] {
+        var stored: [VelaAIProviderConfig] = []
         if let data = UserDefaults.standard.data(forKey: providersKey),
-           let decoded = try? JSONDecoder().decode([ThunderstormAIProviderConfig].self, from: data) {
+           let decoded = try? JSONDecoder().decode([VelaAIProviderConfig].self, from: data) {
             stored = decoded
         }
-        var result: [ThunderstormAIProviderConfig] = []
+        var result: [VelaAIProviderConfig] = []
         for (id, kind) in builtInKinds {
             if let existing = stored.first(where: { $0.id == id }) {
                 result.append(existing)
             } else {
                 // The model on this Mac is the one provider on from the start.
-                result.append(ThunderstormAIProviderConfig(id: id, kind: kind, isEnabled: kind == .apple))
+                result.append(VelaAIProviderConfig(id: id, kind: kind, isEnabled: kind == .apple))
             }
         }
         result += stored.filter { $0.kind == .compatible }
-        for tool in ThunderstormAICommandLineTool.all {
+        for tool in VelaAICommandLineTool.all {
             if let existing = stored.first(where: { $0.id == tool.providerID }) {
                 result.append(existing)
             } else {
-                result.append(ThunderstormAIProviderConfig(id: tool.providerID, kind: .commandLine))
+                result.append(VelaAIProviderConfig(id: tool.providerID, kind: .commandLine))
             }
         }
         return result
@@ -272,15 +272,15 @@ final class ThunderstormAISettings: ObservableObject {
         UserDefaults.standard.set(data, forKey: Self.providersKey)
     }
 
-    func provider(_ id: String) -> ThunderstormAIProviderConfig? {
+    func provider(_ id: String) -> VelaAIProviderConfig? {
         providers.first { $0.id == id }
     }
 
-    var enabledProviders: [ThunderstormAIProviderConfig] {
+    var enabledProviders: [VelaAIProviderConfig] {
         providers.filter(\.isEnabled)
     }
 
-    func update(_ id: String, _ change: (inout ThunderstormAIProviderConfig) -> Void) {
+    func update(_ id: String, _ change: (inout VelaAIProviderConfig) -> Void) {
         guard let index = providers.firstIndex(where: { $0.id == id }) else { return }
         var config = providers[index]
         change(&config)
@@ -288,13 +288,13 @@ final class ThunderstormAISettings: ObservableObject {
         let changedCommandPath = config.commandPath != providers[index].commandPath
         providers[index] = config
         saveProviders()
-        if changedCommandPath { ThunderstormAIModelCatalog.shared.forget(id) }
+        if changedCommandPath { VelaAIModelCatalog.shared.forget(id) }
     }
 
     func setEnabled(_ enabled: Bool, provider id: String) {
         keyPresence[id] = nil
         update(id) { $0.isEnabled = enabled }
-        if enabled { ThunderstormAIModelCatalog.shared.refreshIfStale(id) }
+        if enabled { VelaAIModelCatalog.shared.refreshIfStale(id) }
     }
 
     /// A new address forgets the key: a key meant for one server never goes
@@ -304,16 +304,16 @@ final class ThunderstormAISettings: ObservableObject {
         guard let current = provider(id), current.baseURL != trimmed else { return }
         update(id) { $0.baseURL = trimmed }
         if current.takesKey {
-            ThunderstormAIKeychain.providerKeys.delete(id)
+            VelaAIKeychain.providerKeys.delete(id)
             keyPresence[id] = nil
             objectWillChange.send()
         }
-        ThunderstormAIModelCatalog.shared.forget(id)
+        VelaAIModelCatalog.shared.forget(id)
     }
 
     func addCustomProvider() -> String {
-        let id = ThunderstormAIProviderID.customPrefix + UUID().uuidString
-        providers.append(ThunderstormAIProviderConfig(id: id, kind: .compatible, customName: "", isEnabled: true))
+        let id = VelaAIProviderID.customPrefix + UUID().uuidString
+        providers.append(VelaAIProviderConfig(id: id, kind: .compatible, customName: "", isEnabled: true))
         saveProviders()
         return id
     }
@@ -322,9 +322,9 @@ final class ThunderstormAISettings: ObservableObject {
         guard let config = provider(id), config.kind == .compatible else { return }
         providers.removeAll { $0.id == id }
         saveProviders()
-        ThunderstormAIKeychain.providerKeys.delete(id)
+        VelaAIKeychain.providerKeys.delete(id)
         keyPresence[id] = nil
-        ThunderstormAIModelCatalog.shared.forget(id)
+        VelaAIModelCatalog.shared.forget(id)
     }
 
     // MARK: Keys
@@ -332,39 +332,39 @@ final class ThunderstormAISettings: ObservableObject {
     func hasKey(_ providerID: String) -> Bool {
         let now = ProcessInfo.processInfo.systemUptime
         if let cached = keyPresence[providerID], now < cached.expires { return cached.present }
-        let present = ThunderstormAIKeychain.providerKeys.contains(providerID)
+        let present = VelaAIKeychain.providerKeys.contains(providerID)
         keyPresence[providerID] = (present, now + (present ? 60 : 1))
         return present
     }
 
     nonisolated func key(for providerID: String) -> String? {
-        ThunderstormAIKeychain.providerKeys.read(providerID)
+        VelaAIKeychain.providerKeys.read(providerID)
     }
 
     func setKey(_ key: String, for providerID: String) {
-        let label = "Droppy Thunderstorm AI (" + (provider(providerID)?.name ?? providerID) + ")"
-        ThunderstormAIKeychain.providerKeys.write(providerID, value: key, label: label)
+        let label = "Droppy Vela AI (" + (provider(providerID)?.name ?? providerID) + ")"
+        VelaAIKeychain.providerKeys.write(providerID, value: key, label: label)
         keyPresence[providerID] = nil
         objectWillChange.send()
-        ThunderstormAIModelCatalog.shared.refresh(providerID, replacingCurrent: true)
+        VelaAIModelCatalog.shared.refresh(providerID, replacingCurrent: true)
     }
 
     func removeKey(for providerID: String) {
-        ThunderstormAIKeychain.providerKeys.delete(providerID)
+        VelaAIKeychain.providerKeys.delete(providerID)
         keyPresence[providerID] = nil
         objectWillChange.send()
-        ThunderstormAIModelCatalog.shared.cancelRefresh(providerID)
+        VelaAIModelCatalog.shared.cancelRefresh(providerID)
     }
 
     /// Whether the provider can take requests now.
-    func isUsable(_ config: ThunderstormAIProviderConfig) -> Bool {
+    func isUsable(_ config: VelaAIProviderConfig) -> Bool {
         guard config.isEnabled else { return false }
         switch config.kind {
         case .apple:
-            return ThunderstormAIOnDevice.status == .available
+            return VelaAIOnDevice.status == .available
         case .commandLine:
-            guard let tool = ThunderstormAICommandLineTool.tool(forProviderID: config.id) else { return false }
-            return ThunderstormAICommandLineTools.shared.path(for: tool) != nil
+            guard let tool = VelaAICommandLineTool.tool(forProviderID: config.id) else { return false }
+            return VelaAICommandLineTools.shared.path(for: tool) != nil
         default:
             return !config.requiresKey || hasKey(config.id)
         }
@@ -372,10 +372,10 @@ final class ThunderstormAISettings: ObservableObject {
 
     // MARK: Pages
 
-    /// Settings, Thunderstorm, AI.
-    static func openSettings(page: String = ThunderstormAISettingsPage.categoryID, title: String? = nil) {
-        if ThunderstormWindowController.shared.isVisible {
-            ThunderstormWindowController.shared.close()
+    /// Settings, Vela, AI.
+    static func openSettings(page: String = VelaAISettingsPage.categoryID, title: String? = nil) {
+        if VelaWindowController.shared.isVisible {
+            VelaWindowController.shared.close()
         }
         AppDelegate.openVelaSettingsPage(pageID: page, title: title ?? String(localized: "AI"))
     }

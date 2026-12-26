@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormLibraryEditors.swift
+//  VelaLibraryEditors.swift
 //  Droppy
 //
 //  The quicklink and snippet editors, as screens inside the launcher. They
@@ -11,15 +11,15 @@ import DroppyKit
 //
 //  For any feature (an extension action included), the whole API is:
 //
-//      ThunderstormLibraryEditors.presentQuicklinkEditor(
-//          ThunderstormLibraryEditors.QuicklinkPrefill(name:link:keyword:application:symbolName:),
+//      VelaLibraryEditors.presentQuicklinkEditor(
+//          VelaLibraryEditors.QuicklinkPrefill(name:link:keyword:application:symbolName:),
 //          onSave: { quicklink in … }
 //      )
-//      ThunderstormLibraryEditors.presentSnippetEditor(
-//          ThunderstormLibraryEditors.SnippetPrefill(name:text:keyword:),
+//      VelaLibraryEditors.presentSnippetEditor(
+//          VelaLibraryEditors.SnippetPrefill(name:text:keyword:),
 //          onSave: { snippet in … }
 //      )
-//      ThunderstormLibraryEditors.editQuicklink(id) / editSnippet(id)
+//      VelaLibraryEditors.editQuicklink(id) / editSnippet(id)
 //
 //  Each opens the launcher if it is closed, pushes the editor prefilled,
 //  and saves to the library only when the user presses Save (⌘↵). Escape
@@ -40,7 +40,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 @MainActor
-enum ThunderstormLibraryEditors {
+enum VelaLibraryEditors {
     /// What a new quicklink starts with. Every field is optional.
     struct QuicklinkPrefill: Sendable {
         var name: String?
@@ -74,60 +74,60 @@ enum ThunderstormLibraryEditors {
     }
 
     /// The unsaved new items left by Escape, for the next Create.
-    fileprivate static var unsavedQuicklink: ThunderstormQuicklink?
-    fileprivate static var unsavedSnippet: ThunderstormSnippet?
+    fileprivate static var unsavedQuicklink: VelaQuicklink?
+    fileprivate static var unsavedSnippet: VelaSnippet?
 
     /// Opens the quicklink editor for a new quicklink, in the launcher.
     static func presentQuicklinkEditor(
         _ prefill: QuicklinkPrefill = QuicklinkPrefill(),
-        onSave: (@MainActor (ThunderstormQuicklink) -> Void)? = nil
+        onSave: (@MainActor (VelaQuicklink) -> Void)? = nil
     ) {
         let isEmptyPrefill = prefill.name == nil && prefill.link == nil && prefill.keyword == nil && prefill.application == nil
-        var draft: ThunderstormQuicklink
+        var draft: VelaQuicklink
         if isEmptyPrefill, let unsaved = unsavedQuicklink {
             draft = unsaved
         } else {
-            draft = ThunderstormQuicklink(
+            draft = VelaQuicklink(
                 name: prefill.name ?? "",
                 link: prefill.link ?? "",
                 keyword: prefill.keyword ?? "",
                 symbolName: prefill.symbolName,
-                preferredAppBundleID: ThunderstormQuicklinkOpener.bundleID(forApplication: prefill.application)
+                preferredAppBundleID: VelaQuicklinkOpener.bundleID(forApplication: prefill.application)
             )
         }
         unsavedQuicklink = nil
-        present(ThunderstormQuicklinkEditorScreen(draft: draft, isNew: true, onSave: onSave))
+        present(VelaQuicklinkEditorScreen(draft: draft, isNew: true, onSave: onSave))
     }
 
     static func editQuicklink(_ id: UUID) {
-        guard let quicklink = ThunderstormQuicklinkStore.shared.quicklink(id: id) else { return }
-        present(ThunderstormQuicklinkEditorScreen(draft: quicklink, isNew: false, onSave: nil))
+        guard let quicklink = VelaQuicklinkStore.shared.quicklink(id: id) else { return }
+        present(VelaQuicklinkEditorScreen(draft: quicklink, isNew: false, onSave: nil))
     }
 
     /// Opens the snippet editor for a new snippet, in the launcher.
     static func presentSnippetEditor(
         _ prefill: SnippetPrefill = SnippetPrefill(),
-        onSave: (@MainActor (ThunderstormSnippet) -> Void)? = nil
+        onSave: (@MainActor (VelaSnippet) -> Void)? = nil
     ) {
         let isEmptyPrefill = prefill.name == nil && prefill.text == nil && prefill.keyword == nil
-        var draft: ThunderstormSnippet
+        var draft: VelaSnippet
         if isEmptyPrefill, let unsaved = unsavedSnippet {
             draft = unsaved
         } else {
             let text = prefill.text ?? ""
-            draft = ThunderstormSnippet(
+            draft = VelaSnippet(
                 name: prefill.name ?? suggestedName(for: text),
                 text: text,
                 keyword: prefill.keyword ?? ""
             )
         }
         unsavedSnippet = nil
-        present(ThunderstormSnippetEditorScreen(draft: draft, isNew: true, onSave: onSave))
+        present(VelaSnippetEditorScreen(draft: draft, isNew: true, onSave: onSave))
     }
 
     static func editSnippet(_ id: UUID) {
-        guard let snippet = ThunderstormSnippetStore.shared.snippet(id: id) else { return }
-        present(ThunderstormSnippetEditorScreen(draft: snippet, isNew: false, onSave: nil))
+        guard let snippet = VelaSnippetStore.shared.snippet(id: id) else { return }
+        present(VelaSnippetEditorScreen(draft: snippet, isNew: false, onSave: nil))
     }
 
     /// The first line of some text, short enough to be a name.
@@ -137,8 +137,8 @@ enum ThunderstormLibraryEditors {
         return trimmed.count > 40 ? String(trimmed.prefix(40)) + "…" : trimmed
     }
 
-    private static func present(_ screen: ThunderstormLibraryEditorScreen) {
-        let controller = ThunderstormWindowController.shared
+    private static func present(_ screen: VelaLibraryEditorScreen) {
+        let controller = VelaWindowController.shared
         guard !controller.isVisible else {
             controller.push(screen)
             return
@@ -156,7 +156,7 @@ enum ThunderstormLibraryEditors {
 
 /// What the two editors share: the keys, Save, leaving.
 @MainActor
-class ThunderstormLibraryEditorScreen: ThunderstormScreen {
+class VelaLibraryEditorScreen: VelaScreen {
     enum Field: Hashable {
         case name
         case link
@@ -207,15 +207,15 @@ class ThunderstormLibraryEditorScreen: ThunderstormScreen {
             save()
             return true
         }
-        if modifiers == [.command], ThunderstormKeyChord("s", [.command])?.matches(event) == true {
+        if modifiers == [.command], VelaKeyChord("s", [.command])?.matches(event) == true {
             save()
             return true
         }
         return false
     }
 
-    override var primaryAction: ThunderstormMenuItem? {
-        ThunderstormMenuItem(
+    override var primaryAction: VelaMenuItem? {
+        VelaMenuItem(
             id: "library.save",
             title: String(localized: "Save"),
             symbolName: "checkmark.circle",
@@ -225,7 +225,7 @@ class ThunderstormLibraryEditorScreen: ThunderstormScreen {
         }
     }
 
-    override var actions: [ThunderstormMenuItem] {
+    override var actions: [VelaMenuItem] {
         primaryAction.map { [$0] } ?? []
     }
 
@@ -252,7 +252,7 @@ class ThunderstormLibraryEditorScreen: ThunderstormScreen {
     /// Leaves the editor after a save.
     func finish() {
         didSave = true
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         if closesPanelWhenDone, controller.palette.screens.count <= 1 {
             controller.palette.pop()
             controller.close()
@@ -266,7 +266,7 @@ class ThunderstormLibraryEditorScreen: ThunderstormScreen {
 
 /// The apps "Open with" offers for a link.
 @MainActor
-enum ThunderstormQuicklinkApps {
+enum VelaQuicklinkApps {
     struct Choice: Hashable, Sendable {
         let bundleID: String
         let name: String
@@ -280,10 +280,10 @@ enum ThunderstormQuicklinkApps {
     /// with `current` added when it is not one of them. Launch Services and
     /// each app's bundle are read off the main thread.
     static func choices(for link: String, current: String?) async -> [Choice] {
-        let kind = ThunderstormQuicklinkOpener.kind(of: link)
-        let sample = ThunderstormPlaceholders.preview(link, target: kind == .path ? .text : .link).text
+        let kind = VelaQuicklinkOpener.kind(of: link)
+        let sample = VelaPlaceholders.preview(link, target: kind == .path ? .text : .link).text
         let choices = await Task.detached(priority: .userInitiated) {
-            ThunderstormQuicklinkApps.resolveChoices(forFilledLink: sample, kind: kind, current: current)
+            VelaQuicklinkApps.resolveChoices(forFilledLink: sample, kind: kind, current: current)
         }.value
         for choice in choices { names[choice.bundleID] = choice.name }
         return choices
@@ -291,11 +291,11 @@ enum ThunderstormQuicklinkApps {
 
     nonisolated private static func resolveChoices(
         forFilledLink sample: String,
-        kind: ThunderstormQuicklinkOpener.LinkKind,
+        kind: VelaQuicklinkOpener.LinkKind,
         current: String?
     ) -> [Choice] {
         var urls: [URL] = []
-        if case .url(let url) = ThunderstormQuicklinkOpener.target(forFilledLink: sample, kind: kind) {
+        if case .url(let url) = VelaQuicklinkOpener.target(forFilledLink: sample, kind: kind) {
             urls = NSWorkspace.shared.urlsForApplications(toOpen: url)
         } else if let web = URL(string: "https://example.com") {
             urls = NSWorkspace.shared.urlsForApplications(toOpen: web)
@@ -353,7 +353,7 @@ enum ThunderstormQuicklinkApps {
         panel.allowsMultipleSelection = false
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         let response = inLauncher
-            ? ThunderstormWindowController.shared.withLauncherBelowModalLevel { panel.runModal() }
+            ? VelaWindowController.shared.withLauncherBelowModalLevel { panel.runModal() }
             : panel.runModal()
         guard response == .OK, let url = panel.url else { return nil }
         return Bundle(url: url)?.bundleIdentifier
@@ -361,28 +361,28 @@ enum ThunderstormQuicklinkApps {
 }
 
 @MainActor
-final class ThunderstormQuicklinkEditorScreen: ThunderstormLibraryEditorScreen {
-    typealias AppChoice = ThunderstormQuicklinkApps.Choice
+final class VelaQuicklinkEditorScreen: VelaLibraryEditorScreen {
+    typealias AppChoice = VelaQuicklinkApps.Choice
 
-    @Published var draft: ThunderstormQuicklink
+    @Published var draft: VelaQuicklink
     @Published var showsInSearch: Bool
     @Published private(set) var appChoices: [AppChoice] = []
     let isNew: Bool
-    private let onSave: (@MainActor (ThunderstormQuicklink) -> Void)?
+    private let onSave: (@MainActor (VelaQuicklink) -> Void)?
     private var appChoicesLink: String?
     private var appChoicesTask: Task<Void, Never>?
 
-    init(draft: ThunderstormQuicklink, isNew: Bool, onSave: (@MainActor (ThunderstormQuicklink) -> Void)?) {
+    init(draft: VelaQuicklink, isNew: Bool, onSave: (@MainActor (VelaQuicklink) -> Void)?) {
         self.draft = draft
         self.isNew = isNew
         self.onSave = onSave
-        showsInSearch = isNew ? true : ThunderstormQuicklinkStore.shared.isShownInSearch(draft.id)
+        showsInSearch = isNew ? true : VelaQuicklinkStore.shared.isShownInSearch(draft.id)
         super.init(
-            id: "thunderstorm.quicklinkEditor",
+            id: "vela.quicklinkEditor",
             title: isNew ? String(localized: "Create Quicklink") : String(localized: "Edit Quicklink"),
             symbolName: "link"
         )
-        appChoices = ThunderstormQuicklinkApps.placeholderChoices(current: draft.preferredAppBundleID)
+        appChoices = VelaQuicklinkApps.placeholderChoices(current: draft.preferredAppBundleID)
         refreshAppChoices()
     }
 
@@ -391,13 +391,13 @@ final class ThunderstormQuicklinkEditorScreen: ThunderstormLibraryEditorScreen {
     override var actionsTitle: String? { draft.name.isEmpty ? nil : draft.name }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormQuicklinkEditorView(screen: self))
+        AnyView(VelaQuicklinkEditorView(screen: self))
     }
 
     override func willDisappear() {
         if isNew, !didSave,
            !(draft.name.trimmingCharacters(in: .whitespaces).isEmpty && draft.link.trimmingCharacters(in: .whitespaces).isEmpty) {
-            ThunderstormLibraryEditors.unsavedQuicklink = draft
+            VelaLibraryEditors.unsavedQuicklink = draft
         }
     }
 
@@ -410,38 +410,38 @@ final class ThunderstormQuicklinkEditorScreen: ThunderstormLibraryEditorScreen {
         let current = draft.preferredAppBundleID
         appChoicesTask?.cancel()
         appChoicesTask = Task { [weak self] in
-            var choices = await ThunderstormQuicklinkApps.choices(for: link, current: current)
+            var choices = await VelaQuicklinkApps.choices(for: link, current: current)
             guard !Task.isCancelled, let self, self.appChoicesLink == link else { return }
             // The app the draft holds now stays listed, whatever the lookup
             // was started with.
             if let chosen = self.draft.preferredAppBundleID {
-                choices = ThunderstormQuicklinkApps.including(chosen, in: choices)
+                choices = VelaQuicklinkApps.including(chosen, in: choices)
             }
             self.appChoices = choices
         }
     }
 
     static func appName(for bundleID: String) -> String {
-        ThunderstormQuicklinkApps.name(for: bundleID)
+        VelaQuicklinkApps.name(for: bundleID)
     }
 
     /// "Other…": any app on the Mac.
     func chooseOtherApp() {
-        guard let id = ThunderstormQuicklinkApps.chooseApp(inLauncher: true) else { return }
-        appChoices = ThunderstormQuicklinkApps.including(id, in: appChoices)
+        guard let id = VelaQuicklinkApps.chooseApp(inLauncher: true) else { return }
+        appChoices = VelaQuicklinkApps.including(id, in: appChoices)
         draft.preferredAppBundleID = id
         appChoicesLink = nil
         refreshAppChoices()
     }
 
     /// Whether the link takes what is typed, so it can be a fallback search
-    /// (`ThunderstormFallbacks` fills its first field with the query).
+    /// (`VelaFallbacks` fills its first field with the query).
     var takesArguments: Bool {
-        !ThunderstormQuicklinkOpener.arguments(for: draft).isEmpty
+        !VelaQuicklinkOpener.arguments(for: draft).isEmpty
     }
 
     var usesSelection: Bool {
-        ThunderstormQuicklinkOpener.usesSelection(draft)
+        VelaQuicklinkOpener.usesSelection(draft)
     }
 
     override func save() {
@@ -449,19 +449,19 @@ final class ThunderstormQuicklinkEditorScreen: ThunderstormLibraryEditorScreen {
         quicklink.name = quicklink.name.trimmingCharacters(in: .whitespacesAndNewlines)
         quicklink.link = quicklink.link.trimmingCharacters(in: .whitespacesAndNewlines)
         quicklink.keyword = quicklink.keyword.trimmingCharacters(in: .whitespaces)
-        if let problem = ThunderstormLibraryValidation.problem(with: quicklink) {
+        if let problem = VelaLibraryValidation.problem(with: quicklink) {
             self.problem = problem
             return
         }
         if !takesArguments { quicklink.isFallback = false }
         problem = nil
-        let store = ThunderstormQuicklinkStore.shared
+        let store = VelaQuicklinkStore.shared
         store.save(quicklink)
         if store.isShownInSearch(quicklink.id) != showsInSearch {
             store.setShownInSearch(showsInSearch, for: quicklink.id)
         }
         onSave?(quicklink)
-        ThunderstormStatus.success(isNew ? String(localized: "Quicklink created") : String(localized: "Quicklink saved"))
+        VelaStatus.success(isNew ? String(localized: "Quicklink created") : String(localized: "Quicklink saved"))
         finish()
     }
 }
@@ -469,19 +469,19 @@ final class ThunderstormQuicklinkEditorScreen: ThunderstormLibraryEditorScreen {
 // MARK: - Snippet editor
 
 @MainActor
-final class ThunderstormSnippetEditorScreen: ThunderstormLibraryEditorScreen {
-    @Published var draft: ThunderstormSnippet
+final class VelaSnippetEditorScreen: VelaLibraryEditorScreen {
+    @Published var draft: VelaSnippet
     @Published var showsInSearch: Bool
     let isNew: Bool
-    private let onSave: (@MainActor (ThunderstormSnippet) -> Void)?
+    private let onSave: (@MainActor (VelaSnippet) -> Void)?
 
-    init(draft: ThunderstormSnippet, isNew: Bool, onSave: (@MainActor (ThunderstormSnippet) -> Void)?) {
+    init(draft: VelaSnippet, isNew: Bool, onSave: (@MainActor (VelaSnippet) -> Void)?) {
         self.draft = draft
         self.isNew = isNew
         self.onSave = onSave
-        showsInSearch = isNew ? true : ThunderstormSnippetStore.shared.isShownInSearch(draft.id)
+        showsInSearch = isNew ? true : VelaSnippetStore.shared.isShownInSearch(draft.id)
         super.init(
-            id: "thunderstorm.snippetEditor",
+            id: "vela.snippetEditor",
             title: isNew ? String(localized: "Create Snippet") : String(localized: "Edit Snippet"),
             symbolName: "text.quote"
         )
@@ -492,12 +492,12 @@ final class ThunderstormSnippetEditorScreen: ThunderstormLibraryEditorScreen {
     override var actionsTitle: String? { draft.name.isEmpty ? nil : draft.name }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormSnippetEditorView(screen: self))
+        AnyView(VelaSnippetEditorView(screen: self))
     }
 
     override func willDisappear() {
         if isNew, !didSave, !(draft.name.trimmingCharacters(in: .whitespaces).isEmpty && draft.text.isEmpty) {
-            ThunderstormLibraryEditors.unsavedSnippet = draft
+            VelaLibraryEditors.unsavedSnippet = draft
         }
     }
 
@@ -506,14 +506,14 @@ final class ThunderstormSnippetEditorScreen: ThunderstormLibraryEditorScreen {
         snippet.name = snippet.name.trimmingCharacters(in: .whitespacesAndNewlines)
         snippet.keyword = snippet.keyword.trimmingCharacters(in: .whitespaces)
         if snippet.name.isEmpty {
-            snippet.name = ThunderstormLibraryEditors.suggestedName(for: snippet.text)
+            snippet.name = VelaLibraryEditors.suggestedName(for: snippet.text)
         }
-        if let problem = ThunderstormLibraryValidation.problem(with: snippet) {
+        if let problem = VelaLibraryValidation.problem(with: snippet) {
             self.problem = problem
             return
         }
         problem = nil
-        let store = ThunderstormSnippetStore.shared
+        let store = VelaSnippetStore.shared
         // Not kept (its file could not be read, or the snippets folder is
         // still being read): the status says why, and the editor stays open
         // with the edit in it.
@@ -522,7 +522,7 @@ final class ThunderstormSnippetEditorScreen: ThunderstormLibraryEditorScreen {
             store.setShownInSearch(showsInSearch, for: snippet.id)
         }
         onSave?(snippet)
-        ThunderstormStatus.success(isNew ? String(localized: "Snippet created") : String(localized: "Snippet saved"))
+        VelaStatus.success(isNew ? String(localized: "Snippet created") : String(localized: "Snippet saved"))
         finish()
     }
 }
@@ -530,9 +530,9 @@ final class ThunderstormSnippetEditorScreen: ThunderstormLibraryEditorScreen {
 // MARK: - What may be saved
 
 @MainActor
-enum ThunderstormLibraryValidation {
+enum VelaLibraryValidation {
     /// Why `quicklink` cannot be saved, or nil.
-    static func problem(with quicklink: ThunderstormQuicklink) -> String? {
+    static func problem(with quicklink: VelaQuicklink) -> String? {
         if quicklink.name.trimmingCharacters(in: .whitespaces).isEmpty {
             return String(localized: "Give the quicklink a name.")
         }
@@ -543,7 +543,7 @@ enum ThunderstormLibraryValidation {
         if !keyword.isEmpty, keyword.contains(" ") {
             return String(localized: "A keyword is one word.")
         }
-        if !keyword.isEmpty, let owner = ThunderstormQuicklinkStore.shared.quicklinks.first(where: {
+        if !keyword.isEmpty, let owner = VelaQuicklinkStore.shared.quicklinks.first(where: {
             $0.id != quicklink.id && $0.keyword.lowercased() == keyword
         }) {
             return String(localized: "“\(quicklink.keyword)” is already the keyword of “\(owner.name)”.")
@@ -552,7 +552,7 @@ enum ThunderstormLibraryValidation {
     }
 
     /// Why `snippet` cannot be saved, or nil.
-    static func problem(with snippet: ThunderstormSnippet) -> String? {
+    static func problem(with snippet: VelaSnippet) -> String? {
         if snippet.text.isEmpty {
             return String(localized: "Give the snippet some text.")
         }
@@ -563,7 +563,7 @@ enum ThunderstormLibraryValidation {
         if !keyword.isEmpty, keyword.count < 2 {
             return String(localized: "A keyword needs at least two characters.")
         }
-        if !keyword.isEmpty, let owner = ThunderstormSnippetStore.shared.snippets.first(where: {
+        if !keyword.isEmpty, let owner = VelaSnippetStore.shared.snippets.first(where: {
             $0.id != snippet.id && $0.normalizedKeyword == keyword
         }) {
             return String(localized: "“\(snippet.keyword)” is already the keyword of “\(owner.name)”.")
@@ -576,17 +576,17 @@ enum ThunderstormLibraryValidation {
 
 /// A form row of the launcher's editors: the label right-aligned in its
 /// column, the control beside it, as an extension's form lays out.
-struct ThunderstormEditorRow<Content: View>: View {
+struct VelaEditorRow<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
 
-    static var labelWidth: CGFloat { ThunderstormStyle.scaled(130) }
+    static var labelWidth: CGFloat { VelaStyle.scaled(130) }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: ThunderstormStyle.Gap.loose) {
+        HStack(alignment: .firstTextBaseline, spacing: VelaStyle.Gap.loose) {
             Text(verbatim: title)
-                .font(.system(size: ThunderstormStyle.scaled(13)))
-                .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                .font(.system(size: VelaStyle.scaled(13)))
+                .foregroundStyle(VelaStyle.Ink.secondary)
                 .lineLimit(1)
                 .frame(width: Self.labelWidth, alignment: .trailing)
             content
@@ -596,23 +596,23 @@ struct ThunderstormEditorRow<Content: View>: View {
 }
 
 /// The filled-in result with sample values, and what is wrong.
-struct ThunderstormPlaceholderPreview: View {
-    let rendering: ThunderstormPlaceholderRendering
+struct VelaPlaceholderPreview: View {
+    let rendering: VelaPlaceholderRendering
     var caption: String? = nil
     var lineLimit = 4
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ThunderstormStyle.Gap.hair) {
+        VStack(alignment: .leading, spacing: VelaStyle.Gap.hair) {
             Text(verbatim: rendering.text.isEmpty ? " " : rendering.text)
-                .font(.system(size: ThunderstormStyle.scaled(12)))
-                .foregroundStyle(ThunderstormStyle.Ink.primary)
+                .font(.system(size: VelaStyle.scaled(12)))
+                .foregroundStyle(VelaStyle.Ink.primary)
                 .lineLimit(lineLimit)
                 .truncationMode(.tail)
                 .textSelection(.enabled)
             if let caption {
                 Text(verbatim: caption)
-                    .font(.system(size: ThunderstormStyle.scaled(11)))
-                    .foregroundStyle(ThunderstormStyle.Ink.tertiary)
+                    .font(.system(size: VelaStyle.scaled(11)))
+                    .foregroundStyle(VelaStyle.Ink.tertiary)
             }
             ForEach(rendering.issues, id: \.self) { issue in
                 Label {
@@ -620,21 +620,21 @@ struct ThunderstormPlaceholderPreview: View {
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill")
                 }
-                .font(.system(size: ThunderstormStyle.scaled(11)))
+                .font(.system(size: VelaStyle.scaled(11)))
                 .foregroundStyle(.orange)
             }
         }
-        .padding(ThunderstormStyle.Gap.standard)
+        .padding(VelaStyle.Gap.standard)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.listRow, style: .continuous)
-                .fill(ThunderstormStyle.Ink.controlFill)
+            RoundedRectangle(cornerRadius: VelaStyle.Corner.listRow, style: .continuous)
+                .fill(VelaStyle.Ink.controlFill)
         )
     }
 }
 
 /// The symbols a quicklink can wear instead of its automatic icon.
-enum ThunderstormQuicklinkSymbols {
+enum VelaQuicklinkSymbols {
     static let all = [
         "link", "globe", "magnifyingglass", "folder", "doc.text", "house", "star", "bookmark",
         "book", "cart", "envelope", "calendar", "map", "music.note", "play.rectangle", "photo",
@@ -643,35 +643,35 @@ enum ThunderstormQuicklinkSymbols {
     ]
 }
 
-private struct ThunderstormQuicklinkEditorView: View {
-    @ObservedObject var screen: ThunderstormQuicklinkEditorScreen
-    @FocusState private var focused: ThunderstormLibraryEditorScreen.Field?
+private struct VelaQuicklinkEditorView: View {
+    @ObservedObject var screen: VelaQuicklinkEditorScreen
+    @FocusState private var focused: VelaLibraryEditorScreen.Field?
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Style.Gap.relaxed) {
                 if let problem = screen.problem {
-                    ThunderstormEditorProblem(text: problem)
+                    VelaEditorProblem(text: problem)
                 }
-                ThunderstormEditorRow(title: String(localized: "Name")) {
+                VelaEditorRow(title: String(localized: "Name")) {
                     TextField(String(), text: $screen.draft.name, prompt: Text(verbatim: "Wikipedia"))
                         .textFieldStyle(.roundedBorder)
                         .focused($focused, equals: .name)
                         .onSubmit { screen.save() }
                 }
-                ThunderstormEditorRow(title: String(localized: "Link")) {
+                VelaEditorRow(title: String(localized: "Link")) {
                     VStack(alignment: .leading, spacing: Style.Gap.snug) {
                         TextField(String(), text: $screen.draft.link, prompt: Text(verbatim: "https://en.wikipedia.org/wiki/Special:Search?search={argument}"))
                             .textFieldStyle(.roundedBorder)
                             .focused($focused, equals: .link)
                             .onSubmit { screen.save() }
                         if !screen.draft.link.isEmpty {
-                            ThunderstormPlaceholderPreview(
-                                rendering: ThunderstormPlaceholders.preview(
+                            VelaPlaceholderPreview(
+                                rendering: VelaPlaceholders.preview(
                                     screen.draft.link,
-                                    target: ThunderstormQuicklinkOpener.kind(of: screen.draft.link) == .path ? .text : .link
+                                    target: VelaQuicklinkOpener.kind(of: screen.draft.link) == .path ? .text : .link
                                 ),
                                 lineLimit: 2
                             )
@@ -681,14 +681,14 @@ private struct ThunderstormQuicklinkEditorView: View {
                             .foregroundStyle(Style.Ink.tertiary)
                     }
                 }
-                ThunderstormEditorRow(title: String(localized: "Keyword")) {
+                VelaEditorRow(title: String(localized: "Keyword")) {
                     TextField(String(), text: $screen.draft.keyword, prompt: Text(verbatim: "wiki"))
                         .textFieldStyle(.roundedBorder)
                         .frame(maxWidth: Style.scaled(160))
                         .focused($focused, equals: .keyword)
                         .onSubmit { screen.save() }
                 }
-                ThunderstormEditorRow(title: String(localized: "Open with")) {
+                VelaEditorRow(title: String(localized: "Open with")) {
                     Picker("", selection: openWithBinding) {
                         Text("Default app").tag("")
                         ForEach(screen.appChoices, id: \.bundleID) { choice in
@@ -700,11 +700,11 @@ private struct ThunderstormQuicklinkEditorView: View {
                     .labelsHidden()
                     .fixedSize()
                 }
-                ThunderstormEditorRow(title: String(localized: "Icon")) {
+                VelaEditorRow(title: String(localized: "Icon")) {
                     Picker("", selection: iconBinding) {
                         Text("Automatic").tag("")
                         Divider()
-                        ForEach(ThunderstormQuicklinkSymbols.all, id: \.self) { symbol in
+                        ForEach(VelaQuicklinkSymbols.all, id: \.self) { symbol in
                             Label {
                                 Text(verbatim: symbol)
                             } icon: {
@@ -717,16 +717,16 @@ private struct ThunderstormQuicklinkEditorView: View {
                     .fixedSize()
                 }
                 if screen.usesSelection {
-                    ThunderstormEditorRow(title: String(localized: "Nothing selected")) {
+                    VelaEditorRow(title: String(localized: "Nothing selected")) {
                         Picker("", selection: $screen.draft.selectionFallback) {
-                            Text("Ask").tag(ThunderstormQuicklink.SelectionFallback.ask)
-                            Text("Use copied text").tag(ThunderstormQuicklink.SelectionFallback.clipboard)
+                            Text("Ask").tag(VelaQuicklink.SelectionFallback.ask)
+                            Text("Use copied text").tag(VelaQuicklink.SelectionFallback.clipboard)
                         }
                         .labelsHidden()
                         .fixedSize()
                     }
                 }
-                ThunderstormEditorRow(title: "") {
+                VelaEditorRow(title: "") {
                     VStack(alignment: .leading, spacing: Style.Gap.snug) {
                         Toggle(String(localized: "Pin to the top of quicklinks"), isOn: pinnedBinding)
                         Toggle(String(localized: "Show in search"), isOn: $screen.showsInSearch)
@@ -738,7 +738,7 @@ private struct ThunderstormQuicklinkEditorView: View {
                     .toggleStyle(.checkbox)
                 }
             }
-            .frame(maxWidth: ThunderstormEditorRow<EmptyView>.labelWidth + Style.scaled(470))
+            .frame(maxWidth: VelaEditorRow<EmptyView>.labelWidth + Style.scaled(470))
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Style.Gap.wide)
             .padding(.top, Style.Gap.loose)
@@ -788,32 +788,32 @@ private struct ThunderstormQuicklinkEditorView: View {
     }
 }
 
-private struct ThunderstormSnippetEditorView: View {
-    @ObservedObject var screen: ThunderstormSnippetEditorScreen
-    @FocusState private var focused: ThunderstormLibraryEditorScreen.Field?
+private struct VelaSnippetEditorView: View {
+    @ObservedObject var screen: VelaSnippetEditorScreen
+    @FocusState private var focused: VelaLibraryEditorScreen.Field?
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Style.Gap.relaxed) {
                 if let problem = screen.problem {
-                    ThunderstormEditorProblem(text: problem)
+                    VelaEditorProblem(text: problem)
                 }
-                ThunderstormEditorRow(title: String(localized: "Name")) {
+                VelaEditorRow(title: String(localized: "Name")) {
                     TextField(String(), text: $screen.draft.name, prompt: Text(verbatim: "Address"))
                         .textFieldStyle(.roundedBorder)
                         .focused($focused, equals: .name)
                         .onSubmit { screen.save() }
                 }
-                ThunderstormEditorRow(title: String(localized: "Keyword")) {
+                VelaEditorRow(title: String(localized: "Keyword")) {
                     TextField(String(), text: $screen.draft.keyword, prompt: Text(verbatim: ";addr"))
                         .textFieldStyle(.roundedBorder)
                         .frame(maxWidth: Style.scaled(160))
                         .focused($focused, equals: .keyword)
                         .onSubmit { screen.save() }
                 }
-                ThunderstormEditorRow(title: String(localized: "Text")) {
+                VelaEditorRow(title: String(localized: "Text")) {
                     VStack(alignment: .leading, spacing: Style.Gap.snug) {
                         // SwiftUI's own text view: it keeps its TextKit
                         // stack alive itself.
@@ -833,23 +833,23 @@ private struct ThunderstormSnippetEditorView: View {
                     }
                 }
                 if !screen.draft.text.isEmpty {
-                    ThunderstormEditorRow(title: String(localized: "Preview")) {
-                        ThunderstormPlaceholderPreview(
-                            rendering: ThunderstormPlaceholders.preview(screen.draft.text),
+                    VelaEditorRow(title: String(localized: "Preview")) {
+                        VelaPlaceholderPreview(
+                            rendering: VelaPlaceholders.preview(screen.draft.text),
                             caption: String(localized: "\(screen.draft.text.count) characters")
                         )
                     }
                 }
-                ThunderstormEditorRow(title: String(localized: "Format")) {
+                VelaEditorRow(title: String(localized: "Format")) {
                     Picker("", selection: $screen.draft.format) {
-                        Text("Plain text").tag(ThunderstormSnippet.Format.plain)
-                        Text("Markdown").tag(ThunderstormSnippet.Format.markdown)
+                        Text("Plain text").tag(VelaSnippet.Format.plain)
+                        Text("Markdown").tag(VelaSnippet.Format.markdown)
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
                     .fixedSize()
                 }
-                ThunderstormEditorRow(title: "") {
+                VelaEditorRow(title: "") {
                     VStack(alignment: .leading, spacing: Style.Gap.snug) {
                         Toggle(String(localized: "Confirm before inserting"), isOn: $screen.draft.confirmsBeforeInserting)
                         Toggle(String(localized: "Pin to the top of snippets"), isOn: pinnedBinding)
@@ -859,7 +859,7 @@ private struct ThunderstormSnippetEditorView: View {
                     .toggleStyle(.checkbox)
                 }
             }
-            .frame(maxWidth: ThunderstormEditorRow<EmptyView>.labelWidth + Style.scaled(470))
+            .frame(maxWidth: VelaEditorRow<EmptyView>.labelWidth + Style.scaled(470))
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Style.Gap.wide)
             .padding(.top, Style.Gap.loose)
@@ -885,7 +885,7 @@ private struct ThunderstormSnippetEditorView: View {
     }
 }
 
-private struct ThunderstormEditorProblem: View {
+private struct VelaEditorProblem: View {
     let text: String
 
     var body: some View {
@@ -894,7 +894,7 @@ private struct ThunderstormEditorProblem: View {
         } icon: {
             Image(systemName: "exclamationmark.circle.fill")
         }
-        .font(.system(size: ThunderstormStyle.scaled(12), weight: .medium))
+        .font(.system(size: VelaStyle.scaled(12), weight: .medium))
         .foregroundStyle(.red)
         .frame(maxWidth: .infinity, alignment: .leading)
     }

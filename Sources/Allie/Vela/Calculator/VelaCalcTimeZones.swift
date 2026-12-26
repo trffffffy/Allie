@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCalcTimeZones.swift
+//  VelaCalcTimeZones.swift
 //  Droppy
 //
 //  Time zones, fully offline: "time in tokyo", "tokyo time", "3pm london in
@@ -13,7 +13,7 @@ import DroppyKit
 
 import Foundation
 
-enum ThunderstormCalcTimeZones {
+enum VelaCalcTimeZones {
     struct Place {
         let zone: TimeZone
         let name: String
@@ -23,13 +23,13 @@ enum ThunderstormCalcTimeZones {
         for query: String,
         now: Date = Date(),
         locale: Locale = .autoupdatingCurrent
-    ) -> ThunderstormCalcAnswer? {
-        let text = ThunderstormCalcDates.normalized(query)
+    ) -> VelaCalcAnswer? {
+        let text = VelaCalcDates.normalized(query)
         guard !text.isEmpty, mightAnswer(text) else { return nil }
         let local = TimeZone.autoupdatingCurrent
 
         // "time in tokyo", "what time is it in tokyo", "now in tokyo", "tokyo time".
-        if let groups = ThunderstormCalcDates.captures(
+        if let groups = VelaCalcDates.captures(
             "(?:what time is it|what's the time|whats the time|current time|local time|the time|time now|time|now)(?: in| at)? (.+)",
             in: text
         ), let placeText = groups[0], let there = place(named: placeText) {
@@ -38,7 +38,7 @@ enum ThunderstormCalcTimeZones {
         // "tokyo time" is a guess, so it ranks below an app or a command
         // the words also name, and a few places that are everyday words
         // ("christmas time", "nice time") answer only as "time in …".
-        if let groups = ThunderstormCalcDates.captures("(.+?) (?:time|time now)", in: text),
+        if let groups = VelaCalcDates.captures("(.+?) (?:time|time now)", in: text),
            let placeText = groups[0], !everydayWordPlaces.contains(placeText),
            let there = place(named: placeText) {
             return answer(at: now, sourceZone: local, in: there, locale: locale, baseScore: bareFormScore)
@@ -46,7 +46,7 @@ enum ThunderstormCalcTimeZones {
 
         // "3pm london in nyc", "10:00 cet to pst", "3pm in tokyo".
         let timePattern = "(\\d{1,2}(?::\\d{2})? ?(?:am|pm|a\\.m\\.|p\\.m\\.)|\\d{1,2}[:h]\\d{2}|noon|midnight)"
-        if let groups = ThunderstormCalcDates.captures("\(timePattern)(?: (.+?))? (?:in|to|as|into) (.+)", in: text),
+        if let groups = VelaCalcDates.captures("\(timePattern)(?: (.+?))? (?:in|to|as|into) (.+)", in: text),
            let timeText = groups[0], let targetText = groups[2], let target = place(named: targetText) {
             let source: Place
             if let sourceText = groups[1] {
@@ -59,7 +59,7 @@ enum ThunderstormCalcTimeZones {
             return answer(at: moment, sourceZone: source.zone, in: target, locale: locale)
         }
         // "9am tokyo": that time there, here.
-        if let groups = ThunderstormCalcDates.captures("\(timePattern) (.+)", in: text),
+        if let groups = VelaCalcDates.captures("\(timePattern) (.+)", in: text),
            let timeText = groups[0], let sourceText = groups[1], let source = place(named: sourceText),
            let moment = instant(timeText, in: source.zone, now: now) {
             let here = Place(zone: local, name: localName(of: local))
@@ -100,7 +100,7 @@ enum ThunderstormCalcTimeZones {
     private static func instant(_ timeText: String, in zone: TimeZone, now: Date) -> Date? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
-        let parser = ThunderstormCalcDates.Parser(now: now, calendar: calendar, locale: .autoupdatingCurrent)
+        let parser = VelaCalcDates.Parser(now: now, calendar: calendar, locale: .autoupdatingCurrent)
         guard let time = parser.parseTime(timeText) else { return nil }
         return calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: calendar.startOfDay(for: now))
     }
@@ -112,7 +112,7 @@ enum ThunderstormCalcTimeZones {
         locale: Locale,
         sourceName: String? = nil,
         baseScore: Double? = nil
-    ) -> ThunderstormCalcAnswer {
+    ) -> VelaCalcAnswer {
         var time = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: place.zone).format(instant)
         if let shift = dayShift(of: instant, from: sourceZone, to: place.zone) {
             time += " " + shift
@@ -127,7 +127,7 @@ enum ThunderstormCalcTimeZones {
             let here = parts.isEmpty ? "" : parts.removeFirst()
             parts.insert("\(sourceTime) \(sourceName) → \(here)", at: 0)
         }
-        return ThunderstormCalcAnswer(
+        return VelaCalcAnswer(
             title: time,
             subtitle: parts.joined(separator: " · "),
             copyText: Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: place.zone).format(instant),
@@ -195,7 +195,7 @@ enum ThunderstormCalcTimeZones {
         if key == "utc" || key == "gmt" || key == "z" || key == "zulu" {
             return TimeZone(secondsFromGMT: 0).map { Place(zone: $0, name: key.uppercased()) }
         }
-        guard let groups = ThunderstormCalcDates.captures("(?:utc|gmt) ?([+-])(\\d{1,2})(?::?(\\d{2}))?", in: key),
+        guard let groups = VelaCalcDates.captures("(?:utc|gmt) ?([+-])(\\d{1,2})(?::?(\\d{2}))?", in: key),
               let sign = groups[0], let hours = groups[1].flatMap(Int.init), hours <= 14 else { return nil }
         let minutes = groups[2].flatMap(Int.init) ?? 0
         let seconds = (hours * 3600 + minutes * 60) * (sign == "-" ? -1 : 1)

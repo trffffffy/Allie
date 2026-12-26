@@ -35,13 +35,13 @@ final class PlayerMonitor: ObservableObject {
 
     init() {
         if let raw = SBApplication(bundleIdentifier: musicBundleID) {
-            self.musicApp = unsafeBitCast(raw, to: MusicApplication.self)
+            self.musicApp = unsafeDowncast(raw, to: MusicApplication.self)
             NSLog("[PlayerMonitor] MusicApplication ready")
         } else {
             NSLog("[PlayerMonitor] SBApplication(com.apple.Music) returned nil")
         }
         if let raw = SBApplication(bundleIdentifier: spotifyBundleID) {
-            self.spotifyApp = unsafeBitCast(raw, to: SpotifyApplication.self)
+            self.spotifyApp = unsafeDowncast(raw, to: SpotifyApplication.self)
             NSLog("[PlayerMonitor] SpotifyApplication ready")
         } else {
             NSLog("[PlayerMonitor] SBApplication(com.spotify.client) returned nil")

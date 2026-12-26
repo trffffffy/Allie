@@ -94,7 +94,7 @@ final class MusiqueAppleMusicController {
     private let queue = DispatchQueue(label: "com.nopxx.musique.scriptingbridge.music", qos: .userInitiated)
     private let app: MusicApplication? = {
         guard let raw = SBApplication(bundleIdentifier: "com.apple.Music") else { return nil }
-        return unsafeBitCast(raw, to: MusicApplication.self)
+        return unsafeDowncast(raw, to: MusicApplication.self)
     }()
 
     func run(_ block: @escaping (MusicApplication) -> Void) {
@@ -108,7 +108,7 @@ final class MusiqueSpotifyController {
     private let queue = DispatchQueue(label: "com.nopxx.musique.scriptingbridge.spotify", qos: .userInitiated)
     private let app: SpotifyApplication? = {
         guard let raw = SBApplication(bundleIdentifier: "com.spotify.client") else { return nil }
-        return unsafeBitCast(raw, to: SpotifyApplication.self)
+        return unsafeDowncast(raw, to: SpotifyApplication.self)
     }()
 
     func run(_ block: @escaping (SpotifyApplication) -> Void) {

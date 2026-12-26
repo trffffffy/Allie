@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionOAuth.swift
+//  VelaExtensionOAuth.swift
 //  Droppy
 //
 //  Signing in for an extension (`OAuth.PKCEClient`): the command builds the
@@ -31,40 +31,40 @@ import AuthenticationServices
 import Foundation
 import Security
 
-struct ThunderstormExtensionOAuthError: Error {
+struct VelaExtensionOAuthError: Error {
     let message: String
 }
 
 /// A provider an extension is signed in to.
-struct ThunderstormExtensionSignIn: Identifiable, Hashable {
+struct VelaExtensionSignIn: Identifiable, Hashable {
     let providerID: String
     let providerName: String
     var id: String { providerID }
 }
 
 @MainActor
-enum ThunderstormExtensionOAuth {
-    private static let keychainService = "app.getdroppy.Droppy.ThunderstormExtensions.OAuth"
+enum VelaExtensionOAuth {
+    private static let keychainService = "app.getdroppy.Droppy.VelaExtensions.OAuth"
     private static let timeout: UInt64 = 300
 
     /// The session on screen and what keeps its window anchored.
     private static var activeSession: ASWebAuthenticationSession?
-    private static var activeAnchor: ThunderstormOAuthAnchor?
+    private static var activeAnchor: VelaOAuthAnchor?
 
     // MARK: - Signing in
 
     /// The authorization code for `params` (the request the host script
     /// sent), or why there is none.
     static func authorize(
-        _ params: ThunderstormJSON,
-        for installedExtension: ThunderstormInstalledExtension
-    ) async -> Result<String, ThunderstormExtensionOAuthError> {
+        _ params: VelaJSON,
+        for installedExtension: VelaInstalledExtension
+    ) async -> Result<String, VelaExtensionOAuthError> {
         guard activeSession == nil else {
-            return .failure(ThunderstormExtensionOAuthError(message: String(localized: "Another sign-in is already open.")))
+            return .failure(VelaExtensionOAuthError(message: String(localized: "Another sign-in is already open.")))
         }
         guard let address = params["url"]?.string, let url = URL(string: address),
               let urlScheme = url.scheme?.lowercased(), urlScheme == "https" || urlScheme == "http" else {
-            return .failure(ThunderstormExtensionOAuthError(message: String(localized: "The sign-in address is not valid.")))
+            return .failure(VelaExtensionOAuthError(message: String(localized: "The sign-in address is not valid.")))
         }
         let named = params["providerName"]?.string?.trimmingCharacters(in: .whitespaces) ?? ""
         let providerName = named.isEmpty ? (url.host ?? installedExtension.title) : named
@@ -73,11 +73,11 @@ enum ThunderstormExtensionOAuth {
             ?? params["fallbackRedirectURI"]?.string
             ?? ""
         guard let callbackScheme = URL(string: redirect)?.scheme?.lowercased(), !callbackScheme.isEmpty else {
-            return .failure(ThunderstormExtensionOAuthError(message: String(localized: "The sign-in address is not valid.")))
+            return .failure(VelaExtensionOAuthError(message: String(localized: "The sign-in address is not valid.")))
         }
         if callbackScheme == "https" || callbackScheme == "http" {
-            ThunderstormExtensionConfiguration.shared.noteNeedsHostedRedirect(installedExtension.id)
-            return .failure(ThunderstormExtensionOAuthError(
+            VelaExtensionConfiguration.shared.noteNeedsHostedRedirect(installedExtension.id)
+            return .failure(VelaExtensionOAuthError(
                 message: String(localized: "\(installedExtension.title) signs in to \(providerName) through a web page only Raycast can answer, so it cannot sign in from Allie.")
             ))
         }
@@ -92,32 +92,32 @@ enum ThunderstormExtensionOAuth {
             symbol: "person.badge.key"
         )
         guard accepted else {
-            return .failure(ThunderstormExtensionOAuthError(message: String(localized: "The sign-in was canceled.")))
+            return .failure(VelaExtensionOAuthError(message: String(localized: "The sign-in was canceled.")))
         }
 
         let callback: URL
         do {
             callback = try await runWebAuthentication(url: url, callbackScheme: callbackScheme)
-        } catch let error as ThunderstormExtensionOAuthError {
+        } catch let error as VelaExtensionOAuthError {
             return .failure(error)
         } catch {
             if let authError = error as? ASWebAuthenticationSessionError, authError.code == .canceledLogin {
-                return .failure(ThunderstormExtensionOAuthError(message: String(localized: "The sign-in was canceled.")))
+                return .failure(VelaExtensionOAuthError(message: String(localized: "The sign-in was canceled.")))
             }
-            return .failure(ThunderstormExtensionOAuthError(message: error.localizedDescription))
+            return .failure(VelaExtensionOAuthError(message: error.localizedDescription))
         }
 
         let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         if let refusal = value("error") {
             let reason = value("error_description") ?? refusal
-            return .failure(ThunderstormExtensionOAuthError(message: String(localized: "\(providerName) did not allow the sign-in: \(reason)")))
+            return .failure(VelaExtensionOAuthError(message: String(localized: "\(providerName) did not allow the sign-in: \(reason)")))
         }
         if let expected = params["state"]?.string, !expected.isEmpty, value("state") != expected {
-            return .failure(ThunderstormExtensionOAuthError(message: String(localized: "The sign-in answer did not match the request.")))
+            return .failure(VelaExtensionOAuthError(message: String(localized: "The sign-in answer did not match the request.")))
         }
         guard let code = value("code"), !code.isEmpty else {
-            return .failure(ThunderstormExtensionOAuthError(message: String(localized: "\(providerName) sent no authorization code.")))
+            return .failure(VelaExtensionOAuthError(message: String(localized: "\(providerName) sent no authorization code.")))
         }
         return .success(code)
     }
@@ -129,7 +129,7 @@ enum ThunderstormExtensionOAuth {
     }
 
     private static func runWebAuthentication(url: URL, callbackScheme: String) async throws -> URL {
-        let anchor = ThunderstormOAuthAnchor()
+        let anchor = VelaOAuthAnchor()
         activeAnchor = anchor
         anchor.window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -143,7 +143,7 @@ enum ThunderstormExtensionOAuth {
                 if let callbackURL {
                     continuation.resume(returning: callbackURL)
                 } else {
-                    continuation.resume(throwing: error ?? ThunderstormExtensionOAuthError(
+                    continuation.resume(throwing: error ?? VelaExtensionOAuthError(
                         message: String(localized: "The sign-in was canceled.")
                     ))
                 }
@@ -152,7 +152,7 @@ enum ThunderstormExtensionOAuth {
             session.prefersEphemeralWebBrowserSession = false
             activeSession = session
             guard session.start() else {
-                continuation.resume(throwing: ThunderstormExtensionOAuthError(
+                continuation.resume(throwing: VelaExtensionOAuthError(
                     message: String(localized: "The sign-in window could not open.")
                 ))
                 return
@@ -160,8 +160,8 @@ enum ThunderstormExtensionOAuth {
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: timeout * 1_000_000_000)
                 guard !continuation.isResumed else { return }
-                ThunderstormExtensionOAuth.activeSession?.cancel()
-                continuation.resume(throwing: ThunderstormExtensionOAuthError(
+                VelaExtensionOAuth.activeSession?.cancel()
+                continuation.resume(throwing: VelaExtensionOAuthError(
                     message: String(localized: "The sign-in took too long and was stopped.")
                 ))
             }
@@ -170,15 +170,15 @@ enum ThunderstormExtensionOAuth {
 
     // MARK: - Tokens
 
-    private static func account(_ installedExtension: ThunderstormInstalledExtension, _ providerID: String) -> String {
+    private static func account(_ installedExtension: VelaInstalledExtension, _ providerID: String) -> String {
         installedExtension.id + "|" + providerID
     }
 
     static func setTokens(
-        _ tokens: ThunderstormJSON,
+        _ tokens: VelaJSON,
         providerID: String,
         providerName: String?,
-        for installedExtension: ThunderstormInstalledExtension
+        for installedExtension: VelaInstalledExtension
     ) {
         let account = account(installedExtension, providerID)
         delete(account: account)
@@ -191,7 +191,7 @@ enum ThunderstormExtensionOAuth {
         SecItemAdd(query as CFDictionary, nil)
     }
 
-    static func tokens(providerID: String, for installedExtension: ThunderstormInstalledExtension) -> ThunderstormJSON? {
+    static func tokens(providerID: String, for installedExtension: VelaInstalledExtension) -> VelaJSON? {
         var query = baseQuery(account: account(installedExtension, providerID))
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -199,24 +199,24 @@ enum ThunderstormExtensionOAuth {
         guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
               let data = item as? Data,
               let object = try? JSONSerialization.jsonObject(with: data) else { return nil }
-        return ThunderstormJSON(any: object)
+        return VelaJSON(any: object)
     }
 
-    static func removeTokens(providerID: String, for installedExtension: ThunderstormInstalledExtension) {
+    static func removeTokens(providerID: String, for installedExtension: VelaInstalledExtension) {
         delete(account: account(installedExtension, providerID))
     }
 
     /// The providers an extension is signed in to, for its page.
-    static func signIns(for installedExtension: ThunderstormInstalledExtension) -> [ThunderstormExtensionSignIn] {
+    static func signIns(for installedExtension: VelaInstalledExtension) -> [VelaExtensionSignIn] {
         let prefix = installedExtension.id + "|"
         return allAccounts()
             .filter { $0.account.hasPrefix(prefix) }
-            .map { ThunderstormExtensionSignIn(providerID: String($0.account.dropFirst(prefix.count)), providerName: $0.label) }
+            .map { VelaExtensionSignIn(providerID: String($0.account.dropFirst(prefix.count)), providerName: $0.label) }
             .sorted { $0.providerName.localizedStandardCompare($1.providerName) == .orderedAscending }
     }
 
     /// Uninstalling an extension signs it out of everything.
-    static func removeAll(for installedExtension: ThunderstormInstalledExtension) {
+    static func removeAll(for installedExtension: VelaInstalledExtension) {
         let prefix = installedExtension.id + "|"
         for entry in allAccounts() where entry.account.hasPrefix(prefix) {
             delete(account: entry.account)
@@ -255,7 +255,7 @@ enum ThunderstormExtensionOAuth {
 
 /// The window the system's sign-in window is placed against: transparent,
 /// centred on the screen the pointer is on, gone when the sign-in ends.
-private final class ThunderstormOAuthAnchor: NSObject, ASWebAuthenticationPresentationContextProviding {
+private final class VelaOAuthAnchor: NSObject, ASWebAuthenticationPresentationContextProviding {
     let window: NSWindow
 
     @MainActor
@@ -264,7 +264,7 @@ private final class ThunderstormOAuthAnchor: NSObject, ASWebAuthenticationPresen
         let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
         let size = NSSize(width: 640, height: 480)
         let frame = NSRect(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2, width: size.width, height: size.height)
-        let window = ThunderstormOAuthAnchorWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = VelaOAuthAnchorWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = false
@@ -281,6 +281,6 @@ private final class ThunderstormOAuthAnchor: NSObject, ASWebAuthenticationPresen
     }
 }
 
-private final class ThunderstormOAuthAnchorWindow: NSWindow {
+private final class VelaOAuthAnchorWindow: NSWindow {
     nonisolated override var canBecomeKey: Bool { true }
 }

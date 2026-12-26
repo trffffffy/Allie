@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIHistory.swift
+//  VelaAIHistory.swift
 //  Droppy
 //
 //  Chats as they are kept: one JSON file per chat in the AI folder, with
@@ -24,7 +24,7 @@ import Foundation
 // MARK: - A chat
 
 /// A tool call as the chat shows and keeps it.
-struct ThunderstormAIToolCallRecord: Codable, Hashable, Identifiable, Sendable {
+struct VelaAIToolCallRecord: Codable, Hashable, Identifiable, Sendable {
     enum Status: String, Codable, Sendable {
         case waiting
         case running
@@ -41,7 +41,7 @@ struct ThunderstormAIToolCallRecord: Codable, Hashable, Identifiable, Sendable {
     var status: Status
 }
 
-struct ThunderstormAIChatMessage: Codable, Hashable, Identifiable, Sendable {
+struct VelaAIChatMessage: Codable, Hashable, Identifiable, Sendable {
     enum Role: String, Codable, Sendable {
         case user
         case assistant
@@ -51,9 +51,9 @@ struct ThunderstormAIChatMessage: Codable, Hashable, Identifiable, Sendable {
     var role: Role
     var text: String
     var reasoning: String?
-    var attachments: [ThunderstormAIAttachment] = []
-    var toolCalls: [ThunderstormAIToolCallRecord] = []
-    var sources: [ThunderstormAISource] = []
+    var attachments: [VelaAIAttachment] = []
+    var toolCalls: [VelaAIToolCallRecord] = []
+    var sources: [VelaAISource] = []
     var searchedWeb = false
     /// The model that wrote a reply, as "provider/model", and its name.
     var modelKey: String?
@@ -63,7 +63,7 @@ struct ThunderstormAIChatMessage: Codable, Hashable, Identifiable, Sendable {
     var date = Date()
 }
 
-struct ThunderstormAIConversation: Codable, Hashable, Identifiable, Sendable {
+struct VelaAIConversation: Codable, Hashable, Identifiable, Sendable {
     var id = UUID()
     var title = ""
     var createdAt = Date()
@@ -71,12 +71,12 @@ struct ThunderstormAIConversation: Codable, Hashable, Identifiable, Sendable {
     var isPinned = false
     /// The model this chat uses, as "provider/model"; nil for the default.
     var modelKey: String?
-    var reasoningEffort: ThunderstormAIReasoningEffort?
+    var reasoningEffort: VelaAIReasoningEffort?
     /// Optional so chats saved before fast mode still decode.
     var fastMode: Bool?
     /// The models may search the web in this chat.
     var usesWebSearch = false
-    var messages: [ThunderstormAIChatMessage] = []
+    var messages: [VelaAIChatMessage] = []
     /// Tools allowed for the rest of this chat, as "server id/tool".
     var allowedTools: Set<String> = []
 
@@ -95,13 +95,13 @@ struct ThunderstormAIConversation: Codable, Hashable, Identifiable, Sendable {
         return line.count > 60 ? String(line.prefix(59)) + "…" : line
     }
 
-    var attachments: [ThunderstormAIAttachment] { messages.flatMap(\.attachments) }
+    var attachments: [VelaAIAttachment] { messages.flatMap(\.attachments) }
 }
 
 // MARK: - The index
 
 /// A chat as the lists show it, without its messages.
-struct ThunderstormAIConversationSummary: Codable, Hashable, Identifiable, Sendable {
+struct VelaAIConversationSummary: Codable, Hashable, Identifiable, Sendable {
     var id: UUID
     /// The chat's title, or the first thing asked.
     var title: String
@@ -111,7 +111,7 @@ struct ThunderstormAIConversationSummary: Codable, Hashable, Identifiable, Senda
     /// The start of the last reply, on one line.
     var preview: String
 
-    init(_ conversation: ThunderstormAIConversation) {
+    init(_ conversation: VelaAIConversation) {
         id = conversation.id
         title = conversation.displayTitle
         updatedAt = conversation.updatedAt
@@ -127,24 +127,24 @@ struct ThunderstormAIConversationSummary: Codable, Hashable, Identifiable, Senda
 // MARK: - The store
 
 @MainActor
-final class ThunderstormAIHistory: ObservableObject {
-    static let shared = ThunderstormAIHistory()
+final class VelaAIHistory: ObservableObject {
+    static let shared = VelaAIHistory()
 
     /// Every kept chat, newest first.
-    @Published private(set) var summaries: [ThunderstormAIConversationSummary] = []
+    @Published private(set) var summaries: [VelaAIConversationSummary] = []
     /// The index was read (or found missing).
     private var loaded = false
     /// Every chat file was read in the background.
     private(set) var isFullyLoaded = false
     /// Every chat read or saved so far, by id.
-    private var full: [UUID: ThunderstormAIConversation] = [:]
+    private var full: [UUID: VelaAIConversation] = [:]
     /// Deleted before the background read finished, which must not bring
     /// them back.
     private var deletedBeforeLoad: Set<UUID> = []
-    private let writer = DispatchQueue(label: "app.droppy.thunderstorm.ai.history", qos: .utility)
+    private let writer = DispatchQueue(label: "app.droppy.vela.ai.history", qos: .utility)
 
-    private nonisolated static var folder: URL { ThunderstormAIStorage.folder("Chats") }
-    private nonisolated static var indexURL: URL { ThunderstormAIStorage.directory.appendingPathComponent("chat-index.json") }
+    private nonisolated static var folder: URL { VelaAIStorage.folder("Chats") }
+    private nonisolated static var indexURL: URL { VelaAIStorage.directory.appendingPathComponent("chat-index.json") }
 
     private init() {}
 
@@ -153,7 +153,7 @@ final class ThunderstormAIHistory: ObservableObject {
         loaded = true
         let folder = Self.folder
         guard let data = try? Data(contentsOf: Self.indexURL),
-              let index = try? Self.decoder().decode([ThunderstormAIConversationSummary].self, from: data) else {
+              let index = try? Self.decoder().decode([VelaAIConversationSummary].self, from: data) else {
             // No index yet (the first launch that keeps one, or it was
             // lost): the chats are read here, this once, so the last chat
             // can be continued and the lists are whole from the start. The
@@ -170,18 +170,18 @@ final class ThunderstormAIHistory: ObservableObject {
     }
 
     /// Every chat file in `folder`, read off the main actor.
-    private nonisolated static func readAll(in folder: URL) -> [ThunderstormAIConversation] {
+    private nonisolated static func readAll(in folder: URL) -> [VelaAIConversation] {
         let decoder = decoder()
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         return names
             .filter { $0.hasSuffix(".json") }
             .compactMap { name in
                 guard let data = try? Data(contentsOf: folder.appendingPathComponent(name)) else { return nil }
-                return try? decoder.decode(ThunderstormAIConversation.self, from: data)
+                return try? decoder.decode(VelaAIConversation.self, from: data)
             }
     }
 
-    private func adoptLoaded(_ loadedChats: [ThunderstormAIConversation]) {
+    private func adoptLoaded(_ loadedChats: [VelaAIConversation]) {
         // What was saved or deleted meanwhile is newer than the files.
         for conversation in loadedChats where full[conversation.id] == nil && !deletedBeforeLoad.contains(conversation.id) {
             full[conversation.id] = conversation
@@ -190,15 +190,15 @@ final class ThunderstormAIHistory: ObservableObject {
         isFullyLoaded = true
         let rebuilt = full.values
             .filter { !$0.isEmpty }
-            .map(ThunderstormAIConversationSummary.init)
+            .map(VelaAIConversationSummary.init)
             .sorted { $0.updatedAt > $1.updatedAt }
         if rebuilt != summaries { summaries = rebuilt }
         writeIndex()
         applyRetention()
         let referenced = Set(full.values.flatMap(\.attachments).map(\.storedName))
-        let draftNames = Set(ThunderstormAIChats.shared.draftAttachmentNames)
+        let draftNames = Set(VelaAIChats.shared.draftAttachmentNames)
         writer.async {
-            ThunderstormAIAttachmentStore.sweep(keeping: referenced.union(draftNames))
+            VelaAIAttachmentStore.sweep(keeping: referenced.union(draftNames))
         }
     }
 
@@ -216,24 +216,24 @@ final class ThunderstormAIHistory: ObservableObject {
 
     /// The whole chat: from memory, or read on its own when the background
     /// read has not reached it yet.
-    func conversation(_ id: UUID) -> ThunderstormAIConversation? {
+    func conversation(_ id: UUID) -> VelaAIConversation? {
         loadIfNeeded()
         if let conversation = full[id] { return conversation }
         guard !isFullyLoaded, !deletedBeforeLoad.contains(id) else { return nil }
         let url = Self.folder.appendingPathComponent(id.uuidString + ".json")
         guard let data = try? Data(contentsOf: url),
-              let conversation = try? Self.decoder().decode(ThunderstormAIConversation.self, from: data) else { return nil }
+              let conversation = try? Self.decoder().decode(VelaAIConversation.self, from: data) else { return nil }
         full[id] = conversation
         return conversation
     }
 
     /// Keeps `conversation`, unless nothing was asked in it yet.
-    func save(_ conversation: ThunderstormAIConversation) {
+    func save(_ conversation: VelaAIConversation) {
         loadIfNeeded()
         guard !conversation.isEmpty else { return }
         full[conversation.id] = conversation
         deletedBeforeLoad.remove(conversation.id)
-        let summary = ThunderstormAIConversationSummary(conversation)
+        let summary = VelaAIConversationSummary(conversation)
         if let index = summaries.firstIndex(where: { $0.id == conversation.id }) {
             if summaries[index] != summary {
                 var updated = summaries
@@ -252,7 +252,7 @@ final class ThunderstormAIHistory: ObservableObject {
         write(conversation)
     }
 
-    private func write(_ conversation: ThunderstormAIConversation) {
+    private func write(_ conversation: VelaAIConversation) {
         let url = Self.folder.appendingPathComponent(conversation.id.uuidString + ".json")
         writer.async {
             guard let data = try? Self.encoder().encode(conversation) else { return }
@@ -274,19 +274,19 @@ final class ThunderstormAIHistory: ObservableObject {
         guard var conversation = conversation(id) else { return }
         conversation.isPinned = pinned
         save(conversation)
-        ThunderstormAIChats.shared.conversationDidChange(conversation)
+        VelaAIChats.shared.conversationDidChange(conversation)
     }
 
     func rename(_ id: UUID, to title: String) {
         guard var conversation = conversation(id) else { return }
         conversation.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         save(conversation)
-        ThunderstormAIChats.shared.conversationDidChange(conversation)
+        VelaAIChats.shared.conversationDidChange(conversation)
     }
 
     func delete(_ id: UUID) {
         loadIfNeeded()
-        ThunderstormAIChats.shared.discard(id)
+        VelaAIChats.shared.discard(id)
         forget([id])
     }
 
@@ -295,7 +295,7 @@ final class ThunderstormAIHistory: ObservableObject {
     func deleteAll(keepingPinned: Bool = true) -> Int {
         loadIfNeeded()
         let doomed = summaries.filter { !(keepingPinned && $0.isPinned) }.map(\.id)
-        for id in doomed { ThunderstormAIChats.shared.discard(id) }
+        for id in doomed { VelaAIChats.shared.discard(id) }
         forget(doomed)
         return doomed.count
     }
@@ -305,7 +305,7 @@ final class ThunderstormAIHistory: ObservableObject {
     private func forget(_ ids: [UUID]) {
         guard !ids.isEmpty else { return }
         let doomed = Set(ids)
-        var known: [UUID: [ThunderstormAIAttachment]] = [:]
+        var known: [UUID: [VelaAIAttachment]] = [:]
         for id in ids {
             if let conversation = full.removeValue(forKey: id) { known[id] = conversation.attachments }
             if !isFullyLoaded { deletedBeforeLoad.insert(id) }
@@ -321,23 +321,23 @@ final class ThunderstormAIHistory: ObservableObject {
                 let url = folder.appendingPathComponent(id.uuidString + ".json")
                 var attachments = known[id]
                 if attachments == nil, let data = try? Data(contentsOf: url),
-                   let conversation = try? Self.decoder().decode(ThunderstormAIConversation.self, from: data) {
+                   let conversation = try? Self.decoder().decode(VelaAIConversation.self, from: data) {
                     attachments = conversation.attachments
                 }
                 try? FileManager.default.removeItem(at: url)
-                ThunderstormAIAttachmentStore.delete(attachments ?? [])
+                VelaAIAttachmentStore.delete(attachments ?? [])
             }
         }
     }
 
     /// Chats older than the retention go; pinned chats stay.
     func applyRetention() {
-        let days = ThunderstormAISettings.shared.retentionDays
+        let days = VelaAISettings.shared.retentionDays
         guard days > 0, loaded else { return }
         let cutoff = Date().addingTimeInterval(-Double(days) * 86_400)
         let expired = summaries.filter { !$0.isPinned && $0.updatedAt < cutoff }.map(\.id)
         guard !expired.isEmpty else { return }
-        for id in expired { ThunderstormAIChats.shared.discard(id) }
+        for id in expired { VelaAIChats.shared.discard(id) }
         forget(expired)
     }
 
@@ -346,7 +346,7 @@ final class ThunderstormAIHistory: ObservableObject {
     struct Section: Identifiable {
         let id: String
         let title: String
-        let conversations: [ThunderstormAIConversationSummary]
+        let conversations: [VelaAIConversationSummary]
     }
 
     /// Pinned first, then by day, newest first; only chats matching
@@ -364,7 +364,7 @@ final class ThunderstormAIHistory: ObservableObject {
             sections.append(Section(id: "pinned", title: String(localized: "Pinned"), conversations: pinned))
         }
         let calendar = Calendar.current
-        var byDay: [(day: Date, items: [ThunderstormAIConversationSummary])] = []
+        var byDay: [(day: Date, items: [VelaAIConversationSummary])] = []
         for summary in matching where !summary.isPinned {
             let day = calendar.startOfDay(for: summary.updatedAt)
             if let index = byDay.firstIndex(where: { $0.day == day }) {
@@ -390,7 +390,7 @@ final class ThunderstormAIHistory: ObservableObject {
     }
 
     /// The chat with the newest message.
-    var latest: ThunderstormAIConversationSummary? {
+    var latest: VelaAIConversationSummary? {
         loadIfNeeded()
         return summaries.first
     }

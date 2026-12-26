@@ -1,7 +1,7 @@
-import DroppyKit
+import AllieKit
 import SwiftUI
 
-struct ThunderstormDroppySettingsView: View {
+struct VelaDroppySettingsView: View {
     var body: some View {
         VelaSettingsPane()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

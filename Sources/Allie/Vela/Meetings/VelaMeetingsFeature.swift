@@ -1,12 +1,12 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMeetingsFeature.swift
+//  VelaMeetingsFeature.swift
 //  Droppy
 //
 //  Calendar, meetings and camera in the launcher, registered once from
-//  `ThunderstormBootstrap`:
+//  `VelaBootstrap`:
 //
-//  - Commands (`ThunderstormMeetingsProvider`): "Join Next Meeting",
+//  - Commands (`VelaMeetingsProvider`): "Join Next Meeting",
 //    "Show Today's Meetings" and "Open Camera", each an entry with a stable
 //    id, so each can have a hotkey, an alias and a link. They get their own
 //    group on the Shortcuts page.
@@ -19,7 +19,7 @@ import DroppyKit
 //  - Screens: the meetings list, a meeting's details, the camera.
 //
 //  Meetings reads nothing until the person turns it on
-//  (`ThunderstormMeetingsAccess`). The commands are there either way and
+//  (`VelaMeetingsAccess`). The commands are there either way and
 //  ask first.
 //
 
@@ -27,7 +27,7 @@ import AppKit
 import Foundation
 
 @MainActor
-enum ThunderstormMeetingsFeature {
+enum VelaMeetingsFeature {
     static let commandPrefix = "meetings:"
     static let joinNextCommandID = "meetings:joinNext"
     static let todayCommandID = "meetings:today"
@@ -37,49 +37,49 @@ enum ThunderstormMeetingsFeature {
     static let sectionID = "meetings"
 
     static func register() {
-        ThunderstormHotkeyCatalog.registerCommandGroup(
+        VelaHotkeyCatalog.registerCommandGroup(
             prefix: commandPrefix,
             id: "meetingsAndCamera",
             title: String(localized: "Meetings and camera"),
             order: 26
         )
 
-        ThunderstormScreens.register(id: ThunderstormMeetingsScreen.screenID) {
-            ThunderstormMeetingsScreen()
+        VelaScreens.register(id: VelaMeetingsScreen.screenID) {
+            VelaMeetingsScreen()
         }
         // By id (a hotkey, a link): the next meeting's details.
-        ThunderstormScreens.register(id: ThunderstormMeetingDetailScreen.screenID) {
-            ThunderstormMeetingDetailScreen(meeting: ThunderstormMeetings.shared.nextToJoin())
+        VelaScreens.register(id: VelaMeetingDetailScreen.screenID) {
+            VelaMeetingDetailScreen(meeting: VelaMeetings.shared.nextToJoin())
         }
-        ThunderstormScreens.register(id: ThunderstormCameraScreen.screenID) {
-            ThunderstormCameraScreen()
+        VelaScreens.register(id: VelaCameraScreen.screenID) {
+            VelaCameraScreen()
         }
 
-        ThunderstormEntrySections.register(ThunderstormEntrySection(
+        VelaEntrySections.register(VelaEntrySection(
             id: sectionID,
-            title: { String(localized: "thunderstorm.meetings", defaultValue: "Meetings") },
+            title: { String(localized: "vela.meetings", defaultValue: "Meetings") },
             englishNames: ["Meetings", "Agenda"],
             owner: .category(.library),
             isOfferedInIdleList: false,
-            rows: { _ in ThunderstormMeetingsFeature.rows(for: ThunderstormMeetings.shared.current()) },
+            rows: { _ in VelaMeetingsFeature.rows(for: VelaMeetings.shared.current()) },
             keepsOrder: true
         ))
 
-        ThunderstormEntrySections.registerIdleLeading { joinCard() }
-        ThunderstormEntrySections.registerIdleLeading { upcomingCard() }
+        VelaEntrySections.registerIdleLeading { joinCard() }
+        VelaEntrySections.registerIdleLeading { upcomingCard() }
 
-        ThunderstormRowActions.register(id: "meetings.row", placement: .primary) { result, _ in
+        VelaRowActions.register(id: "meetings.row", placement: .primary) { result, _ in
             rowActions(for: result)
         }
 
-        ThunderstormMeetings.shared.start()
+        VelaMeetings.shared.start()
     }
 
     // MARK: - The empty launcher
 
     /// Above everything: the meeting about to start or under way.
-    private static func joinCard() -> (id: String, title: String, rows: [ThunderstormSearchResult])? {
-        let due = ThunderstormMeetings.shared.joinCardMeetings()
+    private static func joinCard() -> (id: String, title: String, rows: [VelaSearchResult])? {
+        let due = VelaMeetings.shared.joinCardMeetings()
         guard !due.isEmpty else { return nil }
         let now = Date()
         var isUnderway = false
@@ -91,76 +91,76 @@ enum ThunderstormMeetingsFeature {
     }
 
     /// Then the next few, as many as Settings says.
-    private static func upcomingCard() -> (id: String, title: String, rows: [ThunderstormSearchResult])? {
-        let count = ThunderstormMeetingsSettings.upcomingCount
+    private static func upcomingCard() -> (id: String, title: String, rows: [VelaSearchResult])? {
+        let count = VelaMeetingsSettings.upcomingCount
         guard count > 0 else { return nil }
-        let meetings = ThunderstormMeetings.shared
+        let meetings = VelaMeetings.shared
         var onCard = Set<String>()
         for meeting in meetings.joinCardMeetings() {
             onCard.insert(meeting.key)
         }
-        var picked: [ThunderstormMeeting] = []
+        var picked: [VelaMeeting] = []
         for meeting in meetings.current() where !onCard.contains(meeting.key) {
             picked.append(meeting)
             if picked.count == count { break }
         }
         guard !picked.isEmpty else { return nil }
-        return (id: "upcomingMeetings", title: String(localized: "thunderstorm.meetings", defaultValue: "Meetings"), rows: rows(for: picked))
+        return (id: "upcomingMeetings", title: String(localized: "vela.meetings", defaultValue: "Meetings"), rows: rows(for: picked))
     }
 
-    static func rows(for meetings: [ThunderstormMeeting]) -> [ThunderstormSearchResult] {
+    static func rows(for meetings: [VelaMeeting]) -> [VelaSearchResult] {
         let now = Date()
-        var rows: [ThunderstormSearchResult] = []
+        var rows: [VelaSearchResult] = []
         for meeting in meetings {
-            rows.append(ThunderstormMeetingRow.result(for: meeting, now: now))
+            rows.append(VelaMeetingRow.result(for: meeting, now: now))
         }
         return rows
     }
 
     // MARK: - ⌘K on a meeting
 
-    static func rowActions(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
-        guard let info = ThunderstormMeetingRow.info(commandID: result.commandID) else { return [] }
+    static func rowActions(for result: VelaSearchResult) -> [VelaMenuItem] {
+        guard let info = VelaMeetingRow.info(commandID: result.commandID) else { return [] }
         let key = info.key
-        var items: [ThunderstormMenuItem] = []
+        var items: [VelaMenuItem] = []
         if info.hasLink {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "meetings.copyLink",
                 title: String(localized: "Copy Meeting Link"),
                 symbolName: "link",
-                chord: ThunderstormKeyChord(.returnKey, [.command])
+                chord: VelaKeyChord(.returnKey, [.command])
             ) {
                 guard let meeting = lookUp(key) else { return }
-                ThunderstormMeetingLinks.copyLink(meeting)
+                VelaMeetingLinks.copyLink(meeting)
             })
         }
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "meetings.details",
             title: String(localized: "Show Details"),
             symbolName: "info.circle",
-            chord: ThunderstormKeyChord("i", [.command])
+            chord: VelaKeyChord("i", [.command])
         ) {
             guard let meeting = lookUp(key) else { return }
-            ThunderstormWindowController.shared.push(ThunderstormMeetingDetailScreen(meeting: meeting))
+            VelaWindowController.shared.push(VelaMeetingDetailScreen(meeting: meeting))
         })
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "meetings.openInCalendar",
             title: String(localized: "Open in Calendar"),
             symbolName: "calendar",
-            chord: ThunderstormKeyChord("o", [.command])
+            chord: VelaKeyChord("o", [.command])
         ) {
             guard let meeting = lookUp(key) else { return }
-            ThunderstormWindowController.shared.dismissForExternalAction {
-                ThunderstormMeetingLinks.openInCalendar(meeting)
+            VelaWindowController.shared.dismissForExternalAction {
+                VelaMeetingLinks.openInCalendar(meeting)
             }
         })
         return items
     }
 
     /// The meeting a row names, or a pill saying it has gone.
-    static func lookUp(_ key: String) -> ThunderstormMeeting? {
-        if let meeting = ThunderstormMeetings.shared.meeting(forKey: key) { return meeting }
-        ThunderstormStatus.failure(String(localized: "This meeting is no longer in your calendar"))
+    static func lookUp(_ key: String) -> VelaMeeting? {
+        if let meeting = VelaMeetings.shared.meeting(forKey: key) { return meeting }
+        VelaStatus.failure(String(localized: "This meeting is no longer in your calendar"))
         return nil
     }
 }
@@ -168,34 +168,34 @@ enum ThunderstormMeetingsFeature {
 // MARK: - Commands
 
 @MainActor
-final class ThunderstormMeetingsProvider: ThunderstormLibraryProvider, ThunderstormPanelCommandProviding {
-    static let shared = ThunderstormMeetingsProvider()
+final class VelaMeetingsProvider: VelaLibraryProvider, VelaPanelCommandProviding {
+    static let shared = VelaMeetingsProvider()
     let commandPrefix = "meetings"
 
     private init() {}
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         [
-            ThunderstormCommandDescriptor(
-                id: ThunderstormMeetingsFeature.joinNextCommandID,
+            VelaCommandDescriptor(
+                id: VelaMeetingsFeature.joinNextCommandID,
                 title: String(localized: "Join Next Meeting"),
-                subtitle: String(localized: "thunderstorm.meetings", defaultValue: "Meetings"),
+                subtitle: String(localized: "vela.meetings", defaultValue: "Meetings"),
                 detail: String(localized: "Join the meeting that is starting, or the next one."),
                 symbolName: "video.fill",
                 keywords: ["join", "meeting", "call", "video call", "zoom", "google meet", "teams", "webex", "next meeting"],
                 rankingBias: 32
             ),
-            ThunderstormCommandDescriptor(
-                id: ThunderstormMeetingsFeature.todayCommandID,
+            VelaCommandDescriptor(
+                id: VelaMeetingsFeature.todayCommandID,
                 title: String(localized: "Show Today's Meetings"),
-                subtitle: String(localized: "thunderstorm.meetings", defaultValue: "Meetings"),
+                subtitle: String(localized: "vela.meetings", defaultValue: "Meetings"),
                 detail: String(localized: "Your meetings, with their call links and details."),
                 symbolName: "calendar",
                 keywords: ["meetings", "agenda", "calendar", "schedule", "events", "today"],
                 rankingBias: 30
             ),
-            ThunderstormCommandDescriptor(
-                id: ThunderstormMeetingsFeature.cameraCommandID,
+            VelaCommandDescriptor(
+                id: VelaMeetingsFeature.cameraCommandID,
                 title: String(localized: "Open Camera"),
                 subtitle: String(localized: "settings.permission.camera", defaultValue: "Camera"),
                 detail: String(localized: "A live camera preview; Space takes a photo to the clipboard."),
@@ -207,19 +207,19 @@ final class ThunderstormMeetingsProvider: ThunderstormLibraryProvider, Thunderst
     }
 
     /// Meetings found by title, calendar or service, the soonest first.
-    func queryResults(for query: String) -> [ThunderstormSearchResult] {
-        let meetings = ThunderstormMeetings.shared
+    func queryResults(for query: String) -> [VelaSearchResult] {
+        let meetings = VelaMeetings.shared
         guard meetings.isActive,
-              ThunderstormStringUtilities.normalized(query).count >= 2 else { return [] }
+              VelaStringUtilities.normalized(query).count >= 2 else { return [] }
         let now = Date()
-        var rows: [ThunderstormSearchResult] = []
+        var rows: [VelaSearchResult] = []
         for (index, meeting) in meetings.current(now: now).enumerated() {
             var keywords = [meeting.calendarTitle]
             if let service = meeting.service?.name { keywords.append(service) }
-            let score = ThunderstormLibraryScoring.score(title: meeting.title, keywords: keywords, query: query)
+            let score = VelaLibraryScoring.score(title: meeting.title, keywords: keywords, query: query)
             guard score > 0 else { continue }
             // Sooner meetings first among equally good matches.
-            rows.append(ThunderstormMeetingRow.result(for: meeting, score: score + 20 - Double(min(index, 20)), now: now))
+            rows.append(VelaMeetingRow.result(for: meeting, score: score + 20 - Double(min(index, 20)), now: now))
             if rows.count == 5 { break }
         }
         return rows
@@ -227,27 +227,27 @@ final class ThunderstormMeetingsProvider: ThunderstormLibraryProvider, Thunderst
 
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
         switch commandID {
-        case ThunderstormMeetingsFeature.joinNextCommandID:
+        case VelaMeetingsFeature.joinNextCommandID:
             return {
-                Task { await ThunderstormMeetingJoiner.joinNext() }
+                Task { await VelaMeetingJoiner.joinNext() }
             }
-        case ThunderstormMeetingsFeature.todayCommandID:
+        case VelaMeetingsFeature.todayCommandID:
             return {
                 Task {
-                    guard await ThunderstormMeetingsAccess.ensureOn() else { return }
-                    ThunderstormWindowController.shared.toggleStandaloneScreen(id: ThunderstormMeetingsScreen.screenID)
+                    guard await VelaMeetingsAccess.ensureOn() else { return }
+                    VelaWindowController.shared.toggleStandaloneScreen(id: VelaMeetingsScreen.screenID)
                 }
             }
-        case ThunderstormMeetingsFeature.cameraCommandID:
+        case VelaMeetingsFeature.cameraCommandID:
             return {
-                ThunderstormWindowController.shared.toggleStandaloneScreen(id: ThunderstormCameraScreen.screenID)
+                VelaWindowController.shared.toggleStandaloneScreen(id: VelaCameraScreen.screenID)
             }
         default:
-            guard let info = ThunderstormMeetingRow.info(commandID: commandID) else { return nil }
+            guard let info = VelaMeetingRow.info(commandID: commandID) else { return nil }
             let key = info.key
             return {
-                guard let meeting = ThunderstormMeetingsFeature.lookUp(key) else { return }
-                ThunderstormMeetingLinks.join(meeting)
+                guard let meeting = VelaMeetingsFeature.lookUp(key) else { return }
+                VelaMeetingLinks.join(meeting)
             }
         }
     }
@@ -256,16 +256,16 @@ final class ThunderstormMeetingsProvider: ThunderstormLibraryProvider, Thunderst
     /// panel on its own so Escape or a click outside closes it.
     func panelAction(for commandID: String) -> (@MainActor () -> Void)? {
         switch commandID {
-        case ThunderstormMeetingsFeature.todayCommandID:
+        case VelaMeetingsFeature.todayCommandID:
             return {
                 Task {
-                    guard await ThunderstormMeetingsAccess.ensureOn() else { return }
-                    ThunderstormWindowController.shared.push(ThunderstormMeetingsScreen())
+                    guard await VelaMeetingsAccess.ensureOn() else { return }
+                    VelaWindowController.shared.push(VelaMeetingsScreen())
                 }
             }
-        case ThunderstormMeetingsFeature.cameraCommandID:
+        case VelaMeetingsFeature.cameraCommandID:
             return {
-                ThunderstormWindowController.shared.toggleStandaloneScreen(id: ThunderstormCameraScreen.screenID)
+                VelaWindowController.shared.toggleStandaloneScreen(id: VelaCameraScreen.screenID)
             }
         default:
             return nil
@@ -278,11 +278,11 @@ final class ThunderstormMeetingsProvider: ThunderstormLibraryProvider, Thunderst
 /// A meeting wears its calendar's colour, with a camera when it has a call
 /// to join. Drawn once per colour and kept.
 @MainActor
-enum ThunderstormMeetingIcons {
+enum VelaMeetingIcons {
     private static var cache: [String: NSImage] = [:]
 
     static func icon(forCommandID commandID: String?) -> NSImage? {
-        guard let info = ThunderstormMeetingRow.info(commandID: commandID) else { return nil }
+        guard let info = VelaMeetingRow.info(commandID: commandID) else { return nil }
         let key = "\(info.colorHex ?? "-")|\(info.hasLink)"
         if let cached = cache[key] { return cached }
         guard let image = draw(colorHex: info.colorHex, symbol: info.hasLink ? "video.fill" : "calendar") else { return nil }

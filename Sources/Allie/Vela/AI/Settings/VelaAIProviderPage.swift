@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIProviderPage.swift
+//  VelaAIProviderPage.swift
 //  Droppy
 //
-//  One provider's page in Settings, Thunderstorm, AI: its switch (which
+//  One provider's page in Settings, Vela, AI: its switch (which
 //  never deletes its key), its API key (saved to the Keychain, shown only as
 //  saved), its address (a new one forgets the key, so it is asked for
 //  again), its models (fetched from the provider, plus any typed by hand),
@@ -13,12 +13,12 @@ import DroppyKit
 import AppKit
 import SwiftUI
 
-struct ThunderstormAIProviderPage: View {
+struct VelaAIProviderPage: View {
     let providerID: String
 
-    @ObservedObject private var settings = ThunderstormAISettings.shared
-    @ObservedObject private var catalog = ThunderstormAIModelCatalog.shared
-    @ObservedObject private var tools = ThunderstormAICommandLineTools.shared
+    @ObservedObject private var settings = VelaAISettings.shared
+    @ObservedObject private var catalog = VelaAIModelCatalog.shared
+    @ObservedObject private var tools = VelaAICommandLineTools.shared
     @State private var keyDraft = ""
     @State private var addressDraft = ""
     @State private var nameDraft = ""
@@ -26,7 +26,7 @@ struct ThunderstormAIProviderPage: View {
     @State private var pathDraft = ""
     @State private var loaded = false
 
-    private var config: ThunderstormAIProviderConfig? { settings.provider(providerID) }
+    private var config: VelaAIProviderConfig? { settings.provider(providerID) }
 
     var body: some View {
         Group {
@@ -64,7 +64,7 @@ struct ThunderstormAIProviderPage: View {
 
     // MARK: Switch
 
-    private func switchSection(_ config: ThunderstormAIProviderConfig) -> some View {
+    private func switchSection(_ config: VelaAIProviderConfig) -> some View {
         Section {
             DropletToggleRow(
                 title: String(localized: "Use \(config.name)"),
@@ -84,7 +84,7 @@ struct ThunderstormAIProviderPage: View {
         }
     }
 
-    private func remove(_ config: ThunderstormAIProviderConfig) {
+    private func remove(_ config: VelaAIProviderConfig) {
         Task { @MainActor in
             let confirmed = await DroppyNativeAlert.confirm(
                 title: String(localized: "Remove \(config.name)?"),
@@ -97,7 +97,7 @@ struct ThunderstormAIProviderPage: View {
             guard confirmed else { return }
             settings.removeProvider(config.id)
             AppDelegate.openVelaSettingsPage(
-                pageID: ThunderstormAISettingsPage.categoryID,
+                pageID: VelaAISettingsPage.categoryID,
                 title: String(localized: "AI")
             )
         }
@@ -113,7 +113,7 @@ struct ThunderstormAIProviderPage: View {
                 localizesTitle: false,
                 localizesInfoTip: false
             ) {
-                Text(verbatim: ThunderstormAIOnDevice.statusText)
+                Text(verbatim: VelaAIOnDevice.statusText)
                     .foregroundStyle(.secondary)
             }
         }
@@ -143,7 +143,7 @@ struct ThunderstormAIProviderPage: View {
 
     // MARK: Key
 
-    private func keySection(_ config: ThunderstormAIProviderConfig) -> some View {
+    private func keySection(_ config: VelaAIProviderConfig) -> some View {
         let hasKey = settings.hasKey(providerID)
         return Section {
             if hasKey {
@@ -187,7 +187,7 @@ struct ThunderstormAIProviderPage: View {
 
     // MARK: Address
 
-    private func addressSection(_ config: ThunderstormAIProviderConfig) -> some View {
+    private func addressSection(_ config: VelaAIProviderConfig) -> some View {
         Section {
             DropletControlRow(
                 title: String(localized: "Server address"),
@@ -216,7 +216,7 @@ struct ThunderstormAIProviderPage: View {
 
     // MARK: Models
 
-    private func modelsSection(_ config: ThunderstormAIProviderConfig) -> some View {
+    private func modelsSection(_ config: VelaAIProviderConfig) -> some View {
         let models = catalog.models(for: config)
         return Section {
             DropletControlRow(
@@ -268,8 +268,8 @@ struct ThunderstormAIProviderPage: View {
 
     // MARK: Command-line tool
 
-    private func commandLineSection(_ config: ThunderstormAIProviderConfig) -> some View {
-        let tool = ThunderstormAICommandLineTool.tool(forProviderID: providerID)
+    private func commandLineSection(_ config: VelaAIProviderConfig) -> some View {
+        let tool = VelaAICommandLineTool.tool(forProviderID: providerID)
         let found = tool.flatMap { tools.path(for: $0) }
         return Section {
             DropletControlRow(

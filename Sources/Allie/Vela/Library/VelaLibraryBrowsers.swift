@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormLibraryBrowsers.swift
+//  VelaLibraryBrowsers.swift
 //  Droppy
 //
 //  "Search Quicklinks" and "Search Snippets": every quicklink or snippet in
@@ -23,13 +23,13 @@ import SwiftUI
 // MARK: - Quicklinks
 
 @MainActor
-final class ThunderstormQuicklinkBrowserScreen: ThunderstormScreen {
-    static let screenID = "thunderstorm.quicklinks"
+final class VelaQuicklinkBrowserScreen: VelaScreen {
+    static let screenID = "vela.quicklinks"
 
     @Published var selectedID: UUID?
     /// The list as shown: sorted, then filtered by the query.
-    @Published private(set) var items: [ThunderstormQuicklink] = []
-    private var all: [ThunderstormQuicklink] = []
+    @Published private(set) var items: [VelaQuicklink] = []
+    private var all: [VelaQuicklink] = []
     /// Each quicklink's name, keyword and link, folded for search once.
     private var searchKeys: [UUID: String] = [:]
     private var storeObserver: AnyCancellable?
@@ -41,15 +41,15 @@ final class ThunderstormQuicklinkBrowserScreen: ThunderstormScreen {
             symbolName: "link",
             searchPlaceholder: String(localized: "Search quicklinks…")
         )
-        reload(ThunderstormQuicklinkStore.shared.quicklinks)
+        reload(VelaQuicklinkStore.shared.quicklinks)
         // The new list arrives with the change, so the screen follows it in
         // the same turn.
-        storeObserver = ThunderstormQuicklinkStore.shared.$quicklinks
+        storeObserver = VelaQuicklinkStore.shared.$quicklinks
             .dropFirst()
             .sink { [weak self] quicklinks in self?.reload(quicklinks) }
     }
 
-    var selected: ThunderstormQuicklink? {
+    var selected: VelaQuicklink? {
         items.first { $0.id == selectedID } ?? items.first
     }
 
@@ -58,12 +58,12 @@ final class ThunderstormQuicklinkBrowserScreen: ThunderstormScreen {
         selectedID = items.first?.id
     }
 
-    private func reload(_ quicklinks: [ThunderstormQuicklink]) {
-        all = quicklinks.sorted(by: ThunderstormQuicklinkStore.listOrder)
+    private func reload(_ quicklinks: [VelaQuicklink]) {
+        all = quicklinks.sorted(by: VelaQuicklinkStore.listOrder)
         searchKeys = Dictionary(
             all.map { quicklink in
                 (quicklink.id, [quicklink.name, quicklink.keyword, quicklink.link]
-                    .map(ThunderstormStringUtilities.normalized)
+                    .map(VelaStringUtilities.normalized)
                     .joined(separator: "\n"))
             },
             uniquingKeysWith: { first, _ in first }
@@ -72,16 +72,16 @@ final class ThunderstormQuicklinkBrowserScreen: ThunderstormScreen {
     }
 
     private func refilter() {
-        let needle = ThunderstormStringUtilities.normalized(query)
+        let needle = VelaStringUtilities.normalized(query)
         items = needle.isEmpty ? all : all.filter { searchKeys[$0.id]?.contains(needle) == true }
     }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormQuicklinkBrowserView(screen: self, store: .shared))
+        AnyView(VelaQuicklinkBrowserView(screen: self, store: .shared))
     }
 
     override func handleKey(_ event: NSEvent) -> Bool {
-        ThunderstormLibraryBrowserKeys.handle(
+        VelaLibraryBrowserKeys.handle(
             event,
             query: query,
             ids: items.map(\.id),
@@ -89,108 +89,108 @@ final class ThunderstormQuicklinkBrowserScreen: ThunderstormScreen {
             select: { [weak self] in self?.selectedID = $0 },
             delete: { [weak self] in
                 guard let id = self?.selected?.id else { return }
-                ThunderstormLibraryActions.confirmDeleteQuicklink(id)
+                VelaLibraryActions.confirmDeleteQuicklink(id)
             }
         )
     }
 
     override var actionsTitle: String? { selected?.name }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         guard let quicklink = selected else {
-            return ThunderstormMenuItem(id: "library.create", title: String(localized: "Create Quicklink"), symbolName: "plus", shortcut: ["↵"]) {
-                ThunderstormLibraryEditors.presentQuicklinkEditor()
+            return VelaMenuItem(id: "library.create", title: String(localized: "Create Quicklink"), symbolName: "plus", shortcut: ["↵"]) {
+                VelaLibraryEditors.presentQuicklinkEditor()
             }
         }
-        return ThunderstormMenuItem(
+        return VelaMenuItem(
             id: "open",
             title: String(localized: "Open Quicklink"),
             symbolName: "arrow.up.forward.square",
             shortcut: ["↵"]
         ) {
-            ThunderstormLibraryActions.openQuicklink(quicklink.id)
+            VelaLibraryActions.openQuicklink(quicklink.id)
         }
     }
 
-    override var actions: [ThunderstormMenuItem] {
-        var items: [ThunderstormMenuItem] = []
+    override var actions: [VelaMenuItem] {
+        var items: [VelaMenuItem] = []
         if let quicklink = selected {
             if let primary = primaryAction { items.append(primary) }
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "library.copyLink",
                 title: String(localized: "Copy Link"),
                 symbolName: "doc.on.doc",
-                chord: ThunderstormKeyChord("c", [.command, .shift])
+                chord: VelaKeyChord("c", [.command, .shift])
             ) {
-                ThunderstormLibraryActions.copyLink(of: quicklink)
+                VelaLibraryActions.copyLink(of: quicklink)
             })
-            if ThunderstormQuicklinkOpener.kind(of: quicklink.link) == .path,
-               case .url(let url) = ThunderstormQuicklinkOpener.target(forFilledLink: quicklink.link, kind: .path) {
-                items.append(ThunderstormMenuItem(
+            if VelaQuicklinkOpener.kind(of: quicklink.link) == .path,
+               case .url(let url) = VelaQuicklinkOpener.target(forFilledLink: quicklink.link, kind: .path) {
+                items.append(VelaMenuItem(
                     id: "reveal",
                     title: String(localized: "Show in Finder"),
                     symbolName: "folder",
-                    chord: ThunderstormKeyChord(.returnKey, [.command])
+                    chord: VelaKeyChord(.returnKey, [.command])
                 ) {
-                    ThunderstormLibraryActions.reveal(url)
+                    VelaLibraryActions.reveal(url)
                 })
             }
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "library.edit",
                 title: String(localized: "Edit Quicklink…"),
                 symbolName: "pencil",
                 startsSection: true,
-                chord: ThunderstormKeyChord("e", [.command])
+                chord: VelaKeyChord("e", [.command])
             ) {
-                ThunderstormLibraryEditors.editQuicklink(quicklink.id)
+                VelaLibraryEditors.editQuicklink(quicklink.id)
             })
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "library.duplicate",
                 title: String(localized: "Duplicate Quicklink"),
                 symbolName: "plus.square.on.square",
-                chord: ThunderstormKeyChord("d", [.command])
+                chord: VelaKeyChord("d", [.command])
             ) { [weak self] in
-                if let copy = ThunderstormQuicklinkStore.shared.duplicate(quicklink.id) {
+                if let copy = VelaQuicklinkStore.shared.duplicate(quicklink.id) {
                     self?.selectedID = copy.id
-                    ThunderstormStatus.success(String(localized: "Quicklink duplicated"))
+                    VelaStatus.success(String(localized: "Quicklink duplicated"))
                 }
             })
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "library.pin",
                 title: quicklink.isPinned ? String(localized: "Unpin") : String(localized: "Pin"),
                 symbolName: quicklink.isPinned ? "pin.slash" : "pin",
-                chord: ThunderstormKeyChord(".", [.command])
+                chord: VelaKeyChord(".", [.command])
             ) {
-                ThunderstormQuicklinkStore.shared.setPinned(!quicklink.isPinned, for: quicklink.id)
-                ThunderstormStatus.success(quicklink.isPinned ? String(localized: "Unpinned") : String(localized: "Pinned"))
+                VelaQuicklinkStore.shared.setPinned(!quicklink.isPinned, for: quicklink.id)
+                VelaStatus.success(quicklink.isPinned ? String(localized: "Unpinned") : String(localized: "Pinned"))
             })
         }
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "library.create",
             title: String(localized: "Create Quicklink"),
             symbolName: "plus",
             startsSection: true,
-            chord: ThunderstormKeyChord("n", [.command])
+            chord: VelaKeyChord("n", [.command])
         ) {
-            ThunderstormLibraryEditors.presentQuicklinkEditor()
+            VelaLibraryEditors.presentQuicklinkEditor()
         })
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "library.import",
             title: String(localized: "Import Quicklinks…"),
             symbolName: "square.and.arrow.down"
         ) {
-            ThunderstormLibraryTransfer.importQuicklinks(inLauncher: true)
+            VelaLibraryTransfer.importQuicklinks(inLauncher: true)
         })
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "library.export",
             title: String(localized: "Export Quicklinks…"),
             symbolName: "square.and.arrow.up",
-            isEnabled: !ThunderstormQuicklinkStore.shared.quicklinks.isEmpty
+            isEnabled: !VelaQuicklinkStore.shared.quicklinks.isEmpty
         ) {
-            ThunderstormLibraryTransfer.exportQuicklinks(inLauncher: true)
+            VelaLibraryTransfer.exportQuicklinks(inLauncher: true)
         })
         if let quicklink = selected {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "library.delete",
                 title: String(localized: "Delete Quicklink…"),
                 symbolName: "trash",
@@ -198,24 +198,24 @@ final class ThunderstormQuicklinkBrowserScreen: ThunderstormScreen {
                 shortcut: ["⌘", "⌫"],
                 isDestructive: true
             ) {
-                ThunderstormLibraryActions.confirmDeleteQuicklink(quicklink.id)
+                VelaLibraryActions.confirmDeleteQuicklink(quicklink.id)
             })
         }
         return items
     }
 }
 
-private struct ThunderstormQuicklinkBrowserView: View {
-    @ObservedObject var screen: ThunderstormQuicklinkBrowserScreen
-    @ObservedObject var store: ThunderstormQuicklinkStore
+private struct VelaQuicklinkBrowserView: View {
+    @ObservedObject var screen: VelaQuicklinkBrowserScreen
+    @ObservedObject var store: VelaQuicklinkStore
     /// A site's icon that lands redraws the rows.
-    @ObservedObject private var icons = ThunderstormQuicklinkIcons.shared
+    @ObservedObject private var icons = VelaQuicklinkIcons.shared
 
     var body: some View {
         let items = screen.items
         // From the list just filtered, rather than filtering it again.
         let selected = items.first { $0.id == screen.selectedID } ?? items.first
-        ThunderstormLibraryBrowserLayout(
+        VelaLibraryBrowserLayout(
             isEmpty: items.isEmpty,
             emptyText: store.quicklinks.isEmpty
                 ? String(localized: "No quicklinks yet. Press ⌘N to make one.")
@@ -223,9 +223,9 @@ private struct ThunderstormQuicklinkBrowserView: View {
             selectedID: selected?.id
         ) {
             ForEach(items) { quicklink in
-                ThunderstormLibraryBrowserRow(
+                VelaLibraryBrowserRow(
                     title: quicklink.name,
-                    symbolName: ThunderstormQuicklinkProvider.symbol(for: quicklink),
+                    symbolName: VelaQuicklinkProvider.symbol(for: quicklink),
                     icon: icons.icon(for: quicklink),
                     trailing: quicklink.keyword.isEmpty ? nil : quicklink.keyword,
                     isPinned: quicklink.isPinned,
@@ -237,49 +237,49 @@ private struct ThunderstormQuicklinkBrowserView: View {
                 // The click selects at once, alongside the double click that
                 // opens: a plain tap after `count: 2` waited out the double
                 // click interval before it selected.
-                .onTapGesture(count: 2) { ThunderstormLibraryActions.openQuicklink(quicklink.id) }
+                .onTapGesture(count: 2) { VelaLibraryActions.openQuicklink(quicklink.id) }
                 .simultaneousGesture(TapGesture().onEnded { screen.selectedID = quicklink.id })
-                .accessibilityAction { ThunderstormLibraryActions.openQuicklink(quicklink.id) }
+                .accessibilityAction { VelaLibraryActions.openQuicklink(quicklink.id) }
             }
         } detail: {
             if let quicklink = selected {
-                ThunderstormQuicklinkDetail(quicklink: quicklink)
+                VelaQuicklinkDetail(quicklink: quicklink)
             }
         }
     }
 }
 
-private struct ThunderstormQuicklinkDetail: View {
-    let quicklink: ThunderstormQuicklink
+private struct VelaQuicklinkDetail: View {
+    let quicklink: VelaQuicklink
 
     var body: some View {
-        ThunderstormLibraryDetailPane(title: quicklink.name, symbolName: ThunderstormQuicklinkProvider.symbol(for: quicklink)) {
+        VelaLibraryDetailPane(title: quicklink.name, symbolName: VelaQuicklinkProvider.symbol(for: quicklink)) {
             Text(verbatim: quicklink.link)
-                .font(.system(size: ThunderstormStyle.scaled(12), design: .monospaced))
-                .foregroundStyle(ThunderstormStyle.Ink.primary)
+                .font(.system(size: VelaStyle.scaled(12), design: .monospaced))
+                .foregroundStyle(VelaStyle.Ink.primary)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         } fields: {
-            ThunderstormLibraryDetailField(
+            VelaLibraryDetailField(
                 title: String(localized: "Opens with"),
-                value: quicklink.preferredAppBundleID.map { ThunderstormQuicklinkEditorScreen.appName(for: $0) }
+                value: quicklink.preferredAppBundleID.map { VelaQuicklinkEditorScreen.appName(for: $0) }
                     ?? String(localized: "Default app")
             )
             if !quicklink.keyword.isEmpty {
-                ThunderstormLibraryDetailField(title: String(localized: "Keyword"), value: quicklink.keyword)
+                VelaLibraryDetailField(title: String(localized: "Keyword"), value: quicklink.keyword)
             }
-            ThunderstormLibraryDetailField(
+            VelaLibraryDetailField(
                 title: String(localized: "Hotkey"),
-                value: ThunderstormLibraryBrowserKeys.hotkey(forCommandID: quicklink.commandID)
+                value: VelaLibraryBrowserKeys.hotkey(forCommandID: quicklink.commandID)
             )
             if let created = quicklink.created {
-                ThunderstormLibraryDetailField(
+                VelaLibraryDetailField(
                     title: String(localized: "Created"),
                     value: created.formatted(date: .abbreviated, time: .shortened)
                 )
             }
             if !quicklink.isActive {
-                ThunderstormLibraryDetailField(title: String(localized: "Status"), value: String(localized: "Off"))
+                VelaLibraryDetailField(title: String(localized: "Status"), value: String(localized: "Off"))
             }
         }
     }
@@ -288,13 +288,13 @@ private struct ThunderstormQuicklinkDetail: View {
 // MARK: - Snippets
 
 @MainActor
-final class ThunderstormSnippetBrowserScreen: ThunderstormScreen {
-    static let screenID = "thunderstorm.snippets"
+final class VelaSnippetBrowserScreen: VelaScreen {
+    static let screenID = "vela.snippets"
 
     @Published var selectedID: UUID?
     /// The list as shown: sorted, then filtered by the query.
-    @Published private(set) var items: [ThunderstormSnippet] = []
-    private var all: [ThunderstormSnippet] = []
+    @Published private(set) var items: [VelaSnippet] = []
+    private var all: [VelaSnippet] = []
     /// Each snippet's name, keyword and text, folded for search once.
     private var searchKeys: [UUID: String] = [:]
     private var storeObserver: AnyCancellable?
@@ -306,15 +306,15 @@ final class ThunderstormSnippetBrowserScreen: ThunderstormScreen {
             symbolName: "text.quote",
             searchPlaceholder: String(localized: "Search snippets…")
         )
-        reload(ThunderstormSnippetStore.shared.snippets)
+        reload(VelaSnippetStore.shared.snippets)
         // The new list arrives with the change, so the screen follows it in
         // the same turn.
-        storeObserver = ThunderstormSnippetStore.shared.$snippets
+        storeObserver = VelaSnippetStore.shared.$snippets
             .dropFirst()
             .sink { [weak self] snippets in self?.reload(snippets) }
     }
 
-    var selected: ThunderstormSnippet? {
+    var selected: VelaSnippet? {
         items.first { $0.id == selectedID } ?? items.first
     }
 
@@ -323,12 +323,12 @@ final class ThunderstormSnippetBrowserScreen: ThunderstormScreen {
         selectedID = items.first?.id
     }
 
-    private func reload(_ snippets: [ThunderstormSnippet]) {
-        all = snippets.sorted(by: ThunderstormSnippetStore.listOrder)
+    private func reload(_ snippets: [VelaSnippet]) {
+        all = snippets.sorted(by: VelaSnippetStore.listOrder)
         searchKeys = Dictionary(
             all.map { snippet in
                 (snippet.id, [snippet.name, snippet.keyword, snippet.text]
-                    .map(ThunderstormStringUtilities.normalized)
+                    .map(VelaStringUtilities.normalized)
                     .joined(separator: "\n"))
             },
             uniquingKeysWith: { first, _ in first }
@@ -337,16 +337,16 @@ final class ThunderstormSnippetBrowserScreen: ThunderstormScreen {
     }
 
     private func refilter() {
-        let needle = ThunderstormStringUtilities.normalized(query)
+        let needle = VelaStringUtilities.normalized(query)
         items = needle.isEmpty ? all : all.filter { searchKeys[$0.id]?.contains(needle) == true }
     }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormSnippetBrowserView(screen: self, store: .shared))
+        AnyView(VelaSnippetBrowserView(screen: self, store: .shared))
     }
 
     override func handleKey(_ event: NSEvent) -> Bool {
-        ThunderstormLibraryBrowserKeys.handle(
+        VelaLibraryBrowserKeys.handle(
             event,
             query: query,
             ids: items.map(\.id),
@@ -354,107 +354,107 @@ final class ThunderstormSnippetBrowserScreen: ThunderstormScreen {
             select: { [weak self] in self?.selectedID = $0 },
             delete: { [weak self] in
                 guard let id = self?.selected?.id else { return }
-                ThunderstormLibraryActions.confirmDeleteSnippet(id)
+                VelaLibraryActions.confirmDeleteSnippet(id)
             }
         )
     }
 
     override var actionsTitle: String? { selected?.name }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         guard let snippet = selected else {
-            return ThunderstormMenuItem(id: "library.create", title: String(localized: "Create Snippet"), symbolName: "plus", shortcut: ["↵"]) {
-                ThunderstormLibraryEditors.presentSnippetEditor()
+            return VelaMenuItem(id: "library.create", title: String(localized: "Create Snippet"), symbolName: "plus", shortcut: ["↵"]) {
+                VelaLibraryEditors.presentSnippetEditor()
             }
         }
-        return ThunderstormMenuItem(
+        return VelaMenuItem(
             id: "open",
             title: String(localized: "Paste Snippet"),
             symbolName: "doc.on.clipboard",
             shortcut: ["↵"]
         ) {
-            ThunderstormLibraryActions.pasteSnippet(snippet.id)
+            VelaLibraryActions.pasteSnippet(snippet.id)
         }
     }
 
-    override var actions: [ThunderstormMenuItem] {
-        var items: [ThunderstormMenuItem] = []
+    override var actions: [VelaMenuItem] {
+        var items: [VelaMenuItem] = []
         if let snippet = selected {
             if let primary = primaryAction { items.append(primary) }
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "library.copySnippet",
                 title: String(localized: "Copy to Clipboard"),
                 symbolName: "doc.on.doc",
-                chord: ThunderstormKeyChord("c", [.command, .shift])
+                chord: VelaKeyChord("c", [.command, .shift])
             ) {
-                ThunderstormLibraryActions.copySnippet(snippet.id)
+                VelaLibraryActions.copySnippet(snippet.id)
             })
-            if let file = ThunderstormSnippetStore.shared.fileURL(of: snippet.id) {
-                items.append(ThunderstormMenuItem(
+            if let file = VelaSnippetStore.shared.fileURL(of: snippet.id) {
+                items.append(VelaMenuItem(
                     id: "reveal",
                     title: String(localized: "Show in Finder"),
                     symbolName: "folder",
-                    chord: ThunderstormKeyChord(.returnKey, [.command])
+                    chord: VelaKeyChord(.returnKey, [.command])
                 ) {
-                    ThunderstormLibraryActions.reveal(file)
+                    VelaLibraryActions.reveal(file)
                 })
             }
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "library.edit",
                 title: String(localized: "Edit Snippet…"),
                 symbolName: "pencil",
                 startsSection: true,
-                chord: ThunderstormKeyChord("e", [.command])
+                chord: VelaKeyChord("e", [.command])
             ) {
-                ThunderstormLibraryEditors.editSnippet(snippet.id)
+                VelaLibraryEditors.editSnippet(snippet.id)
             })
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "library.duplicate",
                 title: String(localized: "Duplicate Snippet"),
                 symbolName: "plus.square.on.square",
-                chord: ThunderstormKeyChord("d", [.command])
+                chord: VelaKeyChord("d", [.command])
             ) { [weak self] in
-                if let copy = ThunderstormSnippetStore.shared.duplicate(snippet.id) {
+                if let copy = VelaSnippetStore.shared.duplicate(snippet.id) {
                     self?.selectedID = copy.id
-                    ThunderstormStatus.success(String(localized: "Snippet duplicated"))
+                    VelaStatus.success(String(localized: "Snippet duplicated"))
                 }
             })
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "library.pin",
                 title: snippet.isPinned ? String(localized: "Unpin") : String(localized: "Pin"),
                 symbolName: snippet.isPinned ? "pin.slash" : "pin",
-                chord: ThunderstormKeyChord(".", [.command])
+                chord: VelaKeyChord(".", [.command])
             ) {
-                ThunderstormSnippetStore.shared.setPinned(!snippet.isPinned, for: snippet.id)
-                ThunderstormStatus.success(snippet.isPinned ? String(localized: "Unpinned") : String(localized: "Pinned"))
+                VelaSnippetStore.shared.setPinned(!snippet.isPinned, for: snippet.id)
+                VelaStatus.success(snippet.isPinned ? String(localized: "Unpinned") : String(localized: "Pinned"))
             })
         }
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "library.create",
             title: String(localized: "Create Snippet"),
             symbolName: "plus",
             startsSection: true,
-            chord: ThunderstormKeyChord("n", [.command])
+            chord: VelaKeyChord("n", [.command])
         ) {
-            ThunderstormLibraryEditors.presentSnippetEditor()
+            VelaLibraryEditors.presentSnippetEditor()
         })
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "library.import",
             title: String(localized: "Import Snippets…"),
             symbolName: "square.and.arrow.down"
         ) {
-            ThunderstormLibraryTransfer.importSnippets(inLauncher: true)
+            VelaLibraryTransfer.importSnippets(inLauncher: true)
         })
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "library.export",
             title: String(localized: "Export Snippets…"),
             symbolName: "square.and.arrow.up",
-            isEnabled: !ThunderstormSnippetStore.shared.snippets.isEmpty
+            isEnabled: !VelaSnippetStore.shared.snippets.isEmpty
         ) {
-            ThunderstormLibraryTransfer.exportSnippets(inLauncher: true)
+            VelaLibraryTransfer.exportSnippets(inLauncher: true)
         })
         if let snippet = selected {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "library.delete",
                 title: String(localized: "Delete Snippet…"),
                 symbolName: "trash",
@@ -462,22 +462,22 @@ final class ThunderstormSnippetBrowserScreen: ThunderstormScreen {
                 shortcut: ["⌘", "⌫"],
                 isDestructive: true
             ) {
-                ThunderstormLibraryActions.confirmDeleteSnippet(snippet.id)
+                VelaLibraryActions.confirmDeleteSnippet(snippet.id)
             })
         }
         return items
     }
 }
 
-private struct ThunderstormSnippetBrowserView: View {
-    @ObservedObject var screen: ThunderstormSnippetBrowserScreen
-    @ObservedObject var store: ThunderstormSnippetStore
+private struct VelaSnippetBrowserView: View {
+    @ObservedObject var screen: VelaSnippetBrowserScreen
+    @ObservedObject var store: VelaSnippetStore
 
     var body: some View {
         let items = screen.items
         // From the list just filtered, rather than filtering it again.
         let selected = items.first { $0.id == screen.selectedID } ?? items.first
-        ThunderstormLibraryBrowserLayout(
+        VelaLibraryBrowserLayout(
             isEmpty: items.isEmpty,
             emptyText: store.snippets.isEmpty
                 ? String(localized: "No snippets yet. Press ⌘N to make one.")
@@ -485,7 +485,7 @@ private struct ThunderstormSnippetBrowserView: View {
             selectedID: selected?.id
         ) {
             ForEach(items) { snippet in
-                ThunderstormLibraryBrowserRow(
+                VelaLibraryBrowserRow(
                     title: snippet.name,
                     symbolName: snippet.format == .markdown ? "doc.richtext" : "text.quote",
                     icon: nil,
@@ -498,56 +498,56 @@ private struct ThunderstormSnippetBrowserView: View {
                 .id(snippet.id)
                 // The click selects at once, alongside the double click that
                 // pastes.
-                .onTapGesture(count: 2) { ThunderstormLibraryActions.pasteSnippet(snippet.id) }
+                .onTapGesture(count: 2) { VelaLibraryActions.pasteSnippet(snippet.id) }
                 .simultaneousGesture(TapGesture().onEnded { screen.selectedID = snippet.id })
-                .accessibilityAction { ThunderstormLibraryActions.pasteSnippet(snippet.id) }
+                .accessibilityAction { VelaLibraryActions.pasteSnippet(snippet.id) }
             }
         } detail: {
             if let snippet = selected {
-                ThunderstormSnippetDetail(snippet: snippet, fileURL: store.fileURL(of: snippet.id))
+                VelaSnippetDetail(snippet: snippet, fileURL: store.fileURL(of: snippet.id))
             }
         }
     }
 }
 
-private struct ThunderstormSnippetDetail: View {
-    let snippet: ThunderstormSnippet
+private struct VelaSnippetDetail: View {
+    let snippet: VelaSnippet
     let fileURL: URL?
 
     var body: some View {
-        let rendering = ThunderstormPlaceholders.preview(snippet.text)
-        ThunderstormLibraryDetailPane(
+        let rendering = VelaPlaceholders.preview(snippet.text)
+        VelaLibraryDetailPane(
             title: snippet.name,
             symbolName: snippet.format == .markdown ? "doc.richtext" : "text.quote"
         ) {
-            ThunderstormPlaceholderPreview(rendering: rendering, lineLimit: 12)
+            VelaPlaceholderPreview(rendering: rendering, lineLimit: 12)
         } fields: {
             if !snippet.keyword.isEmpty {
-                ThunderstormLibraryDetailField(title: String(localized: "Keyword"), value: snippet.keyword)
+                VelaLibraryDetailField(title: String(localized: "Keyword"), value: snippet.keyword)
             }
-            ThunderstormLibraryDetailField(
+            VelaLibraryDetailField(
                 title: String(localized: "Hotkey"),
-                value: ThunderstormLibraryBrowserKeys.hotkey(forCommandID: snippet.commandID)
+                value: VelaLibraryBrowserKeys.hotkey(forCommandID: snippet.commandID)
             )
-            ThunderstormLibraryDetailField(
+            VelaLibraryDetailField(
                 title: String(localized: "Characters"),
                 value: rendering.text.count.formatted()
             )
-            ThunderstormLibraryDetailField(
+            VelaLibraryDetailField(
                 title: String(localized: "Format"),
                 value: snippet.format == .markdown ? String(localized: "Markdown") : String(localized: "Plain text")
             )
             if let fileURL {
-                ThunderstormLibraryDetailField(title: String(localized: "File"), value: fileURL.lastPathComponent)
+                VelaLibraryDetailField(title: String(localized: "File"), value: fileURL.lastPathComponent)
             }
             if let created = snippet.created {
-                ThunderstormLibraryDetailField(
+                VelaLibraryDetailField(
                     title: String(localized: "Created"),
                     value: created.formatted(date: .abbreviated, time: .shortened)
                 )
             }
             if !snippet.isEnabled {
-                ThunderstormLibraryDetailField(title: String(localized: "Status"), value: String(localized: "Off"))
+                VelaLibraryDetailField(title: String(localized: "Status"), value: String(localized: "Off"))
             }
         }
     }
@@ -556,7 +556,7 @@ private struct ThunderstormSnippetDetail: View {
 // MARK: - Shared pieces
 
 @MainActor
-enum ThunderstormLibraryBrowserKeys {
+enum VelaLibraryBrowserKeys {
     /// ↑ ↓ and ⌃N ⌃P move the highlight; ⌘⌫ deletes while the field is
     /// empty (with text in it, ⌘⌫ is the field's own).
     static func handle(
@@ -569,8 +569,8 @@ enum ThunderstormLibraryBrowserKeys {
     ) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         var step = 0
-        if ThunderstormKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) { step = 1 }
-        if ThunderstormKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) { step = -1 }
+        if VelaKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) { step = 1 }
+        if VelaKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) { step = -1 }
         if step != 0 {
             guard !ids.isEmpty else { return true }
             let current = selected.flatMap(ids.firstIndex(of:)) ?? 0
@@ -586,24 +586,24 @@ enum ThunderstormLibraryBrowserKeys {
 
     /// The command's global hotkey as its keys, or "None".
     static func hotkey(forCommandID commandID: String) -> String {
-        ThunderstormEntryStore.shared.hotkey(for: ThunderstormEntryID.command(commandID))?.description
+        VelaEntryStore.shared.hotkey(for: VelaEntryID.command(commandID))?.description
             ?? String(localized: "None")
     }
 }
 
 /// The list on the left, the detail on the right.
-private struct ThunderstormLibraryBrowserLayout<Rows: View, Detail: View>: View {
+private struct VelaLibraryBrowserLayout<Rows: View, Detail: View>: View {
     let isEmpty: Bool
     let emptyText: String
     let selectedID: UUID?
     @ViewBuilder let rows: Rows
     @ViewBuilder let detail: Detail
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         if isEmpty {
-            ThunderstormEmptyResults(text: emptyText, symbolName: "tray")
+            VelaEmptyResults(text: emptyText, symbolName: "tray")
                 .padding(.bottom, Style.Metric.footerHeight)
         } else {
             HStack(spacing: 0) {
@@ -638,7 +638,7 @@ private struct ThunderstormLibraryBrowserLayout<Rows: View, Detail: View>: View 
 
 /// Equatable on what it draws, so a selection step redraws the two rows it
 /// moves between, not the whole list.
-private struct ThunderstormLibraryBrowserRow: View, Equatable {
+private struct VelaLibraryBrowserRow: View, Equatable {
     let title: String
     let symbolName: String
     let icon: NSImage?
@@ -649,7 +649,7 @@ private struct ThunderstormLibraryBrowserRow: View, Equatable {
 
     @State private var hovered = false
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.title == rhs.title
@@ -714,7 +714,7 @@ private struct ThunderstormLibraryBrowserRow: View, Equatable {
         )
         .opacity(isDisabled ? 0.5 : 1)
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
         // One element for VoiceOver: its name, pin and keyword, as a button
         // that says when it is the selected one.
         .accessibilityElement(children: .combine)
@@ -723,13 +723,13 @@ private struct ThunderstormLibraryBrowserRow: View, Equatable {
 }
 
 /// The right-hand pane: the item's name, its body, then its fields.
-private struct ThunderstormLibraryDetailPane<Content: View, Fields: View>: View {
+private struct VelaLibraryDetailPane<Content: View, Fields: View>: View {
     let title: String
     let symbolName: String
     @ViewBuilder let content: Content
     @ViewBuilder let fields: Fields
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         ScrollView {
@@ -758,19 +758,19 @@ private struct ThunderstormLibraryDetailPane<Content: View, Fields: View>: View 
     }
 }
 
-private struct ThunderstormLibraryDetailField: View {
+private struct VelaLibraryDetailField: View {
     let title: String
     let value: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: ThunderstormStyle.Gap.standard) {
+        HStack(alignment: .firstTextBaseline, spacing: VelaStyle.Gap.standard) {
             Text(verbatim: title)
-                .font(ThunderstormStyle.Fonts.listAccessory)
-                .foregroundStyle(ThunderstormStyle.Ink.tertiary)
-                .frame(width: ThunderstormStyle.scaled(90), alignment: .leading)
+                .font(VelaStyle.Fonts.listAccessory)
+                .foregroundStyle(VelaStyle.Ink.tertiary)
+                .frame(width: VelaStyle.scaled(90), alignment: .leading)
             Text(verbatim: value)
-                .font(ThunderstormStyle.Fonts.listAccessory)
-                .foregroundStyle(ThunderstormStyle.Ink.primary)
+                .font(VelaStyle.Fonts.listAccessory)
+                .foregroundStyle(VelaStyle.Ink.primary)
                 .lineLimit(2)
                 .textSelection(.enabled)
         }

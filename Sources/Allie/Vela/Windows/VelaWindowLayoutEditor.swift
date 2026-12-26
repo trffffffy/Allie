@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormWindowLayoutEditor.swift
+//  VelaWindowLayoutEditor.swift
 //  Droppy
 //
 //  The window layout editor, a screen inside the launcher. A tab per
@@ -20,23 +20,23 @@ import Combine
 import SwiftUI
 
 @MainActor
-enum ThunderstormWindowLayoutEditing {
+enum VelaWindowLayoutEditing {
     /// "Save Window Layout": the windows on screen now, in the editor.
     static func captureAndEdit() {
-        guard ThunderstormWindowAccess.isGranted() else { return }
+        guard VelaWindowAccess.isGranted() else { return }
         Task { @MainActor in
-            let layout = await ThunderstormWindowLayoutCapture.capture()
-            present(ThunderstormWindowLayoutEditorScreen(draft: layout, isNew: true))
+            let layout = await VelaWindowLayoutCapture.capture()
+            present(VelaWindowLayoutEditorScreen(draft: layout, isNew: true))
         }
     }
 
     static func edit(_ id: UUID) {
-        guard let layout = ThunderstormWindowLayoutStore.shared.layout(id: id) else { return }
-        present(ThunderstormWindowLayoutEditorScreen(draft: layout, isNew: false))
+        guard let layout = VelaWindowLayoutStore.shared.layout(id: id) else { return }
+        present(VelaWindowLayoutEditorScreen(draft: layout, isNew: false))
     }
 
-    private static func present(_ screen: ThunderstormWindowLayoutEditorScreen) {
-        let controller = ThunderstormWindowController.shared
+    private static func present(_ screen: VelaWindowLayoutEditorScreen) {
+        let controller = VelaWindowController.shared
         guard !controller.isVisible else {
             controller.push(screen)
             return
@@ -51,28 +51,28 @@ enum ThunderstormWindowLayoutEditing {
 }
 
 @MainActor
-final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
-    @Published var draft: ThunderstormWindowLayout
+final class VelaWindowLayoutEditorScreen: VelaScreen {
+    @Published var draft: VelaWindowLayout
     @Published var displayID: String
     @Published var selectedSlotID: UUID?
     @Published var problem: String? = nil
     /// The window whose "Opens" names something that cannot be found, as the
     /// last Save found it; its field says so until it changes.
     @Published private(set) var opensProblemSlotID: UUID? = nil
-    @Published private(set) var runningApps: [ThunderstormRunningApp] = []
+    @Published private(set) var runningApps: [VelaRunningApp] = []
     /// The displays connected while the editor is open.
-    let connectedDisplays: [ThunderstormDisplay]
+    let connectedDisplays: [VelaDisplay]
     let isNew: Bool
     var closesPanelWhenDone = false
     /// Where Shift-click on the grid spans from.
     private var anchorCell: (column: Int, row: Int)?
 
-    init(draft: ThunderstormWindowLayout, isNew: Bool) {
-        let displays = ThunderstormDisplays.current()
+    init(draft: VelaWindowLayout, isNew: Bool) {
+        let displays = VelaDisplays.current()
         var layout = draft
         // A tab for every connected display, kept or new.
         for display in displays where !layout.displays.contains(where: { $0.id == display.id }) {
-            layout.displays.append(ThunderstormWindowLayout.Display(
+            layout.displays.append(VelaWindowLayout.Display(
                 id: display.id,
                 name: display.name,
                 aspectRatio: Double(display.visibleFrame.width / max(display.visibleFrame.height, 1)),
@@ -86,13 +86,13 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
         connectedDisplays = displays
         self.isNew = isNew
         super.init(
-            id: "thunderstorm.windowLayoutEditor",
+            id: "vela.windowLayoutEditor",
             title: isNew ? String(localized: "Save Window Layout") : String(localized: "Edit Window Layout"),
             symbolName: "rectangle.3.group"
         )
         var seen = Set<String>()
-        var apps: [ThunderstormRunningApp] = []
-        for app in ThunderstormWindowInventory.runningApps() where seen.insert(app.bundleID).inserted {
+        var apps: [VelaRunningApp] = []
+        for app in VelaWindowInventory.runningApps() where seen.insert(app.bundleID).inserted {
             apps.append(app)
         }
         runningApps = apps.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -101,7 +101,7 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
     override var usesSearchField: Bool { false }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormWindowLayoutEditorView(screen: self))
+        AnyView(VelaWindowLayoutEditorView(screen: self))
     }
 
     override var actionsTitle: String? { draft.name.isEmpty ? nil : draft.name }
@@ -112,24 +112,24 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
 
     // MARK: Reading
 
-    var currentDisplay: ThunderstormWindowLayout.Display? {
+    var currentDisplay: VelaWindowLayout.Display? {
         draft.displays.first { $0.id == displayID }
     }
 
-    var currentSlots: [ThunderstormWindowLayout.Slot] {
+    var currentSlots: [VelaWindowLayout.Slot] {
         currentDisplay?.slots ?? []
     }
 
-    var selectedSlot: ThunderstormWindowLayout.Slot? {
+    var selectedSlot: VelaWindowLayout.Slot? {
         guard let selectedSlotID else { return nil }
         return currentSlots.first { $0.id == selectedSlotID }
     }
 
-    func connected(_ id: String) -> ThunderstormDisplay? {
+    func connected(_ id: String) -> VelaDisplay? {
         connectedDisplays.first { $0.id == id }
     }
 
-    func tabTitle(_ display: ThunderstormWindowLayout.Display) -> String {
+    func tabTitle(_ display: VelaWindowLayout.Display) -> String {
         connected(display.id) == nil
             ? String(localized: "\(display.name) (not connected)")
             : display.name
@@ -137,9 +137,9 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
 
     /// Where a slot puts its window on the current display, in its own
     /// coordinates, or nil while that display is not connected.
-    func frame(of slot: ThunderstormWindowLayout.Slot) -> CGRect? {
+    func frame(of slot: VelaWindowLayout.Slot) -> CGRect? {
         guard let display = connected(displayID) else { return nil }
-        return slot.frame(in: display.visibleFrame, gap: ThunderstormWindowSettings.gap)
+        return slot.frame(in: display.visibleFrame, gap: VelaWindowSettings.gap)
     }
 
     // MARK: Changing
@@ -165,7 +165,7 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
         anchorCell = nil
     }
 
-    func updateSelected(_ change: (inout ThunderstormWindowLayout.Slot) -> Void) {
+    func updateSelected(_ change: (inout VelaWindowLayout.Slot) -> Void) {
         guard let selectedSlotID,
               let displayIndex = draft.displays.firstIndex(where: { $0.id == displayID }),
               let slotIndex = draft.displays[displayIndex].slots.firstIndex(where: { $0.id == selectedSlotID }) else { return }
@@ -175,28 +175,28 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
     /// A click on the grid: one cell, or with Shift, every cell from the
     /// last one clicked.
     func pickCell(column: Int, row: Int, extending: Bool) {
-        let cell: ThunderstormWindowLayout.GridCell
+        let cell: VelaWindowLayout.GridCell
         if extending, let anchorCell {
             cell = .spanning(from: anchorCell, to: (column: column, row: row))
         } else {
-            cell = ThunderstormWindowLayout.GridCell(column: column, row: row, columnSpan: 1, rowSpan: 1)
+            cell = VelaWindowLayout.GridCell(column: column, row: row, columnSpan: 1, rowSpan: 1)
             anchorCell = (column: column, row: row)
         }
         updateSelected {
             $0.cell = cell
-            $0.offsets = ThunderstormWindowLayout.Offsets()
+            $0.offsets = VelaWindowLayout.Offsets()
         }
         previewSelectedOnScreen()
     }
 
-    func setOffsets(_ offsets: ThunderstormWindowLayout.Offsets) {
+    func setOffsets(_ offsets: VelaWindowLayout.Offsets) {
         updateSelected { $0.offsets = offsets }
         previewSelectedOnScreen()
     }
 
     func addWindow(bundleID: String, name: String, path: String?) {
         guard let displayIndex = draft.displays.firstIndex(where: { $0.id == displayID }) else { return }
-        let slot = ThunderstormWindowLayout.Slot(
+        let slot = VelaWindowLayout.Slot(
             bundleID: bundleID,
             appName: name,
             appPath: path,
@@ -209,9 +209,9 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
 
     /// Any app on the Mac, from an open panel.
     func addOtherApp() {
-        guard let bundleID = ThunderstormQuicklinkApps.chooseApp(inLauncher: true) else { return }
+        guard let bundleID = VelaQuicklinkApps.chooseApp(inLauncher: true) else { return }
         let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
-        addWindow(bundleID: bundleID, name: ThunderstormQuicklinkApps.name(for: bundleID), path: url?.path)
+        addWindow(bundleID: bundleID, name: VelaQuicklinkApps.name(for: bundleID), path: url?.path)
     }
 
     func removeSelected() {
@@ -258,7 +258,7 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
-        let response = ThunderstormWindowController.shared.withLauncherBelowModalLevel { panel.runModal() }
+        let response = VelaWindowController.shared.withLauncherBelowModalLevel { panel.runModal() }
         guard response == .OK, let url = panel.url else { return }
         let path = (url.path as NSString).abbreviatingWithTildeInPath
         setOpens(path)
@@ -273,15 +273,15 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
     /// Puts the layout in place as it stands, without saving it.
     func tryLayout() {
         SnapPreviewWindow.shared.hidePreview()
-        ThunderstormWindowLayoutRunner.run(cleaned())
+        VelaWindowLayoutRunner.run(cleaned())
     }
 
     // MARK: Saving
 
-    private func cleaned() -> ThunderstormWindowLayout {
+    private func cleaned() -> VelaWindowLayout {
         var layout = draft
         layout.name = layout.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if layout.name.isEmpty { layout.name = ThunderstormWindowLayoutStore.shared.nextName() }
+        if layout.name.isEmpty { layout.name = VelaWindowLayoutStore.shared.nextName() }
         // An empty tab for a display is not kept.
         layout.displays = layout.displays.filter { !$0.slots.isEmpty }
         for displayIndex in layout.displays.indices {
@@ -305,7 +305,7 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
         // layout runs, without a word: the window is shown, with the reason.
         for display in layout.displays {
             for slot in display.slots {
-                guard let opens = slot.opens, !ThunderstormWindowInventory.canOpen(opens) else { continue }
+                guard let opens = slot.opens, !VelaWindowInventory.canOpen(opens) else { continue }
                 displayID = display.id
                 selectedSlotID = slot.id
                 anchorCell = nil
@@ -316,10 +316,10 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
         }
         problem = nil
         opensProblemSlotID = nil
-        ThunderstormWindowLayoutStore.shared.save(layout)
+        VelaWindowLayoutStore.shared.save(layout)
         SnapPreviewWindow.shared.hidePreview()
-        ThunderstormStatus.success(isNew ? String(localized: "Layout saved") : String(localized: "Layout updated"))
-        let controller = ThunderstormWindowController.shared
+        VelaStatus.success(isNew ? String(localized: "Layout saved") : String(localized: "Layout updated"))
+        let controller = VelaWindowController.shared
         if closesPanelWhenDone, controller.palette.screens.count <= 1 {
             controller.palette.pop()
             controller.close()
@@ -334,7 +334,7 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
     /// search field, which steps aside on this screen).
     private var isEditingText: Bool {
         guard let window = NSApp.keyWindow, window.firstResponder is NSText else { return false }
-        return (window as? ThunderstormPanel)?.isSearchFieldEditing != true
+        return (window as? VelaPanel)?.isSearchFieldEditing != true
     }
 
     override func handleKey(_ event: NSEvent) -> Bool {
@@ -343,7 +343,7 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
             save()
             return true
         }
-        if ThunderstormKeyChord("s", [.command])?.matches(event) == true {
+        if VelaKeyChord("s", [.command])?.matches(event) == true {
             save()
             return true
         }
@@ -357,11 +357,11 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
             return true
         }
         guard !isEditingText else { return false }
-        if ThunderstormKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) {
+        if VelaKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) {
             moveSelection(by: 1)
             return true
         }
-        if ThunderstormKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) {
+        if VelaKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) {
             moveSelection(by: -1)
             return true
         }
@@ -372,8 +372,8 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
         return false
     }
 
-    override var primaryAction: ThunderstormMenuItem? {
-        ThunderstormMenuItem(
+    override var primaryAction: VelaMenuItem? {
+        VelaMenuItem(
             id: "windowLayout.save",
             title: String(localized: "Save"),
             symbolName: "checkmark.circle",
@@ -383,20 +383,20 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
         }
     }
 
-    override var actions: [ThunderstormMenuItem] {
-        var items: [ThunderstormMenuItem] = []
+    override var actions: [VelaMenuItem] {
+        var items: [VelaMenuItem] = []
         if let primary = primaryAction { items.append(primary) }
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "windowLayout.try",
             title: String(localized: "Try Layout"),
             symbolName: "play.rectangle",
-            chord: ThunderstormKeyChord("t", [.command])
+            chord: VelaKeyChord("t", [.command])
         ) { [weak self] in
             self?.tryLayout()
         })
         if selectedSlot != nil {
             let isFront = draft.frontSlotID == selectedSlotID
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "windowLayout.front",
                 title: isFront ? String(localized: "Do Not Bring to Front") : String(localized: "Bring to Front"),
                 symbolName: "square.stack.3d.up",
@@ -404,17 +404,17 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
             ) { [weak self] in
                 self?.toggleFront()
             })
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "windowLayout.remove",
                 title: String(localized: "Remove Window"),
                 symbolName: "minus.circle",
-                chord: ThunderstormKeyChord(.delete, [.command]),
+                chord: VelaKeyChord(.delete, [.command]),
                 isDestructive: true
             ) { [weak self] in
                 self?.removeSelected()
             })
         }
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "windowLayout.empty",
             title: String(localized: "Start Empty"),
             symbolName: "rectangle.dashed",
@@ -429,10 +429,10 @@ final class ThunderstormWindowLayoutEditorScreen: ThunderstormScreen {
 
 // MARK: - Views
 
-private struct ThunderstormWindowLayoutEditorView: View {
-    @ObservedObject var screen: ThunderstormWindowLayoutEditorScreen
+private struct VelaWindowLayoutEditorView: View {
+    @ObservedObject var screen: VelaWindowLayoutEditorScreen
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         ScrollView {
@@ -446,13 +446,13 @@ private struct ThunderstormWindowLayoutEditorView: View {
                     .font(.system(size: Style.scaled(12), weight: .medium))
                     .foregroundStyle(.red)
                 }
-                ThunderstormEditorRow(title: String(localized: "Name")) {
+                VelaEditorRow(title: String(localized: "Name")) {
                     TextField(String(), text: $screen.draft.name)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit { screen.save() }
                 }
                 if screen.draft.displays.count > 1 {
-                    ThunderstormEditorRow(title: String(localized: "Display")) {
+                    VelaEditorRow(title: String(localized: "Display")) {
                         Picker("", selection: $screen.displayID) {
                             ForEach(screen.draft.displays) { display in
                                 Text(verbatim: screen.tabTitle(display)).tag(display.id)
@@ -463,17 +463,17 @@ private struct ThunderstormWindowLayoutEditorView: View {
                         .fixedSize()
                     }
                 }
-                ThunderstormEditorRow(title: String(localized: "Windows")) {
+                VelaEditorRow(title: String(localized: "Windows")) {
                     HStack(alignment: .top, spacing: Style.Gap.loose) {
-                        ThunderstormWindowLayoutPreview(screen: screen)
+                        VelaWindowLayoutPreview(screen: screen)
                         windowList
                     }
                 }
                 if let slot = screen.selectedSlot {
-                    ThunderstormWindowSlotEditor(screen: screen, slot: slot)
+                    VelaWindowSlotEditor(screen: screen, slot: slot)
                 }
             }
-            .frame(maxWidth: ThunderstormEditorRow<EmptyView>.labelWidth + Style.scaled(500))
+            .frame(maxWidth: VelaEditorRow<EmptyView>.labelWidth + Style.scaled(500))
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Style.Gap.wide)
             .padding(.top, Style.Gap.loose)
@@ -491,7 +491,7 @@ private struct ThunderstormWindowLayoutEditorView: View {
                     .padding(.vertical, Style.Gap.snug)
             }
             ForEach(screen.currentSlots) { slot in
-                ThunderstormWindowSlotRow(
+                VelaWindowSlotRow(
                     slot: slot,
                     isSelected: slot.id == screen.selectedSlotID,
                     isFront: slot.id == screen.draft.frontSlotID
@@ -521,10 +521,10 @@ private struct ThunderstormWindowLayoutEditorView: View {
 }
 
 /// The current display with every window's region, the chosen one lit.
-private struct ThunderstormWindowLayoutPreview: View {
-    @ObservedObject var screen: ThunderstormWindowLayoutEditorScreen
+private struct VelaWindowLayoutPreview: View {
+    @ObservedObject var screen: VelaWindowLayoutEditorScreen
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     private var width: CGFloat { Style.scaled(220) }
 
@@ -547,7 +547,7 @@ private struct ThunderstormWindowLayoutPreview: View {
                             .strokeBorder(isSelected ? Color.accentColor : Style.Ink.outline, lineWidth: 1)
                     )
                     .overlay(
-                        Image(nsImage: ThunderstormWindowAppIcons.icon(bundleID: slot.bundleID, path: slot.appPath))
+                        Image(nsImage: VelaWindowAppIcons.icon(bundleID: slot.bundleID, path: slot.appPath))
                             .resizable()
                             .frame(width: max(min(18, rect.width - 4), 0), height: max(min(18, rect.height - 4), 0))
                             .opacity(rect.width > 10 && rect.height > 10 ? 1 : 0)
@@ -566,29 +566,29 @@ private struct ThunderstormWindowLayoutPreview: View {
 
     /// The slot's region in the preview: its real frame, scaled, while the
     /// display is connected; its grid cells otherwise.
-    private func previewRect(_ slot: ThunderstormWindowLayout.Slot) -> CGRect {
+    private func previewRect(_ slot: VelaWindowLayout.Slot) -> CGRect {
         let box = CGRect(x: 0, y: 0, width: width, height: height)
         if let display = screen.connected(screen.displayID), let frame = screen.frame(of: slot) {
             let area = display.visibleFrame
-            let unit = ThunderstormUnitRect(frame, in: area)
+            let unit = VelaUnitRect(frame, in: area)
             return unit.rect(in: box).insetBy(dx: 1, dy: 1)
         }
         return slot.cell.unitRect.rect(in: box).insetBy(dx: 1.5, dy: 1.5)
     }
 }
 
-private struct ThunderstormWindowSlotRow: View {
-    let slot: ThunderstormWindowLayout.Slot
+private struct VelaWindowSlotRow: View {
+    let slot: VelaWindowLayout.Slot
     let isSelected: Bool
     let isFront: Bool
 
     @State private var hovered = false
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         HStack(spacing: Style.Gap.standard) {
-            Image(nsImage: ThunderstormWindowAppIcons.icon(bundleID: slot.bundleID, path: slot.appPath))
+            Image(nsImage: VelaWindowAppIcons.icon(bundleID: slot.bundleID, path: slot.appPath))
                 .resizable()
                 .frame(width: Style.scaled(18), height: Style.scaled(18))
             VStack(alignment: .leading, spacing: 0) {
@@ -619,7 +619,7 @@ private struct ThunderstormWindowSlotRow: View {
                 .fill(isSelected ? Style.Ink.selectedRow : (hovered ? Style.Ink.hoveredRow : .clear))
         )
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
     }
@@ -627,17 +627,17 @@ private struct ThunderstormWindowSlotRow: View {
 
 /// The chosen window's region, offsets, title, what it opens, and whether
 /// it comes to the front.
-private struct ThunderstormWindowSlotEditor: View {
-    @ObservedObject var screen: ThunderstormWindowLayoutEditorScreen
-    let slot: ThunderstormWindowLayout.Slot
+private struct VelaWindowSlotEditor: View {
+    @ObservedObject var screen: VelaWindowLayoutEditorScreen
+    let slot: VelaWindowLayout.Slot
 
-    @ObservedObject private var quicklinks = ThunderstormQuicklinkStore.shared
+    @ObservedObject private var quicklinks = VelaQuicklinkStore.shared
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         VStack(alignment: .leading, spacing: Style.Gap.relaxed) {
-            ThunderstormEditorRow(title: String(localized: "Region")) {
+            VelaEditorRow(title: String(localized: "Region")) {
                 VStack(alignment: .leading, spacing: Style.Gap.snug) {
                     grid
                     Text("Click a cell, or Shift-click to span to another.")
@@ -645,7 +645,7 @@ private struct ThunderstormWindowSlotEditor: View {
                         .foregroundStyle(Style.Ink.tertiary)
                 }
             }
-            ThunderstormEditorRow(title: String(localized: "Fine offsets")) {
+            VelaEditorRow(title: String(localized: "Fine offsets")) {
                 HStack(spacing: Style.Gap.standard) {
                     offsetField(String(localized: "Left"), \.left)
                     offsetField(String(localized: "Top"), \.top)
@@ -653,11 +653,11 @@ private struct ThunderstormWindowSlotEditor: View {
                     offsetField(String(localized: "Bottom"), \.bottom)
                 }
             }
-            ThunderstormEditorRow(title: String(localized: "Window title")) {
+            VelaEditorRow(title: String(localized: "Window title")) {
                 TextField(String(), text: titleBinding, prompt: Text("Any window"))
                     .textFieldStyle(.roundedBorder)
             }
-            ThunderstormEditorRow(title: String(localized: "Opens")) {
+            VelaEditorRow(title: String(localized: "Opens")) {
                 VStack(alignment: .leading, spacing: Style.Gap.hair) {
                     HStack(spacing: Style.Gap.snug) {
                         if let opens = slot.opens, opens.hasPrefix("quicklink:") {
@@ -695,7 +695,7 @@ private struct ThunderstormWindowSlotEditor: View {
                     }
                 }
             }
-            ThunderstormEditorRow(title: "") {
+            VelaEditorRow(title: "") {
                 Toggle(String(localized: "Bring to front"), isOn: frontBinding)
                     .toggleStyle(.checkbox)
             }
@@ -736,7 +736,7 @@ private struct ThunderstormWindowSlotEditor: View {
         }
     }
 
-    private func offsetField(_ title: String, _ edge: WritableKeyPath<ThunderstormWindowLayout.Offsets, Double>) -> some View {
+    private func offsetField(_ title: String, _ edge: WritableKeyPath<VelaWindowLayout.Offsets, Double>) -> some View {
         let binding = Binding<Double>(
             get: { slot.offsets[keyPath: edge] },
             set: { value in
@@ -779,7 +779,7 @@ private struct ThunderstormWindowSlotEditor: View {
     /// A chosen quicklink, as a token: its name, and a button that clears it
     /// so a path or link can be typed instead.
     private func quicklinkToken(_ opens: String) -> some View {
-        let name = ThunderstormQuicklinkStore.shared.quicklink(forCommandID: opens)?.name
+        let name = VelaQuicklinkStore.shared.quicklink(forCommandID: opens)?.name
         return HStack(spacing: Style.Gap.hair) {
             Image(systemName: "link")
                 .font(.system(size: Style.scaled(10), weight: .semibold))

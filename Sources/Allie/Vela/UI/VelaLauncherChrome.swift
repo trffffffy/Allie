@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormLauncherChrome.swift
+//  VelaLauncherChrome.swift
 //  Droppy
 //
 //  The small pieces the launcher is assembled from: key caps, the footer's
@@ -14,7 +14,7 @@ import SwiftUI
 
 // MARK: - Key caps
 
-struct ThunderstormKeyCap: View {
+struct VelaKeyCap: View {
     enum Style {
         /// A hairline outline: key hints beside text.
         case outline
@@ -25,7 +25,7 @@ struct ThunderstormKeyCap: View {
     let text: String
     var style: Style = .outline
 
-    private typealias Tokens = ThunderstormStyle
+    private typealias Tokens = VelaStyle
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Corner.keycap, style: .continuous)
@@ -47,14 +47,14 @@ struct ThunderstormKeyCap: View {
     }
 }
 
-struct ThunderstormKeyCaps: View {
+struct VelaKeyCaps: View {
     let caps: [String]
-    var style: ThunderstormKeyCap.Style = .outline
+    var style: VelaKeyCap.Style = .outline
 
     var body: some View {
-        HStack(spacing: ThunderstormStyle.Gap.hair) {
+        HStack(spacing: VelaStyle.Gap.hair) {
             ForEach(Array(caps.enumerated()), id: \.offset) { _, cap in
-                ThunderstormKeyCap(text: cap, style: style)
+                VelaKeyCap(text: cap, style: style)
             }
         }
     }
@@ -62,7 +62,7 @@ struct ThunderstormKeyCaps: View {
 
 // MARK: - Footer controls
 
-enum ThunderstormBarButtonChrome {
+enum VelaBarButtonChrome {
     case capsule
     case rounded
 
@@ -71,15 +71,15 @@ enum ThunderstormBarButtonChrome {
         case .capsule:
             return AnyShape(Capsule(style: .continuous))
         case .rounded:
-            return AnyShape(RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.footerButton, style: .continuous))
+            return AnyShape(RoundedRectangle(cornerRadius: VelaStyle.Corner.footerButton, style: .continuous))
         }
     }
 }
 
 /// A plain button inside a footer glass group: it shows a faint fill under
 /// the pointer, a firmer one when selected.
-struct ThunderstormBarButton<Label: View>: View {
-    var chrome: ThunderstormBarButtonChrome = .capsule
+struct VelaBarButton<Label: View>: View {
+    var chrome: VelaBarButtonChrome = .capsule
     var isSelected = false
     var isCompact = false
     let action: () -> Void
@@ -88,7 +88,7 @@ struct ThunderstormBarButton<Label: View>: View {
     @State private var hovered = false
 
     init(
-        chrome: ThunderstormBarButtonChrome = .capsule,
+        chrome: VelaBarButtonChrome = .capsule,
         isSelected: Bool = false,
         isCompact: Bool = false,
         action: @escaping () -> Void,
@@ -104,37 +104,37 @@ struct ThunderstormBarButton<Label: View>: View {
     var body: some View {
         Button(action: action) {
             label()
-                .padding(.horizontal, isCompact ? ThunderstormStyle.Gap.standard : ThunderstormStyle.Gap.relaxed)
-                .frame(height: ThunderstormStyle.Metric.footerButtonHeight)
+                .padding(.horizontal, isCompact ? VelaStyle.Gap.standard : VelaStyle.Gap.relaxed)
+                .frame(height: VelaStyle.Metric.footerButtonHeight)
                 .background(chrome.shape.fill(fill))
                 .contentShape(chrome.shape)
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
-        .animation(.easeOut(duration: ThunderstormStyle.Motion.hoverFade), value: hovered)
+        .animation(.easeOut(duration: VelaStyle.Motion.hoverFade), value: hovered)
     }
 
     private var fill: Color {
-        if isSelected { return ThunderstormStyle.Ink.selectedRow }
-        if hovered { return ThunderstormStyle.Ink.hoveredRow }
+        if isSelected { return VelaStyle.Ink.selectedRow }
+        if hovered { return VelaStyle.Ink.hoveredRow }
         return .clear
     }
 }
 
 /// The footer's round glass button that opens the launcher's own menu.
-struct ThunderstormMenuCircleButton: View {
+struct VelaMenuCircleButton: View {
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "ellipsis")
-                .font(.system(size: ThunderstormStyle.Fonts.menuGlyphPointSize, weight: .semibold))
-                .foregroundStyle(ThunderstormStyle.Ink.secondary)
-                .frame(width: ThunderstormStyle.Metric.footerCircle, height: ThunderstormStyle.Metric.footerCircle)
+                .font(.system(size: VelaStyle.Fonts.menuGlyphPointSize, weight: .semibold))
+                .foregroundStyle(VelaStyle.Ink.secondary)
+                .frame(width: VelaStyle.Metric.footerCircle, height: VelaStyle.Metric.footerCircle)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .thunderstormFrostedGlass(in: Circle())
+        .velaFrostedGlass(in: Circle())
         .help(String(localized: "More"))
         .accessibilityLabel(Text("More"))
     }
@@ -145,7 +145,7 @@ struct ThunderstormMenuCircleButton: View {
 /// Sits in the search glyph's slot on every sub-screen and leaves it. Under
 /// the chevron, one faint dot per screen beyond the first: how deep the
 /// stack is, at a glance.
-struct ThunderstormHeaderBackButton: View {
+struct VelaHeaderBackButton: View {
     var depth: Int = 1
     let action: () -> Void
 
@@ -156,19 +156,19 @@ struct ThunderstormHeaderBackButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "chevron.left")
-                .font(ThunderstormStyle.Fonts.searchGlyph)
-                .foregroundStyle(hovered ? ThunderstormStyle.Ink.primary : ThunderstormStyle.Ink.secondary)
-                .frame(width: ThunderstormStyle.Metric.searchGlyphSlot, height: ThunderstormStyle.Metric.searchGlyphSlot)
+                .font(VelaStyle.Fonts.searchGlyph)
+                .foregroundStyle(hovered ? VelaStyle.Ink.primary : VelaStyle.Ink.secondary)
+                .frame(width: VelaStyle.Metric.searchGlyphSlot, height: VelaStyle.Metric.searchGlyphSlot)
                 .overlay(alignment: .bottom) {
                     if depth > 1 {
-                        HStack(spacing: ThunderstormStyle.scaled(2)) {
+                        HStack(spacing: VelaStyle.scaled(2)) {
                             ForEach(0..<min(depth - 1, Self.maximumDots), id: \.self) { _ in
                                 Circle()
-                                    .fill(ThunderstormStyle.Ink.tertiary)
-                                    .frame(width: ThunderstormStyle.scaled(3), height: ThunderstormStyle.scaled(3))
+                                    .fill(VelaStyle.Ink.tertiary)
+                                    .frame(width: VelaStyle.scaled(3), height: VelaStyle.scaled(3))
                             }
                         }
-                        .offset(y: ThunderstormStyle.scaled(6))
+                        .offset(y: VelaStyle.scaled(6))
                         .accessibilityHidden(true)
                     }
                 }
@@ -178,7 +178,7 @@ struct ThunderstormHeaderBackButton: View {
         .onHover { hovered = $0 }
         .help(String(localized: "Back"))
         .accessibilityLabel(Text("Back"))
-        .animation(.easeOut(duration: ThunderstormStyle.Motion.hoverFade), value: depth)
+        .animation(.easeOut(duration: VelaStyle.Motion.hoverFade), value: depth)
     }
 }
 
@@ -186,18 +186,18 @@ struct ThunderstormHeaderBackButton: View {
 
 /// A group title in a list ("Favorites", "Applications", "Results"). The
 /// first one hugs the top; the others leave room for the group above.
-struct ThunderstormSectionHeader: View {
+struct VelaSectionHeader: View {
     let title: String
     var isFirst = false
 
     var body: some View {
         Text(verbatim: title)
-            .font(ThunderstormStyle.Fonts.sectionTitle)
-            .foregroundStyle(ThunderstormStyle.Ink.tertiary)
+            .font(VelaStyle.Fonts.sectionTitle)
+            .foregroundStyle(VelaStyle.Ink.tertiary)
             .lineLimit(1)
-            .padding(.horizontal, ThunderstormStyle.Gap.standard)
-            .padding(.top, isFirst ? ThunderstormStyle.Gap.tight : ThunderstormStyle.Gap.betweenSections)
-            .padding(.bottom, ThunderstormStyle.Gap.underSectionTitle)
+            .padding(.horizontal, VelaStyle.Gap.standard)
+            .padding(.top, isFirst ? VelaStyle.Gap.tight : VelaStyle.Gap.betweenSections)
+            .padding(.bottom, VelaStyle.Gap.underSectionTitle)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
     }
@@ -205,27 +205,27 @@ struct ThunderstormSectionHeader: View {
 
 /// What a list shows when it has no rows: a line of status under a glyph,
 /// or a spinner while a search is still running.
-struct ThunderstormEmptyResults: View {
+struct VelaEmptyResults: View {
     let text: String
     var isSearching = false
     var symbolName = "magnifyingglass"
 
     var body: some View {
-        VStack(spacing: ThunderstormStyle.Gap.relaxed) {
+        VStack(spacing: VelaStyle.Gap.relaxed) {
             if isSearching {
                 ProgressView()
                     .controlSize(.small)
             } else {
                 Image(systemName: symbolName)
                     .font(.system(size: 26, weight: .regular))
-                    .foregroundStyle(ThunderstormStyle.Ink.tertiary)
+                    .foregroundStyle(VelaStyle.Ink.tertiary)
             }
             Text(verbatim: text)
-                .font(ThunderstormStyle.Fonts.listAccessory)
-                .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                .font(VelaStyle.Fonts.listAccessory)
+                .foregroundStyle(VelaStyle.Ink.secondary)
                 .multilineTextAlignment(.center)
         }
-        .padding(ThunderstormStyle.Gap.wide)
+        .padding(VelaStyle.Gap.wide)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -235,12 +235,12 @@ struct ThunderstormEmptyResults: View {
 extension View {
     /// Runs `action` on a right click (or a control click) and lets every
     /// other click through to the view underneath.
-    func thunderstormRightClick(perform action: @escaping () -> Void) -> some View {
-        overlay(ThunderstormRightClickCatcher(action: action))
+    func velaRightClick(perform action: @escaping () -> Void) -> some View {
+        overlay(VelaRightClickCatcher(action: action))
     }
 }
 
-private struct ThunderstormRightClickCatcher: NSViewRepresentable {
+private struct VelaRightClickCatcher: NSViewRepresentable {
     let action: () -> Void
 
     func makeNSView(context: Context) -> CatcherView {
@@ -296,34 +296,34 @@ private struct ThunderstormRightClickCatcher: NSViewRepresentable {
 
 /// A part of the search bar with nothing to press on it (its margins, the
 /// gaps between its pieces, the search glyph): a press there picks the
-/// launcher up and moves it. See `ThunderstormPanel.dragLauncher(with:)`.
+/// launcher up and moves it. See `VelaPanel.dragLauncher(with:)`.
 ///
 /// A real platform view mounted as an element or an overlay, never as a
 /// `.background`: a SwiftUI background never receives AppKit's hit test when
 /// anything is drawn above it.
-struct ThunderstormWindowDragRegion: NSViewRepresentable {
-    func makeNSView(context: Context) -> ThunderstormWindowDragRegionView {
+struct VelaWindowDragRegion: NSViewRepresentable {
+    func makeNSView(context: Context) -> VelaWindowDragRegionView {
         // Direct `init(frame:)`: a bare `init()` round-trips through the @objc
         // `initWithFrame:` thunk whose executor check faults inside
         // re-entrant AttributeGraph updates on macOS 27 (see
         // `PopOutWindowDragHandle.makeNSView`).
-        ThunderstormWindowDragRegionView(frame: .zero)
+        VelaWindowDragRegionView(frame: .zero)
     }
 
-    func updateNSView(_ nsView: ThunderstormWindowDragRegionView, context: Context) {}
+    func updateNSView(_ nsView: VelaWindowDragRegionView, context: Context) {}
 
     // Size straight from the proposal: AppKit's constraint engine never
     // measures this view mid animated pass.
     func sizeThatFits(
         _ proposal: ProposedViewSize,
-        nsView: ThunderstormWindowDragRegionView,
+        nsView: VelaWindowDragRegionView,
         context: Context
     ) -> CGSize? {
         DroppyPlatformViewSizing.fill(proposal)
     }
 }
 
-final class ThunderstormWindowDragRegionView: NSView {
+final class VelaWindowDragRegionView: NSView {
     override var isOpaque: Bool { false }
 
     /// The move goes through the panel, which records where it landed;
@@ -333,7 +333,7 @@ final class ThunderstormWindowDragRegionView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
-        guard let panel = window as? ThunderstormPanel else {
+        guard let panel = window as? VelaPanel else {
             super.mouseDown(with: event)
             return
         }
@@ -348,18 +348,18 @@ final class ThunderstormWindowDragRegionView: NSView {
 /// show the number that opens them instead.
 ///
 /// An equatable value of what it draws, observing nothing broad: hover is
-/// its own (`thunderstormArmedHover`), ⌘ is read only by the first ten rows'
-/// slot (`ThunderstormQuickOpenSlot`), so a hover arming or ⌘ going down
+/// its own (`velaArmedHover`), ⌘ is read only by the first ten rows'
+/// slot (`VelaQuickOpenSlot`), so a hover arming or ⌘ going down
 /// redraws the rows it concerns and no others.
-struct ThunderstormLauncherRow: View, Equatable {
-    let result: ThunderstormSearchResult
+struct VelaLauncherRow: View, Equatable {
+    let result: VelaSearchResult
     let isSelected: Bool
     /// "1" to "0" for the first ten rows.
     var slotKey: String? = nil
     /// The entry's alias, worn as a small tag after the title.
     var alias: String? = nil
     /// Changes when an entry's alias or hotkey changes, so the row draws its
-    /// hotkey again (`ThunderstormSearchModel.entryRevision`).
+    /// hotkey again (`VelaSearchModel.entryRevision`).
     var entryRevision: UInt64 = 0
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
@@ -372,18 +372,18 @@ struct ThunderstormLauncherRow: View, Equatable {
 
     /// Script and shell commands: running, and an inline script's output.
     /// Changes when a command starts or ends, never on pointer moves.
-    @ObservedObject private var commandActivity = ThunderstormCommandActivity.shared
+    @ObservedObject private var commandActivity = VelaCommandActivity.shared
     @State private var hovered = false
-    @State private var loadedIcon: ThunderstormLoadedIcon?
+    @State private var loadedIcon: VelaLoadedIcon?
     /// A file row's Finder tags, once this row read them off the main thread
-    /// (`ThunderstormFileTagCache`). Tags the cache already holds are drawn
+    /// (`VelaFileTagCache`). Tags the cache already holds are drawn
     /// straight from it (`shownFileTags`).
-    @State private var loadedFileTags: ThunderstormLoadedFileTags?
+    @State private var loadedFileTags: VelaLoadedFileTags?
     /// Script and extension icons have light and dark variants: a switch of
     /// the launcher's appearance while it is up loads the row's icon again.
     @Environment(\.colorScheme) private var colorScheme
 
-    private typealias Tokens = ThunderstormStyle
+    private typealias Tokens = VelaStyle
 
     /// The loaded icon belongs to this row in this appearance.
     private var iconIdentity: String {
@@ -391,7 +391,7 @@ struct ThunderstormLauncherRow: View, Equatable {
     }
 
     var body: some View {
-        let tagPath = ThunderstormFileTagCache.taggablePath(of: result)
+        let tagPath = VelaFileTagCache.taggablePath(of: result)
         let fileTags = shownFileTags(path: tagPath)
         HStack(spacing: Tokens.Gap.relaxed) {
             icon
@@ -403,7 +403,7 @@ struct ThunderstormLauncherRow: View, Equatable {
                 .lineLimit(1)
 
             if !fileTags.isEmpty {
-                ThunderstormFileTagDots(tags: fileTags)
+                VelaFileTagDots(tags: fileTags)
             }
 
             if let alias, !alias.isEmpty {
@@ -433,7 +433,7 @@ struct ThunderstormLauncherRow: View, Equatable {
             Spacer(minLength: Tokens.Gap.standard)
 
             if let slotKey {
-                ThunderstormQuickOpenSlot(slotKey: slotKey) { trailing }
+                VelaQuickOpenSlot(slotKey: slotKey) { trailing }
             } else {
                 trailing
             }
@@ -446,16 +446,16 @@ struct ThunderstormLauncherRow: View, Equatable {
                 .fill(fill)
         )
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
         .task(id: iconIdentity) {
             let identity = iconIdentity
             // A cached icon already drew on the first frame (`resolvedIcon`);
             // only a genuine miss loads, and only then does the row redraw.
             guard loadedIcon?.identity != identity,
-                  ThunderstormIconProvider.shared.iconIfAvailable(for: result) == nil else { return }
-            guard let image = try? await ThunderstormIconProvider.shared.loadIcon(for: result),
+                  VelaIconProvider.shared.iconIfAvailable(for: result) == nil else { return }
+            guard let image = try? await VelaIconProvider.shared.loadIcon(for: result),
                   !Task.isCancelled, iconIdentity == identity else { return }
-            loadedIcon = ThunderstormLoadedIcon(identity: identity, image: image)
+            loadedIcon = VelaLoadedIcon(identity: identity, image: image)
         }
         .background {
             // Only a file row whose tags nobody has read yet starts a read;
@@ -474,12 +474,12 @@ struct ThunderstormLauncherRow: View, Equatable {
     private var trailing: some View {
         // The entry's own global hotkey, from any app.
         if let hotkeyCaps {
-            ThunderstormKeyCaps(caps: hotkeyCaps)
+            VelaKeyCaps(caps: hotkeyCaps)
                 .accessibilityLabel(Text(verbatim: hotkeyDescription ?? ""))
         }
         if commandActivity.isRunning(result) {
-            ThunderstormCommandRunningLabel()
-        } else if ThunderstormMeetingRow.isMeeting(result.commandID) {
+            VelaCommandRunningLabel()
+        } else if VelaMeetingRow.isMeeting(result.commandID) {
             // A meeting counts down to its start while the launcher stays
             // up. The label is never stored in the row (an equal row would
             // never redraw); it is worked out here, every minute.
@@ -490,7 +490,7 @@ struct ThunderstormLauncherRow: View, Equatable {
     }
 
     private func trailingText(_ label: String) -> some View {
-        ThunderstormRowTrailingText(label: label)
+        VelaRowTrailingText(label: label)
     }
 
     /// A meeting row's countdown, redrawn every minute. Built in a
@@ -501,7 +501,7 @@ struct ThunderstormLauncherRow: View, Equatable {
     /// here only builds a leaf, which works the label out in its own body.
     nonisolated private func meetingCountdown(commandID: String?, fallback: String) -> some View {
         TimelineView(.everyMinute) { context in
-            ThunderstormMeetingCountdownLeaf(commandID: commandID, fallback: fallback, date: context.date)
+            VelaMeetingCountdownLeaf(commandID: commandID, fallback: fallback, date: context.date)
         }
     }
 
@@ -511,26 +511,26 @@ struct ThunderstormLauncherRow: View, Equatable {
     /// cache already knows, so a row scrolled back into view (or the same
     /// file in the next search) draws its dots on its first frame, the way
     /// `resolvedIcon` draws a cached icon.
-    private func shownFileTags(path: String?) -> [ThunderstormFileTag] {
+    private func shownFileTags(path: String?) -> [VelaFileTag] {
         guard let path else { return [] }
         if let loadedFileTags, loadedFileTags.path == path { return loadedFileTags.tags }
-        return ThunderstormFileTagCache.shared.cachedTags(forPath: path) ?? []
+        return VelaFileTagCache.shared.cachedTags(forPath: path) ?? []
     }
 
     /// The path whose tags still have to be read, or nil when they are
     /// known: only then does the row start a read.
     private func fileTagPathNeedingRead(_ path: String?) -> String? {
         guard let path, loadedFileTags?.path != path,
-              ThunderstormFileTagCache.shared.cachedTags(forPath: path) == nil else { return nil }
+              VelaFileTagCache.shared.cachedTags(forPath: path) == nil else { return nil }
         return path
     }
 
     /// Reads a file row's tags off the main thread
-    /// (`ThunderstormFileTagCache`). An untagged file redraws nothing.
+    /// (`VelaFileTagCache`). An untagged file redraws nothing.
     private func readFileTags(atPath path: String) async {
-        let tags = await ThunderstormFileTagCache.shared.tags(forPath: path)
+        let tags = await VelaFileTagCache.shared.tags(forPath: path)
         guard !Task.isCancelled, !tags.isEmpty else { return }
-        loadedFileTags = ThunderstormLoadedFileTags(path: path, tags: tags)
+        loadedFileTags = VelaLoadedFileTags(path: path, tags: tags)
     }
 
     private var icon: some View {
@@ -543,9 +543,9 @@ struct ThunderstormLauncherRow: View, Equatable {
                 // An application's dot follows the app live, through its
                 // own flag: a launch or a quit redraws this dot alone.
                 if let path = result.runningIndicatorPath {
-                    ThunderstormRunningDot(flag: ThunderstormRunningApps.shared.flag(forPath: path))
+                    VelaRunningDot(flag: VelaRunningApps.shared.flag(forPath: path))
                 } else if result.isRunning {
-                    ThunderstormRunningDot.dot
+                    VelaRunningDot.dot
                 }
             }
     }
@@ -553,7 +553,7 @@ struct ThunderstormLauncherRow: View, Equatable {
     /// The hotkey set for this row's entry on the Shortcuts page.
     private var hotkey: SavedShortcut? {
         guard let entryID = result.entryID else { return nil }
-        return ThunderstormEntryStore.shared.hotkey(for: entryID)
+        return VelaEntryStore.shared.hotkey(for: entryID)
     }
 
     /// Its caps as the Shortcuts page draws them (the Hyper key as one cap,
@@ -574,8 +574,8 @@ struct ThunderstormLauncherRow: View, Equatable {
         if let loadedIcon, loadedIcon.identity == iconIdentity {
             return loadedIcon.image
         }
-        return ThunderstormIconProvider.shared.iconIfAvailable(for: result)
-            ?? ThunderstormIconProvider.shared.placeholderIcon(for: result)
+        return VelaIconProvider.shared.iconIfAvailable(for: result)
+            ?? VelaIconProvider.shared.placeholderIcon(for: result)
     }
 
     private var fill: Color {
@@ -587,21 +587,21 @@ struct ThunderstormLauncherRow: View, Equatable {
 
 /// A row's trailing label: what kind of thing it is, or a meeting's
 /// countdown.
-private struct ThunderstormRowTrailingText: View {
+private struct VelaRowTrailingText: View {
     let label: String
 
     var body: some View {
         Text(verbatim: label)
-            .font(ThunderstormStyle.Fonts.listAccessory)
-            .foregroundStyle(ThunderstormStyle.Ink.secondary)
+            .font(VelaStyle.Fonts.listAccessory)
+            .foregroundStyle(VelaStyle.Ink.secondary)
             .lineLimit(1)
     }
 }
 
 /// One minute of a meeting row's countdown
-/// (`ThunderstormLauncherRow.meetingCountdown`), drawn in an ordinary body
+/// (`VelaLauncherRow.meetingCountdown`), drawn in an ordinary body
 /// pass rather than inside the timeline's closure.
-private struct ThunderstormMeetingCountdownLeaf: View {
+private struct VelaMeetingCountdownLeaf: View {
     let commandID: String?
     let fallback: String
     let date: Date
@@ -615,8 +615,8 @@ private struct ThunderstormMeetingCountdownLeaf: View {
     }
 
     var body: some View {
-        ThunderstormRowTrailingText(
-            label: ThunderstormMeetingRow.trailingLabel(commandID: commandID, now: date) ?? fallback
+        VelaRowTrailingText(
+            label: VelaMeetingRow.trailingLabel(commandID: commandID, now: date) ?? fallback
         )
     }
 }
@@ -625,15 +625,15 @@ private struct ThunderstormMeetingCountdownLeaf: View {
 /// number that opens the row, otherwise the row's usual trailing edge. The
 /// only part of a row that reads ⌘, so pressing it redraws these ten slots
 /// rather than every row on screen.
-private struct ThunderstormQuickOpenSlot<Trailing: View>: View {
+private struct VelaQuickOpenSlot<Trailing: View>: View {
     let slotKey: String
     @ViewBuilder let trailing: () -> Trailing
 
-    @ObservedObject private var command = ThunderstormPointerState.shared.command
+    @ObservedObject private var command = VelaPointerState.shared.command
 
     var body: some View {
         if command.isHeld {
-            ThunderstormKeyCaps(caps: ["⌘", slotKey], style: .filled)
+            VelaKeyCaps(caps: ["⌘", slotKey], style: .filled)
         } else {
             trailing()
         }
@@ -641,10 +641,10 @@ private struct ThunderstormQuickOpenSlot<Trailing: View>: View {
 }
 
 /// An application row's running dot, from its own flag
-/// (`ThunderstormRunningApps`): the only view an app launching or quitting
+/// (`VelaRunningApps`): the only view an app launching or quitting
 /// redraws.
-private struct ThunderstormRunningDot: View {
-    @ObservedObject var flag: ThunderstormRunningFlag
+private struct VelaRunningDot: View {
+    @ObservedObject var flag: VelaRunningFlag
 
     var body: some View {
         if flag.isRunning {
@@ -654,14 +654,14 @@ private struct ThunderstormRunningDot: View {
 
     static var dot: some View {
         Circle()
-            .fill(ThunderstormStyle.Ink.secondary)
+            .fill(VelaStyle.Ink.secondary)
             .frame(width: 3, height: 3)
-            .offset(y: ThunderstormStyle.Gap.tight)
+            .offset(y: VelaStyle.Gap.tight)
     }
 }
 
 /// A file row's tags as that row read them, with the path they belong to.
-private struct ThunderstormLoadedFileTags: Equatable {
+private struct VelaLoadedFileTags: Equatable {
     let path: String
-    let tags: [ThunderstormFileTag]
+    let tags: [VelaFileTag]
 }

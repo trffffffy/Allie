@@ -108,6 +108,7 @@ final class NotificationReplier {
         }
         // A light check as well, while the reply is open: not every change is announced.
         poll = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in self?.readText() }
+        poll?.tolerance = 0.05
         // Going to another app puts the reply away, as clicking off a banner does.
         activation = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in

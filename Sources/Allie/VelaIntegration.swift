@@ -1,9 +1,9 @@
 import AppKit
-import DroppyKit
+import AllieKit
 import SwiftUI
 
 /// Host integration for Vela, Allie's built-in keyboard launcher (the
-/// Thunderstorm feature ported into Allie).
+/// Vela feature ported into Allie).
 @MainActor
 enum VelaIntegration {
     private static var didBootstrap = false
@@ -12,44 +12,44 @@ enum VelaIntegration {
     static func bootstrap() {
         guard !didBootstrap else { return }
         didBootstrap = true
-        ThunderstormBootstrap.run()
-        ThunderstormWindowController.shared.startBackgroundServices()
-        ThunderstormWindowController.shared.prewarmIfNeeded()
+        VelaBootstrap.run()
+        VelaWindowController.shared.startBackgroundServices()
+        VelaWindowController.shared.prewarmIfNeeded()
     }
 
     static func toggle() {
         bootstrap()
-        ThunderstormWindowController.shared.toggle()
+        VelaWindowController.shared.toggle()
     }
 
     static func open(query: String? = nil) {
         bootstrap()
         if let query, !query.isEmpty {
-            ThunderstormWindowController.shared.show(query: query)
+            VelaWindowController.shared.show(query: query)
         } else {
-            ThunderstormWindowController.shared.show()
+            VelaWindowController.shared.show()
         }
     }
 
     static func shutdown() {
-        ThunderstormWindowController.shared.stopEverything()
+        VelaWindowController.shared.stopEverything()
     }
 }
 
 /// Vela's launcher service for droplets: lets extensions open, dismiss and
 /// post status to Vela.
 @MainActor
-final class AllieThunderstormService: DropletThunderstormService {
+final class AllieVelaService: DropletVelaService {
     let isSupportedByHost = true
 
     var isOpen: Bool {
-        ThunderstormWindowController.shared.isVisible
+        VelaWindowController.shared.isVisible
     }
 
     @discardableResult
     func open(query: String?, scope: String?) -> Bool {
         VelaIntegration.bootstrap()
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         let scopePrefix = scope.map { $0.hasPrefix("/") ? $0 : "/\($0)" }
         let text: String?
         if let query, !query.isEmpty {
@@ -66,19 +66,19 @@ final class AllieThunderstormService: DropletThunderstormService {
     }
 
     func dismiss() {
-        ThunderstormWindowController.shared.close()
+        VelaWindowController.shared.close()
     }
 
     func invalidateResults() {
         NotificationCenter.default.post(name: .extensionStateChanged, object: nil)
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         if controller.isVisible, let model = controller.rootSearchModel {
             model.query = model.query
         }
     }
 
     func presentStatus(_ message: String) {
-        ThunderstormStatus.neutral(message)
+        VelaStatus.neutral(message)
     }
 }
 
@@ -90,7 +90,7 @@ final class AllieThunderstormService: DropletThunderstormService {
 /// navigation stack so the window's Back button returns to the category.
 struct VelaSettingsPane: View {
     @Environment(SettingsNavigation.self) private var navigation
-    @State private var selectedCategory: String = ThunderstormSettingsPages.general
+    @State private var selectedCategory: String = VelaSettingsPages.general
 
     var body: some View {
         Group {
@@ -105,7 +105,7 @@ struct VelaSettingsPane: View {
     }
 
     private var categories: [VelaSettingsCategory] {
-        ThunderstormSettingsPages.categories
+        VelaSettingsPages.categories
     }
 
     private var root: some View {
@@ -149,7 +149,7 @@ struct VelaSettingsPane: View {
 
     @ViewBuilder
     private func categoryPage(id: String) -> some View {
-        if let page = ThunderstormSettingsPages.page(id: id) {
+        if let page = VelaSettingsPages.page(id: id) {
             VelaSettingsPageScroll {
                 AnyView(page)
             }
@@ -179,7 +179,7 @@ struct VelaSettingsPane: View {
             .padding(.horizontal, 16)
             .frame(height: 44)
             Rectangle().fill(Color.primary.opacity(0.10)).frame(height: 1)
-            if let page = ThunderstormSettingsPages.page(id: pageID) {
+            if let page = VelaSettingsPages.page(id: pageID) {
                 VelaSettingsPageScroll {
                     AnyView(page)
                 }
@@ -225,19 +225,19 @@ private enum VelaSettingsIconCache {
 
     static func symbol(for name: String) -> String {
         switch name {
-        case "SettingsTabIconThunderstormExtensions": "puzzlepiece.extension"
-        case "SettingsTabIconThunderstormResults": "magnifyingglass"
-        case "SettingsTabIconThunderstormSystemPages": "slider.horizontal.3"
-        case "SettingsTabIconThunderstormAliases": "character.book.closed"
-        case "SettingsTabIconThunderstormQuicklinks": "link"
-        case "SettingsTabIconThunderstormSnippets": "doc.on.clipboard"
-        case "SettingsTabIconThunderstormScripts": "terminal"
-        case "SettingsTabIconThunderstormWindows": "macwindow.on.rectangle"
+        case "SettingsTabIconVelaExtensions": "puzzlepiece.extension"
+        case "SettingsTabIconVelaResults": "magnifyingglass"
+        case "SettingsTabIconVelaSystemPages": "slider.horizontal.3"
+        case "SettingsTabIconVelaAliases": "character.book.closed"
+        case "SettingsTabIconVelaQuicklinks": "link"
+        case "SettingsTabIconVelaSnippets": "doc.on.clipboard"
+        case "SettingsTabIconVelaScripts": "terminal"
+        case "SettingsTabIconVelaWindows": "macwindow.on.rectangle"
         case "SettingsTabIconClipboard": "clipboard"
-        case "SettingsTabIconThunderstormAI": "sparkles"
-        case "SettingsTabIconThunderstormQuickActions": "wand.and.stars"
+        case "SettingsTabIconVelaAI": "sparkles"
+        case "SettingsTabIconVelaQuickActions": "wand.and.stars"
         case "SettingsTabIconPermCalendars": "calendar"
-        case "SettingsTabIconThunderstormBackup": "externaldrive"
+        case "SettingsTabIconVelaBackup": "externaldrive"
         case "SettingsTabIconGeneral": "gearshape"
         default: "square.grid.2x2"
         }

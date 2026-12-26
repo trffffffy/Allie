@@ -1,14 +1,14 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormShellCommandsSettings.swift
+//  VelaShellCommandsSettings.swift
 //  Droppy
 //
-//  Settings, Thunderstorm, Scripts and notes: the sections for shell and
+//  Settings, Vela, Scripts and notes: the sections for shell and
 //  script commands (the notes folder follows them on the same page), and
 //  the page of each shell command. A switch is saved as it is changed; what
 //  is typed is saved on Return, when the field is left, a moment after
 //  typing stops and when the page goes. Native Form sections throughout
-//  (`ThunderstormSettingsPages`).
+//  (`VelaSettingsPages`).
 //
 //  - Shell commands: the switch that allows them (asked in a glass dialog,
 //    off until then) and the interactive shell setup.
@@ -24,17 +24,17 @@ import UniformTypeIdentifiers
 
 // MARK: - The page's sections
 
-struct ThunderstormScriptsAndCommandsSections: View {
-    static let shellAnchor = "droplet-thunderstorm-shell-commands"
-    static let setupAnchor = "droplet-thunderstorm-shell-setup"
-    static let commandsAnchor = "droplet-thunderstorm-custom-commands"
-    static let importAnchor = "droplet-thunderstorm-import-scripts"
-    static let inlineAnchor = "droplet-thunderstorm-inline-scripts"
+struct VelaScriptsAndCommandsSections: View {
+    static let shellAnchor = "droplet-vela-shell-commands"
+    static let setupAnchor = "droplet-vela-shell-setup"
+    static let commandsAnchor = "droplet-vela-custom-commands"
+    static let importAnchor = "droplet-vela-import-scripts"
+    static let inlineAnchor = "droplet-vela-inline-scripts"
 
-    @ObservedObject private var settings = ThunderstormShellSettings.shared
-    @ObservedObject private var store = ThunderstormCustomCommandStore.shared
-    @ObservedObject private var provider = ThunderstormScriptCommandProvider.shared
-    @ObservedObject private var inline = ThunderstormInlineScripts.shared
+    @ObservedObject private var settings = VelaShellSettings.shared
+    @ObservedObject private var store = VelaCustomCommandStore.shared
+    @ObservedObject private var provider = VelaScriptCommandProvider.shared
+    @ObservedObject private var inline = VelaInlineScripts.shared
 
     var body: some View {
         Group {
@@ -97,7 +97,7 @@ struct ThunderstormScriptsAndCommandsSections: View {
                 DropletPageRow(
                     title: command.displayName,
                     subtitle: command.isEnabled ? Self.firstLine(of: command.command) : String(localized: "Off"),
-                    page: ThunderstormShellCommandSettingsLink.page(for: command.id),
+                    page: VelaShellCommandSettingsLink.page(for: command.id),
                     pageTitle: command.displayName
                 )
                 .settingsSearchAnchorIfPresent(index == 0 ? Self.commandsAnchor : nil)
@@ -117,7 +117,7 @@ struct ThunderstormScriptsAndCommandsSections: View {
                 }
             } buttons: {
                 Button(String(localized: "Add command…")) {
-                    ThunderstormShellCommandSettingsLink.createCommand()
+                    VelaShellCommandSettingsLink.createCommand()
                 }
                 .disabled(!settings.allowsShellCommands)
             }
@@ -138,8 +138,8 @@ struct ThunderstormScriptsAndCommandsSections: View {
                 HStack(spacing: 8) {
                     Button(String(localized: "Show")) { NSWorkspace.shared.open(folder) }
                     Button(String(localized: "Choose…")) {
-                        if let url = ThunderstormFoldersPage.chooseFolder() {
-                            ThunderstormScriptCommandProvider.shared.setFolder(url)
+                        if let url = VelaFoldersPage.chooseFolder() {
+                            VelaScriptCommandProvider.shared.setFolder(url)
                         }
                     }
                 }
@@ -149,7 +149,7 @@ struct ThunderstormScriptsAndCommandsSections: View {
             }
             LabeledContent {
                 Button(String(localized: "Import…")) {
-                    ThunderstormScriptImport.chooseAndImport()
+                    VelaScriptImport.chooseAndImport()
                 }
             } label: {
                 Text("Import Raycast scripts")
@@ -161,14 +161,14 @@ struct ThunderstormScriptsAndCommandsSections: View {
             // there: a page opened before anything read the folder reads it
             // now, off the main thread, instead of listing no scripts.
             settingsSectionNote("Every script in the scripts folder becomes a command.")
-                .onAppear { ThunderstormScriptCommandProvider.shared.scanIfNeeded() }
+                .onAppear { VelaScriptCommandProvider.shared.scanIfNeeded() }
         }
     }
 
     // MARK: Inline scripts
 
-    private var schedulable: [ThunderstormScriptCommand] {
-        provider.scripts.filter(ThunderstormInlineScripts.canSchedule)
+    private var schedulable: [VelaScriptCommand] {
+        provider.scripts.filter(VelaInlineScripts.canSchedule)
     }
 
     private var inlineSection: some View {
@@ -197,7 +197,7 @@ struct ThunderstormScriptsAndCommandsSections: View {
         }
     }
 
-    private static func refreshDescription(_ script: ThunderstormScriptCommand) -> String {
+    private static func refreshDescription(_ script: VelaScriptCommand) -> String {
         let seconds = Int(script.refreshInterval ?? 0)
         let every = Duration.seconds(seconds).formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .wide))
         return String(localized: "Runs every \(every) while it is on.")
@@ -207,7 +207,7 @@ struct ThunderstormScriptsAndCommandsSections: View {
 
     private struct Package {
         let name: String
-        let scripts: [ThunderstormScriptCommand]
+        let scripts: [VelaScriptCommand]
     }
 
     private var packages: [Package] {
@@ -244,7 +244,7 @@ struct ThunderstormScriptsAndCommandsSections: View {
         }
     }
 
-    private static func scriptDetail(_ script: ThunderstormScriptCommand) -> String {
+    private static func scriptDetail(_ script: VelaScriptCommand) -> String {
         var parts: [String] = []
         if let author = script.author {
             parts.append(String(localized: "Made by \(author)"))
@@ -254,7 +254,7 @@ struct ThunderstormScriptsAndCommandsSections: View {
         return parts.joined(separator: " · ")
     }
 
-    private static func modeTitle(_ mode: ThunderstormScriptCommand.Mode) -> String {
+    private static func modeTitle(_ mode: VelaScriptCommand.Mode) -> String {
         switch mode {
         case .silent: return String(localized: "Silent")
         case .compact: return String(localized: "Last line")
@@ -270,16 +270,16 @@ struct ThunderstormScriptsAndCommandsSections: View {
 /// is saved on Return, when a field is left, a moment after typing stops and
 /// when the page goes, never once per keystroke (each save rewrote the
 /// library and told the launcher).
-struct ThunderstormShellCommandPage: View {
+struct VelaShellCommandPage: View {
     let id: UUID
-    @ObservedObject private var store = ThunderstormCustomCommandStore.shared
-    @ObservedObject private var entries = ThunderstormEntryStore.shared
-    @ObservedObject private var settings = ThunderstormShellSettings.shared
+    @ObservedObject private var store = VelaCustomCommandStore.shared
+    @ObservedObject private var entries = VelaEntryStore.shared
+    @ObservedObject private var settings = VelaShellSettings.shared
     /// The text fields as typed.
     @State private var draft: Draft
     /// The text fields as the library last held them.
     @State private var saved: Draft
-    @State private var work = ThunderstormSettingsPageWork()
+    @State private var work = VelaSettingsPageWork()
     @FocusState private var focused: Field?
 
     private enum Field: Hashable {
@@ -297,7 +297,7 @@ struct ThunderstormShellCommandPage: View {
 
         init() {}
 
-        init(_ command: ThunderstormCustomCommand) {
+        init(_ command: VelaCustomCommand) {
             name = command.name
             icon = command.icon
             self.command = command.command
@@ -307,7 +307,7 @@ struct ThunderstormShellCommandPage: View {
             )
         }
 
-        func applied(to command: ThunderstormCustomCommand) -> ThunderstormCustomCommand {
+        func applied(to command: VelaCustomCommand) -> VelaCustomCommand {
             var edited = command
             edited.name = name
             edited.icon = icon
@@ -338,7 +338,7 @@ struct ThunderstormShellCommandPage: View {
 
     init(id: UUID) {
         self.id = id
-        let draft = ThunderstormCustomCommandStore.shared.command(id: id).map { Draft($0) } ?? Draft()
+        let draft = VelaCustomCommandStore.shared.command(id: id).map { Draft($0) } ?? Draft()
         _draft = State(initialValue: draft)
         _saved = State(initialValue: draft)
     }
@@ -382,7 +382,7 @@ struct ThunderstormShellCommandPage: View {
                             .frame(maxWidth: 160)
                             .focused($focused, equals: .icon)
                             .onSubmit { save() }
-                        ThunderstormShellCommandIconPreview(command: command)
+                        VelaShellCommandIconPreview(command: command)
                     }
                 } label: {
                     Text("Icon")
@@ -394,7 +394,7 @@ struct ThunderstormShellCommandPage: View {
             Section {
                 // A text view of its own: Return starts a new line, where a
                 // text field ended editing on Return.
-                ThunderstormPlainTextEditor(
+                VelaPlainTextEditor(
                     text: $draft.command,
                     placeholder: "git -C ~/Sites/blog pull && open \"$1\"",
                     isMonospaced: true,
@@ -416,7 +416,7 @@ struct ThunderstormShellCommandPage: View {
                             }
                         }
                         Button(String(localized: "Choose…")) {
-                            if let url = ThunderstormFoldersPage.chooseFolder() {
+                            if let url = VelaFoldersPage.chooseFolder() {
                                 update { $0.workingFolder = (url.path as NSString).abbreviatingWithTildeInPath }
                             }
                         }
@@ -450,7 +450,7 @@ struct ThunderstormShellCommandPage: View {
             }
             Section {
             } footer: {
-                ThunderstormFooterButton(title: String(localized: "Delete command"), role: .destructive) {
+                VelaFooterButton(title: String(localized: "Delete command"), role: .destructive) {
                     confirmDelete(command)
                 }
             }
@@ -483,7 +483,7 @@ struct ThunderstormShellCommandPage: View {
     /// The library changed (an argument added, a backup): the fields
     /// follow, each one but what is typed here and still waiting to be
     /// saved.
-    private func follow(_ command: ThunderstormCustomCommand) {
+    private func follow(_ command: VelaCustomCommand) {
         let stored = Draft(command)
         guard stored != saved else { return }
         draft = draft.merged(onto: stored, since: saved)
@@ -501,7 +501,7 @@ struct ThunderstormShellCommandPage: View {
     // MARK: Arguments
 
     @ViewBuilder
-    private func argumentSections(_ command: ThunderstormCustomCommand) -> some View {
+    private func argumentSections(_ command: VelaCustomCommand) -> some View {
         ForEach(Array(command.arguments.enumerated()), id: \.element.id) { index, argument in
             Section {
                 TextField(String(localized: "Name"), text: argumentName(argument), prompt: Text(verbatim: "Branch"))
@@ -538,13 +538,13 @@ struct ThunderstormShellCommandPage: View {
             settingsFooterButtonBar {
                 Button(String(localized: "Add argument")) {
                     update { command in
-                        guard command.arguments.count < ThunderstormCustomCommand.maximumArguments else { return }
-                        command.arguments.append(ThunderstormCustomCommand.Argument(
+                        guard command.arguments.count < VelaCustomCommand.maximumArguments else { return }
+                        command.arguments.append(VelaCustomCommand.Argument(
                             name: String(localized: "Argument \(command.arguments.count + 1)")
                         ))
                     }
                 }
-                .disabled(command.arguments.count >= ThunderstormCustomCommand.maximumArguments)
+                .disabled(command.arguments.count >= VelaCustomCommand.maximumArguments)
             }
         }
     }
@@ -554,7 +554,7 @@ struct ThunderstormShellCommandPage: View {
     /// A binding that outlives its command: Delete removes it while the
     /// page's fields are still mounted, and SwiftUI reads every binding once
     /// more on the way out, so the getter falls back to the last copy drawn.
-    private func field<Value>(_ keyPath: WritableKeyPath<ThunderstormCustomCommand, Value>, in drawn: ThunderstormCustomCommand) -> Binding<Value> {
+    private func field<Value>(_ keyPath: WritableKeyPath<VelaCustomCommand, Value>, in drawn: VelaCustomCommand) -> Binding<Value> {
         Binding(
             get: { (store.command(id: id) ?? drawn)[keyPath: keyPath] },
             set: { value in
@@ -564,7 +564,7 @@ struct ThunderstormShellCommandPage: View {
     }
 
     /// An argument's name as typed; saved with the rest of the page's text.
-    private func argumentName(_ argument: ThunderstormCustomCommand.Argument) -> Binding<String> {
+    private func argumentName(_ argument: VelaCustomCommand.Argument) -> Binding<String> {
         Binding(
             get: { draft.argumentNames[argument.id] ?? argument.name },
             set: { draft.argumentNames[argument.id] = $0 }
@@ -572,9 +572,9 @@ struct ThunderstormShellCommandPage: View {
     }
 
     private func argumentField<Value>(
-        _ keyPath: WritableKeyPath<ThunderstormCustomCommand.Argument, Value>,
+        _ keyPath: WritableKeyPath<VelaCustomCommand.Argument, Value>,
         id argumentID: UUID,
-        drawn: ThunderstormCustomCommand.Argument
+        drawn: VelaCustomCommand.Argument
     ) -> Binding<Value> {
         Binding(
             get: {
@@ -592,13 +592,13 @@ struct ThunderstormShellCommandPage: View {
 
     /// Changes the command as the library holds it. What is typed and not
     /// saved yet stays on the page and is saved into it after.
-    private func update(_ change: (inout ThunderstormCustomCommand) -> Void) {
+    private func update(_ change: (inout VelaCustomCommand) -> Void) {
         guard var command = store.command(id: id) else { return }
         change(&command)
         store.save(command)
     }
 
-    private func workingFolderDescription(_ command: ThunderstormCustomCommand) -> String {
+    private func workingFolderDescription(_ command: VelaCustomCommand) -> String {
         guard !command.workingFolder.trimmingCharacters(in: .whitespaces).isEmpty else {
             return String(localized: "Your home folder")
         }
@@ -617,7 +617,7 @@ struct ThunderstormShellCommandPage: View {
         store.delete(id)
     }
 
-    private func confirmDelete(_ command: ThunderstormCustomCommand) {
+    private func confirmDelete(_ command: VelaCustomCommand) {
         Task { @MainActor in
             let confirmed = await DroppyNativeAlert.confirm(
                 title: String(localized: "Delete “\(command.displayName)”?"),
@@ -627,18 +627,18 @@ struct ThunderstormShellCommandPage: View {
             )
             guard confirmed else { return }
             store.delete(command.id)
-            BuiltInDropletSettingsPages.goBack(from: .thunderstorm)
+            BuiltInDropletSettingsPages.goBack(from: .vela)
         }
     }
 }
 
 /// What the command's row will wear.
-private struct ThunderstormShellCommandIconPreview: View {
-    let command: ThunderstormCustomCommand
+private struct VelaShellCommandIconPreview: View {
+    let command: VelaCustomCommand
 
     var body: some View {
         Group {
-            if case .ready(let image) = ThunderstormCommandIcons.lookup(forCommandID: command.commandID) {
+            if case .ready(let image) = VelaCommandIcons.lookup(forCommandID: command.commandID) {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
@@ -656,7 +656,7 @@ private struct ThunderstormShellCommandIconPreview: View {
 // MARK: - Ways in
 
 @MainActor
-enum ThunderstormShellCommandSettingsLink {
+enum VelaShellCommandSettingsLink {
     static let pagePrefix = "shellCommand:"
     /// The category page these sections live on.
     static let categoryPage = "scripts"
@@ -665,7 +665,7 @@ enum ThunderstormShellCommandSettingsLink {
 
     /// The page with the switch that allows shell commands.
     static func open() {
-        ThunderstormWindowController.shared.close()
+        VelaWindowController.shared.close()
         AppDelegate.openVelaSettingsPage(pageID: categoryPage, title: String(localized: "Scripts and notes"))
     }
 
@@ -677,12 +677,12 @@ enum ThunderstormShellCommandSettingsLink {
     /// A new, empty command on its own page. It is kept once it has a name
     /// or a command.
     static func createCommand() {
-        guard ThunderstormShellSettings.shared.allowsShellCommands else {
+        guard VelaShellSettings.shared.allowsShellCommands else {
             open()
             return
         }
-        let command = ThunderstormCustomCommand()
-        ThunderstormCustomCommandStore.shared.save(command)
+        let command = VelaCustomCommand()
+        VelaCustomCommandStore.shared.save(command)
         open(command: command.id, title: String(localized: "New command"))
     }
 

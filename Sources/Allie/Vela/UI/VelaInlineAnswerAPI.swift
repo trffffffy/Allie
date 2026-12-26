@@ -1,11 +1,11 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
-enum ThunderstormInlineAnswerAPI {
-    private static let userAgent = "Droppy/1.0 (https://droppyapp.com; thunderstorm@droppyapp.com)"
+enum VelaInlineAnswerAPI {
+    private static let userAgent = "Droppy/1.0 (https://droppyapp.com; vela@droppyapp.com)"
     private static let timeout: TimeInterval = 4.0
 
-    static func preview(for query: String) async -> ThunderstormGoogleSearchPreviewService.Preview? {
+    static func preview(for query: String) async -> VelaGoogleSearchPreviewService.Preview? {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty == false else { return nil }
         let cleaned = sanitizedQuery(trimmed)
@@ -13,7 +13,7 @@ enum ThunderstormInlineAnswerAPI {
         let questionType = QuestionType.detect(in: cleaned)
 
         // 1. SearXNG meta-search across Google/Bing/DDG/Wikipedia — best general path.
-        if let searx = await ThunderstormSearxClient.preview(
+        if let searx = await VelaSearxClient.preview(
             for: coreTopic.isEmpty ? cleaned : coreTopic,
             originalQuery: trimmed
         ), isResultRelevant(preview: searx, query: coreTopic.isEmpty ? cleaned : coreTopic) {
@@ -50,7 +50,7 @@ enum ThunderstormInlineAnswerAPI {
     }
 
     private struct WikipediaResult {
-        let preview: ThunderstormGoogleSearchPreviewService.Preview
+        let preview: VelaGoogleSearchPreviewService.Preview
         let wikibaseID: String?
     }
 
@@ -131,7 +131,7 @@ enum ThunderstormInlineAnswerAPI {
     }
 
     private static func isResultRelevant(
-        preview: ThunderstormGoogleSearchPreviewService.Preview,
+        preview: VelaGoogleSearchPreviewService.Preview,
         query: String
     ) -> Bool {
         let significantQueryWords = significantWords(in: query)
@@ -318,7 +318,7 @@ enum ThunderstormInlineAnswerAPI {
             let thumbnail = (json["thumbnail"] as? [String: Any])?["source"] as? String
             let thumbnailURL = thumbnail.flatMap(URL.init(string:))
 
-            let preview = ThunderstormGoogleSearchPreviewService.Preview(
+            let preview = VelaGoogleSearchPreviewService.Preview(
                 query: originalQuery,
                 answerType: .googleAnswer,
                 headline: displayTitle,
@@ -339,7 +339,7 @@ enum ThunderstormInlineAnswerAPI {
     private static func fetchCurrentOfficeholder(
         positionEntityID: String,
         originalQuery: String
-    ) async -> ThunderstormGoogleSearchPreviewService.Preview? {
+    ) async -> VelaGoogleSearchPreviewService.Preview? {
         guard let holderTitle = await wikidataCurrentOfficeholderTitle(for: positionEntityID) else {
             return nil
         }
@@ -409,7 +409,7 @@ enum ThunderstormInlineAnswerAPI {
     private static func fetchDuckDuckGo(
         query: String,
         originalQuery: String
-    ) async -> ThunderstormGoogleSearchPreviewService.Preview? {
+    ) async -> VelaGoogleSearchPreviewService.Preview? {
         var components = URLComponents(string: "https://api.duckduckgo.com/")
         components?.queryItems = [
             URLQueryItem(name: "q", value: query),
@@ -452,7 +452,7 @@ enum ThunderstormInlineAnswerAPI {
             let sourceURL = URL(string: sourceURLString)
             let sourceDisplay = sourceURL?.host?.replacingOccurrences(of: "www.", with: "") ?? abstractSource
 
-            return ThunderstormGoogleSearchPreviewService.Preview(
+            return VelaGoogleSearchPreviewService.Preview(
                 query: originalQuery,
                 answerType: .googleAnswer,
                 headline: heading,

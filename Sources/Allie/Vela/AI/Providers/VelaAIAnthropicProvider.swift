@@ -1,13 +1,13 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIAnthropicProvider.swift
+//  VelaAIAnthropicProvider.swift
 //  Droppy
 //
 //  Anthropic's Messages API (`POST /messages`, streamed), from its public
 //  reference: pictures and PDFs as content blocks, thinking and effort in the
 //  shape the chosen model takes, tools, and Anthropic's own web search tool.
 //
-//  Claude models do not all take the same request (`ThunderstormAIAnthropicShape`):
+//  Claude models do not all take the same request (`VelaAIAnthropicShape`):
 //  current ones (Opus and Sonnet 4.6 and later, every 5.x, Fable, Mythos)
 //  think adaptively and take an effort, and refuse a thinking budget or a
 //  temperature with a 400; 3.7 to 4.5 take a thinking budget; older ones
@@ -26,7 +26,7 @@ import Foundation
 // MARK: - Which request a model takes
 
 /// How one Claude model takes a request.
-struct ThunderstormAIAnthropicShape: Equatable, Sendable {
+struct VelaAIAnthropicShape: Equatable, Sendable {
     enum Thinking: Equatable, Sendable {
         /// `thinking: {type: adaptive}`, depth set by `output_config.effort`.
         /// A budget or a temperature is a 400.
@@ -52,17 +52,17 @@ struct ThunderstormAIAnthropicShape: Equatable, Sendable {
 
     /// The model's shape: the Models API's word when the list came from it,
     /// else what its family takes.
-    static func resolve(modelID: String, metadata: ThunderstormAIModelCatalog.Listed? = nil) -> ThunderstormAIAnthropicShape {
+    static func resolve(modelID: String, metadata: VelaAIModelCatalog.Listed? = nil) -> VelaAIAnthropicShape {
         var shape = family(modelID)
         guard let metadata else { return shape }
         if let thinking = metadata.thinking {
             switch thinking {
-            case ThunderstormAIModelCatalog.Listed.adaptiveThinking:
+            case VelaAIModelCatalog.Listed.adaptiveThinking:
                 shape.thinking = .adaptive
                 shape.takesEffort = metadata.takesEffort ?? true
                 shape.takesThinkingDisplay = !isVersion46(modelID)
                 shape.takesTemperature = false
-            case ThunderstormAIModelCatalog.Listed.budgetThinking:
+            case VelaAIModelCatalog.Listed.budgetThinking:
                 shape.thinking = .budget
                 shape.takesEffort = false
                 shape.takesThinkingDisplay = false
@@ -79,14 +79,14 @@ struct ThunderstormAIAnthropicShape: Equatable, Sendable {
     /// What a family takes, from the model id: "claude-opus-5-5",
     /// "claude-sonnet-4-5-20250929", "claude-3-7-sonnet-20250219",
     /// "anthropic.claude-haiku-4-5", "claude-fable-5-1".
-    static func family(_ modelID: String) -> ThunderstormAIAnthropicShape {
-        let adaptive = ThunderstormAIAnthropicShape(
+    static func family(_ modelID: String) -> VelaAIAnthropicShape {
+        let adaptive = VelaAIAnthropicShape(
             thinking: .adaptive, takesEffort: true, takesThinkingDisplay: true, takesTemperature: false, maxOutputTokens: 128_000
         )
         guard let parsed = parse(modelID) else {
             // A name Droppy cannot place (a proxy's alias): the request
             // every model takes, with room every model allows.
-            return ThunderstormAIAnthropicShape(
+            return VelaAIAnthropicShape(
                 thinking: .none, takesEffort: false, takesThinkingDisplay: false, takesTemperature: false, maxOutputTokens: 8192
             )
         }
@@ -101,17 +101,17 @@ struct ThunderstormAIAnthropicShape: Equatable, Sendable {
         if major == 4 {
             // Haiku 4.5, Sonnet 4 and 4.5, Opus 4, 4.1 and 4.5.
             let limit = parsed.tier == "opus" && minor < 5 ? 32_000 : 64_000
-            return ThunderstormAIAnthropicShape(
+            return VelaAIAnthropicShape(
                 thinking: .budget, takesEffort: false, takesThinkingDisplay: false, takesTemperature: true, maxOutputTokens: limit
             )
         }
         if major == 3, minor >= 7 {
-            return ThunderstormAIAnthropicShape(
+            return VelaAIAnthropicShape(
                 thinking: .budget, takesEffort: false, takesThinkingDisplay: false, takesTemperature: true, maxOutputTokens: 64_000
             )
         }
         let limit = major == 3 && minor >= 5 ? 8192 : 4096
-        return ThunderstormAIAnthropicShape(
+        return VelaAIAnthropicShape(
             thinking: .none, takesEffort: false, takesThinkingDisplay: false, takesTemperature: true, maxOutputTokens: limit
         )
     }
@@ -151,7 +151,7 @@ struct ThunderstormAIAnthropicShape: Equatable, Sendable {
     // MARK: The request's numbers
 
     /// A thinking budget for an effort, on models that take one.
-    static func thinkingBudget(_ effort: ThunderstormAIReasoningEffort) -> Int? {
+    static func thinkingBudget(_ effort: VelaAIReasoningEffort) -> Int? {
         switch effort {
         case .automatic, .none: return nil
         case .minimal, .low: return 2048
@@ -169,17 +169,17 @@ struct ThunderstormAIAnthropicShape: Equatable, Sendable {
 
 // MARK: - Client
 
-struct ThunderstormAIAnthropicClient: ThunderstormAIProviderClient {
+struct VelaAIAnthropicClient: VelaAIProviderClient {
     let baseURL: String
     let apiKey: String
     let providerName: String
-    let capabilities: ThunderstormAICapabilities
-    let shape: ThunderstormAIAnthropicShape
+    let capabilities: VelaAICapabilities
+    let shape: VelaAIAnthropicShape
 
-    func stream(model: String, messages: [ThunderstormAIMessage], options: ThunderstormAIOptions) -> AsyncThrowingStream<ThunderstormAIStreamEvent, Error> {
+    func stream(model: String, messages: [VelaAIMessage], options: VelaAIOptions) -> AsyncThrowingStream<VelaAIStreamEvent, Error> {
         makeStream { continuation in
-            let request = ThunderstormAIHTTP.request(
-                try ThunderstormAIHTTP.url(baseURL, "/messages"),
+            let request = VelaAIHTTP.request(
+                try VelaAIHTTP.url(baseURL, "/messages"),
                 headers: [
                     "x-api-key": apiKey,
                     "anthropic-version": "2023-06-01",
@@ -187,19 +187,19 @@ struct ThunderstormAIAnthropicClient: ThunderstormAIProviderClient {
                 ],
                 json: requestBody(model: model, messages: messages, options: options)
             )
-            var finish = ThunderstormAIFinish()
+            var finish = VelaAIFinish()
             // Every block of the turn by index, as it is built up, so the
             // turn can go back exactly as it came within a tool loop.
-            var blocks: [Int: [String: ThunderstormJSON]] = [:]
+            var blocks: [Int: [String: VelaJSON]] = [:]
             var order: [Int] = []
             // A tool call's or a server tool's arguments as they arrive.
             var inputJSON: [Int: String] = [:]
-            for try await event in ThunderstormAIHTTP.events(request, providerName: providerName) {
+            for try await event in VelaAIHTTP.events(request, providerName: providerName) {
                 switch event["type"]?.string ?? "" {
                 case "message_start":
-                    finish.inputTokens = event["message"]?["usage"]?["input_tokens"]?.thunderstormAIInt
+                    finish.inputTokens = event["message"]?["usage"]?["input_tokens"]?.velaAIInt
                 case "content_block_start":
-                    let index = event["index"]?.thunderstormAIInt ?? 0
+                    let index = event["index"]?.velaAIInt ?? 0
                     guard case .object(var block)? = event["content_block"] else { break }
                     if block["type"]?.string == "tool_use" || block["type"]?.string == "server_tool_use" {
                         inputJSON[index] = ""
@@ -210,7 +210,7 @@ struct ThunderstormAIAnthropicClient: ThunderstormAIProviderClient {
                     if blocks[index] == nil { order.append(index) }
                     blocks[index] = block
                 case "content_block_delta":
-                    let index = event["index"]?.thunderstormAIInt ?? 0
+                    let index = event["index"]?.velaAIInt ?? 0
                     let delta = event["delta"]
                     switch delta?["type"]?.string {
                     // Each delta reads the block's text before writing it
@@ -242,25 +242,25 @@ struct ThunderstormAIAnthropicClient: ThunderstormAIProviderClient {
                             citations.append(citation)
                             blocks[index]?["citations"] = .array(citations)
                             if let url = citation["url"]?.string {
-                                continuation.yield(.source(ThunderstormAISource(title: citation["title"]?.string ?? url, url: url)))
+                                continuation.yield(.source(VelaAISource(title: citation["title"]?.string ?? url, url: url)))
                             }
                         }
                     default:
                         break
                     }
                 case "content_block_stop":
-                    let index = event["index"]?.thunderstormAIInt ?? 0
+                    let index = event["index"]?.velaAIInt ?? 0
                     guard let block = blocks[index] else { break }
                     if let json = inputJSON.removeValue(forKey: index) {
                         // An empty argument list streams no JSON at all.
-                        let input = json.isEmpty ? (block["input"] ?? .object([:])) : ThunderstormJSON.thunderstormAIParse(json)
+                        let input = json.isEmpty ? (block["input"] ?? .object([:])) : VelaJSON.velaAIParse(json)
                         blocks[index]?["input"] = input
                         if block["type"]?.string == "server_tool_use" {
                             if block["name"]?.string == "web_search" {
                                 continuation.yield(.webSearch(query: input["query"]?.string))
                             }
                         } else {
-                            continuation.yield(.toolCall(ThunderstormAIToolCall(
+                            continuation.yield(.toolCall(VelaAIToolCall(
                                 id: block["id"]?.string ?? "",
                                 name: block["name"]?.string ?? "",
                                 arguments: json.isEmpty ? "{}" : json
@@ -275,16 +275,16 @@ struct ThunderstormAIAnthropicClient: ThunderstormAIProviderClient {
                     case "pause_turn": finish.reason = .paused
                     default: break
                     }
-                    if let output = event["usage"]?["output_tokens"]?.thunderstormAIInt { finish.outputTokens = output }
+                    if let output = event["usage"]?["output_tokens"]?.velaAIInt { finish.outputTokens = output }
                 case "error":
                     let message = event["error"]?["message"]?.string ?? String(localized: "\(providerName) could not answer.")
-                    throw ThunderstormAIError(kind: .provider, message: message)
+                    throw VelaAIError(kind: .provider, message: message)
                 default:
                     break
                 }
             }
             // A block still open was cut off; nothing of it can go back.
-            let turn: [ThunderstormJSON] = order.compactMap { index in
+            let turn: [VelaJSON] = order.compactMap { index in
                 guard inputJSON[index] == nil, let block = blocks[index] else { return nil }
                 return Self.replayable(block)
             }
@@ -297,7 +297,7 @@ struct ThunderstormAIAnthropicClient: ThunderstormAIProviderClient {
     /// that a text block nothing was written into is left out (the API
     /// refuses an empty text block). A thinking block is never left out,
     /// even with empty text: its signature is what counts.
-    private static func replayable(_ block: [String: ThunderstormJSON]) -> ThunderstormJSON? {
+    private static func replayable(_ block: [String: VelaJSON]) -> VelaJSON? {
         // A field the stream opened as null (a text block's citations) is
         // one the request leaves out.
         let block = block.filter { !$0.value.isNull }
@@ -307,11 +307,11 @@ struct ThunderstormAIAnthropicClient: ThunderstormAIProviderClient {
         return .object(block)
     }
 
-    private func requestBody(model: String, messages: [ThunderstormAIMessage], options: ThunderstormAIOptions) -> ThunderstormJSON {
+    private func requestBody(model: String, messages: [VelaAIMessage], options: VelaAIOptions) -> VelaJSON {
         // Turns alternate: tool results ride in a user turn, and two turns
         // of the same side in a row (a reply that failed) become one.
-        var turns: [(role: String, content: [ThunderstormJSON])] = []
-        func append(_ role: String, _ blocks: [ThunderstormJSON]) {
+        var turns: [(role: String, content: [VelaJSON])] = []
+        func append(_ role: String, _ blocks: [VelaJSON]) {
             guard !blocks.isEmpty else { return }
             if let last = turns.last, last.role == role {
                 turns[turns.count - 1].content += blocks
@@ -323,7 +323,7 @@ struct ThunderstormAIAnthropicClient: ThunderstormAIProviderClient {
         for message in messages {
             switch message.role {
             case .user:
-                var blocks: [ThunderstormJSON] = []
+                var blocks: [VelaJSON] = []
                 var text = message.text
                 for attachment in message.attachments {
                     switch attachment.kind {
@@ -364,7 +364,7 @@ struct ThunderstormAIAnthropicClient: ThunderstormAIProviderClient {
                     append("assistant", streamed)
                     continue
                 }
-                var blocks: [ThunderstormJSON] = []
+                var blocks: [VelaJSON] = []
                 if !message.text.isEmpty {
                     blocks.append(.object(["type": .string("text"), "text": .string(message.text)]))
                 }
@@ -373,7 +373,7 @@ struct ThunderstormAIAnthropicClient: ThunderstormAIProviderClient {
                         "type": .string("tool_use"),
                         "id": .string(call.id),
                         "name": .string(call.name),
-                        "input": ThunderstormJSON.thunderstormAIParse(call.arguments),
+                        "input": VelaJSON.velaAIParse(call.arguments),
                     ]))
                 }
                 append("assistant", blocks)
@@ -389,7 +389,7 @@ struct ThunderstormAIAnthropicClient: ThunderstormAIProviderClient {
         // The conversation must open with the user.
         while turns.first?.role == "assistant" { turns.removeFirst() }
 
-        var body: [String: ThunderstormJSON] = [
+        var body: [String: VelaJSON] = [
             "model": .string(model),
             "messages": .array(turns.map { .object(["role": .string($0.role), "content": .array($0.content)]) }),
             "stream": .bool(true),
@@ -400,18 +400,18 @@ struct ThunderstormAIAnthropicClient: ThunderstormAIProviderClient {
         case .adaptive:
             // Thinking is the model's to decide; the effort says how deep.
             // Never a budget and never a temperature: both are a 400.
-            var thinking: [String: ThunderstormJSON] = ["type": .string("adaptive")]
+            var thinking: [String: VelaJSON] = ["type": .string("adaptive")]
             if shape.takesThinkingDisplay { thinking["display"] = .string("summarized") }
             body["thinking"] = .object(thinking)
             if shape.takesEffort, options.reasoningEffort != .automatic {
                 body["output_config"] = .object(["effort": .string(options.reasoningEffort.rawValue)])
             }
-            maxTokens = options.maxOutputTokens ?? ThunderstormAIAnthropicShape.adaptiveTokens
+            maxTokens = options.maxOutputTokens ?? VelaAIAnthropicShape.adaptiveTokens
         case .budget:
-            maxTokens = options.maxOutputTokens ?? ThunderstormAIAnthropicShape.answerTokens
+            maxTokens = options.maxOutputTokens ?? VelaAIAnthropicShape.answerTokens
             var thinks = false
-            if var budget = ThunderstormAIAnthropicShape.thinkingBudget(options.reasoningEffort) {
-                maxTokens = min(max(maxTokens, budget + ThunderstormAIAnthropicShape.answerTokens), limit)
+            if var budget = VelaAIAnthropicShape.thinkingBudget(options.reasoningEffort) {
+                maxTokens = min(max(maxTokens, budget + VelaAIAnthropicShape.answerTokens), limit)
                 // The budget must stay under max_tokens, and at least 1024.
                 budget = min(budget, maxTokens - 1024)
                 if budget >= 1024 {
@@ -424,7 +424,7 @@ struct ThunderstormAIAnthropicClient: ThunderstormAIProviderClient {
                 body["temperature"] = .number(min(max(temperature, 0), 1))
             }
         case .none:
-            maxTokens = options.maxOutputTokens ?? ThunderstormAIAnthropicShape.answerTokens
+            maxTokens = options.maxOutputTokens ?? VelaAIAnthropicShape.answerTokens
             if shape.takesTemperature, let temperature = options.temperature {
                 body["temperature"] = .number(min(max(temperature, 0), 1))
             }
@@ -433,7 +433,7 @@ struct ThunderstormAIAnthropicClient: ThunderstormAIProviderClient {
         if let system = options.systemPrompt, !system.isEmpty {
             body["system"] = .string(system)
         }
-        var tools: [ThunderstormJSON] = options.tools.map { tool in
+        var tools: [VelaJSON] = options.tools.map { tool in
             .object([
                 "name": .string(tool.name),
                 "description": .string(tool.description),

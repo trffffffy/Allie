@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIAttachments.swift
+//  VelaAIAttachments.swift
 //  Droppy
 //
 //  Files that go with a message: pictures (downscaled so the longest side is
@@ -9,7 +9,7 @@ import DroppyKit
 //  keeps it even when the original moves, and removed with its chat. Kinds a
 //  chat cannot carry (folders, apps, movies…) are refused when attached,
 //  with a reason; kinds the chosen model cannot read are refused before
-//  sending (`ThunderstormAI.unsupportedAttachmentReason`).
+//  sending (`VelaAI.unsupportedAttachmentReason`).
 //
 //  Sources: a file dropped or pasted, Attach File…, the shelf's files, the
 //  newest clipboard item, or a launcher row (⌘K Ask AI About This).
@@ -22,9 +22,9 @@ import PDFKit
 import UniformTypeIdentifiers
 
 /// An attached file, as a chat stores it.
-struct ThunderstormAIAttachment: Codable, Hashable, Identifiable, Sendable {
+struct VelaAIAttachment: Codable, Hashable, Identifiable, Sendable {
     var id = UUID()
-    var kind: ThunderstormAIAttachmentPayload.Kind
+    var kind: VelaAIAttachmentPayload.Kind
     /// What the user called it ("Invoice.pdf", "Clipboard text").
     var name: String
     var mimeType: String
@@ -32,10 +32,10 @@ struct ThunderstormAIAttachment: Codable, Hashable, Identifiable, Sendable {
     var storedName: String
     var byteCount: Int
 
-    var fileURL: URL { ThunderstormAIAttachmentStore.directory.appendingPathComponent(storedName) }
+    var fileURL: URL { VelaAIAttachmentStore.directory.appendingPathComponent(storedName) }
 
-    var payload: ThunderstormAIAttachmentPayload {
-        ThunderstormAIAttachmentPayload(kind: kind, fileURL: fileURL, mimeType: mimeType, name: name)
+    var payload: VelaAIAttachmentPayload {
+        VelaAIAttachmentPayload(kind: kind, fileURL: fileURL, mimeType: mimeType, name: name)
     }
 
     var symbolName: String {
@@ -47,17 +47,17 @@ struct ThunderstormAIAttachment: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-enum ThunderstormAIAttachmentText {
+enum VelaAIAttachmentText {
     /// The text of a PDF, for a model that cannot read PDFs itself.
     static func pdfText(at url: URL) -> String? {
         guard let document = PDFDocument(url: url), let text = document.string else { return nil }
-        return text.count > ThunderstormAIAttachmentStore.textLimit
-            ? String(text.prefix(ThunderstormAIAttachmentStore.textLimit))
+        return text.count > VelaAIAttachmentStore.textLimit
+            ? String(text.prefix(VelaAIAttachmentStore.textLimit))
             : text
     }
 }
 
-enum ThunderstormAIAttachmentStore {
+enum VelaAIAttachmentStore {
     /// The longest side of a picture, in pixels.
     static let imageSide = 1568
     static let pdfLimit = 32 * 1024 * 1024
@@ -66,13 +66,13 @@ enum ThunderstormAIAttachmentStore {
     /// Bytes read from a file that might be text.
     static let textFileLimit = 2 * 1024 * 1024
 
-    nonisolated static var directory: URL { ThunderstormAIStorage.folder("Attachments") }
+    nonisolated static var directory: URL { VelaAIStorage.folder("Attachments") }
 
     // MARK: Importing
 
     /// Copies `url` in as an attachment, or says why it cannot be one.
     @concurrent
-    nonisolated static func importFile(_ url: URL) async -> Result<ThunderstormAIAttachment, ThunderstormAIError> {
+    nonisolated static func importFile(_ url: URL) async -> Result<VelaAIAttachment, VelaAIError> {
         let name = url.lastPathComponent
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
@@ -100,7 +100,7 @@ enum ThunderstormAIAttachmentStore {
             } catch {
                 return .failure(refusal(String(localized: "“\(name)” could not be copied.")))
             }
-            return .success(ThunderstormAIAttachment(kind: .pdf, name: name, mimeType: "application/pdf", storedName: stored, byteCount: size))
+            return .success(VelaAIAttachment(kind: .pdf, name: name, mimeType: "application/pdf", storedName: stored, byteCount: size))
         }
         // Anything that reads as text: source code, notes, data files.
         let textual = type.map { $0.conforms(to: .text) || $0.conforms(to: .sourceCode) || $0.conforms(to: .json) || $0.conforms(to: .xml) || $0.conforms(to: .propertyList) } ?? false
@@ -118,24 +118,24 @@ enum ThunderstormAIAttachmentStore {
 
     /// A picture from the pasteboard or a clipboard entry.
     @concurrent
-    nonisolated static func importImage(_ data: Data, name: String) async -> Result<ThunderstormAIAttachment, ThunderstormAIError> {
+    nonisolated static func importImage(_ data: Data, name: String) async -> Result<VelaAIAttachment, VelaAIError> {
         guard let attachment = image(from: CGImageSourceCreateWithData(data as CFData, nil), name: name) else {
             return .failure(refusal(String(localized: "The picture could not be read.")))
         }
         return .success(attachment)
     }
 
-    nonisolated static func store(text: String, name: String) -> Result<ThunderstormAIAttachment, ThunderstormAIError> {
+    nonisolated static func store(text: String, name: String) -> Result<VelaAIAttachment, VelaAIError> {
         let trimmed = text.count > textLimit ? String(text.prefix(textLimit)) : text
         let stored = UUID().uuidString + ".txt"
         guard let data = trimmed.data(using: .utf8),
               (try? data.write(to: directory.appendingPathComponent(stored), options: .atomic)) != nil else {
             return .failure(refusal(String(localized: "“\(name)” could not be copied.")))
         }
-        return .success(ThunderstormAIAttachment(kind: .text, name: name, mimeType: "text/plain", storedName: stored, byteCount: data.count))
+        return .success(VelaAIAttachment(kind: .text, name: name, mimeType: "text/plain", storedName: stored, byteCount: data.count))
     }
 
-    private nonisolated static func image(from source: CGImageSource?, name: String) -> ThunderstormAIAttachment? {
+    private nonisolated static func image(from source: CGImageSource?, name: String) -> VelaAIAttachment? {
         guard let source else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -154,16 +154,16 @@ enum ThunderstormAIAttachmentStore {
         CGImageDestinationAddImage(destination, image, properties as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { return nil }
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-        return ThunderstormAIAttachment(kind: .image, name: name, mimeType: hasAlpha ? "image/png" : "image/jpeg", storedName: stored, byteCount: size)
+        return VelaAIAttachment(kind: .image, name: name, mimeType: hasAlpha ? "image/png" : "image/jpeg", storedName: stored, byteCount: size)
     }
 
-    private nonisolated static func refusal(_ message: String) -> ThunderstormAIError {
-        ThunderstormAIError(kind: .unsupportedAttachment, message: message)
+    private nonisolated static func refusal(_ message: String) -> VelaAIError {
+        VelaAIError(kind: .unsupportedAttachment, message: message)
     }
 
     // MARK: Removing
 
-    nonisolated static func delete(_ attachments: [ThunderstormAIAttachment]) {
+    nonisolated static func delete(_ attachments: [VelaAIAttachment]) {
         for attachment in attachments {
             try? FileManager.default.removeItem(at: attachment.fileURL)
         }

@@ -1,11 +1,11 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormSnippetExpansion.swift
+//  VelaSnippetExpansion.swift
 //  Droppy
 //
 //  Keyword expansion: type a snippet's keyword in any app and it becomes the
 //  snippet. It reads every keystroke, so it is off until the user turns it
-//  on (Settings, Thunderstorm, Snippets), and only then does macOS ask for
+//  on (Settings, Vela, Snippets), and only then does macOS ask for
 //  Input Monitoring.
 //
 //  A listen-only event tap: it never holds up or eats a keystroke, it only
@@ -22,7 +22,7 @@ import DroppyKit
 //    such decision is made before the keyword is deleted: once it is, the
 //    snippet always follows, so typing can never leave the keyword gone and
 //    nothing in its place. The snippet is made ready first
-//    (`ThunderstormTextInsertion.prepare`), so the deletions and the
+//    (`VelaTextInsertion.prepare`), so the deletions and the
 //    snippet go out back to back, with no gap for a keystroke to land in.
 //  - Right before replacing, it reads the text behind the caret (when the
 //    app says what it is). An app may not have taken the last keystroke in
@@ -47,8 +47,8 @@ import Combine
 import Foundation
 
 @MainActor
-final class ThunderstormSnippetExpander: ObservableObject {
-    static let shared = ThunderstormSnippetExpander()
+final class VelaSnippetExpander: ObservableObject {
+    static let shared = VelaSnippetExpander()
 
     enum Status {
         /// Switched off.
@@ -72,18 +72,18 @@ final class ThunderstormSnippetExpander: ObservableObject {
     private var appSwitchObserver: NSObjectProtocol?
 
     var status: Status {
-        guard ThunderstormSnippetStore.shared.isExpansionEnabled else { return .off }
+        guard VelaSnippetStore.shared.isExpansionEnabled else { return .off }
         if isTapUnavailable || !CGPreflightListenEventAccess() { return .needsPermission }
         return .active
     }
 
     func reload() {
-        let store = ThunderstormSnippetStore.shared
-        // Nothing is watched while Thunderstorm is off. Saving a snippet or
+        let store = VelaSnippetStore.shared
+        // Nothing is watched while Vela is off. Saving a snippet or
         // flipping the switch on its page reloads, and must not start the
         // tap for a droplet that is turned off.
         var keywords: [ExpanderState.Keyword] = []
-        if ThunderstormWindowController.isOn && store.isExpansionEnabled {
+        if VelaWindowController.isOn && store.isExpansionEnabled {
             var seen = Set<String>()
             for snippet in store.snippets where snippet.isEnabled && snippet.keyword.count >= 2 {
                 guard seen.insert(snippet.normalizedKeyword).inserted else { continue }
@@ -100,7 +100,7 @@ final class ThunderstormSnippetExpander: ObservableObject {
     }
 
     /// Stops the tap whatever the flags say, for the off paths
-    /// (`ThunderstormWindowController.stopEverything`).
+    /// (`VelaWindowController.stopEverything`).
     func stopAll() {
         state.update(keywords: [], afterDelimiter: false)
         stop()
@@ -134,15 +134,15 @@ final class ThunderstormSnippetExpander: ObservableObject {
         let thread = Thread {
             let created = ExpanderTap.run(state: state, token: token) {
                 Task { @MainActor in
-                    ThunderstormSnippetExpander.shared.tapDidStart(token)
+                    VelaSnippetExpander.shared.tapDidStart(token)
                 }
             }
             guard !created else { return }
             Task { @MainActor in
-                ThunderstormSnippetExpander.shared.tapWasRefused(token)
+                VelaSnippetExpander.shared.tapWasRefused(token)
             }
         }
-        thread.name = "Thunderstorm snippet expansion"
+        thread.name = "Vela snippet expansion"
         thread.qualityOfService = .userInteractive
         currentTap = token
         thread.start()
@@ -231,8 +231,8 @@ final class ThunderstormSnippetExpander: ObservableObject {
     }
 
     fileprivate static func expand(_ match: ExpanderMatch) {
-        let store = ThunderstormSnippetStore.shared
-        guard ThunderstormWindowController.isOn, store.isExpansionEnabled,
+        let store = VelaSnippetStore.shared
+        guard VelaWindowController.isOn, store.isExpansionEnabled,
               let snippet = store.snippet(id: match.snippetID), snippet.isEnabled else { return }
         // Typing went on after the keyword: leave it all as it is.
         guard shared.state.currentGeneration() == match.generation else { return }
@@ -260,7 +260,7 @@ final class ThunderstormSnippetExpander: ObservableObject {
             return
         }
         Task { @MainActor in
-            let rendering = ThunderstormSnippetStore.render(snippet)
+            let rendering = VelaSnippetStore.render(snippet)
             let insert = await DroppyNativeAlert.confirm(
                 title: String(localized: "Insert “\(snippet.name)”?"),
                 message: String(rendering.text.prefix(240)),
@@ -280,36 +280,36 @@ final class ThunderstormSnippetExpander: ObservableObject {
     /// argument bar, and the keyword is replaced once they are in. Leaving
     /// the bar leaves the keyword where it was.
     private static func askForArguments(
-        _ snippet: ThunderstormSnippet,
-        arguments: [ThunderstormPlaceholderArgument],
+        _ snippet: VelaSnippet,
+        arguments: [VelaPlaceholderArgument],
         match: ExpanderMatch,
         target: Target
     ) {
-        let request = ThunderstormArgumentRequest(
+        let request = VelaArgumentRequest(
             commandID: snippet.commandID,
             title: snippet.name,
             symbolName: "text.quote",
-            arguments: ThunderstormPlaceholders.argumentFields(arguments),
+            arguments: VelaPlaceholders.argumentFields(arguments),
             actionTitle: String(localized: "Insert")
         ) { values in
-            let filled = ThunderstormPlaceholders.argumentValues(from: values, for: arguments)
+            let filled = VelaPlaceholders.argumentValues(from: values, for: arguments)
             if target.windowNumber != nil {
                 target.bringBack()
                 Task { @MainActor in
                     do { try await Task.sleep(nanoseconds: 150_000_000) }
                     catch { return }
-                    ThunderstormSnippetExpander.replace(match, with: snippet, arguments: filled, target: target)
+                    VelaSnippetExpander.replace(match, with: snippet, arguments: filled, target: target)
                 }
             } else {
-                ThunderstormSnippetExpander.replace(match, with: snippet, arguments: filled, target: target)
+                VelaSnippetExpander.replace(match, with: snippet, arguments: filled, target: target)
             }
         }
-        ThunderstormWindowController.shared.presentArguments(request, standalone: true)
+        VelaWindowController.shared.presentArguments(request, standalone: true)
     }
 
     private static func replace(
         _ match: ExpanderMatch,
-        with snippet: ThunderstormSnippet,
+        with snippet: VelaSnippet,
         arguments: [String: String],
         target: Target,
         expectedGeneration: UInt64? = nil
@@ -320,9 +320,9 @@ final class ThunderstormSnippetExpander: ObservableObject {
         let generation = shared.state.currentGeneration()
         if let expectedGeneration, generation != expectedGeneration { return }
 
-        let rendering = ThunderstormSnippetStore.render(snippet, arguments: arguments)
+        let rendering = VelaSnippetStore.render(snippet, arguments: arguments)
         var text = rendering.text
-        if ThunderstormSnippetStore.shared.matchesKeywordCase {
+        if VelaSnippetStore.shared.matchesKeywordCase {
             text = matchingCase(text, typed: match.typedKeyword, keyword: snippet.keyword)
         }
         var cursorOffset = rendering.cursorOffsetFromEnd
@@ -339,7 +339,7 @@ final class ThunderstormSnippetExpander: ObservableObject {
             // What can take a moment is done first: rendering Markdown as
             // rich text runs WebKit, and reading the clipboard to give it
             // back can wait on the app that copied. Nothing is posted yet.
-            let prepared = ThunderstormTextInsertion.prepare(inserted, cursorOffsetFromEnd: caretOffset, markdown: isMarkdown)
+            let prepared = VelaTextInsertion.prepare(inserted, cursorOffsetFromEnd: caretOffset, markdown: isMarkdown)
             // Every reason to stop is checked here, after that and before
             // anything is deleted. Past this line nothing cancels and nothing
             // waits: the deletions and the snippet are posted back to back in
@@ -349,14 +349,14 @@ final class ThunderstormSnippetExpander: ObservableObject {
             // what used to lose the keyword.
             guard shared.state.currentGeneration() == generation,
                   canInsert(snippet, into: target) else { return }
-            ThunderstormTextInsertion.deleteBackward(match.deleteCount)
-            ThunderstormTextInsertion.post(prepared)
+            VelaTextInsertion.deleteBackward(match.deleteCount)
+            VelaTextInsertion.post(prepared)
         }
     }
 
-    private static func canInsert(_ snippet: ThunderstormSnippet, into target: Target) -> Bool {
-        let store = ThunderstormSnippetStore.shared
-        return ThunderstormWindowController.isOn && store.isExpansionEnabled
+    private static func canInsert(_ snippet: VelaSnippet, into target: Target) -> Bool {
+        let store = VelaSnippetStore.shared
+        return VelaWindowController.isOn && store.isExpansionEnabled
             && snippet.isEnabled && store.snippet(id: snippet.id) == snippet
             && !IsSecureEventInputEnabled() && target.ownsKeyboard
     }
@@ -428,7 +428,7 @@ final class ThunderstormSnippetExpander: ObservableObject {
                   let read = await externalTextBeforeCaret(
                     pid: pid,
                     length: (expected as NSString).length,
-                    timeout: ThunderstormAccessibility.timeout,
+                    timeout: VelaAccessibility.timeout,
                     state: shared.state,
                     generation: generation
                   ) else {
@@ -453,7 +453,7 @@ final class ThunderstormSnippetExpander: ObservableObject {
     /// cooperative pool, and ask the captured app rather than whichever app
     /// happens to be in front by the time the queued read starts.
     private nonisolated static let caretReadQueue = DispatchQueue(
-        label: "app.droppy.thunderstorm.snippet-caret",
+        label: "app.droppy.vela.snippet-caret",
         qos: .userInitiated
     )
 
@@ -764,7 +764,7 @@ private enum ExpanderTap {
         let token = context.token
         token.stop()
         Task { @MainActor in
-            ThunderstormSnippetExpander.shared.tapWasDisabledForGood(token)
+            VelaSnippetExpander.shared.tapWasDisabledForGood(token)
         }
     }
 
@@ -785,7 +785,7 @@ private enum ExpanderTap {
             return
         }
         // Our own synthetic keystrokes, and anything typed into a password field.
-        if event.getIntegerValueField(.eventSourceUserData) == ThunderstormTextInsertion.syntheticEventMarker { return }
+        if event.getIntegerValueField(.eventSourceUserData) == VelaTextInsertion.syntheticEventMarker { return }
         state.noteKeystroke()
         if IsSecureEventInputEnabled() { state.reset(); return }
 
@@ -824,7 +824,7 @@ private enum ExpanderTap {
 
     private static func deliver(_ match: ExpanderMatch) {
         Task { @MainActor in
-            ThunderstormSnippetExpander.expand(match)
+            VelaSnippetExpander.expand(match)
         }
     }
 }

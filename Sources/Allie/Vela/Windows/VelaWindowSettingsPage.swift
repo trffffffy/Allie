@@ -1,33 +1,33 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormWindowSettingsPage.swift
+//  VelaWindowSettingsPage.swift
 //  Droppy
 //
-//  Settings, Thunderstorm, Window management: every window command with
+//  Settings, Vela, Window management: every window command with
 //  the region it puts the window in, what a repeat does, the gap between
 //  windows, the Spaces commands (off until switched on), and the window
-//  layouts and workspaces. A category page of Thunderstorm's droplet page
-//  (`ThunderstormSettingsPages`), so a native Form: a `Group` of sections.
+//  layouts and workspaces. A category page of Vela's droplet page
+//  (`VelaSettingsPages`), so a native Form: a `Group` of sections.
 //  Hotkeys are set on the Shortcuts page, like every other.
 //
 
 import AppKit
 import SwiftUI
 
-struct ThunderstormWindowSettingsPage: View {
-    static let layoutsAnchor = "droplet-thunderstorm-window-layouts"
-    static let workspacesAnchor = "droplet-thunderstorm-workspaces"
+struct VelaWindowSettingsPage: View {
+    static let layoutsAnchor = "droplet-vela-window-layouts"
+    static let workspacesAnchor = "droplet-vela-workspaces"
 
-    @AppStorage(ThunderstormWindowSettings.repeatKey)
-    private var repeatRaw = ThunderstormWindowSettings.RepeatBehaviour.cycleSizes.rawValue
-    @AppStorage(ThunderstormWindowSettings.gapKey)
+    @AppStorage(VelaWindowSettings.repeatKey)
+    private var repeatRaw = VelaWindowSettings.RepeatBehaviour.cycleSizes.rawValue
+    @AppStorage(VelaWindowSettings.gapKey)
     private var gap = 0.0
-    @AppStorage(ThunderstormWindowSettings.spacesKey)
+    @AppStorage(VelaWindowSettings.spacesKey)
     private var spacesEnabled = false
 
-    @ObservedObject private var layouts = ThunderstormWindowLayoutStore.shared
-    @ObservedObject private var workspaceStore = ThunderstormWorkspaceStore.shared
-    @ObservedObject private var workspaces = ThunderstormWorkspaces.shared
+    @ObservedObject private var layouts = VelaWindowLayoutStore.shared
+    @ObservedObject private var workspaceStore = VelaWorkspaceStore.shared
+    @ObservedObject private var workspaces = VelaWorkspaces.shared
 
     /// Whether Mission Control's Space shortcuts are on, read off the main
     /// thread (it synchronizes another app's preferences) as the page shows,
@@ -63,20 +63,20 @@ struct ThunderstormWindowSettingsPage: View {
                 ) {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 10, alignment: .top)], spacing: 12) {
                         ForEach(listedCommands, id: \.self) { command in
-                            ThunderstormWindowCommandTile(command: command)
+                            VelaWindowCommandTile(command: command)
                         }
                     }
                     .padding(.top, 4)
                 }
-                .settingsSearchAnchor("droplet-thunderstorm-window-commands")
-                ShortcutsSettingsLinkRow(sectionID: ThunderstormHotkeyCatalog.sectionID)
+                .settingsSearchAnchor("droplet-vela-window-commands")
+                ShortcutsSettingsLinkRow(sectionID: VelaHotkeyCatalog.sectionID)
             }
         }
     }
 
-    private var listedCommands: [ThunderstormWindowCommand] {
+    private var listedCommands: [VelaWindowCommand] {
         let displayCount = NSScreen.screens.count
-        return ThunderstormWindowCommand.allCases.filter {
+        return VelaWindowCommand.allCases.filter {
             $0.isAvailable(displayCount: displayCount, spacesEnabled: spacesEnabled)
         }
     }
@@ -88,7 +88,7 @@ struct ThunderstormWindowSettingsPage: View {
             settingsUnifiedPickerRow(
                 title: String(localized: "On repeat"),
                 subtitle: String(localized: "What running the same command again on the same window does."),
-                options: ThunderstormWindowSettings.RepeatBehaviour.allCases,
+                options: VelaWindowSettings.RepeatBehaviour.allCases,
                 localizesTitle: false,
                 localizesInfoTip: false,
                 localizesAccessibilityText: false,
@@ -99,13 +99,13 @@ struct ThunderstormWindowSettingsPage: View {
                     SettingsPickerLabel(title: option.title, localizesTitle: false)
                 }
             )
-            .settingsSearchAnchor("droplet-thunderstorm-window-repeat")
+            .settingsSearchAnchor("droplet-vela-window-repeat")
 
-            ThunderstormWindowGapRow(
+            VelaWindowGapRow(
                 title: String(localized: "Window spacing"),
                 storage: $gap
             )
-            .settingsSearchAnchor("droplet-thunderstorm-window-gap")
+            .settingsSearchAnchor("droplet-vela-window-gap")
         }
     }
 
@@ -125,10 +125,10 @@ struct ThunderstormWindowSettingsPage: View {
                     localizesInfoTip: false,
                     isOn: $spacesEnabled
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-window-spaces")
+                .settingsSearchAnchor("droplet-vela-window-spaces")
                 .onAppear { readMissionControlShortcuts() }
                 .onChange(of: spacesEnabled) { _, _ in
-                    ThunderstormLibrary.notifyChanged()
+                    VelaLibrary.notifyChanged()
                     readMissionControlShortcuts()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -142,7 +142,7 @@ struct ThunderstormWindowSettingsPage: View {
                         localizesInfoTip: false
                     ) {
                         Button(String(localized: "Open Keyboard Shortcuts")) {
-                            ThunderstormSpaces.openMissionControlShortcuts()
+                            VelaSpaces.openMissionControlShortcuts()
                         }
                     }
                 }
@@ -154,7 +154,7 @@ struct ThunderstormWindowSettingsPage: View {
         guard spacesEnabled else { return }
         Task { @MainActor in
             let isOn = await Task.detached(priority: .utility) {
-                ThunderstormSpaces.areShortcutsEnabled
+                VelaSpaces.areShortcutsEnabled
             }.value
             if isOn != missionControlShortcutsOn { missionControlShortcutsOn = isOn }
         }
@@ -172,7 +172,7 @@ struct ThunderstormWindowSettingsPage: View {
                     ) {
                         EmptyView()
                     }
-                    .settingsSearchAnchor("droplet-thunderstorm-window-layouts")
+                    .settingsSearchAnchor("droplet-vela-window-layouts")
                 } else {
                     ForEach(Array(layouts.layouts.enumerated()), id: \.element.id) { index, layout in
                         layoutRow(layout)
@@ -189,13 +189,13 @@ struct ThunderstormWindowSettingsPage: View {
         } footer: {
             settingsFooterButtonBar {
                 Button(String(localized: "Save window layout…")) {
-                    ThunderstormWindowLayoutEditing.captureAndEdit()
+                    VelaWindowLayoutEditing.captureAndEdit()
                 }
             }
         }
     }
 
-    private func layoutRow(_ layout: ThunderstormWindowLayout) -> some View {
+    private func layoutRow(_ layout: VelaWindowLayout) -> some View {
         let id = layout.id
         let name = layout.name
         return DropletControlRow(
@@ -206,13 +206,13 @@ struct ThunderstormWindowSettingsPage: View {
         ) {
             Menu {
                 Button(String(localized: "Put in Place")) {
-                    ThunderstormWindowLayoutRunner.run(id)
+                    VelaWindowLayoutRunner.run(id)
                 }
                 Button(String(localized: "Edit…")) {
-                    ThunderstormWindowLayoutEditing.edit(id)
+                    VelaWindowLayoutEditing.edit(id)
                 }
                 Button(String(localized: "Duplicate")) {
-                    ThunderstormWindowLayoutStore.shared.duplicate(id)
+                    VelaWindowLayoutStore.shared.duplicate(id)
                 }
                 Divider()
                 Button(String(localized: "Delete…"), role: .destructive) {
@@ -237,7 +237,7 @@ struct ThunderstormWindowSettingsPage: View {
                 destructive: true
             )
             guard deletes else { return }
-            ThunderstormWindowLayoutStore.shared.delete(id)
+            VelaWindowLayoutStore.shared.delete(id)
         }
     }
 
@@ -253,7 +253,7 @@ struct ThunderstormWindowSettingsPage: View {
                     ) {
                         EmptyView()
                     }
-                    .settingsSearchAnchor("droplet-thunderstorm-workspaces")
+                    .settingsSearchAnchor("droplet-vela-workspaces")
                 } else {
                     ForEach(Array(workspaceStore.workspaces.enumerated()), id: \.element.id) { index, workspace in
                         workspaceRow(workspace)
@@ -271,17 +271,17 @@ struct ThunderstormWindowSettingsPage: View {
             settingsFooterButtonBar {
                 if workspaces.activeSession != nil {
                     Button(String(localized: "Leave workspace")) {
-                        ThunderstormWorkspaces.shared.leave()
+                        VelaWorkspaces.shared.leave()
                     }
                 }
                 Button(String(localized: "Create workspace…")) {
-                    ThunderstormWorkspaceScreens.presentCreate()
+                    VelaWorkspaceScreens.presentCreate()
                 }
             }
         }
     }
 
-    private func workspaceRow(_ workspace: ThunderstormWorkspace) -> some View {
+    private func workspaceRow(_ workspace: VelaWorkspace) -> some View {
         let id = workspace.id
         let name = workspace.name
         let isActive = workspaces.activeWorkspaceID == id
@@ -297,9 +297,9 @@ struct ThunderstormWindowSettingsPage: View {
                 // Named as the footer's button names it, one way on the page.
                 Button(isActive ? String(localized: "Leave workspace") : String(localized: "Enter workspace")) {
                     if isActive {
-                        ThunderstormWorkspaces.shared.leave()
+                        VelaWorkspaces.shared.leave()
                     } else {
-                        ThunderstormWorkspaces.shared.enter(id)
+                        VelaWorkspaces.shared.enter(id)
                     }
                 }
                 Divider()
@@ -325,18 +325,18 @@ struct ThunderstormWindowSettingsPage: View {
                 destructive: true
             )
             guard removes else { return }
-            ThunderstormWorkspaceStore.shared.delete(id)
+            VelaWorkspaceStore.shared.delete(id)
         }
     }
 }
 
 /// One command: the region it puts the window in, and its name.
-private struct ThunderstormWindowCommandTile: View {
-    let command: ThunderstormWindowCommand
+private struct VelaWindowCommandTile: View {
+    let command: VelaWindowCommand
 
     var body: some View {
         VStack(spacing: 4) {
-            Image(nsImage: ThunderstormWindowIcons.image(for: command))
+            Image(nsImage: VelaWindowIcons.image(for: command))
                 .renderingMode(.template)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
@@ -355,7 +355,7 @@ private struct ThunderstormWindowCommandTile: View {
 
 /// The gap slider: its drag stays local and reaches the stored value once,
 /// on release, so a drag never writes defaults sixty times a second.
-private struct ThunderstormWindowGapRow: View {
+private struct VelaWindowGapRow: View {
     let title: String
     @Binding var storage: Double
 

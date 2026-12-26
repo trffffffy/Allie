@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormFileTextIndex.swift
+//  VelaFileTextIndex.swift
 //  Droppy
 //
 //  Text in images and scanned PDFs, recognized on this Mac so file search
@@ -29,8 +29,8 @@ import IOKit.ps
 @preconcurrency import PDFKit
 import UniformTypeIdentifiers
 
-actor ThunderstormFileTextIndex {
-    static let shared = ThunderstormFileTextIndex()
+actor VelaFileTextIndex {
+    static let shared = VelaFileTextIndex()
 
     static let maxFileBytes: Int64 = 20 * 1024 * 1024
     static let maxPDFPages = 20
@@ -48,11 +48,11 @@ actor ThunderstormFileTextIndex {
         let paused: Bool
         /// The searched folders as stored, expanded. Each crawl asks the
         /// system index for them as file search does
-        /// (`ThunderstormFileSearchEngine.spotlightScopes`), worked out
+        /// (`VelaFileSearchEngine.spotlightScopes`), worked out
         /// afresh off the main thread, so a folder made in the home folder
         /// since is crawled too.
         let scopes: [String]
-        let matcher: ThunderstormFileExclusionMatcher?
+        let matcher: VelaFileExclusionMatcher?
     }
 
     /// How far back the candidate query looks, widened in turn while it
@@ -91,31 +91,31 @@ actor ThunderstormFileTextIndex {
     @MainActor
     static func settingsChanged() {
         let configuration = currentConfiguration()
-        Task { await ThunderstormFileTextIndex.shared.apply(configuration, startNow: true) }
+        Task { await VelaFileTextIndex.shared.apply(configuration, startNow: true) }
     }
 
     /// The Search Files screen opened: catch up if it has been a while.
     @MainActor
     static func screenOpened() {
-        guard ThunderstormFileSearchSettings.shared.recognizesText else { return }
+        guard VelaFileSearchSettings.shared.recognizesText else { return }
         let configuration = currentConfiguration()
-        Task { await ThunderstormFileTextIndex.shared.apply(configuration, startNow: false) }
+        Task { await VelaFileTextIndex.shared.apply(configuration, startNow: false) }
     }
 
     /// The Settings page opened: show where it stands.
     @MainActor
     static func refreshStatus() {
-        Task { await ThunderstormFileTextIndex.shared.loadAndPublish() }
+        Task { await VelaFileTextIndex.shared.loadAndPublish() }
     }
 
     @MainActor
     private static func currentConfiguration() -> Configuration {
-        let settings = ThunderstormFileSearchSettings.shared
+        let settings = VelaFileSearchSettings.shared
         return Configuration(
             enabled: settings.recognizesText,
             paused: settings.isRecognitionPaused,
-            scopes: ThunderstormFileScopes.expandedCurrent(),
-            matcher: ThunderstormFileExclusions.matcher()
+            scopes: VelaFileScopes.expandedCurrent(),
+            matcher: VelaFileExclusions.matcher()
         )
     }
 
@@ -240,7 +240,7 @@ actor ThunderstormFileTextIndex {
         guard !configuration.scopes.isEmpty else { return [] }
         // Read now, on this actor: crawls are far apart, and the Search
         // Files screen's cache may be days old by the time one runs.
-        let scopes = ThunderstormFileSearchEngine.spotlightScopes(for: configuration.scopes)
+        let scopes = VelaFileSearchEngine.spotlightScopes(for: configuration.scopes)
         guard !scopes.isEmpty else { return [] }
         // Every window's answers are kept: a wider one is capped too, and
         // its share of the cap must not push out the newer files a
@@ -249,15 +249,15 @@ actor ThunderstormFileTextIndex {
         for window in Self.candidateWindowsInDays {
             if Task.isCancelled { return nil }
             var clauses = [
-                ThunderstormFileSpotlight.typeTreeClause(["public.image", "com.adobe.pdf"]),
+                VelaFileSpotlight.typeTreeClause(["public.image", "com.adobe.pdf"]),
                 "(kMDItemFSSize <= \(Self.maxFileBytes))",
-                ThunderstormFileSpotlight.notAnApplication,
+                VelaFileSpotlight.notAnApplication,
             ]
             if let days = window {
                 clauses.append("(kMDItemFSContentChangeDate >= $time.today(-\(days)))")
             }
-            guard let outcome = await ThunderstormFileSpotlight.items(
-                matching: ThunderstormFileSpotlight.all(clauses),
+            guard let outcome = await VelaFileSpotlight.items(
+                matching: VelaFileSpotlight.all(clauses),
                 in: scopes,
                 limit: Self.candidateLimit,
                 deadline: 60,
@@ -275,7 +275,7 @@ actor ThunderstormFileTextIndex {
     /// The index's answers that may be read: no hidden files, nothing left
     /// out, nothing too big, only images and PDFs.
     private static func candidates(
-        from items: [ThunderstormFileSpotlight.Item],
+        from items: [VelaFileSpotlight.Item],
         configuration: Configuration
     ) -> [Candidate] {
         var result: [Candidate] = []
@@ -312,14 +312,14 @@ actor ThunderstormFileTextIndex {
     }
 
     private static func normalizedText(_ text: String) -> String {
-        let folded = ThunderstormStringUtilities.normalized(text)
+        let folded = VelaStringUtilities.normalized(text)
         let collapsed = folded.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         return String(collapsed.prefix(maxTextLength))
     }
 
     /// Reading text is the heavy kind of background work: it waits while
     /// the Mac runs on battery, in Droppy's low battery mode or in low
-    /// power mode. The clipboard's text index (`ThunderstormClipboardTextIndex`)
+    /// power mode. The clipboard's text index (`VelaClipboardTextIndex`)
     /// waits the same way.
     static var shouldWaitForPower: Bool {
         isOnBattery() || LowBatteryMode.isActiveNow || ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -335,7 +335,7 @@ actor ThunderstormFileTextIndex {
     // MARK: - Storage
 
     private static var fileURL: URL {
-        ThunderstormLibrary.storageDirectory.appendingPathComponent("RecognizedText.json")
+        VelaLibrary.storageDirectory.appendingPathComponent("RecognizedText.json")
     }
 
     private func loadIfNeeded() {
@@ -379,7 +379,7 @@ actor ThunderstormFileTextIndex {
     // MARK: - Status
 
     private func loadAndPublish() async {
-        if configuration.enabled || ThunderstormFileTextIndex.fileExists {
+        if configuration.enabled || VelaFileTextIndex.fileExists {
             loadIfNeeded()
         }
         await publishStatus()
@@ -395,7 +395,7 @@ actor ThunderstormFileTextIndex {
         let working = worker != nil
         let waiting = isWaitingForPower
         await MainActor.run {
-            ThunderstormFileTextIndexStatus.shared.update(
+            VelaFileTextIndexStatus.shared.update(
                 recognized: recognized,
                 remaining: remaining,
                 isWorking: working,
@@ -407,8 +407,8 @@ actor ThunderstormFileTextIndex {
 
 /// Where recognition stands, for the File search page.
 @MainActor
-final class ThunderstormFileTextIndexStatus: ObservableObject {
-    static let shared = ThunderstormFileTextIndexStatus()
+final class VelaFileTextIndexStatus: ObservableObject {
+    static let shared = VelaFileTextIndexStatus()
 
     /// Files with text recognized in them.
     @Published private(set) var recognizedCount = 0

@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionConfiguration.swift
+//  VelaExtensionConfiguration.swift
 //  Droppy
 //
 //  What the user decided about extensions, apart from their preferences:
@@ -22,7 +22,7 @@ import Combine
 import Foundation
 import SwiftUI
 
-struct ThunderstormExtensionCommandSettings: Codable, Equatable {
+struct VelaExtensionCommandSettings: Codable, Equatable {
     /// Nil keeps the manifest's own default (`disabledByDefault`).
     var isEnabled: Bool?
     /// Runs on its interval in the background. Nil until the first run or
@@ -39,7 +39,7 @@ struct ThunderstormExtensionCommandSettings: Codable, Equatable {
 }
 
 /// An extension's own icon replaced by an SF Symbol on a colour tile.
-struct ThunderstormExtensionCustomIcon: Codable, Equatable, Hashable {
+struct VelaExtensionCustomIcon: Codable, Equatable, Hashable {
     var symbol: String
     var color: String
 
@@ -87,9 +87,9 @@ struct ThunderstormExtensionCustomIcon: Codable, Equatable, Hashable {
     }
 }
 
-struct ThunderstormExtensionSettingsRecord: Codable, Equatable {
-    var commands: [String: ThunderstormExtensionCommandSettings] = [:]
-    var icon: ThunderstormExtensionCustomIcon?
+struct VelaExtensionSettingsRecord: Codable, Equatable {
+    var commands: [String: VelaExtensionCommandSettings] = [:]
+    var icon: VelaExtensionCustomIcon?
     /// The extension asked to sign in through a redirect page Droppy cannot
     /// use; its page says so.
     var needsHostedRedirect: Bool?
@@ -100,20 +100,20 @@ struct ThunderstormExtensionSettingsRecord: Codable, Equatable {
 }
 
 @MainActor
-final class ThunderstormExtensionConfiguration: ObservableObject {
-    static let shared = ThunderstormExtensionConfiguration()
+final class VelaExtensionConfiguration: ObservableObject {
+    static let shared = VelaExtensionConfiguration()
 
     /// Posted after every change. Command Center tiles, background runs and the
     /// launcher's commands follow it.
-    static let didChange = Notification.Name("ThunderstormExtensionConfiguration.didChange")
+    static let didChange = Notification.Name("VelaExtensionConfiguration.didChange")
 
     /// Never restored from a backup: extensions run other people's code.
-    nonisolated static let enabledKey = "thunderstormExtensionsEnabled"
+    nonisolated static let enabledKey = "velaExtensionsEnabled"
     /// The consent dialog was answered yes once; never restored from a backup.
-    nonisolated static let consentKey = "thunderstormExtensionsConsentGiven"
+    nonisolated static let consentKey = "velaExtensionsConsentGiven"
     /// Local folders and source builds; never restored from a backup.
-    nonisolated static let developerModeKey = "thunderstormExtensionsDeveloperMode"
-    nonisolated static let updatesAutomaticallyKey = "thunderstormExtensionsUpdateAutomatically"
+    nonisolated static let developerModeKey = "velaExtensionsDeveloperMode"
+    nonisolated static let updatesAutomaticallyKey = "velaExtensionsUpdateAutomatically"
 
     @Published private(set) var isEnabled: Bool
     @Published var isDeveloperMode: Bool {
@@ -123,7 +123,7 @@ final class ThunderstormExtensionConfiguration: ObservableObject {
             changed()
             // Linked folders join or leave the installed extensions at once,
             // and with them their commands, tiles and background runs.
-            ThunderstormExtensionStore.shared.reload()
+            VelaExtensionStore.shared.reload()
         }
     }
     @Published var updatesAutomatically: Bool {
@@ -133,14 +133,14 @@ final class ThunderstormExtensionConfiguration: ObservableObject {
             changed()
         }
     }
-    @Published private(set) var records: [String: ThunderstormExtensionSettingsRecord] = [:]
+    @Published private(set) var records: [String: VelaExtensionSettingsRecord] = [:]
 
     private struct StoredFile: Codable {
         var version = 1
-        var records: [String: ThunderstormExtensionSettingsRecord] = [:]
+        var records: [String: VelaExtensionSettingsRecord] = [:]
     }
 
-    private static let file = ThunderstormJSONFile<StoredFile>(name: "ExtensionSettings.json")
+    private static let file = VelaJSONFile<StoredFile>(name: "ExtensionSettings.json")
     private var isAsking = false
 
     private init() {
@@ -149,7 +149,7 @@ final class ThunderstormExtensionConfiguration: ObservableObject {
             // Extensions shipped before this switch existed: whoever already
             // installed one chose to run it, so they stay on.
             let installed = (try? FileManager.default.contentsOfDirectory(
-                atPath: ThunderstormExtensionStore.installedDirectory.path
+                atPath: VelaExtensionStore.installedDirectory.path
             )) ?? []
             let hasInstalled = installed.contains { !$0.hasPrefix(".") }
             defaults.set(hasInstalled, forKey: Self.enabledKey)
@@ -198,15 +198,15 @@ final class ThunderstormExtensionConfiguration: ObservableObject {
 
     // MARK: - Commands
 
-    func settings(_ extensionID: String, _ commandName: String) -> ThunderstormExtensionCommandSettings {
-        records[extensionID]?.commands[commandName] ?? ThunderstormExtensionCommandSettings()
+    func settings(_ extensionID: String, _ commandName: String) -> VelaExtensionCommandSettings {
+        records[extensionID]?.commands[commandName] ?? VelaExtensionCommandSettings()
     }
 
-    func isCommandEnabled(_ installedExtension: ThunderstormInstalledExtension, _ command: ThunderstormExtensionManifest.Command) -> Bool {
+    func isCommandEnabled(_ installedExtension: VelaInstalledExtension, _ command: VelaExtensionManifest.Command) -> Bool {
         settings(installedExtension.id, command.name).isEnabled ?? !(command.disabledByDefault ?? false)
     }
 
-    func setCommandEnabled(_ enabled: Bool, _ installedExtension: ThunderstormInstalledExtension, _ command: ThunderstormExtensionManifest.Command) {
+    func setCommandEnabled(_ enabled: Bool, _ installedExtension: VelaInstalledExtension, _ command: VelaExtensionManifest.Command) {
         let isDefault = enabled == !(command.disabledByDefault ?? false)
         update(installedExtension.id, command.name) { $0.isEnabled = isDefault ? nil : enabled }
     }
@@ -233,7 +233,7 @@ final class ThunderstormExtensionConfiguration: ObservableObject {
 
     /// `updateCommandMetadata({ subtitle })`; nil or empty puts the
     /// manifest's own back. The launcher's commands follow `didChange`
-    /// (`ThunderstormExtensionCommandProvider`), once.
+    /// (`VelaExtensionCommandProvider`), once.
     func setSubtitle(_ subtitle: String?, _ extensionID: String, _ commandName: String) {
         let cleaned = subtitle?.trimmingCharacters(in: .whitespacesAndNewlines)
         let value = (cleaned?.isEmpty ?? true) ? nil : cleaned
@@ -241,9 +241,9 @@ final class ThunderstormExtensionConfiguration: ObservableObject {
         update(extensionID, commandName) { $0.subtitle = value }
     }
 
-    private func update(_ extensionID: String, _ commandName: String, _ change: (inout ThunderstormExtensionCommandSettings) -> Void) {
-        var record = records[extensionID] ?? ThunderstormExtensionSettingsRecord()
-        var command = record.commands[commandName] ?? ThunderstormExtensionCommandSettings()
+    private func update(_ extensionID: String, _ commandName: String, _ change: (inout VelaExtensionCommandSettings) -> Void) {
+        var record = records[extensionID] ?? VelaExtensionSettingsRecord()
+        var command = record.commands[commandName] ?? VelaExtensionCommandSettings()
         change(&command)
         record.commands[commandName] = command.isEmpty ? nil : command
         store(record, for: extensionID)
@@ -251,12 +251,12 @@ final class ThunderstormExtensionConfiguration: ObservableObject {
 
     // MARK: - Extensions
 
-    func customIcon(_ extensionID: String) -> ThunderstormExtensionCustomIcon? {
+    func customIcon(_ extensionID: String) -> VelaExtensionCustomIcon? {
         records[extensionID]?.icon
     }
 
-    func setCustomIcon(_ icon: ThunderstormExtensionCustomIcon?, for extensionID: String) {
-        var record = records[extensionID] ?? ThunderstormExtensionSettingsRecord()
+    func setCustomIcon(_ icon: VelaExtensionCustomIcon?, for extensionID: String) {
+        var record = records[extensionID] ?? VelaExtensionSettingsRecord()
         guard record.icon != icon else { return }
         record.icon = icon
         store(record, for: extensionID)
@@ -267,7 +267,7 @@ final class ThunderstormExtensionConfiguration: ObservableObject {
     }
 
     func noteNeedsHostedRedirect(_ extensionID: String) {
-        var record = records[extensionID] ?? ThunderstormExtensionSettingsRecord()
+        var record = records[extensionID] ?? VelaExtensionSettingsRecord()
         guard record.needsHostedRedirect != true else { return }
         record.needsHostedRedirect = true
         store(record, for: extensionID)
@@ -283,7 +283,7 @@ final class ThunderstormExtensionConfiguration: ObservableObject {
 
     // MARK: - Storage
 
-    private func store(_ record: ThunderstormExtensionSettingsRecord, for extensionID: String) {
+    private func store(_ record: VelaExtensionSettingsRecord, for extensionID: String) {
         records[extensionID] = record.isEmpty ? nil : record
         persist()
         changed()

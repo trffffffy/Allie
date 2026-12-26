@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormWindowInventory.swift
+//  VelaWindowInventory.swift
 //  Droppy
 //
 //  What window layouts and workspaces work with: the apps that are open,
@@ -14,7 +14,7 @@ import AppKit
 import Foundation
 
 /// An open app, read on the main thread.
-struct ThunderstormRunningApp: Sendable, Hashable {
+struct VelaRunningApp: Sendable, Hashable {
     let pid: pid_t
     let bundleID: String
     let name: String
@@ -23,27 +23,27 @@ struct ThunderstormRunningApp: Sendable, Hashable {
 }
 
 /// One window of an open app.
-struct ThunderstormWindowSnapshot: Sendable {
-    let app: ThunderstormRunningApp
+struct VelaWindowSnapshot: Sendable {
+    let app: VelaRunningApp
     let info: WindowSnapWindowInfo
     /// Its place among its app's windows, front to back.
     let index: Int
 }
 
-enum ThunderstormWindowInventory {
+enum VelaWindowInventory {
     /// The apps with windows of their own (no menu bar extras, no
     /// background agents), Droppy left out. Each app's bundle path comes
-    /// from `ThunderstormRunningApps`, kept current as apps start and quit,
+    /// from `VelaRunningApps`, kept current as apps start and quit,
     /// rather than a Launch Services round trip per app on every read.
     @MainActor
-    static func runningApps() -> [ThunderstormRunningApp] {
+    static func runningApps() -> [VelaRunningApp] {
         let ownPID = ProcessInfo.processInfo.processIdentifier
-        let running = ThunderstormRunningApps.shared
-        var apps: [ThunderstormRunningApp] = []
+        let running = VelaRunningApps.shared
+        var apps: [VelaRunningApp] = []
         for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
             guard app.processIdentifier != ownPID, !app.isTerminated,
                   let bundleID = app.bundleIdentifier else { continue }
-            apps.append(ThunderstormRunningApp(
+            apps.append(VelaRunningApp(
                 pid: app.processIdentifier,
                 bundleID: bundleID,
                 name: app.localizedName ?? bundleID,
@@ -55,13 +55,13 @@ enum ThunderstormWindowInventory {
     }
 
     /// Every window of `apps`, minimized and full-screen ones included.
-    /// Blocking: run it on `ThunderstormWindowWork`.
-    static func windows(of apps: [ThunderstormRunningApp]) -> [ThunderstormWindowSnapshot] {
-        var snapshots: [ThunderstormWindowSnapshot] = []
+    /// Blocking: run it on `VelaWindowWork`.
+    static func windows(of apps: [VelaRunningApp]) -> [VelaWindowSnapshot] {
+        var snapshots: [VelaWindowSnapshot] = []
         for app in apps {
             for (index, window) in WindowSnapEngine.windows(of: app.pid).enumerated() {
                 guard let info = WindowSnapEngine.info(window) else { continue }
-                snapshots.append(ThunderstormWindowSnapshot(app: app, info: info, index: index))
+                snapshots.append(VelaWindowSnapshot(app: app, info: info, index: index))
             }
         }
         return snapshots
@@ -118,7 +118,7 @@ enum ThunderstormWindowInventory {
         let trimmed = target.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return true }
         if trimmed.hasPrefix("quicklink:") {
-            return ThunderstormQuicklinkStore.shared.quicklink(forCommandID: trimmed) != nil
+            return VelaQuicklinkStore.shared.quicklink(forCommandID: trimmed) != nil
         }
         if let link = URL(string: trimmed), let scheme = link.scheme, scheme.count > 1, scheme != "file" {
             return true
@@ -133,8 +133,8 @@ enum ThunderstormWindowInventory {
         let trimmed = target.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         if trimmed.hasPrefix("quicklink:") {
-            if let quicklink = ThunderstormQuicklinkStore.shared.quicklink(forCommandID: trimmed) {
-                ThunderstormQuicklinkOpener.open(quicklink, arguments: [:])
+            if let quicklink = VelaQuicklinkStore.shared.quicklink(forCommandID: trimmed) {
+                VelaQuicklinkOpener.open(quicklink, arguments: [:])
             }
             return
         }
@@ -173,7 +173,7 @@ enum ThunderstormWindowInventory {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if let current = pid {
-                let windows = await ThunderstormWindowWork.run {
+                let windows = await VelaWindowWork.run {
                     WindowSnapEngine.windows(of: current).filter {
                         !WindowSnapEngine.isMinimized($0) && !WindowSnapEngine.isFullScreen($0.element)
                     }
@@ -192,13 +192,13 @@ enum ThunderstormWindowInventory {
 
 /// App icons for the editors and pickers, read once per app.
 @MainActor
-enum ThunderstormWindowAppIcons {
+enum VelaWindowAppIcons {
     private static var icons: [String: NSImage] = [:]
 
     static func icon(bundleID: String, path: String?) -> NSImage {
         if let cached = icons[bundleID] { return cached }
         let image: NSImage
-        if let url = ThunderstormWindowInventory.applicationURL(bundleID: bundleID, path: path) {
+        if let url = VelaWindowInventory.applicationURL(bundleID: bundleID, path: path) {
             image = NSWorkspace.shared.icon(forFile: url.path)
         } else {
             image = NSImage(systemSymbolName: "app.dashed", accessibilityDescription: nil) ?? NSImage()

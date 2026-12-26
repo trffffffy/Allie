@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormWindowCommands.swift
+//  VelaWindowCommands.swift
 //  Droppy
 //
 //  Window management in the launcher: halves, quarters, thirds, two
@@ -33,10 +33,10 @@ import Foundation
 
 // MARK: - Settings
 
-enum ThunderstormWindowSettings {
-    static let repeatKey = "thunderstormWindowRepeat"
-    static let gapKey = "thunderstormWindowGap"
-    static let spacesKey = "thunderstormWindowSpaces"
+enum VelaWindowSettings {
+    static let repeatKey = "velaWindowRepeat"
+    static let gapKey = "velaWindowGap"
+    static let spacesKey = "velaWindowSpaces"
 
     enum RepeatBehaviour: String, CaseIterable, Identifiable, Sendable {
         case nothing
@@ -71,7 +71,7 @@ enum ThunderstormWindowSettings {
 
 // MARK: - The commands
 
-enum ThunderstormWindowCommand: String, CaseIterable, Sendable {
+enum VelaWindowCommand: String, CaseIterable, Sendable {
     case leftHalf
     case rightHalf
     case topHalf
@@ -188,21 +188,21 @@ enum ThunderstormWindowCommand: String, CaseIterable, Sendable {
 
     /// The region, as a share of the usable area. Thirds, two thirds and
     /// three quarters run along the display's long side.
-    func unitRect(isPortrait: Bool) -> ThunderstormUnitRect? {
-        func along(_ start: Double, _ length: Double) -> ThunderstormUnitRect {
+    func unitRect(isPortrait: Bool) -> VelaUnitRect? {
+        func along(_ start: Double, _ length: Double) -> VelaUnitRect {
             isPortrait
-                ? ThunderstormUnitRect(x: 0, y: start, width: 1, height: length)
-                : ThunderstormUnitRect(x: start, y: 0, width: length, height: 1)
+                ? VelaUnitRect(x: 0, y: start, width: 1, height: length)
+                : VelaUnitRect(x: start, y: 0, width: length, height: 1)
         }
         switch self {
-        case .leftHalf, .leftHalfDisplay2: return ThunderstormUnitRect(x: 0, y: 0, width: 0.5, height: 1)
-        case .rightHalf, .rightHalfDisplay2: return ThunderstormUnitRect(x: 0.5, y: 0, width: 0.5, height: 1)
-        case .topHalf: return ThunderstormUnitRect(x: 0, y: 0, width: 1, height: 0.5)
-        case .bottomHalf: return ThunderstormUnitRect(x: 0, y: 0.5, width: 1, height: 0.5)
-        case .topLeft: return ThunderstormUnitRect(x: 0, y: 0, width: 0.5, height: 0.5)
-        case .topRight: return ThunderstormUnitRect(x: 0.5, y: 0, width: 0.5, height: 0.5)
-        case .bottomLeft: return ThunderstormUnitRect(x: 0, y: 0.5, width: 0.5, height: 0.5)
-        case .bottomRight: return ThunderstormUnitRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5)
+        case .leftHalf, .leftHalfDisplay2: return VelaUnitRect(x: 0, y: 0, width: 0.5, height: 1)
+        case .rightHalf, .rightHalfDisplay2: return VelaUnitRect(x: 0.5, y: 0, width: 0.5, height: 1)
+        case .topHalf: return VelaUnitRect(x: 0, y: 0, width: 1, height: 0.5)
+        case .bottomHalf: return VelaUnitRect(x: 0, y: 0.5, width: 1, height: 0.5)
+        case .topLeft: return VelaUnitRect(x: 0, y: 0, width: 0.5, height: 0.5)
+        case .topRight: return VelaUnitRect(x: 0.5, y: 0, width: 0.5, height: 0.5)
+        case .bottomLeft: return VelaUnitRect(x: 0, y: 0.5, width: 0.5, height: 0.5)
+        case .bottomRight: return VelaUnitRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5)
         case .leftThird: return along(0, 1.0 / 3)
         case .centerThird: return along(1.0 / 3, 1.0 / 3)
         case .rightThird: return along(2.0 / 3, 1.0 / 3)
@@ -212,13 +212,13 @@ enum ThunderstormWindowCommand: String, CaseIterable, Sendable {
         case .firstThreeQuarters: return along(0, 0.75)
         case .lastThreeQuarters: return along(0.25, 0.75)
         case .maximize, .maximizeDisplay2: return .full
-        case .almostMaximize: return ThunderstormUnitRect(x: 0.05, y: 0.05, width: 0.9, height: 0.9)
+        case .almostMaximize: return VelaUnitRect(x: 0.05, y: 0.05, width: 0.9, height: 0.9)
         default: return nil
         }
     }
 
     /// The commands a repeat steps through, starting with this one.
-    var cycle: [ThunderstormWindowCommand] {
+    var cycle: [VelaWindowCommand] {
         switch self {
         case .leftHalf: return [.leftHalf, .leftTwoThirds, .leftThird]
         case .rightHalf: return [.rightHalf, .rightTwoThirds, .rightThird]
@@ -239,15 +239,15 @@ enum ThunderstormWindowCommand: String, CaseIterable, Sendable {
     }
 
     /// The vertical halves cycle by height: half, two thirds, a third.
-    func cycleRect(step: Int, isPortrait: Bool) -> ThunderstormUnitRect? {
+    func cycleRect(step: Int, isPortrait: Bool) -> VelaUnitRect? {
         switch self {
         case .topHalf:
             let heights = [0.5, 2.0 / 3, 1.0 / 3]
-            return ThunderstormUnitRect(x: 0, y: 0, width: 1, height: heights[step % 3])
+            return VelaUnitRect(x: 0, y: 0, width: 1, height: heights[step % 3])
         case .bottomHalf:
             let heights = [0.5, 2.0 / 3, 1.0 / 3]
             let height = heights[step % 3]
-            return ThunderstormUnitRect(x: 0, y: 1 - height, width: 1, height: height)
+            return VelaUnitRect(x: 0, y: 1 - height, width: 1, height: height)
         default:
             let steps = cycle
             return steps[step % steps.count].unitRect(isPortrait: isPortrait)
@@ -420,7 +420,7 @@ enum ThunderstormWindowCommand: String, CaseIterable, Sendable {
         }
         var seen = Set<String>()
         return words.filter { word in
-            let normalized = ThunderstormStringUtilities.normalized(word)
+            let normalized = VelaStringUtilities.normalized(word)
             return !normalized.isEmpty && seen.insert(normalized).inserted
         }
     }
@@ -433,10 +433,10 @@ enum ThunderstormWindowCommand: String, CaseIterable, Sendable {
 // MARK: - Running
 
 @MainActor
-enum ThunderstormWindowCommands {
+enum VelaWindowCommands {
     /// The last command run, for repeats.
     private struct LastRun {
-        let command: ThunderstormWindowCommand
+        let command: VelaWindowCommand
         let window: WindowSnapWindow
         let frame: CGRect
         let step: Int
@@ -457,14 +457,14 @@ enum ThunderstormWindowCommands {
     // MARK: Catalog
 
     /// The commands for the command catalog, in the launcher's order.
-    static func descriptors() -> [ThunderstormCommandDescriptor] {
+    static func descriptors() -> [VelaCommandDescriptor] {
         let displayCount = NSScreen.screens.count
-        let spacesEnabled = ThunderstormWindowSettings.spacesEnabled
+        let spacesEnabled = VelaWindowSettings.spacesEnabled
         let snapIsOn = !ExtensionType.windowSnap.isRemoved
-        var descriptors: [ThunderstormCommandDescriptor] = []
-        for (index, command) in ThunderstormWindowCommand.allCases.enumerated()
+        var descriptors: [VelaCommandDescriptor] = []
+        for (index, command) in VelaWindowCommand.allCases.enumerated()
         where command.isAvailable(displayCount: displayCount, spacesEnabled: spacesEnabled) {
-            descriptors.append(ThunderstormCommandDescriptor(
+            descriptors.append(VelaCommandDescriptor(
                 id: command.commandID,
                 title: command.title,
                 subtitle: subtitle(for: command, snapIsOn: snapIsOn),
@@ -477,7 +477,7 @@ enum ThunderstormWindowCommands {
         return descriptors
     }
 
-    private static func subtitle(for command: ThunderstormWindowCommand, snapIsOn: Bool) -> String {
+    private static func subtitle(for command: VelaWindowCommand, snapIsOn: Bool) -> String {
         if snapIsOn, let action = command.snapAction,
            let shortcut = WindowSnapManager.shared.shortcut(for: action) {
             let productTitle = "Window Snap"
@@ -487,21 +487,21 @@ enum ThunderstormWindowCommands {
     }
 
     static func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
-        guard let command = ThunderstormWindowCommand(commandID: commandID) else { return nil }
-        return { ThunderstormWindowCommands.run(command) }
+        guard let command = VelaWindowCommand(commandID: commandID) else { return nil }
+        return { VelaWindowCommands.run(command) }
     }
 
     // MARK: Running
 
-    static func run(_ command: ThunderstormWindowCommand) {
+    static func run(_ command: VelaWindowCommand) {
         if case .space(let forward) = command.behaviour {
-            ThunderstormSpaces.switchSpace(forward: forward)
+            VelaSpaces.switchSpace(forward: forward)
             return
         }
-        guard ThunderstormWindowAccess.isGranted() else { return }
+        guard VelaWindowAccess.isGranted() else { return }
         guard let pid = WindowSnapManager.shared.engineTargetPID,
               pid != ProcessInfo.processInfo.processIdentifier else {
-            ThunderstormStatus.neutral(String(localized: "No window to move"))
+            VelaStatus.neutral(String(localized: "No window to move"))
             return
         }
         Task { @MainActor in
@@ -509,14 +509,14 @@ enum ThunderstormWindowCommands {
         }
     }
 
-    private static func perform(_ command: ThunderstormWindowCommand, pid: pid_t) async {
-        guard let window = await ThunderstormWindowWork.run({ WindowSnapEngine.focusedWindow(of: pid) }) else {
-            ThunderstormStatus.neutral(String(localized: "No window to move"))
+    private static func perform(_ command: VelaWindowCommand, pid: pid_t) async {
+        guard let window = await VelaWindowWork.run({ WindowSnapEngine.focusedWindow(of: pid) }) else {
+            VelaStatus.neutral(String(localized: "No window to move"))
             return
         }
 
         if case .fullScreen = command.behaviour {
-            await ThunderstormWindowWork.run {
+            await VelaWindowWork.run {
                 WindowSnapEngine.setFullScreen(window, !WindowSnapEngine.isFullScreen(window.element))
             }
             return
@@ -531,12 +531,12 @@ enum ThunderstormWindowCommands {
         let snap = WindowSnapManager.shared
         let animatingTo = snap.engineAnimationTarget(for: window)
         guard let liveFrame = await frameLeavingFullScreen(window) else {
-            ThunderstormStatus.neutral(String(localized: "No window to move"))
+            VelaStatus.neutral(String(localized: "No window to move"))
             return
         }
         let frame = snap.engineAnimationTarget(for: window) ?? animatingTo ?? liveFrame
-        let displays = ThunderstormDisplays.current()
-        guard let display = ThunderstormWindowGeometry.display(containing: frame, in: displays) else { return }
+        let displays = VelaDisplays.current()
+        guard let display = VelaWindowGeometry.display(containing: frame, in: displays) else { return }
 
         if case .restore = command.behaviour {
             restore(window, displays: displays)
@@ -552,25 +552,25 @@ enum ThunderstormWindowCommands {
 
     /// The window's frame, once it has left full screen if it was there.
     private static func frameLeavingFullScreen(_ window: WindowSnapWindow) async -> CGRect? {
-        let isFullScreen = await ThunderstormWindowWork.run { WindowSnapEngine.isFullScreen(window.element) }
+        let isFullScreen = await VelaWindowWork.run { WindowSnapEngine.isFullScreen(window.element) }
         if isFullScreen {
-            await ThunderstormWindowWork.run { WindowSnapEngine.setFullScreen(window, false) }
+            await VelaWindowWork.run { WindowSnapEngine.setFullScreen(window, false) }
             for _ in 0..<30 {
                 try? await Task.sleep(for: .milliseconds(100))
-                let still = await ThunderstormWindowWork.run { WindowSnapEngine.isFullScreen(window.element) }
+                let still = await VelaWindowWork.run { WindowSnapEngine.isFullScreen(window.element) }
                 if !still { break }
             }
             // The Space slides away after the attribute flips.
             try? await Task.sleep(for: .milliseconds(700))
         }
-        return await ThunderstormWindowWork.run { WindowSnapEngine.frame(of: window.element) }
+        return await VelaWindowWork.run { WindowSnapEngine.frame(of: window.element) }
     }
 
-    private static func restore(_ window: WindowSnapWindow, displays: [ThunderstormDisplay]) {
+    private static func restore(_ window: WindowSnapWindow, displays: [VelaDisplay]) {
         let manager = WindowSnapManager.shared
         guard let saved = manager.engineSavedFrame(for: window),
               displays.contains(where: { $0.frame.intersects(saved) }) else {
-            ThunderstormStatus.neutral(String(localized: "Nothing to restore"))
+            VelaStatus.neutral(String(localized: "Nothing to restore"))
             return
         }
         manager.engineRestore(window, to: saved)
@@ -585,17 +585,17 @@ enum ThunderstormWindowCommands {
     }
 
     private static func target(
-        for command: ThunderstormWindowCommand,
+        for command: VelaWindowCommand,
         window: WindowSnapWindow,
         frame: CGRect,
-        display: ThunderstormDisplay,
-        displays: [ThunderstormDisplay]
+        display: VelaDisplay,
+        displays: [VelaDisplay]
     ) -> Plan? {
-        let gap = ThunderstormWindowSettings.gap
+        let gap = VelaWindowSettings.gap
         // A repeat: the same command on the same window, still where the
         // last one put it.
         let previous = lastRun.flatMap { last in
-            last.command == command && last.window == window && ThunderstormWindowGeometry.isSame(last.frame, frame) ? last : nil
+            last.command == command && last.window == window && VelaWindowGeometry.isSame(last.frame, frame) ? last : nil
         }
 
         switch command.behaviour {
@@ -603,7 +603,7 @@ enum ThunderstormWindowCommands {
             var step = 0
             var targetDisplay = display
             if let previous {
-                switch ThunderstormWindowSettings.repeatBehaviour {
+                switch VelaWindowSettings.repeatBehaviour {
                 case .nothing:
                     break
                 case .cycleSizes:
@@ -616,20 +616,20 @@ enum ThunderstormWindowCommands {
             let area = targetDisplay.visibleFrame
             var rect = unit.rect(in: area)
             if command != .almostMaximize {
-                rect = ThunderstormWindowGeometry.applyingGap(rect, in: area, gap: gap)
+                rect = VelaWindowGeometry.applyingGap(rect, in: area, gap: gap)
             }
             return Plan(frame: rect, step: step, displayID: targetDisplay.id)
 
         case .regionOnDisplay(let index):
-            let ordered = NSScreen.screens.compactMap { ThunderstormDisplays.identifier(of: $0) }
+            let ordered = NSScreen.screens.compactMap { VelaDisplays.identifier(of: $0) }
             guard ordered.indices.contains(index),
                   let targetDisplay = displays.first(where: { $0.id == ordered[index] }),
                   let unit = command.unitRect(isPortrait: targetDisplay.isPortrait) else {
-                ThunderstormStatus.neutral(String(localized: "Needs more than one display"))
+                VelaStatus.neutral(String(localized: "Needs more than one display"))
                 return nil
             }
             let area = targetDisplay.visibleFrame
-            let rect = ThunderstormWindowGeometry.applyingGap(unit.rect(in: area), in: area, gap: gap)
+            let rect = VelaWindowGeometry.applyingGap(unit.rect(in: area), in: area, gap: gap)
             return Plan(frame: rect, step: 0, displayID: targetDisplay.id)
 
         case .reasonableSize:
@@ -662,14 +662,14 @@ enum ThunderstormWindowCommands {
         case .nudge(let dx, let dy):
             let area = display.visibleFrame
             let moved = frame.offsetBy(dx: dx * area.width / 20, dy: dy * area.height / 20)
-            return Plan(frame: ThunderstormWindowGeometry.clamped(moved, to: area).integral, step: 0, displayID: display.id)
+            return Plan(frame: VelaWindowGeometry.clamped(moved, to: area).integral, step: 0, displayID: display.id)
 
         case .display(let move):
             guard displays.count > 1 else {
-                ThunderstormStatus.neutral(String(localized: "Needs more than one display"))
+                VelaStatus.neutral(String(localized: "Needs more than one display"))
                 return nil
             }
-            let targetDisplay: ThunderstormDisplay
+            let targetDisplay: VelaDisplay
             switch move {
             case .next:
                 targetDisplay = neighbour(of: display, in: displays, forward: true)
@@ -677,38 +677,38 @@ enum ThunderstormWindowCommands {
                 targetDisplay = neighbour(of: display, in: displays, forward: false)
             case .left:
                 guard let left = displays.filter({ $0.frame.midX < display.frame.midX }).max(by: { $0.frame.midX < $1.frame.midX }) else {
-                    ThunderstormStatus.neutral(String(localized: "No display there"))
+                    VelaStatus.neutral(String(localized: "No display there"))
                     return nil
                 }
                 targetDisplay = left
             case .right:
                 guard let right = displays.filter({ $0.frame.midX > display.frame.midX }).min(by: { $0.frame.midX < $1.frame.midX }) else {
-                    ThunderstormStatus.neutral(String(localized: "No display there"))
+                    VelaStatus.neutral(String(localized: "No display there"))
                     return nil
                 }
                 targetDisplay = right
             case .index(let index):
-                let ordered = NSScreen.screens.compactMap { ThunderstormDisplays.identifier(of: $0) }
+                let ordered = NSScreen.screens.compactMap { VelaDisplays.identifier(of: $0) }
                 guard ordered.indices.contains(index), let found = displays.first(where: { $0.id == ordered[index] }) else {
-                    ThunderstormStatus.neutral(String(localized: "No display there"))
+                    VelaStatus.neutral(String(localized: "No display there"))
                     return nil
                 }
                 targetDisplay = found
             }
             guard targetDisplay.id != display.id else { return nil }
             // A window a region command put somewhere keeps that region.
-            if let last = lastRun, last.window == window, ThunderstormWindowGeometry.isSame(last.frame, frame),
+            if let last = lastRun, last.window == window, VelaWindowGeometry.isSame(last.frame, frame),
                case .region = last.command.behaviour,
                let unit = last.command.cycleRect(step: last.step, isPortrait: targetDisplay.isPortrait) {
                 let area = targetDisplay.visibleFrame
                 var rect = unit.rect(in: area)
                 if last.command != .almostMaximize {
-                    rect = ThunderstormWindowGeometry.applyingGap(rect, in: area, gap: gap)
+                    rect = VelaWindowGeometry.applyingGap(rect, in: area, gap: gap)
                 }
                 lastRun = LastRun(command: last.command, window: window, frame: rect, step: last.step, displayID: targetDisplay.id)
                 return Plan(frame: rect, step: last.step, displayID: targetDisplay.id)
             }
-            let rect = ThunderstormWindowGeometry.carried(frame, from: display, to: targetDisplay).integral
+            let rect = VelaWindowGeometry.carried(frame, from: display, to: targetDisplay).integral
             return Plan(frame: rect, step: 0, displayID: targetDisplay.id)
 
         case .restore, .fullScreen, .space:
@@ -717,7 +717,7 @@ enum ThunderstormWindowCommands {
     }
 
     /// The next or previous display in order, round the end.
-    private static func neighbour(of display: ThunderstormDisplay, in displays: [ThunderstormDisplay], forward: Bool) -> ThunderstormDisplay {
+    private static func neighbour(of display: VelaDisplay, in displays: [VelaDisplay], forward: Bool) -> VelaDisplay {
         guard let index = displays.firstIndex(where: { $0.id == display.id }), displays.count > 1 else { return display }
         let next = (index + (forward ? 1 : -1) + displays.count) % displays.count
         return displays[next]
@@ -725,10 +725,10 @@ enum ThunderstormWindowCommands {
 
     /// Make larger and smaller: a twentieth of the usable area on each
     /// axis, about the window's middle. Each undoes the other exactly.
-    private static func resized(_ window: WindowSnapWindow, frame: CGRect, grow: Bool, display: ThunderstormDisplay) -> Plan? {
+    private static func resized(_ window: WindowSnapWindow, frame: CGRect, grow: Bool, display: VelaDisplay) -> Plan? {
         let area = display.visibleFrame
         if var history = resizeHistory, history.window == window,
-           ThunderstormWindowGeometry.isSame(history.result, frame),
+           VelaWindowGeometry.isSame(history.result, frame),
            let last = history.steps.last, last.grew != grow {
             history.steps.removeLast()
             history.result = last.before
@@ -740,22 +740,22 @@ enum ThunderstormWindowCommands {
         var next: CGRect
         if grow {
             next = frame.insetBy(dx: -dx / 2, dy: -dy / 2)
-            next = ThunderstormWindowGeometry.clamped(next, to: area)
+            next = VelaWindowGeometry.clamped(next, to: area)
         } else {
             let width = max(frame.width - dx, min(320, frame.width))
             let height = max(frame.height - dy, min(220, frame.height))
             next = CGRect(x: frame.midX - width / 2, y: frame.midY - height / 2, width: width, height: height)
         }
         next = next.integral
-        guard !ThunderstormWindowGeometry.isSame(next, frame, tolerance: 1) else {
-            ThunderstormStatus.neutral(grow
+        guard !VelaWindowGeometry.isSame(next, frame, tolerance: 1) else {
+            VelaStatus.neutral(grow
                 ? String(localized: "The window is as large as it gets")
                 : String(localized: "The window is as small as it gets"))
             return nil
         }
         var history = ResizeHistory(window: window, steps: [], result: frame)
         if let existing = resizeHistory, existing.window == window,
-           ThunderstormWindowGeometry.isSame(existing.result, frame) {
+           VelaWindowGeometry.isSame(existing.result, frame) {
             history = existing
         }
         history.steps.append((grew: grow, before: frame))
@@ -770,14 +770,14 @@ enum ThunderstormWindowCommands {
 /// The one permission window management needs, asked the first time a
 /// command needs it.
 @MainActor
-enum ThunderstormWindowAccess {
+enum VelaWindowAccess {
     /// True when Droppy may move windows. Otherwise asks macOS once, or,
     /// once macOS has asked, says where it is granted.
     static func isGranted() -> Bool {
         guard !AXIsProcessTrusted() else { return true }
         let asked = PermissionManager.shared.requestAccessibility(context: .userInitiated)
         if !asked {
-            ThunderstormStatus.failure(String(localized: "Allie needs Accessibility access to move and resize windows.")) {
+            VelaStatus.failure(String(localized: "Allie needs Accessibility access to move and resize windows.")) {
                 PermissionManager.shared.openAccessibilitySettings()
             }
         }

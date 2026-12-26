@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormStyle.swift
+//  VelaStyle.swift
 //  Droppy
 //
 //  The launcher's design tokens. Views ask for a token by name; the numbers
@@ -10,8 +10,8 @@ import DroppyKit
 import AppKit
 import SwiftUI
 
-enum ThunderstormStyle {
-    /// The launcher size (Settings, Thunderstorm, General): 1, 1.125 or 1.25.
+enum VelaStyle {
+    /// The launcher size (Settings, Vela, General): 1, 1.125 or 1.25.
     /// Every length and every type size below is multiplied by it, so text
     /// and rows grow together. The window controller sets it before it
     /// builds the panel, and builds the panel again when it changes, since a
@@ -25,95 +25,95 @@ enum ThunderstormStyle {
     }
 
     enum Gap {
-        static var hair: CGFloat { ThunderstormStyle.scaled(2) }
-        static var tight: CGFloat { ThunderstormStyle.scaled(4) }
-        static var snug: CGFloat { ThunderstormStyle.scaled(6) }
-        static var standard: CGFloat { ThunderstormStyle.scaled(8) }
-        static var relaxed: CGFloat { ThunderstormStyle.scaled(10) }
-        static var loose: CGFloat { ThunderstormStyle.scaled(12) }
-        static var wide: CGFloat { ThunderstormStyle.scaled(20) }
+        static var hair: CGFloat { VelaStyle.scaled(2) }
+        static var tight: CGFloat { VelaStyle.scaled(4) }
+        static var snug: CGFloat { VelaStyle.scaled(6) }
+        static var standard: CGFloat { VelaStyle.scaled(8) }
+        static var relaxed: CGFloat { VelaStyle.scaled(10) }
+        static var loose: CGFloat { VelaStyle.scaled(12) }
+        static var wide: CGFloat { VelaStyle.scaled(20) }
         static var underSectionTitle: CGFloat { tight }
         static var betweenSections: CGFloat { loose }
     }
 
     enum Corner {
-        static var window: CGFloat { ThunderstormStyle.scaled(26) }
-        static var listRow: CGFloat { ThunderstormStyle.scaled(10) }
-        static var menu: CGFloat { ThunderstormStyle.scaled(16) }
-        static var menuItem: CGFloat { ThunderstormStyle.scaled(10) }
-        static var keycap: CGFloat { ThunderstormStyle.scaled(6) }
-        static var footerButton: CGFloat { ThunderstormStyle.scaled(8) }
-        static var thumbnail: CGFloat { ThunderstormStyle.scaled(6) }
+        static var window: CGFloat { VelaStyle.scaled(26) }
+        static var listRow: CGFloat { VelaStyle.scaled(10) }
+        static var menu: CGFloat { VelaStyle.scaled(16) }
+        static var menuItem: CGFloat { VelaStyle.scaled(10) }
+        static var keycap: CGFloat { VelaStyle.scaled(6) }
+        static var footerButton: CGFloat { VelaStyle.scaled(8) }
+        static var thumbnail: CGFloat { VelaStyle.scaled(6) }
     }
 
     enum Metric {
-        static var windowWidth: CGFloat { ThunderstormStyle.scaled(750) }
-        static var windowHeight: CGFloat { ThunderstormStyle.scaled(475) }
+        static var windowWidth: CGFloat { VelaStyle.scaled(750) }
+        static var windowHeight: CGFloat { VelaStyle.scaled(475) }
 
-        static var searchRowHeight: CGFloat { ThunderstormStyle.scaled(44) }
-        static var searchGlyphSlot: CGFloat { ThunderstormStyle.scaled(22) }
-        static var searchRowInset: CGFloat { ThunderstormStyle.scaled(10) }
+        static var searchRowHeight: CGFloat { VelaStyle.scaled(44) }
+        static var searchGlyphSlot: CGFloat { VelaStyle.scaled(22) }
+        static var searchRowInset: CGFloat { VelaStyle.scaled(10) }
         static var collapsedHeight: CGFloat { searchRowHeight + searchRowInset * 2 }
 
-        static var listIcon: CGFloat { ThunderstormStyle.scaled(24) }
+        static var listIcon: CGFloat { VelaStyle.scaled(24) }
         static var listRowHeight: CGFloat { listIcon + Gap.snug * 2 }
-        static var keycap: CGFloat { ThunderstormStyle.scaled(18) }
+        static var keycap: CGFloat { VelaStyle.scaled(18) }
         /// A hairline stays one point at every size.
         static let hairline: CGFloat = 1
 
-        static var footerHeight: CGFloat { ThunderstormStyle.scaled(52) }
+        static var footerHeight: CGFloat { VelaStyle.scaled(52) }
         /// The list's share of the window on a screen split into a list and
         /// a preview (Clipboard, Search Files), so the divider stays put
         /// from one to the other.
         static let splitListFraction: CGFloat = 0.44
-        static var footerButtonHeight: CGFloat { ThunderstormStyle.scaled(28) }
-        static var footerCircle: CGFloat { ThunderstormStyle.scaled(36) }
+        static var footerButtonHeight: CGFloat { VelaStyle.scaled(28) }
+        static var footerCircle: CGFloat { VelaStyle.scaled(36) }
 
-        static var menuGlyph: CGFloat { ThunderstormStyle.scaled(20) }
+        static var menuGlyph: CGFloat { VelaStyle.scaled(20) }
         static var menuItemHeight: CGFloat { menuGlyph + Gap.standard * 2 }
         static let menuItemGap: CGFloat = 1
-        static var menuTitleHeight: CGFloat { ThunderstormStyle.scaled(16) }
+        static var menuTitleHeight: CGFloat { VelaStyle.scaled(16) }
         /// Room for five items and half of a sixth, so a longer menu shows
         /// that it scrolls.
         static var menuListMaxHeight: CGFloat {
             ((menuItemHeight + menuItemGap) * 5.5).rounded()
         }
         /// The filter field at the top of a searchable menu.
-        static var menuFilterHeight: CGFloat { ThunderstormStyle.scaled(30) }
-        static var actionsMenuWidth: CGFloat { ThunderstormStyle.scaled(320) }
-        static var footerMenuWidth: CGFloat { ThunderstormStyle.scaled(276) }
+        static var menuFilterHeight: CGFloat { VelaStyle.scaled(30) }
+        static var actionsMenuWidth: CGFloat { VelaStyle.scaled(320) }
+        static var footerMenuWidth: CGFloat { VelaStyle.scaled(276) }
         static var menuMargin: CGFloat { Gap.standard }
-        static var emojiGridMargin: CGFloat { ThunderstormStyle.scaled(16) }
+        static var emojiGridMargin: CGFloat { VelaStyle.scaled(16) }
 
         /// A field of the argument bar, and its title pill.
-        static var argumentFieldHeight: CGFloat { ThunderstormStyle.scaled(28) }
-        static var argumentFieldMinWidth: CGFloat { ThunderstormStyle.scaled(110) }
-        static var argumentFieldMaxWidth: CGFloat { ThunderstormStyle.scaled(220) }
+        static var argumentFieldHeight: CGFloat { VelaStyle.scaled(28) }
+        static var argumentFieldMinWidth: CGFloat { VelaStyle.scaled(110) }
+        static var argumentFieldMaxWidth: CGFloat { VelaStyle.scaled(220) }
         /// The compact bar's favourite icons.
-        static var stripIcon: CGFloat { ThunderstormStyle.scaled(22) }
+        static var stripIcon: CGFloat { VelaStyle.scaled(22) }
         /// The status pill's height.
-        static var statusPillHeight: CGFloat { ThunderstormStyle.scaled(28) }
+        static var statusPillHeight: CGFloat { VelaStyle.scaled(28) }
     }
 
     /// The system's text styles at their macOS sizes (body 13, callout 12,
     /// subheadline 11, caption 10), times the launcher size.
     enum Fonts {
-        static var queryPointSize: CGFloat { ThunderstormStyle.scaled(20) }
+        static var queryPointSize: CGFloat { VelaStyle.scaled(20) }
         static var query: Font { .system(size: queryPointSize, weight: .regular) }
-        static var searchGlyph: Font { .system(size: ThunderstormStyle.scaled(18), weight: .medium) }
-        static var listTitle: Font { .system(size: ThunderstormStyle.scaled(13)) }
-        static var listAccessory: Font { .system(size: ThunderstormStyle.scaled(12)) }
-        static var sectionTitle: Font { .system(size: ThunderstormStyle.scaled(11), weight: .medium) }
-        static var keycap: Font { .system(size: ThunderstormStyle.scaled(10)) }
-        static var footer: Font { .system(size: ThunderstormStyle.scaled(12), weight: .medium) }
-        static var menuItem: Font { .system(size: ThunderstormStyle.scaled(13)) }
-        static var menuGlyphPointSize: CGFloat { ThunderstormStyle.scaled(14) }
+        static var searchGlyph: Font { .system(size: VelaStyle.scaled(18), weight: .medium) }
+        static var listTitle: Font { .system(size: VelaStyle.scaled(13)) }
+        static var listAccessory: Font { .system(size: VelaStyle.scaled(12)) }
+        static var sectionTitle: Font { .system(size: VelaStyle.scaled(11), weight: .medium) }
+        static var keycap: Font { .system(size: VelaStyle.scaled(10)) }
+        static var footer: Font { .system(size: VelaStyle.scaled(12), weight: .medium) }
+        static var menuItem: Font { .system(size: VelaStyle.scaled(13)) }
+        static var menuGlyphPointSize: CGFloat { VelaStyle.scaled(14) }
         static let menuGlyphWeight = Font.Weight.medium
         /// The small chips in the search bar (a mode, a scope, a command).
-        static var chip: Font { .system(size: ThunderstormStyle.scaled(11), weight: .semibold) }
-        static var chipGlyph: Font { .system(size: ThunderstormStyle.scaled(10), weight: .bold) }
+        static var chip: Font { .system(size: VelaStyle.scaled(11), weight: .semibold) }
+        static var chipGlyph: Font { .system(size: VelaStyle.scaled(10), weight: .bold) }
         /// AppKit's font for the inline fields (argument bar, menu filter).
-        static var inlineFieldPointSize: CGFloat { ThunderstormStyle.scaled(13) }
+        static var inlineFieldPointSize: CGFloat { VelaStyle.scaled(13) }
     }
 
     enum Motion {
@@ -175,24 +175,24 @@ extension View {
     /// Glass for a floating control, tinted a little brighter than plain
     /// glass; a matte fill with an outline before macOS 26.
     @ViewBuilder
-    func thunderstormFrostedGlass(in shape: some Shape) -> some View {
-        if #available(macOS 26.0, *), ThunderstormStyle.drawsLiquidGlass {
-            glassEffect(Glass.regular.interactive().tint(ThunderstormStyle.Ink.frost), in: shape)
+    func velaFrostedGlass(in shape: some Shape) -> some View {
+        if #available(macOS 26.0, *), VelaStyle.drawsLiquidGlass {
+            glassEffect(Glass.regular.interactive().tint(VelaStyle.Ink.frost), in: shape)
                 .tint(.clear)
         } else {
-            background(shape.fill(ThunderstormStyle.Ink.matteControl))
-                .overlay(shape.stroke(ThunderstormStyle.Ink.outline, lineWidth: ThunderstormStyle.Metric.hairline))
+            background(shape.fill(VelaStyle.Ink.matteControl))
+                .overlay(shape.stroke(VelaStyle.Ink.outline, lineWidth: VelaStyle.Metric.hairline))
         }
     }
 
     /// Glass under a menu; a near-opaque matte fill before macOS 26.
     @ViewBuilder
-    func thunderstormMenuSurface(in shape: some Shape) -> some View {
-        if #available(macOS 26.0, *), ThunderstormStyle.drawsLiquidGlass {
+    func velaMenuSurface(in shape: some Shape) -> some View {
+        if #available(macOS 26.0, *), VelaStyle.drawsLiquidGlass {
             glassEffect(Glass.regular, in: shape)
         } else {
-            background(shape.fill(ThunderstormStyle.Ink.matteMenu))
-                .overlay(shape.stroke(ThunderstormStyle.Ink.outline, lineWidth: ThunderstormStyle.Metric.hairline))
+            background(shape.fill(VelaStyle.Ink.matteMenu))
+                .overlay(shape.stroke(VelaStyle.Ink.outline, lineWidth: VelaStyle.Metric.hairline))
         }
     }
 }

@@ -1,10 +1,10 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMenuSearchScreen.swift
+//  VelaMenuSearchScreen.swift
 //  Droppy
 //
 //  "Search Menu Items": every enabled item in the menus of the app
-//  Thunderstorm opened over, with its shortcut. With nothing typed, the
+//  Vela opened over, with its shortcut. With nothing typed, the
 //  items are grouped under their top-level menu in menu order; typing
 //  merges them into one ranked list, each with its path ("File › Export").
 //
@@ -17,21 +17,21 @@ import Combine
 import SwiftUI
 
 /// The items under one top-level menu.
-struct ThunderstormMenuGroup: Identifiable {
+struct VelaMenuGroup: Identifiable {
     /// The menu's place in the menu bar.
     let id: Int
     let title: String
-    let entries: [ThunderstormMenuItemEntry]
+    let entries: [VelaMenuItemEntry]
 }
 
 @MainActor
-final class ThunderstormMenuSearchScreen: ThunderstormScreen {
-    static let screenID = "thunderstorm.menuSearch"
+final class VelaMenuSearchScreen: VelaScreen {
+    static let screenID = "vela.menuSearch"
 
     /// What the list shows, in its order.
-    @Published private(set) var rows: [ThunderstormMenuItemEntry] = []
+    @Published private(set) var rows: [VelaMenuItemEntry] = []
     /// With nothing typed: `rows`, under their menus.
-    @Published private(set) var groups: [ThunderstormMenuGroup] = []
+    @Published private(set) var groups: [VelaMenuGroup] = []
     @Published var selectedID: Int?
 
     private var providerObserver: AnyCancellable?
@@ -43,7 +43,7 @@ final class ThunderstormMenuSearchScreen: ThunderstormScreen {
             symbolName: "filemenu.and.selection",
             searchPlaceholder: String(localized: "Search menu items…")
         )
-        providerObserver = ThunderstormMenuSearchProvider.shared.objectWillChange
+        providerObserver = VelaMenuSearchProvider.shared.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.providerChanged() }
         rebuild()
@@ -51,7 +51,7 @@ final class ThunderstormMenuSearchScreen: ThunderstormScreen {
 
     /// The app's name, which is what the screen is about.
     private static func title() -> String {
-        let name = ThunderstormMenuSearchProvider.shared.appName
+        let name = VelaMenuSearchProvider.shared.appName
         return name.isEmpty ? String(localized: "Search Menu Items") : name
     }
 
@@ -59,13 +59,13 @@ final class ThunderstormMenuSearchScreen: ThunderstormScreen {
         query.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
-    var current: ThunderstormMenuItemEntry? {
+    var current: VelaMenuItemEntry? {
         rows.first { $0.id == selectedID } ?? rows.first
     }
 
     override func didAppear() {
-        if ThunderstormMenuSearchProvider.shared.state == .notAllowed {
-            ThunderstormNavigationAccess.request(
+        if VelaMenuSearchProvider.shared.state == .notAllowed {
+            VelaNavigationAccess.request(
                 because: String(localized: "Allie needs Accessibility access to read the menus of the app in front.")
             )
         }
@@ -83,10 +83,10 @@ final class ThunderstormMenuSearchScreen: ThunderstormScreen {
     }
 
     private func rebuild() {
-        let entries = ThunderstormMenuSearchProvider.shared.entries
+        let entries = VelaMenuSearchProvider.shared.entries
         if isGrouped {
             rows = entries
-            var built: [ThunderstormMenuGroup] = []
+            var built: [VelaMenuGroup] = []
             var start = 0
             while start < entries.count {
                 let menuIndex = entries[start].indexPath.first ?? 0
@@ -94,7 +94,7 @@ final class ThunderstormMenuSearchScreen: ThunderstormScreen {
                 while end < entries.count, (entries[end].indexPath.first ?? 0) == menuIndex {
                     end += 1
                 }
-                built.append(ThunderstormMenuGroup(
+                built.append(VelaMenuGroup(
                     id: menuIndex,
                     title: entries[start].topLevel,
                     entries: Array(entries[start..<end])
@@ -103,19 +103,19 @@ final class ThunderstormMenuSearchScreen: ThunderstormScreen {
             }
             groups = built
         } else {
-            rows = ThunderstormMenuSearchRanking.rank(entries, query: query).map(\.entry)
+            rows = VelaMenuSearchRanking.rank(entries, query: query).map(\.entry)
             groups = []
         }
         if let selectedID, rows.contains(where: { $0.id == selectedID }) { return }
         selectedID = rows.first?.id
     }
 
-    func select(_ entry: ThunderstormMenuItemEntry) {
+    func select(_ entry: VelaMenuItemEntry) {
         selectedID = entry.id
     }
 
-    func run(_ entry: ThunderstormMenuItemEntry) {
-        ThunderstormMenuPressing.run(entry)
+    func run(_ entry: VelaMenuItemEntry) {
+        VelaMenuPressing.run(entry)
     }
 
     // MARK: Keys
@@ -123,8 +123,8 @@ final class ThunderstormMenuSearchScreen: ThunderstormScreen {
     override func handleKey(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         var step = 0
-        if ThunderstormKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) { step = 1 }
-        if ThunderstormKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) { step = -1 }
+        if VelaKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) { step = 1 }
+        if VelaKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) { step = -1 }
         guard step != 0 else { return false }
         guard !rows.isEmpty else { return true }
         let index = current.flatMap { current in rows.firstIndex { $0.id == current.id } } ?? 0
@@ -136,30 +136,30 @@ final class ThunderstormMenuSearchScreen: ThunderstormScreen {
 
     override var actionsTitle: String? { current?.title }
 
-    override var primaryAction: ThunderstormMenuItem? {
-        let provider = ThunderstormMenuSearchProvider.shared
+    override var primaryAction: VelaMenuItem? {
+        let provider = VelaMenuSearchProvider.shared
         switch provider.state {
         case .notAllowed:
-            return ThunderstormMenuItem(
+            return VelaMenuItem(
                 id: "open",
                 title: String(localized: "Open Accessibility Settings"),
                 symbolName: "lock.shield",
                 shortcut: ["↵"]
             ) {
-                ThunderstormNavigationAccess.openSettings()
+                VelaNavigationAccess.openSettings()
             }
         case .excluded:
-            return ThunderstormMenuItem(
+            return VelaMenuItem(
                 id: "open",
                 title: String(localized: "Include in Menu Search"),
                 symbolName: "filemenu.and.selection",
                 shortcut: ["↵"]
             ) {
-                ThunderstormMenuSearchProvider.shared.includeCurrentApp()
+                VelaMenuSearchProvider.shared.includeCurrentApp()
             }
         case .noApp, .reading, .read:
             guard let entry = current else { return nil }
-            return ThunderstormMenuItem(
+            return VelaMenuItem(
                 id: "open",
                 title: String(localized: "Run Menu Item"),
                 symbolName: "filemenu.and.selection",
@@ -170,43 +170,43 @@ final class ThunderstormMenuSearchScreen: ThunderstormScreen {
         }
     }
 
-    override var actions: [ThunderstormMenuItem] {
-        let provider = ThunderstormMenuSearchProvider.shared
-        var items: [ThunderstormMenuItem] = []
+    override var actions: [VelaMenuItem] {
+        let provider = VelaMenuSearchProvider.shared
+        var items: [VelaMenuItem] = []
         if let primary = primaryAction { items.append(primary) }
         if let entry = current, case .read = provider.state {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "menuSearch.copyPath",
                 title: String(localized: "Copy Menu Path"),
                 symbolName: "doc.on.doc",
                 startsSection: true,
-                chord: ThunderstormKeyChord("c", [.command, .shift])
+                chord: VelaKeyChord("c", [.command, .shift])
             ) {
                 let pasteboard = NSPasteboard.general
                 pasteboard.clearContents()
                 pasteboard.setString(entry.fullPath, forType: .string)
-                ThunderstormStatus.success(String(localized: "Menu path copied"))
+                VelaStatus.success(String(localized: "Menu path copied"))
             })
         }
         switch provider.state {
         case .read, .reading:
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "menuSearch.reload",
                 title: String(localized: "Read Menus Again"),
                 symbolName: "arrow.clockwise",
                 startsSection: items.count == 1,
-                chord: ThunderstormKeyChord("r", [.command])
+                chord: VelaKeyChord("r", [.command])
             ) {
-                ThunderstormMenuSearchProvider.shared.reload()
+                VelaMenuSearchProvider.shared.reload()
             })
             if provider.bundleID != nil {
-                items.append(ThunderstormMenuItem(
+                items.append(VelaMenuItem(
                     id: "menuSearch.leaveOut",
                     title: String(localized: "Leave Out of Menu Search"),
                     symbolName: "eye.slash"
                 ) {
-                    ThunderstormMenuSearchProvider.shared.leaveOutCurrentApp()
-                    ThunderstormStatus.success(String(localized: "Left out of menu search"))
+                    VelaMenuSearchProvider.shared.leaveOutCurrentApp()
+                    VelaStatus.success(String(localized: "Left out of menu search"))
                 })
             }
         case .noApp, .notAllowed, .excluded:
@@ -216,17 +216,17 @@ final class ThunderstormMenuSearchScreen: ThunderstormScreen {
     }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormMenuSearchView(screen: self, provider: .shared))
+        AnyView(VelaMenuSearchView(screen: self, provider: .shared))
     }
 }
 
 // MARK: - The view
 
-private struct ThunderstormMenuSearchView: View {
-    @ObservedObject var screen: ThunderstormMenuSearchScreen
-    @ObservedObject var provider: ThunderstormMenuSearchProvider
+private struct VelaMenuSearchView: View {
+    @ObservedObject var screen: VelaMenuSearchScreen
+    @ObservedObject var provider: VelaMenuSearchProvider
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         switch provider.state {
@@ -237,7 +237,7 @@ private struct ThunderstormMenuSearchView: View {
         case .excluded:
             empty(String(localized: "Menu search is off for \(provider.appName)."), symbolName: "eye.slash")
         case .reading:
-            ThunderstormEmptyResults(text: String(localized: "Reading menus…"), isSearching: true)
+            VelaEmptyResults(text: String(localized: "Reading menus…"), isSearching: true)
                 .padding(.bottom, Style.Metric.footerHeight)
         case .read(let outcome):
             if provider.entries.isEmpty {
@@ -253,18 +253,18 @@ private struct ThunderstormMenuSearchView: View {
     }
 
     private func empty(_ text: String, symbolName: String = "filemenu.and.selection") -> some View {
-        ThunderstormEmptyResults(text: text, symbolName: symbolName)
+        VelaEmptyResults(text: text, symbolName: symbolName)
             .padding(.bottom, Style.Metric.footerHeight)
     }
 
-    private func list(outcome: ThunderstormMenuReadOutcome) -> some View {
+    private func list(outcome: VelaMenuReadOutcome) -> some View {
         let currentID = screen.current?.id
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
                     if screen.isGrouped {
                         ForEach(Array(screen.groups.enumerated()), id: \.element.id) { index, group in
-                            ThunderstormSectionHeader(title: group.title, isFirst: index == 0)
+                            VelaSectionHeader(title: group.title, isFirst: index == 0)
                             ForEach(group.entries) { entry in
                                 row(entry, location: entry.path.dropFirst().dropLast().joined(separator: " › "), isSelected: entry.id == currentID)
                             }
@@ -294,8 +294,8 @@ private struct ThunderstormMenuSearchView: View {
         }
     }
 
-    private func row(_ entry: ThunderstormMenuItemEntry, location: String, isSelected: Bool) -> some View {
-        ThunderstormMenuItemRow(entry: entry, location: location, isSelected: isSelected)
+    private func row(_ entry: VelaMenuItemEntry, location: String, isSelected: Bool) -> some View {
+        VelaMenuItemRow(entry: entry, location: location, isSelected: isSelected)
             .equatable()
             .id(entry.id)
             .onTapGesture(count: 2) { screen.run(entry) }
@@ -304,15 +304,15 @@ private struct ThunderstormMenuSearchView: View {
 }
 
 /// Equatable, so a selection step redraws the two rows it moves between.
-private struct ThunderstormMenuItemRow: View, Equatable {
-    let entry: ThunderstormMenuItemEntry
+private struct VelaMenuItemRow: View, Equatable {
+    let entry: VelaMenuItemEntry
     /// The menus above the item that its group's title does not say.
     let location: String
     let isSelected: Bool
 
     @State private var hovered = false
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.entry == rhs.entry && lhs.location == rhs.location && lhs.isSelected == rhs.isSelected
@@ -337,19 +337,19 @@ private struct ThunderstormMenuItemRow: View, Equatable {
             Spacer(minLength: Style.Gap.standard)
 
             if !entry.shortcut.isEmpty {
-                ThunderstormKeyCaps(caps: entry.shortcut, style: isSelected ? .filled : .outline)
+                VelaKeyCaps(caps: entry.shortcut, style: isSelected ? .filled : .outline)
             }
         }
         .padding(.horizontal, Style.Gap.standard)
         .padding(.vertical, Style.Gap.snug)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: ThunderstormLayout.resultsRowHeight)
+        .frame(height: VelaLayout.resultsRowHeight)
         .background(
             RoundedRectangle(cornerRadius: Style.Corner.listRow, style: .continuous)
                 .fill(isSelected ? Style.Ink.selectedRow : (hovered ? Style.Ink.hoveredRow : Color.clear))
         )
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }

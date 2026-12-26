@@ -1,4 +1,4 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
 /// What a clipboard item is, for the launcher's type filter: typed as
@@ -6,7 +6,7 @@ import Foundation
 /// clipboard search, or picked from an item's menu. Text that reads as an
 /// email address, a link or a CSS colour counts as that kind, so a colour
 /// copied as `rgb(…)` lands under Colors beside the picked ones.
-enum ThunderstormClipboardKind: String, CaseIterable, Sendable {
+enum VelaClipboardKind: String, CaseIterable, Sendable {
     case text
     case link
     case email
@@ -15,7 +15,7 @@ enum ThunderstormClipboardKind: String, CaseIterable, Sendable {
     case file
 
     /// The order the Clipboard screen's filter bar lists them in, after All.
-    static let filterOrder: [ThunderstormClipboardKind] = [.text, .image, .file, .color, .link, .email]
+    static let filterOrder: [VelaClipboardKind] = [.text, .image, .file, .color, .link, .email]
 
     var title: String {
         switch self {
@@ -56,7 +56,7 @@ enum ThunderstormClipboardKind: String, CaseIterable, Sendable {
 
     /// "colors: blue" -> (.color, "blue"). Nil when the query starts with no
     /// kind's word and a colon.
-    static func parsePrefix(_ query: String) -> (kind: ThunderstormClipboardKind, rest: String)? {
+    static func parsePrefix(_ query: String) -> (kind: VelaClipboardKind, rest: String)? {
         guard let colon = query.firstIndex(of: ":") else { return nil }
         let head = query[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
         guard !head.isEmpty, !head.contains(" ") else { return nil }
@@ -87,7 +87,7 @@ enum ThunderstormClipboardKind: String, CaseIterable, Sendable {
     /// What an entry is. Bounded before it trims anything, so a clip of
     /// several megabytes costs as little as a short one: a long text is
     /// text without being read.
-    static func kind(of item: ClipboardItem) -> ThunderstormClipboardKind? {
+    static func kind(of item: ClipboardItem) -> VelaClipboardKind? {
         switch item.type {
         case .image: return .image
         case .file: return .file
@@ -101,7 +101,7 @@ enum ThunderstormClipboardKind: String, CaseIterable, Sendable {
             let length = codeUnitCount(content)
             guard length < singleLinkTextLimit else { return .text }
             let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
-            if length <= colorTextLimit, trimmed.count <= 64, ThunderstormColorValue(parsing: trimmed) != nil { return .color }
+            if length <= colorTextLimit, trimmed.count <= 64, VelaColorValue(parsing: trimmed) != nil { return .color }
             if length <= emailTextLimit, isEmailAddress(trimmed) { return .email }
             if isSingleLink(trimmed) { return .link }
             return .text
@@ -109,13 +109,13 @@ enum ThunderstormClipboardKind: String, CaseIterable, Sendable {
     }
 
     /// The colour a text item spells, for its swatch and its conversions.
-    static func cssColor(of item: ClipboardItem) -> ThunderstormColorValue? {
+    static func cssColor(of item: ClipboardItem) -> VelaColorValue? {
         guard item.type == .text,
               let content = item.content,
               codeUnitCount(content) <= colorTextLimit else { return nil }
         let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count <= 64 else { return nil }
-        return ThunderstormColorValue(parsing: trimmed)
+        return VelaColorValue(parsing: trimmed)
     }
 
     private static func isEmailAddress(_ text: String) -> Bool {

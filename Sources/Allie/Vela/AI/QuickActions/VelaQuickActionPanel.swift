@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormQuickActionPanel.swift
+//  VelaQuickActionPanel.swift
 //  Droppy
 //
 //  The preview panel of an AI quick action: a floating glass panel beside
@@ -23,8 +23,8 @@ import Combine
 import SwiftUI
 
 @MainActor
-final class ThunderstormQuickActionPanelController {
-    static let shared = ThunderstormQuickActionPanelController()
+final class VelaQuickActionPanelController {
+    static let shared = VelaQuickActionPanelController()
 
     enum Metrics {
         static let size = NSSize(width: 540, height: 300)
@@ -34,8 +34,8 @@ final class ThunderstormQuickActionPanelController {
         static let margin: CGFloat = 10
     }
 
-    private var panel: ThunderstormQuickActionPanel?
-    private weak var shownRun: ThunderstormQuickActionRun?
+    private var panel: VelaQuickActionPanel?
+    private weak var shownRun: VelaQuickActionRun?
     /// A non-activating panel never holds key appearance on its own, and
     /// without it Liquid Glass draws its flat inactive material.
     private let glassKeyAppearance = GlassKeyAppearanceClaim()
@@ -44,17 +44,17 @@ final class ThunderstormQuickActionPanelController {
 
     var isShowing: Bool { panel?.isVisible == true }
 
-    func isShowing(_ run: ThunderstormQuickActionRun) -> Bool {
+    func isShowing(_ run: VelaQuickActionRun) -> Bool {
         isShowing && shownRun === run
     }
 
     /// Opens the panel on `run`. `takesKeyboard` false leaves the keyboard
     /// where it is (the user moved on to another app meanwhile).
-    func show(_ run: ThunderstormQuickActionRun, takesKeyboard: Bool = true) {
+    func show(_ run: VelaQuickActionRun, takesKeyboard: Bool = true) {
         removePanel()
         shownRun = run
 
-        let root = ThunderstormQuickActionPanelView(run: run)
+        let root = VelaQuickActionPanelView(run: run)
             .droppyFilledSymbols()
             .droppySurfaceRole(.floating)
         let hostingView = DroppyFixedWindowHostingView(rootView: root)
@@ -66,7 +66,7 @@ final class ThunderstormQuickActionPanelController {
         container.frame = NSRect(origin: .zero, size: Metrics.size)
         container.wantsLayer = true
 
-        let panel = ThunderstormQuickActionPanel(
+        let panel = VelaQuickActionPanel(
             contentRect: NSRect(origin: .zero, size: Metrics.size),
             styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView, .resizable],
             backing: .buffered,
@@ -88,7 +88,7 @@ final class ThunderstormQuickActionPanelController {
         panel.contentView = container
         panel.keyHandler = { [weak run] event in
             guard let run else { return false }
-            return ThunderstormQuickActionPanelController.handleKey(event, run: run)
+            return VelaQuickActionPanelController.handleKey(event, run: run)
         }
         panel.setFrameOrigin(Self.origin(for: Metrics.size, near: run.target.screenRect))
         self.panel = panel
@@ -129,8 +129,8 @@ final class ThunderstormQuickActionPanelController {
 
     // MARK: Keys
 
-    private static func handleKey(_ event: NSEvent, run: ThunderstormQuickActionRun) -> Bool {
-        let runner = ThunderstormQuickActions.shared
+    private static func handleKey(_ event: NSEvent, run: VelaQuickActionRun) -> Bool {
+        let runner = VelaQuickActions.shared
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
         if event.keyCode == 53, modifiers.isEmpty {
@@ -202,7 +202,7 @@ final class ThunderstormQuickActionPanelController {
 
 /// Borderless so its glass draws it, non-activating so the app the text
 /// came from stays in front, and able to take the keyboard for its keys.
-final class ThunderstormQuickActionPanel: NSPanel {
+final class VelaQuickActionPanel: NSPanel {
     var keyHandler: ((NSEvent) -> Bool)?
 
     nonisolated override var canBecomeKey: Bool { true }
@@ -222,11 +222,11 @@ final class ThunderstormQuickActionPanel: NSPanel {
 
 // MARK: - The view
 
-private struct ThunderstormQuickActionPanelView: View {
-    @ObservedObject var run: ThunderstormQuickActionRun
+private struct VelaQuickActionPanelView: View {
+    @ObservedObject var run: VelaQuickActionRun
 
-    private typealias Metrics = ThunderstormQuickActionPanelController.Metrics
-    private let shape = RoundedRectangle(cornerRadius: ThunderstormQuickActionPanelController.Metrics.cornerRadius, style: .continuous)
+    private typealias Metrics = VelaQuickActionPanelController.Metrics
+    private let shape = RoundedRectangle(cornerRadius: VelaQuickActionPanelController.Metrics.cornerRadius, style: .continuous)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -240,7 +240,7 @@ private struct ThunderstormQuickActionPanelView: View {
         .background {
             DroppyFloatingSurface(cornerRadius: Metrics.cornerRadius)
         }
-        .thunderstormTranslationTask(run.translationQueue)
+        .velaTranslationTask(run.translationQueue)
     }
 
     // MARK: Header
@@ -265,7 +265,7 @@ private struct ThunderstormQuickActionPanelView: View {
             }
             Spacer(minLength: 8)
             Button {
-                ThunderstormQuickActions.shared.dismiss(run)
+                VelaQuickActions.shared.dismiss(run)
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .bold))
@@ -281,7 +281,7 @@ private struct ThunderstormQuickActionPanelView: View {
     // MARK: Result
 
     private var resultArea: some View {
-        ThunderstormQuickActionResultText(run: run)
+        VelaQuickActionResultText(run: run)
             .overlay(alignment: .center) {
                 switch run.phase {
                 case .working where run.text.isEmpty:
@@ -326,19 +326,19 @@ private struct ThunderstormQuickActionPanelView: View {
             footerNote
             Spacer(minLength: 8)
             if run.isWorking {
-                capsule(String(localized: "Stop"), keys: ThunderstormQuickActions.stopChordText, prominent: false) {
-                    ThunderstormQuickActions.shared.stop()
+                capsule(String(localized: "Stop"), keys: VelaQuickActions.stopChordText, prominent: false) {
+                    VelaQuickActions.shared.stop()
                 }
             } else {
                 capsule(String(localized: "Try Again"), keys: "⌘R", prominent: false) {
-                    ThunderstormQuickActions.shared.retry(run)
+                    VelaQuickActions.shared.retry(run)
                 }
                 if run.isDone {
                     capsule(String(localized: "Copy"), keys: "⌘C", prominent: false) {
-                        ThunderstormQuickActions.shared.copy(run)
+                        VelaQuickActions.shared.copy(run)
                     }
                     capsule(String(localized: "Replace"), keys: "↵", prominent: true) {
-                        Task { @MainActor in await ThunderstormQuickActions.shared.replace(run) }
+                        Task { @MainActor in await VelaQuickActions.shared.replace(run) }
                     }
                 }
             }
@@ -404,8 +404,8 @@ private struct ThunderstormQuickActionPanelView: View {
 /// The result in a read-only, selectable text view: appended to as it
 /// arrives, then shown with its changes marked when the action marks them.
 /// Built with `scrollableTextView()`, whose text view owns its own stack.
-private struct ThunderstormQuickActionResultText: NSViewRepresentable {
-    @ObservedObject var run: ThunderstormQuickActionRun
+private struct VelaQuickActionResultText: NSViewRepresentable {
+    @ObservedObject var run: VelaQuickActionRun
 
     final class Coordinator {
         var shownText = ""
@@ -441,7 +441,7 @@ private struct ThunderstormQuickActionResultText: NSViewRepresentable {
 
         if let marks {
             guard !coordinator.showedMarks || coordinator.shownText != text else { return }
-            storage.setAttributedString(ThunderstormTextDiff.attributed(marks, font: ThunderstormQuickActionTextStyle.font))
+            storage.setAttributedString(VelaTextDiff.attributed(marks, font: VelaQuickActionTextStyle.font))
             coordinator.showedMarks = true
             coordinator.shownText = text
             return
@@ -452,9 +452,9 @@ private struct ThunderstormQuickActionResultText: NSViewRepresentable {
         let shown = coordinator.shownText as NSString
         if !coordinator.showedMarks, shown.length > 0, whole.hasPrefix(coordinator.shownText) {
             // Counted in UTF-16, as the text storage counts.
-            storage.append(ThunderstormQuickActionTextStyle.plain(whole.substring(from: shown.length)))
+            storage.append(VelaQuickActionTextStyle.plain(whole.substring(from: shown.length)))
         } else {
-            storage.setAttributedString(ThunderstormQuickActionTextStyle.plain(text))
+            storage.setAttributedString(VelaQuickActionTextStyle.plain(text))
         }
         coordinator.showedMarks = false
         coordinator.shownText = text

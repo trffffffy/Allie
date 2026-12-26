@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIChatSession.swift
+//  VelaAIChatSession.swift
 //  Droppy
 //
 //  One chat while it is open somewhere: what is being typed and attached,
@@ -21,15 +21,15 @@ import Combine
 import Foundation
 
 /// A tool call waiting for the user's word.
-struct ThunderstormAIToolApproval: Identifiable {
+struct VelaAIToolApproval: Identifiable {
     let id: String
     let serverName: String
     let toolName: String
     let arguments: String
-    fileprivate let answer: @MainActor (ThunderstormAIToolDecision) -> Void
+    fileprivate let answer: @MainActor (VelaAIToolDecision) -> Void
 }
 
-enum ThunderstormAIToolDecision: Sendable {
+enum VelaAIToolDecision: Sendable {
     case allowOnce
     case allowInChat
     case alwaysAllow
@@ -40,7 +40,7 @@ enum ThunderstormAIToolDecision: Sendable {
 /// keystroke redraws the field and the send button that reads it, never the
 /// transcript, the composer around them or anything observing the session.
 @MainActor
-final class ThunderstormAIChatDraft: ObservableObject {
+final class VelaAIChatDraft: ObservableObject {
     @Published var text = ""
     /// A follow-up typed while a reply was being written, sent as soon as
     /// that reply ends. Empty for one that is only its attachments.
@@ -51,14 +51,14 @@ final class ThunderstormAIChatDraft: ObservableObject {
 }
 
 @MainActor
-final class ThunderstormAIChatSession: ObservableObject, Identifiable {
-    @Published private(set) var conversation: ThunderstormAIConversation
+final class VelaAIChatSession: ObservableObject, Identifiable {
+    @Published private(set) var conversation: VelaAIConversation
     /// The reply being written, redrawn at most twenty times a second.
-    @Published private(set) var live: ThunderstormAIChatMessage?
+    @Published private(set) var live: VelaAIChatMessage?
     @Published private(set) var isResponding = false
-    @Published private(set) var pendingApproval: ThunderstormAIToolApproval?
+    @Published private(set) var pendingApproval: VelaAIToolApproval?
     /// Attached, not yet sent.
-    @Published private(set) var draftAttachments: [ThunderstormAIAttachment] = []
+    @Published private(set) var draftAttachments: [VelaAIAttachment] = []
     /// While an attachment is being read in.
     @Published private(set) var isAttaching = false
     /// Deleting a chat is terminal, even while a provider or file import
@@ -66,8 +66,8 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
     @Published private(set) var isDiscarded = false
 
     /// What is being typed. Its own object, so typing never redraws what
-    /// observes the session (`ThunderstormAIChatDraft`).
-    let draft = ThunderstormAIChatDraft()
+    /// observes the session (`VelaAIChatDraft`).
+    let draft = VelaAIChatDraft()
 
     /// The draft's text, for whoever moves a chat between the launcher and
     /// the window or decides which chat to continue.
@@ -80,16 +80,16 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
 
     private var responseTask: Task<Void, Never>?
     private var publishScheduled = false
-    private var pendingLive: ThunderstormAIChatMessage?
+    private var pendingLive: VelaAIChatMessage?
     private var attachmentImports = 0
     /// The model resolved for the chat's choice, until the choice or what
-    /// can answer changes (`ThunderstormAIModelCatalog.generation`).
-    private var resolvedModel: (key: String?, generation: UInt64, model: ThunderstormAIModel?)?
+    /// can answer changes (`VelaAIModelCatalog.generation`).
+    private var resolvedModel: (key: String?, generation: UInt64, model: VelaAIModel?)?
     /// Where a queued follow-up says why it could not go, when it cannot.
     private var queuedRefusal: (@MainActor (String) -> Void)?
-    private var queuedHint: ThunderstormAIModelSwitchHint = .launcher
+    private var queuedHint: VelaAIModelSwitchHint = .launcher
 
-    init(conversation: ThunderstormAIConversation) {
+    init(conversation: VelaAIConversation) {
         self.conversation = conversation
     }
 
@@ -98,19 +98,19 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
     /// The model this chat answers with: its own choice when that can still
     /// answer, else the default. Resolved once per change of either, since
     /// every redraw of a chat asks.
-    var model: ThunderstormAIModel? {
-        let generation = ThunderstormAIModelCatalog.shared.generation
+    var model: VelaAIModel? {
+        let generation = VelaAIModelCatalog.shared.generation
         if let resolvedModel, resolvedModel.key == conversation.modelKey, resolvedModel.generation == generation {
             return resolvedModel.model
         }
-        let model = conversation.modelKey.flatMap(ThunderstormAI.model(forKey:)) ?? ThunderstormAI.defaultModel
+        let model = conversation.modelKey.flatMap(VelaAI.model(forKey:)) ?? VelaAI.defaultModel
         resolvedModel = (conversation.modelKey, generation, model)
         return model
     }
 
     /// The displayed stop follows the model's default while Automatic is
     /// kept unset in the request, just as in Droppy Code.
-    var reasoningEffort: ThunderstormAIReasoningEffort {
+    var reasoningEffort: VelaAIReasoningEffort {
         guard let model else { return .automatic }
         let requested = requestReasoningEffort
         if model.reasoningEfforts.contains(requested) { return requested }
@@ -119,8 +119,8 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
             ?? .automatic
     }
 
-    private var requestReasoningEffort: ThunderstormAIReasoningEffort {
-        let requested = conversation.reasoningEffort ?? ThunderstormAI.defaultReasoningEffort
+    private var requestReasoningEffort: VelaAIReasoningEffort {
+        let requested = conversation.reasoningEffort ?? VelaAI.defaultReasoningEffort
         guard model?.reasoningEfforts.contains(requested) == true else { return .automatic }
         return requested
     }
@@ -129,17 +129,17 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
         model?.supportsFastMode == true && conversation.fastMode == true
     }
 
-    func choose(_ model: ThunderstormAIModel, effort: ThunderstormAIReasoningEffort?) {
+    func choose(_ model: VelaAIModel, effort: VelaAIReasoningEffort?) {
         let changed = conversation.modelKey != model.ref.key
         if changed {
-            let preference = ThunderstormAIModelPreferences.preference(for: model.ref)
+            let preference = VelaAIModelPreferences.preference(for: model.ref)
             conversation.reasoningEffort = preference.effort.flatMap {
                 model.reasoningEfforts.contains($0) ? $0 : nil
             }
             conversation.fastMode = model.supportsFastMode && preference.fastMode
         }
         conversation.modelKey = model.ref.key
-        ThunderstormAISettings.shared.defaultModelKey = model.ref.key
+        VelaAISettings.shared.defaultModelKey = model.ref.key
         if let effort, model.reasoningEfforts.contains(effort) {
             conversation.reasoningEffort = effort
         }
@@ -147,7 +147,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
         persist(touch: false)
     }
 
-    func setReasoningEffort(_ effort: ThunderstormAIReasoningEffort) {
+    func setReasoningEffort(_ effort: VelaAIReasoningEffort) {
         guard let model, model.reasoningEfforts.contains(effort) else { return }
         conversation.reasoningEffort = effort
         rememberModelPreference()
@@ -170,7 +170,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
 
     private func rememberModelPreference() {
         guard let model else { return }
-        ThunderstormAIModelPreferences.remember(
+        VelaAIModelPreferences.remember(
             model.ref,
             effort: conversation.reasoningEffort,
             fastMode: fastMode
@@ -184,14 +184,14 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
 
     /// Settings allow web search, and this chat's model can do it.
     var canSearchWeb: Bool {
-        ThunderstormAISettings.shared.allowsWebSearch && (model?.capabilities.contains(.webSearch) ?? false)
+        VelaAISettings.shared.allowsWebSearch && (model?.capabilities.contains(.webSearch) ?? false)
     }
 
     // MARK: Attachments
 
-    func attach(_ attachment: ThunderstormAIAttachment) {
+    func attach(_ attachment: VelaAIAttachment) {
         guard !isDiscarded else {
-            ThunderstormAIAttachmentStore.delete([attachment])
+            VelaAIAttachmentStore.delete([attachment])
             return
         }
         draftAttachments.append(attachment)
@@ -200,7 +200,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
     func removeAttachment(_ id: UUID) {
         guard let index = draftAttachments.firstIndex(where: { $0.id == id }) else { return }
         let removed = draftAttachments.remove(at: index)
-        ThunderstormAIAttachmentStore.delete([removed])
+        VelaAIAttachmentStore.delete([removed])
     }
 
     /// Delete in an empty composer.
@@ -219,7 +219,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
             defer { self.endAttachmentImport() }
             for url in urls.prefix(10) {
                 guard !self.isDiscarded else { return }
-                switch await ThunderstormAIAttachmentStore.importFile(url) {
+                switch await VelaAIAttachmentStore.importFile(url) {
                 case .success(let attachment): self.attach(attachment)
                 case .failure(let error):
                     if !self.isDiscarded { onRefusal(error.message) }
@@ -233,7 +233,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
         beginAttachmentImport()
         Task { @MainActor in
             defer { self.endAttachmentImport() }
-            switch await ThunderstormAIAttachmentStore.importImage(data, name: name) {
+            switch await VelaAIAttachmentStore.importImage(data, name: name) {
             case .success(let attachment): self.attach(attachment)
             case .failure(let error):
                 if !self.isDiscarded { onRefusal(error.message) }
@@ -253,13 +253,13 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
 
     func attach(text: String, name: String, onRefusal: @escaping @MainActor (String) -> Void) {
         guard !isDiscarded else { return }
-        switch ThunderstormAIAttachmentStore.store(text: text, name: name) {
+        switch VelaAIAttachmentStore.store(text: text, name: name) {
         case .success(let attachment): attach(attachment)
         case .failure(let error): onRefusal(error.message)
         }
     }
 
-    func attach(_ source: ThunderstormAIAttachmentStore.ClipboardEntrySource, onRefusal: @escaping @MainActor (String) -> Void) {
+    func attach(_ source: VelaAIAttachmentStore.ClipboardEntrySource, onRefusal: @escaping @MainActor (String) -> Void) {
         switch source {
         case .text(let text, let name): attach(text: text, name: name, onRefusal: onRefusal)
         case .image(let data, let name): attach(imageData: data, name: name, onRefusal: onRefusal)
@@ -274,7 +274,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
     /// finishes; with nothing typed or attached it stops the reply. Nil when
     /// that went, else why not (`onRefusal` hears about a kept follow-up
     /// that could not go once the reply finished).
-    func submitDraft(hint: ThunderstormAIModelSwitchHint, onRefusal: @escaping @MainActor (String) -> Void) -> String? {
+    func submitDraft(hint: VelaAIModelSwitchHint, onRefusal: @escaping @MainActor (String) -> Void) -> String? {
         let hasContent = !draft.isBlank || !draftAttachments.isEmpty
         if isResponding {
             if hasContent {
@@ -291,24 +291,24 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
     }
 
     /// Sends `text` with the attachments. Nil when it went, else why not.
-    func send(_ text: String, hint: ThunderstormAIModelSwitchHint = .launcher) -> String? {
+    func send(_ text: String, hint: VelaAIModelSwitchHint = .launcher) -> String? {
         guard !isDiscarded else { return String(localized: "This chat was deleted. Start a new chat.") }
         guard !isAttaching else { return String(localized: "Wait for the attachments to finish loading.") }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || !draftAttachments.isEmpty else { return nil }
         guard !isResponding else { return String(localized: "Wait for the reply, or stop it with Return.") }
-        guard ThunderstormAI.isEnabled else { return ThunderstormAIError.disabled.message }
+        guard VelaAI.isEnabled else { return VelaAIError.disabled.message }
         guard let model else {
             return String(localized: "No model can answer. Add a provider in Settings, Vela, AI.")
         }
-        if let reason = ThunderstormAI.unsupportedAttachmentReason(draftAttachments.map(\.payload), for: model, hint: hint) {
+        if let reason = VelaAI.unsupportedAttachmentReason(draftAttachments.map(\.payload), for: model, hint: hint) {
             return reason
         }
-        let message = ThunderstormAIChatMessage(role: .user, text: trimmed, attachments: draftAttachments)
+        let message = VelaAIChatMessage(role: .user, text: trimmed, attachments: draftAttachments)
         draftAttachments = []
         conversation.messages.append(message)
         if conversation.title.isEmpty {
-            conversation.title = ThunderstormAIConversation.title(from: trimmed.isEmpty ? (message.attachments.first?.name ?? "") : trimmed)
+            conversation.title = VelaAIConversation.title(from: trimmed.isEmpty ? (message.attachments.first?.name ?? "") : trimmed)
         }
         persist(touch: true)
         respond(with: model, hint: hint)
@@ -317,7 +317,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
 
     /// Keeps a follow-up for when the reply finishes. A second one joins
     /// the first, and the field is free for a third.
-    private func queue(_ text: String, hint: ThunderstormAIModelSwitchHint, onRefusal: @escaping @MainActor (String) -> Void) {
+    private func queue(_ text: String, hint: VelaAIModelSwitchHint, onRefusal: @escaping @MainActor (String) -> Void) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         draft.queued = [draft.queued ?? "", trimmed].filter { !$0.isEmpty }.joined(separator: "\n\n")
         draft.text = ""
@@ -348,7 +348,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
     }
 
     /// Writes the last reply again.
-    func regenerate(hint: ThunderstormAIModelSwitchHint = .launcher) {
+    func regenerate(hint: VelaAIModelSwitchHint = .launcher) {
         guard !isDiscarded, !isResponding, let model else { return }
         if conversation.messages.last?.role == .assistant {
             conversation.messages.removeLast()
@@ -369,23 +369,23 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
         draft.queued = nil
         queuedRefusal = nil
         stop()
-        ThunderstormAIAttachmentStore.delete(draftAttachments)
+        VelaAIAttachmentStore.delete(draftAttachments)
         draftAttachments = []
         draft.text = ""
     }
 
-    func answerApproval(_ decision: ThunderstormAIToolDecision) {
+    func answerApproval(_ decision: VelaAIToolDecision) {
         pendingApproval?.answer(decision)
     }
 
     // MARK: The reply
 
-    private func respond(with model: ThunderstormAIModel, hint: ThunderstormAIModelSwitchHint) {
+    private func respond(with model: VelaAIModel, hint: VelaAIModelSwitchHint) {
         isResponding = true
         let effort = requestReasoningEffort
         let fastMode = self.fastMode
         let webSearch = conversation.usesWebSearch
-        let start = ThunderstormAIChatMessage(role: .assistant, text: "", modelKey: model.ref.key, modelName: model.name)
+        let start = VelaAIChatMessage(role: .assistant, text: "", modelKey: model.ref.key, modelName: model.name)
         live = start
         let history = conversation.messages
         responseTask = Task { @MainActor [weak self] in
@@ -395,7 +395,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
                 try await self.run(model: model, history: history, effort: effort, fastMode: fastMode, webSearch: webSearch, hint: hint, reply: &reply)
             } catch is CancellationError {
                 if reply.text.isEmpty, reply.toolCalls.isEmpty { reply.error = String(localized: "Stopped") }
-            } catch let error as ThunderstormAIError {
+            } catch let error as VelaAIError {
                 reply.error = error.message
             } catch {
                 reply.error = error.localizedDescription
@@ -405,23 +405,23 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
     }
 
     private func run(
-        model: ThunderstormAIModel,
-        history: [ThunderstormAIChatMessage],
-        effort: ThunderstormAIReasoningEffort,
+        model: VelaAIModel,
+        history: [VelaAIChatMessage],
+        effort: VelaAIReasoningEffort,
         fastMode: Bool,
         webSearch: Bool,
-        hint: ThunderstormAIModelSwitchHint,
-        reply: inout ThunderstormAIChatMessage
+        hint: VelaAIModelSwitchHint,
+        reply: inout VelaAIChatMessage
     ) async throws {
         var messages = history.map(Self.apiMessage)
-        let mcp = ThunderstormMCPManager.shared
+        let mcp = VelaMCPManager.shared
         // The tools of the servers that are ready now, the same for every
         // round of this reply. One still starting joins the next reply.
-        let tools: [ThunderstormMCPTool] = model.capabilities.contains(.tools) ? mcp.tools() : []
-        var options = ThunderstormAIOptions(reasoningEffort: effort, webSearch: webSearch, modelSwitchHint: hint)
+        let tools: [VelaMCPTool] = model.capabilities.contains(.tools) ? mcp.tools() : []
+        var options = VelaAIOptions(reasoningEffort: effort, webSearch: webSearch, modelSwitchHint: hint)
         options.fastMode = fastMode
-        options.tools = tools.map { ThunderstormAIToolDefinition(name: $0.exposedName, description: $0.description, inputSchema: $0.inputSchema) }
-        let limit = ThunderstormAISettings.shared.toolRoundLimit
+        options.tools = tools.map { VelaAIToolDefinition(name: $0.exposedName, description: $0.description, inputSchema: $0.inputSchema) }
+        let limit = VelaAISettings.shared.toolRoundLimit
         var rounds = 0
         var pauses = 0
 
@@ -430,11 +430,11 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
             var turnText = ""
             var turnReasoning = ""
             var signature: String?
-            var turnContent: ThunderstormJSON?
-            var calls: [ThunderstormAIToolCall] = []
-            var stopReason: ThunderstormAIFinish.Reason = .completed
+            var turnContent: VelaJSON?
+            var calls: [VelaAIToolCall] = []
+            var stopReason: VelaAIFinish.Reason = .completed
             let before = reply.text
-            for try await event in ThunderstormAI.stream(messages: messages, model: model, options: options) {
+            for try await event in VelaAI.stream(messages: messages, model: model, options: options) {
                 switch event {
                 case .text(let delta):
                     turnText += delta
@@ -469,7 +469,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
             // the turn goes back as it is and the provider carries on.
             if stopReason == .paused, calls.isEmpty, let turnContent, pauses < 5 {
                 pauses += 1
-                var paused = ThunderstormAIMessage(role: .assistant, text: turnText)
+                var paused = VelaAIMessage(role: .assistant, text: turnText)
                 paused.providerContent = turnContent
                 messages.append(paused)
                 continue
@@ -485,7 +485,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
 
             // The round goes back exactly as it was streamed where the
             // provider kept it (every thinking block with its signature).
-            var assistant = ThunderstormAIMessage(role: .assistant, text: turnText)
+            var assistant = VelaAIMessage(role: .assistant, text: turnText)
             assistant.toolCalls = calls
             assistant.reasoning = turnReasoning.isEmpty ? nil : turnReasoning
             assistant.reasoningSignature = signature
@@ -495,7 +495,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
             for call in calls {
                 try Task.checkCancellation()
                 let tool = tools.first { $0.exposedName == call.name }
-                var record = ThunderstormAIToolCallRecord(
+                var record = VelaAIToolCallRecord(
                     id: call.id,
                     serverName: tool?.serverName ?? "",
                     toolName: tool?.name ?? call.name,
@@ -542,7 +542,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
                 reply.toolCalls[index] = record
                 publish(reply)
 
-                var result = ThunderstormAIMessage(role: .tool, text: String(resultText.prefix(100_000)))
+                var result = VelaAIMessage(role: .tool, text: String(resultText.prefix(100_000)))
                 result.toolCallID = call.id
                 result.toolName = call.name
                 result.toolFailed = failed
@@ -552,8 +552,8 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
     }
 
     /// The user's policy, the chat's allowance, or their answer now.
-    private func isAllowed(_ tool: ThunderstormMCPTool, call: ThunderstormAIToolCall) async -> Bool {
-        let mcp = ThunderstormMCPManager.shared
+    private func isAllowed(_ tool: VelaMCPTool, call: VelaAIToolCall) async -> Bool {
+        let mcp = VelaMCPManager.shared
         switch mcp.policy(for: tool) {
         case .always: return true
         case .never: return false
@@ -561,8 +561,8 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
         }
         if conversation.allowedTools.contains(tool.key) { return true }
         if Task.isCancelled { return false }
-        let decision: ThunderstormAIToolDecision = await withOneShotContinuation { continuation in
-            self.pendingApproval = ThunderstormAIToolApproval(
+        let decision: VelaAIToolDecision = await withOneShotContinuation { continuation in
+            self.pendingApproval = VelaAIToolApproval(
                 id: call.id,
                 serverName: tool.serverName,
                 toolName: tool.name,
@@ -586,7 +586,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
         }
     }
 
-    private static func apiMessage(_ message: ThunderstormAIChatMessage) -> ThunderstormAIMessage {
+    private static func apiMessage(_ message: VelaAIChatMessage) -> VelaAIMessage {
         switch message.role {
         case .user:
             return .user(message.text, attachments: message.attachments.map(\.payload))
@@ -596,7 +596,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
     }
 
     /// Redraws the reply, at most every 50 ms.
-    private func publish(_ reply: ThunderstormAIChatMessage) {
+    private func publish(_ reply: VelaAIChatMessage) {
         pendingLive = reply
         guard !publishScheduled else { return }
         publishScheduled = true
@@ -608,7 +608,7 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
         }
     }
 
-    private func finish(_ reply: ThunderstormAIChatMessage) {
+    private func finish(_ reply: VelaAIChatMessage) {
         var reply = reply
         reply.date = Date()
         responseTask = nil
@@ -638,11 +638,11 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
     private func persist(touch: Bool) {
         guard !isDiscarded else { return }
         if touch { conversation.updatedAt = Date() }
-        ThunderstormAIHistory.shared.save(conversation)
+        VelaAIHistory.shared.save(conversation)
     }
 
     /// From the history: a rename or a pin made elsewhere.
-    func adopt(_ conversation: ThunderstormAIConversation) {
+    func adopt(_ conversation: VelaAIConversation) {
         guard conversation.id == self.conversation.id else { return }
         self.conversation.title = conversation.title
         self.conversation.isPinned = conversation.isPinned
@@ -652,20 +652,20 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
 
     /// A launcher screen or the chat window shows this chat now.
     var isOnScreen: Bool {
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         if controller.isVisible, !controller.isClosing,
-           let screen = controller.palette.topScreen as? ThunderstormAIChatScreen, screen.session === self {
+           let screen = controller.palette.topScreen as? VelaAIChatScreen, screen.session === self {
             return true
         }
-        return ThunderstormAIChatWindowController.shared.isShowing(self)
+        return VelaAIChatWindowController.shared.isShowing(self)
     }
 
     private func announceIfUnseen(_ title: String, message: String?) {
-        guard !isOnScreen, ThunderstormAISettings.shared.notifiesWhenDone else { return }
+        guard !isOnScreen, VelaAISettings.shared.notifiesWhenDone else { return }
         notifyInNotch(title, message: message)
     }
 
-    private func noteWaitingForApproval(_ tool: ThunderstormMCPTool) {
+    private func noteWaitingForApproval(_ tool: VelaMCPTool) {
         guard !isOnScreen else { return }
         notifyInNotch(String(localized: "A chat is waiting for you to allow “\(tool.name)”."), message: nil)
     }
@@ -687,18 +687,18 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
     /// it, else in the launcher, on the chat screen already up there or on
     /// a new one.
     func reveal() {
-        let chatWindow = ThunderstormAIChatWindowController.shared
+        let chatWindow = VelaAIChatWindowController.shared
         if chatWindow.model.session === self {
             chatWindow.show(self)
             return
         }
-        let launcher = ThunderstormWindowController.shared
+        let launcher = VelaWindowController.shared
         if launcher.isVisible, !launcher.isClosing,
-           let screen = launcher.palette.topScreen as? ThunderstormAIChatScreen {
+           let screen = launcher.palette.topScreen as? VelaAIChatScreen {
             screen.show(self)
             return
         }
-        launcher.push(ThunderstormAIChatScreen(session: self))
+        launcher.push(VelaAIChatScreen(session: self))
     }
 
     /// A reply's opening words for its notification, on one line: code
@@ -716,43 +716,43 @@ final class ThunderstormAIChatSession: ObservableObject, Identifiable {
 // MARK: - Open chats
 
 @MainActor
-final class ThunderstormAIChats {
-    static let shared = ThunderstormAIChats()
+final class VelaAIChats {
+    static let shared = VelaAIChats()
 
-    private var sessions: [UUID: ThunderstormAIChatSession] = [:]
+    private var sessions: [UUID: VelaAIChatSession] = [:]
 
     private init() {}
 
     /// The session of a kept chat, or of a new one.
-    func session(for id: UUID) -> ThunderstormAIChatSession? {
+    func session(for id: UUID) -> VelaAIChatSession? {
         if let session = sessions[id] { return session }
-        guard let conversation = ThunderstormAIHistory.shared.conversation(id) else { return nil }
-        let session = ThunderstormAIChatSession(conversation: conversation)
+        guard let conversation = VelaAIHistory.shared.conversation(id) else { return nil }
+        let session = VelaAIChatSession(conversation: conversation)
         sessions[id] = session
         return session
     }
 
-    func newSession(model: ThunderstormAIModel? = nil) -> ThunderstormAIChatSession {
+    func newSession(model: VelaAIModel? = nil) -> VelaAIChatSession {
         trimIdleSessions()
-        var conversation = ThunderstormAIConversation()
-        let selected = model ?? ThunderstormAI.defaultModel
+        var conversation = VelaAIConversation()
+        let selected = model ?? VelaAI.defaultModel
         conversation.modelKey = selected?.ref.key
         if let selected {
-            let preference = ThunderstormAIModelPreferences.preference(for: selected.ref)
+            let preference = VelaAIModelPreferences.preference(for: selected.ref)
             conversation.reasoningEffort = preference.effort
             conversation.fastMode = selected.supportsFastMode && preference.fastMode
         }
-        let session = ThunderstormAIChatSession(conversation: conversation)
+        let session = VelaAIChatSession(conversation: conversation)
         sessions[conversation.id] = session
         return session
     }
 
     /// Opening chat: the last chat, unless it has been quiet longer than
     /// the user's "Continue the last chat" allows; a new one otherwise.
-    func sessionToContinue() -> ThunderstormAIChatSession {
+    func sessionToContinue() -> VelaAIChatSession {
         if let responding = sessions.values.first(where: \.isResponding) { return responding }
-        let minutes = ThunderstormAISettings.shared.continueChatMinutes
-        if minutes != 0, let latest = ThunderstormAIHistory.shared.latest {
+        let minutes = VelaAISettings.shared.continueChatMinutes
+        if minutes != 0, let latest = VelaAIHistory.shared.latest {
             let quiet = Date().timeIntervalSince(latest.updatedAt)
             if minutes < 0 || quiet <= Double(minutes) * 60, let session = session(for: latest.id) {
                 return session
@@ -771,7 +771,7 @@ final class ThunderstormAIChats {
         sessions.values.flatMap { $0.draftAttachments.map(\.storedName) }
     }
 
-    func conversationDidChange(_ conversation: ThunderstormAIConversation) {
+    func conversationDidChange(_ conversation: VelaAIConversation) {
         sessions[conversation.id]?.adopt(conversation)
     }
 

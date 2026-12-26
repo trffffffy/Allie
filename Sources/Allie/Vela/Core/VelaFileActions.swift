@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormFileActions.swift
+//  VelaFileActions.swift
 //  Droppy
 //
 //  What the launcher can do with a file or a folder. Every file row in root
@@ -26,9 +26,9 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 @MainActor
-enum ThunderstormFileActions {
+enum VelaFileActions {
     static func register() {
-        ThunderstormRowActions.register(id: "fileSearch.fileRow", placement: .primary) { result, _ in
+        VelaRowActions.register(id: "fileSearch.fileRow", placement: .primary) { result, _ in
             guard let target = target(of: result) else { return [] }
             return rowAdditions(for: target.url)
         }
@@ -41,7 +41,7 @@ enum ThunderstormFileActions {
 
     /// A file or folder row of root search; never an app (its own actions),
     /// a command or a droplet's item.
-    private static func target(of result: ThunderstormSearchResult) -> Target? {
+    private static func target(of result: VelaSearchResult) -> Target? {
         guard result.kind == .file || result.kind == .folder,
               result.dropletItemKind == nil, result.commandID == nil,
               let url = result.url, url.isFileURL else { return nil }
@@ -51,7 +51,7 @@ enum ThunderstormFileActions {
     }
 
     /// What root search's file rows lack.
-    private static func rowAdditions(for url: URL) -> [ThunderstormMenuItem] {
+    private static func rowAdditions(for url: URL) -> [VelaMenuItem] {
         [
             openWithItem(url, startsSection: true),
             getInfoItem(url),
@@ -65,174 +65,174 @@ enum ThunderstormFileActions {
 
     /// Every action of a Search Files row, Open first.
     static func screenItems(
-        for hit: ThunderstormFileHit,
+        for hit: VelaFileHit,
         query: String,
         afterChange: @escaping @MainActor @Sendable () -> Void
-    ) -> [ThunderstormMenuItem] {
+    ) -> [VelaMenuItem] {
         let url = hit.url
         return [
             openItem(hit, query: query),
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "reveal",
                 title: String(localized: "Show in Finder"),
                 symbolName: "folder",
                 shortcut: ["⌘", "↵"]
             ) {
-                ThunderstormFileOperations.reveal(hit, query: query)
+                VelaFileOperations.reveal(hit, query: query)
             },
             openWithItem(url, startsSection: false),
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "quickLook",
                 title: String(localized: "Quick Look"),
                 symbolName: "eye",
                 shortcut: ["⌘", "Y"]
             ) {
-                ThunderstormQuickLook.shared.toggle(url)
+                VelaQuickLook.shared.toggle(url)
             },
             getInfoItem(url),
             shareItem(url),
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "copyPath",
                 title: String(localized: "Copy Path"),
                 symbolName: "link",
                 startsSection: true
             ) {
-                ThunderstormFileOperations.copyPath(url)
+                VelaFileOperations.copyPath(url)
             },
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "copyName",
                 title: String(localized: "Copy Name"),
                 symbolName: "character.cursor.ibeam"
             ) {
-                ThunderstormFileOperations.copyName(url)
+                VelaFileOperations.copyName(url)
             },
             copyFileItem(url, startsSection: false),
             pasteFileItem(url),
-            ThunderstormMenuItem(
-                id: "action:\(ThunderstormResultAction.addToShelf.rawValue)",
-                title: ThunderstormResultAction.addToShelf.menuTitle,
-                symbolName: ThunderstormResultAction.addToShelf.symbolName,
+            VelaMenuItem(
+                id: "action:\(VelaResultAction.addToShelf.rawValue)",
+                title: VelaResultAction.addToShelf.menuTitle,
+                symbolName: VelaResultAction.addToShelf.symbolName,
                 startsSection: true
             ) {
-                ThunderstormFileOperations.addToShelf(url)
+                VelaFileOperations.addToShelf(url)
             },
-            ThunderstormMenuItem(
-                id: "action:\(ThunderstormResultAction.addToBasket.rawValue)",
-                title: ThunderstormResultAction.addToBasket.menuTitle,
-                symbolName: ThunderstormResultAction.addToBasket.symbolName
+            VelaMenuItem(
+                id: "action:\(VelaResultAction.addToBasket.rawValue)",
+                title: VelaResultAction.addToBasket.menuTitle,
+                symbolName: VelaResultAction.addToBasket.symbolName
             ) {
-                ThunderstormFileOperations.addToBasket(url)
+                VelaFileOperations.addToBasket(url)
             },
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "duplicate",
                 title: String(localized: "Duplicate"),
                 symbolName: "plus.square.on.square",
                 startsSection: true
             ) {
-                ThunderstormFileOperations.duplicate(url, afterChange: afterChange)
+                VelaFileOperations.duplicate(url, afterChange: afterChange)
             },
             moveToItem(url, afterChange: afterChange),
             copyToItem(url),
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "trash",
                 title: String(localized: "Move to Trash"),
                 symbolName: "trash",
                 startsSection: true,
                 isDestructive: true
             ) {
-                ThunderstormFileOperations.moveToTrash(url, afterChange: afterChange)
+                VelaFileOperations.moveToTrash(url, afterChange: afterChange)
             },
         ]
     }
 
     // MARK: - Items
 
-    static func openItem(_ hit: ThunderstormFileHit, query: String) -> ThunderstormMenuItem {
-        ThunderstormMenuItem(
+    static func openItem(_ hit: VelaFileHit, query: String) -> VelaMenuItem {
+        VelaMenuItem(
             id: "open",
             title: hit.isFolder ? String(localized: "Open Folder") : String(localized: "Open File"),
             symbolName: "list.bullet.rectangle",
             shortcut: ["↵"]
         ) {
-            ThunderstormFileOperations.open(hit, query: query)
+            VelaFileOperations.open(hit, query: query)
         }
     }
 
-    private static func openWithItem(_ url: URL, startsSection: Bool) -> ThunderstormMenuItem {
-        ThunderstormMenuItem(
+    private static func openWithItem(_ url: URL, startsSection: Bool) -> VelaMenuItem {
+        VelaMenuItem(
             id: "files.openWith",
             title: String(localized: "Open With…"),
             symbolName: "arrow.up.forward.app",
             startsSection: startsSection,
-            chord: ThunderstormKeyChord("o", [.command])
+            chord: VelaKeyChord("o", [.command])
         ) {
-            ThunderstormWindowController.shared.push(ThunderstormOpenWithScreen(fileURL: url))
+            VelaWindowController.shared.push(VelaOpenWithScreen(fileURL: url))
         }
     }
 
-    private static func getInfoItem(_ url: URL) -> ThunderstormMenuItem {
-        ThunderstormMenuItem(
+    private static func getInfoItem(_ url: URL) -> VelaMenuItem {
+        VelaMenuItem(
             id: "getInfo",
             title: String(localized: "Get Info"),
             symbolName: "info.circle",
-            chord: ThunderstormKeyChord("i", [.command])
+            chord: VelaKeyChord("i", [.command])
         ) {
-            ThunderstormFileOperations.showInfo(url)
+            VelaFileOperations.showInfo(url)
         }
     }
 
-    private static func shareItem(_ url: URL) -> ThunderstormMenuItem {
-        ThunderstormMenuItem(
+    private static func shareItem(_ url: URL) -> VelaMenuItem {
+        VelaMenuItem(
             id: "share",
             title: String(localized: "Share…"),
             symbolName: "square.and.arrow.up"
         ) {
-            ThunderstormFileOperations.share(url)
+            VelaFileOperations.share(url)
         }
     }
 
-    private static func copyFileItem(_ url: URL, startsSection: Bool) -> ThunderstormMenuItem {
-        ThunderstormMenuItem(
+    private static func copyFileItem(_ url: URL, startsSection: Bool) -> VelaMenuItem {
+        VelaMenuItem(
             id: "files.copyFile",
             title: String(localized: "Copy File"),
             symbolName: "doc.on.doc",
             startsSection: startsSection,
-            chord: ThunderstormKeyChord("c", [.command, .option, .shift])
+            chord: VelaKeyChord("c", [.command, .option, .shift])
         ) {
-            ThunderstormFileOperations.copyFile(url)
+            VelaFileOperations.copyFile(url)
         }
     }
 
-    private static func pasteFileItem(_ url: URL) -> ThunderstormMenuItem {
-        ThunderstormMenuItem(
+    private static func pasteFileItem(_ url: URL) -> VelaMenuItem {
+        VelaMenuItem(
             id: "files.pasteFile",
             title: String(localized: "Paste File"),
             symbolName: "doc.on.clipboard",
-            chord: ThunderstormKeyChord("v", [.command, .shift])
+            chord: VelaKeyChord("v", [.command, .shift])
         ) {
-            ThunderstormFileOperations.pasteFile(url)
+            VelaFileOperations.pasteFile(url)
         }
     }
 
-    private static func moveToItem(_ url: URL, afterChange: (@MainActor @Sendable () -> Void)?) -> ThunderstormMenuItem {
-        ThunderstormMenuItem(
+    private static func moveToItem(_ url: URL, afterChange: (@MainActor @Sendable () -> Void)?) -> VelaMenuItem {
+        VelaMenuItem(
             id: "files.moveTo",
             title: String(localized: "Move To…"),
             symbolName: "folder.badge.gearshape",
-            chord: ThunderstormKeyChord("m", [.command, .shift])
+            chord: VelaKeyChord("m", [.command, .shift])
         ) {
-            ThunderstormFileOperations.transfer(url, moving: true, afterChange: afterChange)
+            VelaFileOperations.transfer(url, moving: true, afterChange: afterChange)
         }
     }
 
-    private static func copyToItem(_ url: URL) -> ThunderstormMenuItem {
-        ThunderstormMenuItem(
+    private static func copyToItem(_ url: URL) -> VelaMenuItem {
+        VelaMenuItem(
             id: "files.copyTo",
             title: String(localized: "Copy To…"),
             symbolName: "folder.badge.plus",
-            chord: ThunderstormKeyChord("m", [.command, .option])
+            chord: VelaKeyChord("m", [.command, .option])
         ) {
-            ThunderstormFileOperations.transfer(url, moving: false, afterChange: nil)
+            VelaFileOperations.transfer(url, moving: false, afterChange: nil)
         }
     }
 }
@@ -240,35 +240,35 @@ enum ThunderstormFileActions {
 // MARK: - Operations
 
 @MainActor
-enum ThunderstormFileOperations {
+enum VelaFileOperations {
     /// Opens it in its app, with the launcher out of the way, and teaches
     /// the ranking what was opened for what was typed.
-    static func open(_ hit: ThunderstormFileHit, query: String) {
+    static func open(_ hit: VelaFileHit, query: String) {
         record(hit, query: query)
         let url = hit.url
-        ThunderstormWindowController.shared.dismissForExternalAction {
-            ThunderstormSearchModel.openExternalURL(url, isApplication: false, addsToRecentDocuments: true)
+        VelaWindowController.shared.dismissForExternalAction {
+            VelaSearchModel.openExternalURL(url, isApplication: false, addsToRecentDocuments: true)
         }
     }
 
-    static func reveal(_ hit: ThunderstormFileHit, query: String) {
+    static func reveal(_ hit: VelaFileHit, query: String) {
         record(hit, query: query)
         let url = hit.url
-        ThunderstormWindowController.shared.dismissForExternalAction {
+        VelaWindowController.shared.dismissForExternalAction {
             NSWorkspace.shared.activateFileViewerSelecting([url])
         }
     }
 
-    private static func record(_ hit: ThunderstormFileHit, query: String) {
+    private static func record(_ hit: VelaFileHit, query: String) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        ThunderstormUsageStore.shared.recordSelection(
+        VelaUsageStore.shared.recordSelection(
             for: hit.searchResult.id,
             query: trimmed.isEmpty ? nil : trimmed
         )
     }
 
     static func open(_ url: URL, withApplicationAt app: URL) {
-        ThunderstormWindowController.shared.dismissForExternalAction {
+        VelaWindowController.shared.dismissForExternalAction {
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = true
             NSWorkspace.shared.open([url], withApplicationAt: app, configuration: configuration, completionHandler: nil)
@@ -280,7 +280,7 @@ enum ThunderstormFileOperations {
         pasteboard.clearContents()
         pasteboard.setString(url.path, forType: .string)
         HapticFeedback.copy()
-        ThunderstormStatus.success(String(localized: "Path copied"))
+        VelaStatus.success(String(localized: "Path copied"))
     }
 
     static func copyName(_ url: URL) {
@@ -288,7 +288,7 @@ enum ThunderstormFileOperations {
         pasteboard.clearContents()
         pasteboard.setString(url.lastPathComponent, forType: .string)
         HapticFeedback.copy()
-        ThunderstormStatus.success(String(localized: "Name copied"))
+        VelaStatus.success(String(localized: "Name copied"))
     }
 
     /// The file itself on the clipboard, the way Finder's Copy puts it
@@ -298,7 +298,7 @@ enum ThunderstormFileOperations {
         pasteboard.clearContents()
         pasteboard.writeObjects([url as NSURL])
         HapticFeedback.copy()
-        ThunderstormStatus.success(String(localized: "File copied"))
+        VelaStatus.success(String(localized: "File copied"))
     }
 
     /// Copies the file and pastes it into the app behind the launcher.
@@ -311,13 +311,13 @@ enum ThunderstormFileOperations {
         guard AXIsProcessTrusted() else {
             let asked = PermissionManager.shared.requestAccessibility(context: .userInitiated)
             if !asked {
-                ThunderstormStatus.failure(String(localized: "Allie needs Accessibility to paste. The file is on the clipboard.")) {
+                VelaStatus.failure(String(localized: "Allie needs Accessibility to paste. The file is on the clipboard.")) {
                     PermissionManager.shared.openAccessibilitySettings()
                 }
             }
             return
         }
-        ThunderstormWindowController.shared.dismissForExternalAction {
+        VelaWindowController.shared.dismissForExternalAction {
             pressPaste()
         }
     }
@@ -336,17 +336,17 @@ enum ThunderstormFileOperations {
         for (code, isDown, flags) in strokes {
             guard let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: isDown) else { continue }
             event.flags = flags
-            event.setIntegerValueField(.eventSourceUserData, value: ThunderstormTextInsertion.syntheticEventMarker)
+            event.setIntegerValueField(.eventSourceUserData, value: VelaTextInsertion.syntheticEventMarker)
             event.post(tap: .cghidEventTap)
         }
     }
 
     static func showInfo(_ url: URL) {
-        ThunderstormConfirmation.closeLauncher {
+        VelaConfirmation.closeLauncher {
             Task { @MainActor in
-                let outcome = await ThunderstormSystemActions.showInfoInFinder(for: url)
+                let outcome = await VelaSystemActions.showInfoInFinder(for: url)
                 guard !outcome.succeeded else { return }
-                ThunderstormSystemActions.reportFailure(
+                VelaSystemActions.reportFailure(
                     outcome,
                     controlling: "Finder",
                     otherwise: String(localized: "Get Info could not open.")
@@ -357,12 +357,12 @@ enum ThunderstormFileOperations {
 
     /// The Mac's share menu for the file, under the launcher's search bar.
     static func share(_ url: URL) {
-        guard let window = ThunderstormWindowController.shared.window,
+        guard let window = VelaWindowController.shared.window,
               let contentView = window.contentView else { return }
         let picker = NSSharingServicePicker(items: [url])
         let anchorInWindow = NSPoint(
             x: window.frame.width / 2,
-            y: window.frame.height - ThunderstormStyle.Metric.collapsedHeight
+            y: window.frame.height - VelaStyle.Metric.collapsedHeight
         )
         let anchor = contentView.convert(anchorInWindow, from: nil)
         picker.show(
@@ -374,12 +374,12 @@ enum ThunderstormFileOperations {
 
     static func addToShelf(_ url: URL) {
         DroppyState.shared.addItems(from: [url])
-        ThunderstormWindowController.shared.close()
+        VelaWindowController.shared.close()
     }
 
     static func addToBasket(_ url: URL) {
         _ = FloatingBasketWindowController.addItemsFromExternalSource([url])
-        ThunderstormWindowController.shared.close()
+        VelaWindowController.shared.close()
     }
 
     static func duplicate(_ url: URL, afterChange: @escaping @MainActor @Sendable () -> Void) {
@@ -389,10 +389,10 @@ enum ThunderstormFileOperations {
             await MainActor.run {
                 if copied {
                     HapticFeedback.copy()
-                    ThunderstormStatus.success(String(localized: "Duplicated"))
+                    VelaStatus.success(String(localized: "Duplicated"))
                     afterChange()
                 } else {
-                    ThunderstormStatus.failure(String(localized: "Could not duplicate it."))
+                    VelaStatus.failure(String(localized: "Could not duplicate it."))
                 }
             }
         }
@@ -415,12 +415,12 @@ enum ThunderstormFileOperations {
         panel.message = moving
             ? String(localized: "Choose where to move “\(name)”.")
             : String(localized: "Choose where to copy “\(name)”.")
-        let response = ThunderstormWindowController.shared.withLauncherBelowModalLevel { panel.runModal() }
+        let response = VelaWindowController.shared.withLauncherBelowModalLevel { panel.runModal() }
         guard response == .OK, let folder = panel.url?.standardizedFileURL else { return }
         let source = url.standardizedFileURL
         let proposed = folder.appendingPathComponent(name)
         if moving, proposed.standardizedFileURL == source {
-            ThunderstormStatus.neutral(String(localized: "It is already in that folder."))
+            VelaStatus.neutral(String(localized: "It is already in that folder."))
             return
         }
         let folderName = FileManager.default.displayName(atPath: folder.path)
@@ -436,21 +436,21 @@ enum ThunderstormFileOperations {
             let landed = destination
             await MainActor.run {
                 guard let landed else {
-                    ThunderstormStatus.failure(moving
+                    VelaStatus.failure(moving
                         ? String(localized: "Could not move it.")
                         : String(localized: "Could not copy it."))
                     return
                 }
                 afterChange?()
                 if moving {
-                    ThunderstormStatus.success(
+                    VelaStatus.success(
                         String(localized: "Moved to “\(folderName)”"),
                         actionTitle: String(localized: "Undo")
                     ) {
                         putBack(landed, to: source, afterPutBack: afterChange)
                     }
                 } else {
-                    ThunderstormStatus.success(
+                    VelaStatus.success(
                         String(localized: "Copied to “\(folderName)”"),
                         actionTitle: String(localized: "Show in Finder")
                     ) {
@@ -472,7 +472,7 @@ enum ThunderstormFileOperations {
             let trashedURL = trashed as URL?
             await MainActor.run {
                 guard succeeded else {
-                    ThunderstormStatus.failure(String(localized: "Could not move it to the Trash."))
+                    VelaStatus.failure(String(localized: "Could not move it to the Trash."))
                     return
                 }
                 afterChange()
@@ -485,10 +485,10 @@ enum ThunderstormFileOperations {
     /// where it went.
     static func offerUndo(trashed: URL?, original: URL, afterPutBack: (@MainActor @Sendable () -> Void)?) {
         guard let trashed else {
-            ThunderstormStatus.success(String(localized: "Moved to Trash"))
+            VelaStatus.success(String(localized: "Moved to Trash"))
             return
         }
-        ThunderstormStatus.success(String(localized: "Moved to Trash"), actionTitle: String(localized: "Undo")) {
+        VelaStatus.success(String(localized: "Moved to Trash"), actionTitle: String(localized: "Undo")) {
             putBack(trashed, to: original, afterPutBack: afterPutBack)
         }
     }
@@ -502,10 +502,10 @@ enum ThunderstormFileOperations {
             let succeeded = (try? fileManager.moveItem(at: current, to: target)) != nil
             await MainActor.run {
                 if succeeded {
-                    ThunderstormStatus.success(String(localized: "Put back"))
+                    VelaStatus.success(String(localized: "Put back"))
                     afterPutBack?()
                 } else {
-                    ThunderstormStatus.failure(String(localized: "Could not put it back."))
+                    VelaStatus.failure(String(localized: "Could not put it back."))
                 }
             }
         }
@@ -517,7 +517,7 @@ enum ThunderstormFileOperations {
 /// The apps that can open a file, its default first; Return opens it with
 /// the highlighted one.
 @MainActor
-final class ThunderstormOpenWithScreen: ThunderstormScreen {
+final class VelaOpenWithScreen: VelaScreen {
     struct App: Identifiable {
         let url: URL
         let name: String
@@ -531,7 +531,7 @@ final class ThunderstormOpenWithScreen: ThunderstormScreen {
 
     init(fileURL: URL) {
         self.fileURL = fileURL
-        self.apps = ThunderstormOpenWithScreen.applications(for: fileURL)
+        self.apps = VelaOpenWithScreen.applications(for: fileURL)
         super.init(
             id: "files.openWith",
             title: String(localized: "Open With…"),
@@ -559,9 +559,9 @@ final class ThunderstormOpenWithScreen: ThunderstormScreen {
     }
 
     var visibleApps: [App] {
-        let needle = ThunderstormStringUtilities.normalized(query)
+        let needle = VelaStringUtilities.normalized(query)
         guard !needle.isEmpty else { return apps }
-        return apps.filter { ThunderstormStringUtilities.normalized($0.name).contains(needle) }
+        return apps.filter { VelaStringUtilities.normalized($0.name).contains(needle) }
     }
 
     var selected: App? {
@@ -574,14 +574,14 @@ final class ThunderstormOpenWithScreen: ThunderstormScreen {
     }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormOpenWithView(screen: self))
+        AnyView(VelaOpenWithView(screen: self))
     }
 
     override func handleKey(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         var step = 0
-        if ThunderstormKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) { step = 1 }
-        if ThunderstormKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) { step = -1 }
+        if VelaKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) { step = 1 }
+        if VelaKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) { step = -1 }
         guard step != 0 else { return false }
         let ids = visibleApps.map(\.id)
         guard !ids.isEmpty else { return true }
@@ -592,24 +592,24 @@ final class ThunderstormOpenWithScreen: ThunderstormScreen {
 
     override var actionsTitle: String? { fileURL.lastPathComponent }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         guard let app = selected else { return nil }
         let fileURL = self.fileURL
-        return ThunderstormMenuItem(
+        return VelaMenuItem(
             id: "open",
             title: String(localized: "Open With \(app.name)"),
             symbolName: "arrow.up.forward.app",
             shortcut: ["↵"]
         ) {
-            ThunderstormFileOperations.open(fileURL, withApplicationAt: app.url)
+            VelaFileOperations.open(fileURL, withApplicationAt: app.url)
         }
     }
 
-    override var actions: [ThunderstormMenuItem] {
-        var items: [ThunderstormMenuItem] = []
+    override var actions: [VelaMenuItem] {
+        var items: [VelaMenuItem] = []
         if let primary = primaryAction { items.append(primary) }
         let fileURL = self.fileURL
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "files.chooseApp",
             title: String(localized: "Choose Another App…"),
             symbolName: "app.badge",
@@ -627,22 +627,22 @@ final class ThunderstormOpenWithScreen: ThunderstormScreen {
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
-        let response = ThunderstormWindowController.shared.withLauncherBelowModalLevel { panel.runModal() }
+        let response = VelaWindowController.shared.withLauncherBelowModalLevel { panel.runModal() }
         guard response == .OK, let app = panel.url else { return }
-        ThunderstormFileOperations.open(fileURL, withApplicationAt: app)
+        VelaFileOperations.open(fileURL, withApplicationAt: app)
     }
 }
 
-private struct ThunderstormOpenWithView: View {
-    @ObservedObject var screen: ThunderstormOpenWithScreen
+private struct VelaOpenWithView: View {
+    @ObservedObject var screen: VelaOpenWithScreen
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         let apps = screen.visibleApps
         let selectedID = screen.selected?.id
         if apps.isEmpty {
-            ThunderstormEmptyResults(
+            VelaEmptyResults(
                 text: screen.apps.isEmpty
                     ? String(localized: "No app on this Mac opens this file.")
                     : String(localized: "No apps match."),
@@ -654,16 +654,16 @@ private struct ThunderstormOpenWithView: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(apps) { app in
-                            ThunderstormOpenWithRow(app: app, isSelected: app.id == selectedID)
+                            VelaOpenWithRow(app: app, isSelected: app.id == selectedID)
                                 .id(app.id)
                                 .accessibilityElement(children: .combine)
                                 .accessibilityAddTraits(app.id == selectedID ? [.isButton, .isSelected] : .isButton)
                                 .accessibilityAction { screen.selectedID = app.id }
                                 .accessibilityAction(named: Text("Open")) {
-                                    ThunderstormFileOperations.open(screen.fileURL, withApplicationAt: app.url)
+                                    VelaFileOperations.open(screen.fileURL, withApplicationAt: app.url)
                                 }
                                 .onTapGesture(count: 2) {
-                                    ThunderstormFileOperations.open(screen.fileURL, withApplicationAt: app.url)
+                                    VelaFileOperations.open(screen.fileURL, withApplicationAt: app.url)
                                 }
                                 // Selects on the first mouse-up, not after the
                                 // double-click interval.
@@ -684,14 +684,14 @@ private struct ThunderstormOpenWithView: View {
     }
 }
 
-private struct ThunderstormOpenWithRow: View {
-    let app: ThunderstormOpenWithScreen.App
+private struct VelaOpenWithRow: View {
+    let app: VelaOpenWithScreen.App
     let isSelected: Bool
 
     @State private var hovered = false
     @State private var icon: NSImage?
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         HStack(spacing: Style.Gap.relaxed) {
@@ -730,9 +730,9 @@ private struct ThunderstormOpenWithRow: View {
                 .fill(isSelected ? Style.Ink.selectedRow : (hovered ? Style.Ink.hoveredRow : Color.clear))
         )
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
         .task(id: app.id) {
-            let result = ThunderstormSearchResult(
+            let result = VelaSearchResult(
                 kind: .app,
                 title: app.name,
                 subtitle: "",
@@ -741,7 +741,7 @@ private struct ThunderstormOpenWithRow: View {
                 score: 0,
                 isRunning: false
             )
-            icon = try? await ThunderstormIconProvider.shared.loadIcon(for: result)
+            icon = try? await VelaIconProvider.shared.loadIcon(for: result)
         }
     }
 }

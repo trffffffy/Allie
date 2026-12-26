@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormNotesWindowModel.swift
+//  VelaNotesWindowModel.swift
 //  Droppy
 //
 //  The notes window's document: which note is open, its text, and keeping
@@ -38,15 +38,15 @@ import UniformTypeIdentifiers
 /// Which document the editor shows. A new value makes the editor load the
 /// text afresh: another note, or this note after it changed on disk. A
 /// rename keeps it, so undo survives a rename.
-struct ThunderstormNoteEditorIdentity: Hashable {
+struct VelaNoteEditorIdentity: Hashable {
     let document: UUID
     let revision: Int
 }
 
 /// Serializes this window's reads and writes without making AppKit wait for
 /// a notes folder on a slow disk. Only termination drains it synchronously.
-nonisolated enum ThunderstormNotesDisk {
-    private static let queue = DispatchQueue(label: "app.droppy.thunderstorm.notes-document", qos: .userInitiated)
+nonisolated enum VelaNotesDisk {
+    private static let queue = DispatchQueue(label: "app.droppy.vela.notes-document", qos: .userInitiated)
 
     static func run<T: Sendable>(_ operation: @escaping @Sendable () -> T) async -> T {
         await withOneShotContinuation { continuation in
@@ -59,7 +59,7 @@ nonisolated enum ThunderstormNotesDisk {
     }
 }
 
-nonisolated struct ThunderstormNotesSavedFile: Sendable {
+nonisolated struct VelaNotesSavedFile: Sendable {
     let url: URL
     let modified: Date?
     let size: Int?
@@ -79,7 +79,7 @@ nonisolated struct ThunderstormNotesSavedFile: Sendable {
 /// observes it, so typing never redraws the header, the formatting bar, the
 /// banner or the window around them.
 @MainActor
-final class ThunderstormNotesDocument: ObservableObject {
+final class VelaNotesDocument: ObservableObject {
     @Published var text = "" {
         didSet { onTextChange?(oldValue) }
     }
@@ -92,16 +92,16 @@ final class ThunderstormNotesDocument: ObservableObject {
 /// the text, so the bar redraws when the caret enters or leaves a style and
 /// never for a keystroke that keeps them.
 @MainActor
-final class ThunderstormNotesCaretStyles: ObservableObject {
-    @Published private(set) var styles: Set<ThunderstormNotesStyle> = []
+final class VelaNotesCaretStyles: ObservableObject {
+    @Published private(set) var styles: Set<VelaNotesStyle> = []
 
-    func update(_ new: Set<ThunderstormNotesStyle>) {
+    func update(_ new: Set<VelaNotesStyle>) {
         if styles != new { styles = new }
     }
 }
 
 @MainActor
-final class ThunderstormNotesSession: ObservableObject {
+final class VelaNotesSession: ObservableObject {
     enum Banner: Equatable {
         /// Changed elsewhere while this window had unsaved typing.
         case changedOnDisk
@@ -126,13 +126,13 @@ final class ThunderstormNotesSession: ObservableObject {
 
     // MARK: Preference keys
 
-    static let lastNoteKey = "thunderstormNotesLastNote"
-    static let recentNotesKey = "thunderstormNotesRecentNotes"
-    static let showsFormattingBarKey = "thunderstormNotesShowsFormattingBar"
-    static let revealsSyntaxKey = "thunderstormNotesRevealsSyntax"
+    static let lastNoteKey = "velaNotesLastNote"
+    static let recentNotesKey = "velaNotesRecentNotes"
+    static let showsFormattingBarKey = "velaNotesShowsFormattingBar"
+    static let revealsSyntaxKey = "velaNotesRevealsSyntax"
     /// Where the last quit kept typing it could not save, until the window
     /// has said so.
-    static let recoveredCopyKey = "thunderstormNotesRecoveredCopy"
+    static let recoveredCopyKey = "velaNotesRecoveredCopy"
 
     private static let recentLimit = 40
     private static let switcherLimit = 60
@@ -141,9 +141,9 @@ final class ThunderstormNotesSession: ObservableObject {
 
     /// The text, apart from everything else here so a keystroke publishes
     /// only to the editor.
-    let document = ThunderstormNotesDocument()
+    let document = VelaNotesDocument()
     /// The styles at the caret, for the formatting bar alone.
-    let caretStyles = ThunderstormNotesCaretStyles()
+    let caretStyles = VelaNotesCaretStyles()
 
     var text: String {
         get { document.text }
@@ -151,7 +151,7 @@ final class ThunderstormNotesSession: ObservableObject {
     }
 
     @Published private(set) var noteURL: URL?
-    @Published private(set) var editorIdentity = ThunderstormNoteEditorIdentity(document: UUID(), revision: 0)
+    @Published private(set) var editorIdentity = VelaNoteEditorIdentity(document: UUID(), revision: 0)
     @Published var titleDraft = ""
     @Published private(set) var banner: Banner?
     @Published private(set) var isEditable = true
@@ -173,13 +173,13 @@ final class ThunderstormNotesSession: ObservableObject {
             refreshSwitcher()
         }
     }
-    @Published private(set) var switcherRows: [ThunderstormNoteMatch] = []
+    @Published private(set) var switcherRows: [VelaNoteMatch] = []
     @Published private(set) var switcherSelection = 0
     /// Bumped by the arrow keys only, so the list scrolls to follow them.
     @Published private(set) var switcherNavigationTick = 0
 
     let commands = MarkdownEditorCommands()
-    let augmenter = ThunderstormNotesEditorAugmenter()
+    let augmenter = VelaNotesEditorAugmenter()
 
     /// Where the caret goes when the editor (re)loads.
     private(set) var restoreCaret: Int?
@@ -212,7 +212,7 @@ final class ThunderstormNotesSession: ObservableObject {
         let defaults = UserDefaults.standard
         showsFormattingBar = defaults.object(forKey: Self.showsFormattingBarKey) as? Bool ?? true
         revealsSyntax = defaults.object(forKey: Self.revealsSyntaxKey) as? Bool ?? true
-        hasFolder = ThunderstormMarkdownNotesProvider.shared.folder != nil
+        hasFolder = VelaMarkdownNotesProvider.shared.folder != nil
         augmenter.revealsSyntax = revealsSyntax
         document.onTextChange = { [weak self] oldValue in
             self?.textDidChange(from: oldValue)
@@ -220,7 +220,7 @@ final class ThunderstormNotesSession: ObservableObject {
         augmenter.onStylesChange = { [weak self] styles in
             self?.caretStyles.update(styles)
         }
-        libraryObserver = ThunderstormNotesLibrary.shared.$notes
+        libraryObserver = VelaNotesLibrary.shared.$notes
             .dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -250,7 +250,7 @@ final class ThunderstormNotesSession: ObservableObject {
     }
 
     private var folder: URL? {
-        ThunderstormMarkdownNotesProvider.shared.folder?.standardizedFileURL
+        VelaMarkdownNotesProvider.shared.folder?.standardizedFileURL
     }
 
     private func isInFolder(_ url: URL) -> Bool {
@@ -270,14 +270,14 @@ final class ThunderstormNotesSession: ObservableObject {
                 return
             }
         }
-        let library = ThunderstormNotesLibrary.shared
+        let library = VelaNotesLibrary.shared
         if let newest = library.notes.first {
             open(newest.url)
             return
         }
         library.refreshNow { [weak self] in
             guard let self, self.noteURL == nil, self.hasFolder else { return }
-            if let newest = ThunderstormNotesLibrary.shared.notes.first {
+            if let newest = VelaNotesLibrary.shared.notes.first {
                 self.open(newest.url)
             } else {
                 self.startNewNote()
@@ -295,11 +295,11 @@ final class ThunderstormNotesSession: ObservableObject {
             return
         }
         Task { @MainActor [weak self] in
-            let read = await ThunderstormNotesDisk.run { ThunderstormNotesFiles.readText(at: url) }
+            let read = await VelaNotesDisk.run { VelaNotesFiles.readText(at: url) }
             guard let self, self.navigationID == request else { return }
             guard let read else {
                 NSSound.beep()
-                ThunderstormNotesLibrary.shared.noteDidChange()
+                VelaNotesLibrary.shared.noteDidChange()
                 return
             }
             guard await self.finishEditing() else {
@@ -322,17 +322,17 @@ final class ThunderstormNotesSession: ObservableObject {
     func startNewNote(title rawTitle: String? = nil) {
         refreshFolderState()
         guard let folder else { return }
-        let title = ThunderstormNotesFiles.safeTitle(rawTitle ?? "")
-        let name = title.isEmpty ? ThunderstormNotesFiles.untitledTitle : title
+        let title = VelaNotesFiles.safeTitle(rawTitle ?? "")
+        let name = title.isEmpty ? VelaNotesFiles.untitledTitle : title
         let request = UUID()
         navigationID = request
         Task { @MainActor [weak self] in
-            let url = await ThunderstormNotesDisk.run {
-                ThunderstormNotesFiles.availableURL(for: name, in: folder)?.standardizedFileURL
+            let url = await VelaNotesDisk.run {
+                VelaNotesFiles.availableURL(for: name, in: folder)?.standardizedFileURL
             }
             guard let self, self.navigationID == request else { return }
             guard let url else {
-                ThunderstormStatus.failure(String(localized: "Could not create the note"))
+                VelaStatus.failure(String(localized: "Could not create the note"))
                 return
             }
             guard await self.finishEditing() else {
@@ -368,8 +368,8 @@ final class ThunderstormNotesSession: ObservableObject {
             banner = isUTF8 ? nil : .readOnly
         }
         editorIdentity = freshDocument
-            ? ThunderstormNoteEditorIdentity(document: UUID(), revision: 0)
-            : ThunderstormNoteEditorIdentity(document: editorIdentity.document, revision: editorIdentity.revision + 1)
+            ? VelaNoteEditorIdentity(document: UUID(), revision: 0)
+            : VelaNoteEditorIdentity(document: editorIdentity.document, revision: editorIdentity.revision + 1)
         isLoading = false
         UserDefaults.standard.set(url.path, forKey: Self.lastNoteKey)
     }
@@ -397,8 +397,8 @@ final class ThunderstormNotesSession: ObservableObject {
         let documentID = editorIdentity.document
         guard await savePendingChanges(), editorIdentity.document == documentID, let url = noteURL else { return false }
         guard startedUntitled, !pendingCreation, !isDirty, !isBlockedByBanner,
-              ThunderstormNotesFiles.isUntitled(Self.title(of: url)),
-              let firstLine = ThunderstormNotesFiles.title(fromFirstLineOf: text) else { return true }
+              VelaNotesFiles.isUntitled(Self.title(of: url)),
+              let firstLine = VelaNotesFiles.title(fromFirstLineOf: text) else { return true }
         _ = await renameNote(url, to: firstLine)
         guard editorIdentity.document == documentID else { return false }
         return await savePendingChanges()
@@ -434,7 +434,7 @@ final class ThunderstormNotesSession: ObservableObject {
     /// banner that says why and what to do.
     private func refuseLeavingUnsavedNote() {
         NSSound.beep()
-        let controller = ThunderstormNotesWindowController.shared
+        let controller = VelaNotesWindowController.shared
         if controller.window?.isKeyWindow != true {
             controller.show()
         }
@@ -469,7 +469,7 @@ final class ThunderstormNotesSession: ObservableObject {
     }
 
     private nonisolated enum SaveResult: Sendable {
-        case saved(ThunderstormNotesSavedFile)
+        case saved(VelaNotesSavedFile)
         case changedOnDisk
         case missing
         case failed
@@ -517,7 +517,7 @@ final class ThunderstormNotesSession: ObservableObject {
         while savingTask != nil { await waitForSave() }
         guard isCurrent() else { return nil }
         let id = UUID()
-        let diskTask = Task { await ThunderstormNotesDisk.run(operation) }
+        let diskTask = Task { await VelaNotesDisk.run(operation) }
         let task = Task { @MainActor in apply(await diskTask.value) }
         savingID = id
         savingTask = task
@@ -550,7 +550,7 @@ final class ThunderstormNotesSession: ObservableObject {
         let id = UUID()
         savingID = id
         let task = Task { @MainActor [weak self] in
-            let result = await ThunderstormNotesDisk.run {
+            let result = await VelaNotesDisk.run {
                 let result = Self.save(operation.snapshot)
                 operation.finish(result)
                 return result
@@ -585,9 +585,9 @@ final class ThunderstormNotesSession: ObservableObject {
             if snapshot.createsFile { rememberRecent(target) }
             watch(target)
             if snapshot.createsFile {
-                ThunderstormNotesLibrary.shared.noteDidChange()
+                VelaNotesLibrary.shared.noteDidChange()
             } else {
-                ThunderstormNotesLibrary.shared.noteWasSaved(saved)
+                VelaNotesLibrary.shared.noteWasSaved(saved)
             }
         case .changedOnDisk:
             banner = .changedOnDisk
@@ -604,7 +604,7 @@ final class ThunderstormNotesSession: ObservableObject {
         var target = snapshot.url
         if snapshot.createsFile {
             if FileManager.default.fileExists(atPath: target.path) {
-                guard let available = ThunderstormNotesFiles.availableURL(
+                guard let available = VelaNotesFiles.availableURL(
                     for: target.deletingPathExtension().lastPathComponent,
                     in: target.deletingLastPathComponent(),
                     ext: target.pathExtension.isEmpty ? "md" : target.pathExtension
@@ -612,11 +612,11 @@ final class ThunderstormNotesSession: ObservableObject {
                 target = available.standardizedFileURL
             }
         } else if !snapshot.overwritesFile {
-            guard let disk = ThunderstormNotesFiles.readText(at: target) else { return .missing }
-            if disk.text == snapshot.text { return .saved(ThunderstormNotesSavedFile(target)) }
+            guard let disk = VelaNotesFiles.readText(at: target) else { return .missing }
+            if disk.text == snapshot.text { return .saved(VelaNotesSavedFile(target)) }
             guard disk.text == snapshot.previousText else { return .changedOnDisk }
         }
-        return write(snapshot.text, to: target) ? .saved(ThunderstormNotesSavedFile(target)) : .failed
+        return write(snapshot.text, to: target) ? .saved(VelaNotesSavedFile(target)) : .failed
     }
 
     /// Preserves Finder metadata when replacing an existing note.
@@ -649,7 +649,7 @@ final class ThunderstormNotesSession: ObservableObject {
         stopWatching()
         let id = watchID
         Task { @MainActor [weak self] in
-            let descriptor = await ThunderstormNotesDisk.run { Darwin.open(url.path, O_EVTONLY) }
+            let descriptor = await VelaNotesDisk.run { Darwin.open(url.path, O_EVTONLY) }
             guard descriptor >= 0 else { return }
             guard let self, self.watchID == id, self.noteURL == url else {
                 DispatchQueue.global(qos: .utility).async { Darwin.close(descriptor) }
@@ -713,13 +713,13 @@ final class ThunderstormNotesSession: ObservableObject {
         guard let url = noteURL, !pendingCreation else { return }
         let documentID = editorIdentity.document
         let baseline = lastDiskText
-        let result = await ThunderstormNotesDisk.run { () -> (exists: Bool, moved: URL?, text: String?, utf8: Bool) in
+        let result = await VelaNotesDisk.run { () -> (exists: Bool, moved: URL?, text: String?, utf8: Bool) in
             let manager = FileManager.default
             guard manager.fileExists(atPath: url.path) else {
                 let moved = movedPath.flatMap { manager.fileExists(atPath: $0) ? URL(fileURLWithPath: $0).standardizedFileURL : nil }
                 return (false, moved, nil, false)
             }
-            let disk = ThunderstormNotesFiles.readText(at: url)
+            let disk = VelaNotesFiles.readText(at: url)
             return (true, nil, disk?.text, disk?.isUTF8 ?? false)
         }
         guard editorIdentity.document == documentID, noteURL == url,
@@ -752,7 +752,7 @@ final class ThunderstormNotesSession: ObservableObject {
             return
         }
         load(diskText, isUTF8: result.utf8, from: url, freshDocument: false)
-        ThunderstormNotesLibrary.shared.noteDidChange()
+        VelaNotesLibrary.shared.noteDidChange()
     }
 
     /// The note now lives at `url` (renamed here or elsewhere).
@@ -766,7 +766,7 @@ final class ThunderstormNotesSession: ObservableObject {
         UserDefaults.standard.set(url.path, forKey: Self.lastNoteKey)
         replaceRecent(old, with: url)
         watch(url)
-        ThunderstormNotesLibrary.shared.noteDidChange()
+        VelaNotesLibrary.shared.noteDidChange()
     }
 
     // MARK: Banner answers
@@ -779,7 +779,7 @@ final class ThunderstormNotesSession: ObservableObject {
         Task { @MainActor [weak self] in
             guard let self else { return }
             await self.waitForSave()
-            let disk = await ThunderstormNotesDisk.run { ThunderstormNotesFiles.readText(at: url) }
+            let disk = await VelaNotesDisk.run { VelaNotesFiles.readText(at: url) }
             guard self.editorIdentity.document == documentID, self.noteURL == url,
                   self.textRevision == revision, let disk else { return }
             self.banner = nil
@@ -795,7 +795,7 @@ final class ThunderstormNotesSession: ObservableObject {
         Task { @MainActor [weak self] in
             guard let self else { return }
             await self.waitForSave()
-            let disk = await ThunderstormNotesDisk.run { ThunderstormNotesFiles.readText(at: url) }
+            let disk = await VelaNotesDisk.run { VelaNotesFiles.readText(at: url) }
             guard self.editorIdentity.document == documentID, self.noteURL == url else { return }
             self.lastDiskText = disk?.text
             self.banner = nil
@@ -862,8 +862,8 @@ final class ThunderstormNotesSession: ObservableObject {
         }
         // "<title> copy", never a name that would replace the note or
         // another file there.
-        let copyTitle = ThunderstormNotesFiles.safeTitle(String(localized: "\(Self.title(of: url)) copy"))
-        let suggested = ThunderstormNotesFiles.availableURL(for: copyTitle, in: directory, ext: ext)
+        let copyTitle = VelaNotesFiles.safeTitle(String(localized: "\(Self.title(of: url)) copy"))
+        let suggested = VelaNotesFiles.availableURL(for: copyTitle, in: directory, ext: ext)
         let panel = NSSavePanel()
         panel.nameFieldStringValue = suggested?.lastPathComponent ?? "\(copyTitle).\(ext)"
         panel.allowedContentTypes = [UTType(filenameExtension: ext) ?? .plainText]
@@ -890,7 +890,7 @@ final class ThunderstormNotesSession: ObservableObject {
         let destination = rawDestination.standardizedFileURL
         let contents = text
         let revision = textRevision
-        let error = await ThunderstormNotesDisk.run { () -> String? in
+        let error = await VelaNotesDisk.run { () -> String? in
             do {
                 try Data(contents.utf8).write(to: destination, options: .atomic)
                 return nil
@@ -905,7 +905,7 @@ final class ThunderstormNotesSession: ObservableObject {
             alert.informativeText = error
             alert.droppySymbol = "exclamationmark.triangle"
             alert.addButton(withTitle: String(localized: "OK"))
-            DroppyNativeAlert.present(alert, for: ThunderstormNotesWindowController.shared.window) { _ in }
+            DroppyNativeAlert.present(alert, for: VelaNotesWindowController.shared.window) { _ in }
             return
         }
         // The saved copy contains the captured revision. Never replace newer
@@ -927,11 +927,11 @@ final class ThunderstormNotesSession: ObservableObject {
             load(contents, isUTF8: true, from: destination, freshDocument: false)
             rememberRecent(destination)
             watch(destination)
-            ThunderstormNotesLibrary.shared.noteDidChange()
+            VelaNotesLibrary.shared.noteDidChange()
         } else if destination != url {
             revertToDisk()
             // The typing left the window: say where it went.
-            ThunderstormStatus.success(String(localized: "Saved a copy as “\(destination.lastPathComponent)”"))
+            VelaStatus.success(String(localized: "Saved a copy as “\(destination.lastPathComponent)”"))
         }
     }
 
@@ -982,7 +982,7 @@ final class ThunderstormNotesSession: ObservableObject {
                 self.openNext(excluding: url)
                 return
             }
-            let disk = await ThunderstormNotesDisk.run { ThunderstormNotesFiles.readText(at: url) }
+            let disk = await VelaNotesDisk.run { VelaNotesFiles.readText(at: url) }
             guard self.editorIdentity.document == documentID, self.noteURL == url,
                   self.textRevision == revision else { return }
             guard let disk else { self.closeMissingNote(); return }
@@ -1003,7 +1003,7 @@ final class ThunderstormNotesSession: ObservableObject {
         saveTask = nil
         // File work is independent of the main actor, so this drain cannot
         // wait for the continuation that is currently blocked by termination.
-        ThunderstormNotesDisk.finishForQuit {}
+        VelaNotesDisk.finishForQuit {}
         if let pending = pendingDiskSave, let result = pending.completedResult(),
            pending.snapshot.documentID == editorIdentity.document, pending.snapshot.url == noteURL {
             apply(result, saved: pending.snapshot)
@@ -1012,7 +1012,7 @@ final class ThunderstormNotesSession: ObservableObject {
            !(pendingCreation && text.isEmpty) {
             let snapshot = SaveSnapshot(documentID: editorIdentity.document, url: url, text: text,
                                         previousText: lastDiskText, createsFile: pendingCreation)
-            let result = ThunderstormNotesDisk.finishForQuit { Self.save(snapshot) }
+            let result = VelaNotesDisk.finishForQuit { Self.save(snapshot) }
             apply(result, saved: snapshot)
         }
         guard isDirty, isEditable, let url = noteURL, !(pendingCreation && text.isEmpty) else { return }
@@ -1022,7 +1022,7 @@ final class ThunderstormNotesSession: ObservableObject {
 
     private func writeRecoveryCopy(of url: URL) -> URL? {
         let title = Self.title(of: url)
-        let name = ThunderstormNotesFiles.safeTitle(String(localized: "\(title) (unsaved)"))
+        let name = VelaNotesFiles.safeTitle(String(localized: "\(title) (unsaved)"))
         let data = Data(text.utf8)
         var directories = [url.deletingLastPathComponent().standardizedFileURL]
         if let folder, !directories.contains(folder) { directories.append(folder) }
@@ -1033,7 +1033,7 @@ final class ThunderstormNotesSession: ObservableObject {
                 try? manager.createDirectory(at: directory, withIntermediateDirectories: true)
             }
             guard manager.fileExists(atPath: directory.path),
-                  let target = ThunderstormNotesFiles.availableURL(for: name, in: directory, ext: url.pathExtension.isEmpty ? "md" : url.pathExtension) else { continue }
+                  let target = VelaNotesFiles.availableURL(for: name, in: directory, ext: url.pathExtension.isEmpty ? "md" : url.pathExtension) else { continue }
             if (try? data.write(to: target, options: .atomic)) != nil {
                 return target.standardizedFileURL
             }
@@ -1047,7 +1047,7 @@ final class ThunderstormNotesSession: ObservableObject {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
         let legacy = base.appendingPathComponent("Droppy/Notes Recovery", isDirectory: true)
-        return ThunderstormLibrary.storageFileURL(named: "Notes Recovery", legacyURL: legacy)
+        return VelaLibrary.storageFileURL(named: "Notes Recovery", legacyURL: legacy)
             .standardizedFileURL
     }
 
@@ -1114,8 +1114,8 @@ final class ThunderstormNotesSession: ObservableObject {
                 : self.noteURL != url
         }, {
             createsFile
-                ? ThunderstormNotesFiles.availableURL(for: proposed, in: url.deletingLastPathComponent())?.standardizedFileURL
-                : ThunderstormNotesFiles.rename(url, to: proposed)
+                ? VelaNotesFiles.availableURL(for: proposed, in: url.deletingLastPathComponent())?.standardizedFileURL
+                : VelaNotesFiles.rename(url, to: proposed)
         }, applying: { [weak self] renamed in
             guard let self, let renamed else { return }
             guard self.editorIdentity.document == documentID, self.noteURL == url else {
@@ -1146,7 +1146,7 @@ final class ThunderstormNotesSession: ObservableObject {
             isOpen
                 ? self.editorIdentity.document == documentID && self.noteURL == url && !self.isDirty
                 : self.noteURL != url
-        }, { ThunderstormNotesFiles.moveToTrash(url) }, applying: { [weak self] trashed in
+        }, { VelaNotesFiles.moveToTrash(url) }, applying: { [weak self] trashed in
             guard let self else { return }
             guard trashed != nil else {
                 if self.editorIdentity.document == documentID, self.noteURL == url { self.watch(url) }
@@ -1168,7 +1168,7 @@ final class ThunderstormNotesSession: ObservableObject {
     func commitTitle() {
         guard let url = noteURL else { return }
         let current = Self.title(of: url)
-        let proposed = ThunderstormNotesFiles.safeTitle(titleDraft)
+        let proposed = VelaNotesFiles.safeTitle(titleDraft)
         guard !proposed.isEmpty, proposed != current else {
             titleDraft = current
             return
@@ -1240,7 +1240,7 @@ final class ThunderstormNotesSession: ObservableObject {
             return
         }
         let name = Self.title(of: url)
-        ThunderstormNotesLibrary.shared.refreshNow { [weak self] in
+        VelaNotesLibrary.shared.refreshNow { [weak self] in
             guard let self, self.editorIdentity.document == document else { return }
             if isOpen {
                 guard self.noteURL == nil else { return }
@@ -1257,11 +1257,11 @@ final class ThunderstormNotesSession: ObservableObject {
         bannerTask?.cancel()
         banner = nil
         Task { @MainActor [weak self] in
-            guard await ThunderstormNotesDisk.run({ ThunderstormNotesFiles.restore(trashedURL, to: originalURL) }) else {
+            guard await VelaNotesDisk.run({ VelaNotesFiles.restore(trashedURL, to: originalURL) }) else {
                 NSSound.beep()
                 return
             }
-            ThunderstormNotesLibrary.shared.noteDidChange()
+            VelaNotesLibrary.shared.noteDidChange()
             self?.open(originalURL)
         }
     }
@@ -1273,7 +1273,7 @@ final class ThunderstormNotesSession: ObservableObject {
     }
 
     private func openNext(excluding url: URL) {
-        let next = recentFirst(ThunderstormNotesLibrary.shared.notes)
+        let next = recentFirst(VelaNotesLibrary.shared.notes)
             .first { $0.url != url && FileManager.default.fileExists(atPath: $0.url.path) }
         if let next {
             open(next.url)
@@ -1316,14 +1316,14 @@ final class ThunderstormNotesSession: ObservableObject {
         startedUntitled = false
         UserDefaults.standard.removeObject(forKey: Self.lastNoteKey)
         refreshFolderState()
-        if ThunderstormNotesWindowController.shared.isVisible {
+        if VelaNotesWindowController.shared.isVisible {
             openInitialNoteIfNeeded()
         }
     }
 
     func chooseFolder() {
-        guard let url = ThunderstormFoldersPage.chooseFolder() else { return }
-        ThunderstormMarkdownNotesProvider.shared.setFolder(url)
+        guard let url = VelaFoldersPage.chooseFolder() else { return }
+        VelaMarkdownNotesProvider.shared.setFolder(url)
     }
 
     /// ⌘O: the folder in Finder, with the open note selected.
@@ -1375,7 +1375,7 @@ final class ThunderstormNotesSession: ObservableObject {
     }
 
     /// Notes opened here most recently first, then the rest by their dates.
-    func recentFirst(_ records: [ThunderstormNoteRecord]) -> [ThunderstormNoteRecord] {
+    func recentFirst(_ records: [VelaNoteRecord]) -> [VelaNoteRecord] {
         let order = Dictionary(recentPaths.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         return records.enumerated().sorted { lhs, rhs in
             let left = order[lhs.element.id]
@@ -1401,7 +1401,7 @@ final class ThunderstormNotesSession: ObservableObject {
 
     func showSwitcher() {
         saveNow()
-        ThunderstormNotesLibrary.shared.refreshIfStale()
+        VelaNotesLibrary.shared.refreshIfStale()
         if !switcherQuery.isEmpty {
             switcherQuery = ""
         } else {
@@ -1437,7 +1437,7 @@ final class ThunderstormNotesSession: ObservableObject {
 
     private func libraryDidChange() {
         if isSwitcherShown { refreshSwitcher() }
-        if hasFolder, noteURL == nil, ThunderstormNotesWindowController.shared.isVisible {
+        if hasFolder, noteURL == nil, VelaNotesWindowController.shared.isVisible {
             openInitialNoteIfNeeded()
         }
     }
@@ -1445,19 +1445,19 @@ final class ThunderstormNotesSession: ObservableObject {
     private func refreshSwitcher() {
         switcherTask?.cancel()
         switcherTask = nil
-        let library = ThunderstormNotesLibrary.shared
+        let library = VelaNotesLibrary.shared
         let query = switcherQuery.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else {
             setSwitcherRows(recentFirst(library.notes).prefix(Self.switcherLimit).map {
-                ThunderstormNoteMatch(record: $0, excerpt: "")
+                VelaNoteMatch(record: $0, excerpt: "")
             })
             return
         }
         // Titles at once, then what the notes say.
         let titleRows = library.notes
-            .compactMap { record -> (ThunderstormNoteMatch, Double)? in
-                let score = ThunderstormLibraryScoring.score(title: record.title, keywords: [], query: query)
-                return score > 0 ? (ThunderstormNoteMatch(record: record, excerpt: ""), score) : nil
+            .compactMap { record -> (VelaNoteMatch, Double)? in
+                let score = VelaLibraryScoring.score(title: record.title, keywords: [], query: query)
+                return score > 0 ? (VelaNoteMatch(record: record, excerpt: ""), score) : nil
             }
             .sorted { $0.1 > $1.1 }
             .map(\.0)
@@ -1471,14 +1471,14 @@ final class ThunderstormNotesSession: ObservableObject {
             var seen = Set(titleRows.map(\.id))
             let excerpts = Dictionary(found.map { ($0.id, $0.excerpt) }, uniquingKeysWith: { first, _ in first })
             let titled = titleRows.map { row in
-                ThunderstormNoteMatch(record: row.record, excerpt: excerpts[row.id] ?? "")
+                VelaNoteMatch(record: row.record, excerpt: excerpts[row.id] ?? "")
             }
             let byContent = found.filter { seen.insert($0.id).inserted }
             self.setSwitcherRows(Array((titled + byContent).prefix(Self.switcherLimit)))
         }
     }
 
-    private func setSwitcherRows(_ rows: [ThunderstormNoteMatch]) {
+    private func setSwitcherRows(_ rows: [VelaNoteMatch]) {
         let selectedID = switcherRows.indices.contains(switcherSelection) ? switcherRows[switcherSelection].id : nil
         switcherRows = rows
         if let selectedID, let index = rows.firstIndex(where: { $0.id == selectedID }), switcherSelection != 0 {

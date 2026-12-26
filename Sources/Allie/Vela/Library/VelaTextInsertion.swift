@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormTextInsertion.swift
+//  VelaTextInsertion.swift
 //  Droppy
 //
 //  Puts text into whatever app has the keyboard. A short line is typed, key
@@ -21,7 +21,7 @@ import AppKit
 import Carbon.HIToolbox
 
 @MainActor
-enum ThunderstormTextInsertion {
+enum VelaTextInsertion {
     /// Marks the events this file posts, so the snippet expander's own tap
     /// never reads them as typing.
     nonisolated static let syntheticEventMarker: Int64 = 0x5448_5354 // "THST"

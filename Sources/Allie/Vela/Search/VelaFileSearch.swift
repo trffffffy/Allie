@@ -1,23 +1,23 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormFileSearch.swift
+//  VelaFileSearch.swift
 //  Droppy
 //
 //  File search: what the Search Files screen asks for and how it is
 //  answered. Two sources, merged:
 //
-//  1. Droppy's own path index (`ThunderstormPathIndex`), in memory, which
+//  1. Droppy's own path index (`VelaPathIndex`), in memory, which
 //     answers names on the first keystroke;
-//  2. the system index (`ThunderstormFileSpotlight`), which reaches every
+//  2. the system index (`VelaFileSpotlight`), which reaches every
 //     searched folder, cloud storage included, and can read contents and
 //     tags; plus, when the user turned it on, text recognized in images and
-//     PDFs on this Mac (`ThunderstormFileTextIndex`).
+//     PDFs on this Mac (`VelaFileTextIndex`).
 //
 //  Every word typed must be in the name, in any order ("march invoice"
 //  finds "Invoice March.pdf"); with contents on, a word may be inside the
 //  file instead. ".pdf" keeps one extension, "tag:Red" one tag. Nothing is
 //  returned from outside the searched folders or from what is left out
-//  (`ThunderstormFileExclusions`). With nothing typed the screen lists what
+//  (`VelaFileExclusions`). With nothing typed the screen lists what
 //  the Mac itself says was opened in the last 30 days or changed in the
 //  last 3, newest first, files sitting right in the home folder included.
 //
@@ -36,7 +36,7 @@ import UniformTypeIdentifiers
 /// PDFs among them, then pictures and media), the working files after, and
 /// folders last. Each kind is a family of uniform types, with extensions
 /// only for files the Mac has no type for.
-enum ThunderstormFileTypeFilter: String, CaseIterable, Identifiable, Sendable {
+enum VelaFileTypeFilter: String, CaseIterable, Identifiable, Sendable {
     case anyKind
     case documents
     case pdfs
@@ -100,22 +100,22 @@ enum ThunderstormFileTypeFilter: String, CaseIterable, Identifiable, Sendable {
         case .anyKind:
             return nil
         case .documents:
-            return ThunderstormFileSpotlight.typeTreeClause(Self.documentTypeIdentifiers)
+            return VelaFileSpotlight.typeTreeClause(Self.documentTypeIdentifiers)
         case .pdfs:
-            return ThunderstormFileSpotlight.typeTreeClause([UTType.pdf.identifier])
+            return VelaFileSpotlight.typeTreeClause([UTType.pdf.identifier])
         case .images:
-            return ThunderstormFileSpotlight.typeTreeClause([UTType.image.identifier])
+            return VelaFileSpotlight.typeTreeClause([UTType.image.identifier])
         case .videos:
-            return ThunderstormFileSpotlight.typeTreeClause([UTType.movie.identifier])
+            return VelaFileSpotlight.typeTreeClause([UTType.movie.identifier])
         case .audio:
-            return ThunderstormFileSpotlight.typeTreeClause([UTType.audio.identifier])
+            return VelaFileSpotlight.typeTreeClause([UTType.audio.identifier])
         case .code:
-            return ThunderstormFileSpotlight.typeTreeClause([
+            return VelaFileSpotlight.typeTreeClause([
                 UTType.sourceCode.identifier, UTType.script.identifier,
                 UTType.json.identifier, UTType.yaml.identifier,
             ])
         case .archives:
-            return ThunderstormFileSpotlight.typeTreeClause([UTType.archive.identifier, UTType.diskImage.identifier])
+            return VelaFileSpotlight.typeTreeClause([UTType.archive.identifier, UTType.diskImage.identifier])
         case .folders:
             return "(kMDItemContentType == \"\(UTType.folder.identifier)\")"
         }
@@ -205,12 +205,12 @@ enum ThunderstormFileTypeFilter: String, CaseIterable, Identifiable, Sendable {
 
 /// File search's own switches, on the File search page.
 @MainActor
-final class ThunderstormFileSearchSettings: ObservableObject {
-    static let shared = ThunderstormFileSearchSettings()
+final class VelaFileSearchSettings: ObservableObject {
+    static let shared = VelaFileSearchSettings()
 
-    static let contentsKey = "thunderstormFileSearchContents"
-    static let recognizedTextKey = "thunderstormFileSearchRecognizedText"
-    static let recognitionPausedKey = "thunderstormFileSearchRecognitionPaused"
+    static let contentsKey = "velaFileSearchContents"
+    static let recognizedTextKey = "velaFileSearchRecognizedText"
+    static let recognitionPausedKey = "velaFileSearchRecognitionPaused"
 
     /// Words may match inside a file too, from the system index. Off until
     /// the user turns it on: names alone are what most searches mean.
@@ -227,7 +227,7 @@ final class ThunderstormFileSearchSettings: ObservableObject {
         didSet {
             guard recognizesText != oldValue else { return }
             UserDefaults.standard.set(recognizesText, forKey: Self.recognizedTextKey)
-            ThunderstormFileTextIndex.settingsChanged()
+            VelaFileTextIndex.settingsChanged()
         }
     }
 
@@ -236,7 +236,7 @@ final class ThunderstormFileSearchSettings: ObservableObject {
         didSet {
             guard isRecognitionPaused != oldValue else { return }
             UserDefaults.standard.set(isRecognitionPaused, forKey: Self.recognitionPausedKey)
-            ThunderstormFileTextIndex.settingsChanged()
+            VelaFileTextIndex.settingsChanged()
         }
     }
 
@@ -251,7 +251,7 @@ final class ThunderstormFileSearchSettings: ObservableObject {
 // MARK: - A result
 
 /// One file or folder file search found.
-struct ThunderstormFileHit: Identifiable, Hashable, Sendable {
+struct VelaFileHit: Identifiable, Hashable, Sendable {
     enum Match: Hashable, Sendable {
         /// Every word is in the name.
         case name
@@ -269,7 +269,7 @@ struct ThunderstormFileHit: Identifiable, Hashable, Sendable {
     var contentTypeID: String?
     var modified: Date?
     var lastUsed: Date?
-    var tags: [ThunderstormFileTag] = []
+    var tags: [VelaFileTag] = []
     var match: Match
     var score: Double
 
@@ -285,7 +285,7 @@ struct ThunderstormFileHit: Identifiable, Hashable, Sendable {
 
     /// The folder it is in, with "~" for the home folder.
     var location: String {
-        ThunderstormStringUtilities.compactPath(URL(fileURLWithPath: path).deletingLastPathComponent())
+        VelaStringUtilities.compactPath(URL(fileURLWithPath: path).deletingLastPathComponent())
     }
 
     /// When it was last opened or changed, whichever is later.
@@ -300,8 +300,8 @@ struct ThunderstormFileHit: Identifiable, Hashable, Sendable {
 
     /// The same file as a launcher row: its icon, its usage key, its ⌘K
     /// actions from other features.
-    var searchResult: ThunderstormSearchResult {
-        ThunderstormSearchResult(
+    var searchResult: VelaSearchResult {
+        VelaSearchResult(
             kind: isFolder ? .folder : .file,
             title: name,
             subtitle: location,
@@ -316,7 +316,7 @@ struct ThunderstormFileHit: Identifiable, Hashable, Sendable {
 // MARK: - The typed text
 
 /// What was typed, read as file search reads it.
-struct ThunderstormFileQuery: Hashable, Sendable {
+struct VelaFileQuery: Hashable, Sendable {
     /// Normalized words; a name must hold every one.
     let words: [String]
     /// The words joined, for the whole-name tiers.
@@ -342,7 +342,7 @@ struct ThunderstormFileQuery: Hashable, Sendable {
                 extensionFilter = String(part.dropFirst()).lowercased()
                 continue
             }
-            let normalized = ThunderstormStringUtilities.normalized(part)
+            let normalized = VelaStringUtilities.normalized(part)
             if !normalized.isEmpty { words.append(normalized) }
         }
         self.words = words
@@ -364,12 +364,12 @@ struct ThunderstormFileQuery: Hashable, Sendable {
 
 // MARK: - The engine
 
-enum ThunderstormFileSearchEngine {
+enum VelaFileSearchEngine {
     /// Everything one search needs, read on the main actor before it starts.
     struct Request: Sendable {
-        let query: ThunderstormFileQuery
-        let typeFilter: ThunderstormFileTypeFilter
-        let tagFilter: ThunderstormFileTagFilter?
+        let query: VelaFileQuery
+        let typeFilter: VelaFileTypeFilter
+        let tagFilter: VelaFileTagFilter?
         let searchesContents: Bool
         let searchesRecognizedText: Bool
         /// Absolute folders; empty searches nothing.
@@ -379,8 +379,8 @@ enum ThunderstormFileSearchEngine {
         /// share of results. Filled in by `run`, off the main thread, since
         /// it lists the home folder.
         var spotlightScopes: [String] = []
-        let matcher: ThunderstormFileExclusionMatcher?
-        let boosts: ThunderstormPathBoosts
+        let matcher: VelaFileExclusionMatcher?
+        let boosts: VelaPathBoosts
         let limit: Int
 
         /// Nothing to match: the recent files.
@@ -389,7 +389,7 @@ enum ThunderstormFileSearchEngine {
 
     /// One wave of results.
     struct Stage: Sendable {
-        let hits: [ThunderstormFileHit]
+        let hits: [VelaFileHit]
         /// The last wave of this search.
         let isFinal: Bool
         /// The system index would not answer and nothing else did.
@@ -401,14 +401,14 @@ enum ThunderstormFileSearchEngine {
     @MainActor
     static func request(
         for text: String,
-        typeFilter: ThunderstormFileTypeFilter,
+        typeFilter: VelaFileTypeFilter,
         tagColor: Int?
     ) -> Request {
-        let query = ThunderstormFileQuery(text)
-        let tagFilter = query.tagText.map { ThunderstormFileTagFilter.typed($0) }
-            ?? tagColor.map { ThunderstormFileTagFilter.color($0) }
-        let settings = ThunderstormFileSearchSettings.shared
-        let scopes = ThunderstormFileScopes.expandedCurrent()
+        let query = VelaFileQuery(text)
+        let tagFilter = query.tagText.map { VelaFileTagFilter.typed($0) }
+            ?? tagColor.map { VelaFileTagFilter.color($0) }
+        let settings = VelaFileSearchSettings.shared
+        let scopes = VelaFileScopes.expandedCurrent()
         return Request(
             query: query,
             typeFilter: typeFilter,
@@ -416,8 +416,8 @@ enum ThunderstormFileSearchEngine {
             searchesContents: settings.searchesContents,
             searchesRecognizedText: settings.recognizesText,
             scopes: scopes,
-            matcher: ThunderstormFileExclusions.matcher(),
-            boosts: ThunderstormUsageStore.shared.fileBoosts(),
+            matcher: VelaFileExclusions.matcher(),
+            boosts: VelaUsageStore.shared.fileBoosts(),
             limit: resultLimit
         )
     }
@@ -516,21 +516,21 @@ enum ThunderstormFileSearchEngine {
         async let homeItems = withCancellableDetachedOperation(priority: .userInitiated) {
             homeFolderItems(request: request)
         }
-        var shared = [ThunderstormFileSpotlight.notAnApplication]
+        var shared = [VelaFileSpotlight.notAnApplication]
         if let typeClause = request.typeFilter.systemIndexPredicate { shared.append(typeClause) }
-        let opened = await ThunderstormFileSpotlight.items(
-            matching: ThunderstormFileSpotlight.all([ThunderstormFileSpotlight.openedRecentlyClause] + shared),
+        let opened = await VelaFileSpotlight.items(
+            matching: VelaFileSpotlight.all([VelaFileSpotlight.openedRecentlyClause] + shared),
             in: request.spotlightScopes,
             limit: 500
         )
         guard !Task.isCancelled else { return }
-        let changed = await ThunderstormFileSpotlight.items(
-            matching: ThunderstormFileSpotlight.all([ThunderstormFileSpotlight.changedRecentlyClause] + shared),
+        let changed = await VelaFileSpotlight.items(
+            matching: VelaFileSpotlight.all([VelaFileSpotlight.changedRecentlyClause] + shared),
             in: request.spotlightScopes,
             limit: 1500
         )
         guard !Task.isCancelled else { return }
-        var items: [ThunderstormFileSpotlight.Item] = []
+        var items: [VelaFileSpotlight.Item] = []
         var failures = 0
         for outcome in [opened, changed] {
             switch outcome {
@@ -558,7 +558,7 @@ enum ThunderstormFileSearchEngine {
     /// folder's folders (so ~/Library never crowds a query), which leaves
     /// these out, and a query scoped to the home folder itself would reach
     /// every folder below it. One directory read, off the main thread.
-    private static func homeFolderItems(request: Request) -> [ThunderstormFileSpotlight.Item] {
+    private static func homeFolderItems(request: Request) -> [VelaFileSpotlight.Item] {
         guard request.scopes.contains(homePath), !Task.isCancelled else { return [] }
         let keys: [URLResourceKey] = [.isRegularFileKey, .contentModificationDateKey, .contentTypeKey, .fileSizeKey]
         guard let children = try? FileManager.default.contentsOfDirectory(
@@ -570,7 +570,7 @@ enum ThunderstormFileSearchEngine {
         let now = Date()
         let openedSince = now.addingTimeInterval(-30 * 24 * 60 * 60)
         let changedSince = now.addingTimeInterval(-3 * 24 * 60 * 60)
-        var items: [ThunderstormFileSpotlight.Item] = []
+        var items: [VelaFileSpotlight.Item] = []
         for child in children {
             // A search typed meanwhile lets this go at once.
             if Task.isCancelled { return [] }
@@ -583,7 +583,7 @@ enum ThunderstormFileSearchEngine {
             let isRecent = (lastUsed.map { $0 >= openedSince } ?? false)
                 || (modified.map { $0 >= changedSince } ?? false)
             guard isRecent else { continue }
-            items.append(ThunderstormFileSpotlight.Item(
+            items.append(VelaFileSpotlight.Item(
                 path: child.path,
                 name: child.lastPathComponent,
                 contentTypeID: values.contentType?.identifier,
@@ -595,11 +595,11 @@ enum ThunderstormFileSearchEngine {
         return items
     }
 
-    private static func recentHits(from items: [ThunderstormFileSpotlight.Item], request: Request) -> [ThunderstormFileHit] {
+    private static func recentHits(from items: [VelaFileSpotlight.Item], request: Request) -> [VelaFileHit] {
         let now = Date()
         let openedSince = now.addingTimeInterval(-30 * 24 * 60 * 60)
         let changedSince = now.addingTimeInterval(-3 * 24 * 60 * 60)
-        var hits: [ThunderstormFileHit] = []
+        var hits: [VelaFileHit] = []
         var seen = Set<String>()
         for item in items {
             guard seen.insert(item.path).inserted, admits(path: item.path, request: request) else { continue }
@@ -610,7 +610,7 @@ enum ThunderstormFileSearchEngine {
             let opened = item.lastUsed.flatMap { $0 >= openedSince ? $0 : nil }
             let changed = isFolder ? nil : item.modified.flatMap { $0 >= changedSince ? $0 : nil }
             guard let date = [opened, changed].compactMap({ $0 }).max() else { continue }
-            hits.append(ThunderstormFileHit(
+            hits.append(VelaFileHit(
                 path: item.path,
                 name: item.name,
                 isFolder: isFolder,
@@ -629,9 +629,9 @@ enum ThunderstormFileSearchEngine {
 
     private static func runSearch(_ request: Request, publish: @escaping @MainActor @Sendable (Stage) -> Void) async {
         // 1. Droppy's own index, in memory: names on the first keystroke.
-        var indexHits: [ThunderstormFileHit] = []
+        var indexHits: [VelaFileHit] = []
         if request.query.hasNameTerms {
-            let items = await ThunderstormPathIndex.shared.search(
+            let items = await VelaPathIndex.shared.search(
                 matching: request.query.indexQuery,
                 limit: 400,
                 boosts: request.boosts
@@ -647,7 +647,7 @@ enum ThunderstormFileSearchEngine {
         }
 
         // 2. The system index and recognized text, side by side.
-        async let spotlightOutcome = ThunderstormFileSpotlight.items(
+        async let spotlightOutcome = VelaFileSpotlight.items(
             matching: spotlightQuery(for: request),
             in: request.spotlightScopes,
             limit: 400
@@ -657,7 +657,7 @@ enum ThunderstormFileSearchEngine {
         let textPaths = await recognized
         guard !Task.isCancelled else { return }
 
-        var foundItems: [ThunderstormFileSpotlight.Item] = []
+        var foundItems: [VelaFileSpotlight.Item] = []
         var spotlightFailed = false
         switch outcome {
         case .items(let items)?: foundItems = items
@@ -682,31 +682,31 @@ enum ThunderstormFileSearchEngine {
 
     private static func recognizedPaths(for request: Request) async -> [String] {
         guard request.searchesRecognizedText, !request.query.words.isEmpty else { return [] }
-        return await ThunderstormFileTextIndex.shared.paths(matchingAll: request.query.words, limit: 120)
+        return await VelaFileTextIndex.shared.paths(matchingAll: request.query.words, limit: 120)
     }
 
     static func spotlightQuery(for request: Request) -> String {
         var clauses = request.query.words.map {
-            ThunderstormFileSpotlight.wordClause($0, contents: request.searchesContents)
+            VelaFileSpotlight.wordClause($0, contents: request.searchesContents)
         }
         if let ext = request.query.extensionFilter {
-            clauses.append(ThunderstormFileSpotlight.extensionClause(ext))
+            clauses.append(VelaFileSpotlight.extensionClause(ext))
         }
         if let tagFilter = request.tagFilter,
-           let tagClause = ThunderstormFileSpotlight.tagClause(tagFilter.spotlightNames) {
+           let tagClause = VelaFileSpotlight.tagClause(tagFilter.spotlightNames) {
             clauses.append(tagClause)
         }
         if let typeClause = request.typeFilter.systemIndexPredicate {
             clauses.append(typeClause)
         }
-        clauses.append(ThunderstormFileSpotlight.notAnApplication)
-        return ThunderstormFileSpotlight.all(clauses)
+        clauses.append(VelaFileSpotlight.notAnApplication)
+        return VelaFileSpotlight.all(clauses)
     }
 
     // MARK: Candidates
 
-    private static func indexCandidates(_ items: [ThunderstormIndexedItem], request: Request) -> [ThunderstormFileHit] {
-        var hits: [ThunderstormFileHit] = []
+    private static func indexCandidates(_ items: [VelaIndexedItem], request: Request) -> [VelaFileHit] {
+        var hits: [VelaFileHit] = []
         for item in items where item.kind == .file || item.kind == .folder {
             guard admits(path: item.path, request: request) else { continue }
             let isFolder = item.kind == .folder
@@ -718,7 +718,7 @@ enum ThunderstormFileSearchEngine {
             guard let score = nameScore(name: name, displayName: item.title, isFolder: isFolder, path: item.path, request: request) else {
                 continue
             }
-            hits.append(ThunderstormFileHit(
+            hits.append(VelaFileHit(
                 path: item.path,
                 name: name,
                 isFolder: isFolder,
@@ -730,8 +730,8 @@ enum ThunderstormFileSearchEngine {
         return hits
     }
 
-    private static func spotlightCandidates(_ items: [ThunderstormFileSpotlight.Item], request: Request) -> [ThunderstormFileHit] {
-        var hits: [ThunderstormFileHit] = []
+    private static func spotlightCandidates(_ items: [VelaFileSpotlight.Item], request: Request) -> [VelaFileHit] {
+        var hits: [VelaFileHit] = []
         for item in items {
             guard admits(path: item.path, request: request) else { continue }
             let type = item.contentTypeID.flatMap { UTType($0) }
@@ -739,7 +739,7 @@ enum ThunderstormFileSearchEngine {
             let ext = (item.path as NSString).pathExtension.lowercased()
             if let wanted = request.query.extensionFilter, ext != wanted { continue }
             guard request.typeFilter.admits(type: type, pathExtension: ext, isFolder: isFolder) else { continue }
-            var match = ThunderstormFileHit.Match.name
+            var match = VelaFileHit.Match.name
             let score: Double
             if let named = nameScore(name: item.name, displayName: nil, isFolder: isFolder, path: item.path, request: request) {
                 score = named
@@ -752,7 +752,7 @@ enum ThunderstormFileSearchEngine {
                 // (a localized folder name).
                 score = 900 + request.boosts[item.path] - Double(min(item.path.utf8.count, 240)) / 4
             }
-            hits.append(ThunderstormFileHit(
+            hits.append(VelaFileHit(
                 path: item.path,
                 name: item.name,
                 isFolder: isFolder,
@@ -766,14 +766,14 @@ enum ThunderstormFileSearchEngine {
         return hits
     }
 
-    private static func recognizedCandidates(_ paths: [String], request: Request) -> [ThunderstormFileHit] {
+    private static func recognizedCandidates(_ paths: [String], request: Request) -> [VelaFileHit] {
         paths.compactMap { path in
             guard admits(path: path, request: request) else { return nil }
             let ext = (path as NSString).pathExtension.lowercased()
             if let wanted = request.query.extensionFilter, ext != wanted { return nil }
             let type = UTType(filenameExtension: ext)
             guard request.typeFilter.admits(type: type, pathExtension: ext, isFolder: false) else { return nil }
-            return ThunderstormFileHit(
+            return VelaFileHit(
                 path: path,
                 name: (path as NSString).lastPathComponent,
                 isFolder: false,
@@ -786,8 +786,8 @@ enum ThunderstormFileSearchEngine {
 
     /// One row per file: the best-scored, with every date and kind either
     /// source knew.
-    private static func uniqued(_ hits: [ThunderstormFileHit]) -> [ThunderstormFileHit] {
-        var byPath: [String: ThunderstormFileHit] = [:]
+    private static func uniqued(_ hits: [VelaFileHit]) -> [VelaFileHit] {
+        var byPath: [String: VelaFileHit] = [:]
         var order: [String] = []
         for hit in hits {
             guard let existing = byPath[hit.path] else {
@@ -807,7 +807,7 @@ enum ThunderstormFileSearchEngine {
 
     /// Ranks, reads what the list shows (kind, date, tags), applies the tag
     /// filter, favours what was used lately and keeps the best `limit`.
-    private static func finished(_ hits: [ThunderstormFileHit], request: Request) -> [ThunderstormFileHit] {
+    private static func finished(_ hits: [VelaFileHit], request: Request) -> [VelaFileHit] {
         let ranked = hits.sorted(by: isRankedHigher)
         // Room for the tag filter and for files gone since they were indexed.
         let pool = request.tagFilter == nil ? request.limit + 40 : max(request.limit * 3, 400)
@@ -827,7 +827,7 @@ enum ThunderstormFileSearchEngine {
         return Array(result.sorted(by: isRankedHigher).prefix(request.limit))
     }
 
-    private static func isRankedHigher(_ lhs: ThunderstormFileHit, _ rhs: ThunderstormFileHit) -> Bool {
+    private static func isRankedHigher(_ lhs: VelaFileHit, _ rhs: VelaFileHit) -> Bool {
         if lhs.score != rhs.score { return lhs.score > rhs.score }
         if lhs.name.count != rhs.name.count { return lhs.name.count < rhs.name.count }
         return lhs.path < rhs.path
@@ -846,9 +846,9 @@ enum ThunderstormFileSearchEngine {
         request: Request
     ) -> Double? {
         let words = request.query.words
-        let normalizedName = ThunderstormStringUtilities.normalized(name)
-        let stem = ThunderstormStringUtilities.normalized((name as NSString).deletingPathExtension)
-        let display = displayName.map(ThunderstormStringUtilities.normalized)
+        let normalizedName = VelaStringUtilities.normalized(name)
+        let stem = VelaStringUtilities.normalized((name as NSString).deletingPathExtension)
+        let display = displayName.map(VelaStringUtilities.normalized)
         func holdsEveryWord(_ value: String) -> Bool { words.allSatisfy { value.contains($0) } }
         guard words.isEmpty || holdsEveryWord(normalizedName) || display.map(holdsEveryWord) == true else {
             return nil
@@ -860,13 +860,13 @@ enum ThunderstormFileSearchEngine {
                 score += 3000
             } else if normalizedName.hasPrefix(phrase) || stem.hasPrefix(phrase) {
                 score += 2200
-            } else if ThunderstormStringUtilities.containsWordPrefix(normalizedName, query: phrase) {
+            } else if VelaStringUtilities.containsWordPrefix(normalizedName, query: phrase) {
                 score += 1600
             } else if normalizedName.contains(phrase) {
                 score += 900
             }
         }
-        for word in words where ThunderstormStringUtilities.containsWordPrefix(normalizedName, query: word) {
+        for word in words where VelaStringUtilities.containsWordPrefix(normalizedName, query: word) {
             score += 150
         }
         if isFolder { score += 80 }
@@ -908,7 +908,7 @@ enum ThunderstormFileSearchEngine {
 
     /// Reads what a row shows: whether it is (still) there, its kind, its
     /// date and its tags. Files gone since they were indexed leave.
-    static func enriched(_ hits: [ThunderstormFileHit]) -> [ThunderstormFileHit] {
+    static func enriched(_ hits: [VelaFileHit]) -> [VelaFileHit] {
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isPackageKey, .contentTypeKey, .contentModificationDateKey, .isHiddenKey]
         return hits.compactMap { hit in
             if Task.isCancelled { return nil }
@@ -921,7 +921,7 @@ enum ThunderstormFileSearchEngine {
                 hit.contentTypeID = values.contentType?.identifier ?? hit.contentTypeID
             }
             hit.modified = hit.modified ?? values.contentModificationDate
-            hit.tags = ThunderstormFileTags.read(atPath: hit.path)
+            hit.tags = VelaFileTags.read(atPath: hit.path)
             return hit
         }
     }

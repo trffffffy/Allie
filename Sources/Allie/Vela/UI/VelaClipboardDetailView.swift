@@ -1,8 +1,8 @@
-import DroppyKit
+import AllieKit
 import AppKit
 import SwiftUI
 
-struct ThunderstormClipboardDetailView: View {
+struct VelaClipboardDetailView: View {
     let item: ClipboardItem
     let showsPrimaryActionsInFooter: Bool
     let onPaste: () -> Void
@@ -24,7 +24,7 @@ struct ThunderstormClipboardDetailView: View {
     @State private var localTopBarTextEditingContent = ""
     @State private var isRemovingBackground = false
 
-    private let clipboardService = ThunderstormClipboardService()
+    private let clipboardService = VelaClipboardService()
 
     init(
         item: ClipboardItem,
@@ -61,7 +61,7 @@ struct ThunderstormClipboardDetailView: View {
             showsPrimaryActionsInFooter: showsPrimaryActionsInFooter,
             showsMetadataFooter: true,
             usesCompactInlineLayout: true,
-            // Re-read on every host re-render (the Thunderstorm model refreshes
+            // Re-read on every host re-render (the Vela model refreshes
             // on each history publish), so tag edits still reach the preview.
             tags: ClipboardManager.shared.tags,
             onOpenLinkedURL: onOpenLinkedURL,

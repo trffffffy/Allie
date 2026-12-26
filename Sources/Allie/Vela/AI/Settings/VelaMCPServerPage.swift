@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMCPServerPage.swift
+//  VelaMCPServerPage.swift
 //  Droppy
 //
-//  One MCP server's page in Settings, Thunderstorm, AI: its switch and name,
+//  One MCP server's page in Settings, Vela, AI: its switch and name,
 //  the command that starts a local server (with environment values kept in
 //  the Keychain) or a remote server's address (with headers kept in the
 //  Keychain, or an OAuth sign-in), "Test connection", which reports how many
@@ -14,11 +14,11 @@ import AppKit
 import Combine
 import SwiftUI
 
-struct ThunderstormMCPServerPage: View {
+struct VelaMCPServerPage: View {
     let serverID: UUID
 
-    @ObservedObject private var settings = ThunderstormMCPSettings.shared
-    @ObservedObject private var manager = ThunderstormMCPManager.shared
+    @ObservedObject private var settings = VelaMCPSettings.shared
+    @ObservedObject private var manager = VelaMCPManager.shared
     @State private var nameDraft = ""
     @State private var commandDraft = ""
     @State private var urlDraft = ""
@@ -28,7 +28,7 @@ struct ThunderstormMCPServerPage: View {
     @State private var isSigningIn = false
     @State private var loaded = false
 
-    private var server: ThunderstormMCPServer? { settings.server(serverID) }
+    private var server: VelaMCPServer? { settings.server(serverID) }
 
     // Examples in empty fields, never translated.
     private static let commandExample = "npx -y @modelcontextprotocol/server-filesystem ~/Documents"
@@ -67,7 +67,7 @@ struct ThunderstormMCPServerPage: View {
 
     // MARK: General
 
-    private func generalSection(_ server: ThunderstormMCPServer) -> some View {
+    private func generalSection(_ server: VelaMCPServer) -> some View {
         Section {
             DropletToggleRow(
                 title: String(localized: "Use this server"),
@@ -120,7 +120,7 @@ struct ThunderstormMCPServerPage: View {
         }
     }
 
-    private func remove(_ server: ThunderstormMCPServer) {
+    private func remove(_ server: VelaMCPServer) {
         Task { @MainActor in
             let confirmed = await DroppyNativeAlert.confirm(
                 title: String(localized: "Remove \(server.displayName)?"),
@@ -133,7 +133,7 @@ struct ThunderstormMCPServerPage: View {
             guard confirmed else { return }
             settings.remove(serverID)
             AppDelegate.openVelaSettingsPage(
-                pageID: ThunderstormAISettingsPage.categoryID,
+                pageID: VelaAISettingsPage.categoryID,
                 title: String(localized: "AI")
             )
         }
@@ -141,7 +141,7 @@ struct ThunderstormMCPServerPage: View {
 
     // MARK: Local
 
-    private func commandSection(_ server: ThunderstormMCPServer) -> some View {
+    private func commandSection(_ server: VelaMCPServer) -> some View {
         Section {
             DropletStackedRow(
                 title: String(localized: "Command"),
@@ -169,7 +169,7 @@ struct ThunderstormMCPServerPage: View {
 
     // MARK: Remote
 
-    private func addressSection(_ server: ThunderstormMCPServer) -> some View {
+    private func addressSection(_ server: VelaMCPServer) -> some View {
         Section {
             DropletControlRow(
                 title: String(localized: "Address"),
@@ -195,7 +195,7 @@ struct ThunderstormMCPServerPage: View {
                 isOn: Binding(get: { server.usesOAuth }, set: { value in settings.update(serverID) { $0.usesOAuth = value } })
             )
             if server.usesOAuth {
-                let signedIn = ThunderstormMCPOAuth.isSignedIn(serverID: serverID)
+                let signedIn = VelaMCPOAuth.isSignedIn(serverID: serverID)
                 DropletControlRow(
                     title: signedIn ? String(localized: "Signed in") : String(localized: "Not signed in"),
                     subtitle: String(localized: "Tokens stay in your Keychain."),
@@ -217,13 +217,13 @@ struct ThunderstormMCPServerPage: View {
         settings.update(serverID) { $0.url = urlDraft.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
-    private func signIn(_ server: ThunderstormMCPServer) {
+    private func signIn(_ server: VelaMCPServer) {
         isSigningIn = true
         Task { @MainActor in
             do {
-                try await ThunderstormMCPOAuth.signIn(server: server)
+                try await VelaMCPOAuth.signIn(server: server)
                 testResult = String(localized: "Signed in")
-                ThunderstormMCPManager.shared.stop(serverID)
+                VelaMCPManager.shared.stop(serverID)
                 settings.objectWillChange.send()
             } catch {
                 testResult = error.localizedDescription
@@ -234,7 +234,7 @@ struct ThunderstormMCPServerPage: View {
 
     // MARK: Secrets
 
-    private func secretsSection(_ server: ThunderstormMCPServer) -> some View {
+    private func secretsSection(_ server: VelaMCPServer) -> some View {
         let isLocal = server.transport == .local
         let names = isLocal ? server.environmentNames : server.headerNames
         return Section {
@@ -288,7 +288,7 @@ struct ThunderstormMCPServerPage: View {
 
     // MARK: Tools
 
-    private func toolsSection(_ server: ThunderstormMCPServer) -> some View {
+    private func toolsSection(_ server: VelaMCPServer) -> some View {
         Section {
             if server.knownTools.isEmpty {
                 Text("Test the connection to list its tools.")
@@ -298,7 +298,7 @@ struct ThunderstormMCPServerPage: View {
                 settingsUnifiedPickerRow(
                     title: tool,
                     subtitle: "",
-                    options: ThunderstormMCPToolPolicy.allCases,
+                    options: VelaMCPToolPolicy.allCases,
                     localizesTitle: false,
                     localizesInfoTip: false,
                     localizesAccessibilityText: false,

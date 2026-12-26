@@ -1,29 +1,29 @@
-import DroppyKit
+import AllieKit
 import AppKit
 import Foundation
 
 /// Shorthand for the canonical usage-store key vocabulary. Boost lookups and
-/// `ThunderstormSearchResult.id` are built from the same functions so they
+/// `VelaSearchResult.id` are built from the same functions so they
 /// cannot drift apart the way they had.
-private typealias UsageKey = ThunderstormSearchResult.UsageIdentifier
+private typealias UsageKey = VelaSearchResult.UsageIdentifier
 
 @MainActor
-final class ThunderstormCommandCatalog {
-    static let shared = ThunderstormCommandCatalog()
+final class VelaCommandCatalog {
+    static let shared = VelaCommandCatalog()
 
     private struct CachedDescriptor {
-        let descriptor: ThunderstormCommandDescriptor
+        let descriptor: VelaCommandDescriptor
         let normalizedTitle: String
         let normalizedSubtitle: String
         let normalizedDetail: String
         let normalizedKeywords: [String]
         /// Initials of the title's words and CamelCase humps, for "ls" to
-        /// find Lock Screen (`ThunderstormFuzzyMatch`).
+        /// find Lock Screen (`VelaFuzzyMatch`).
         let initials: String
         /// The normalized title's words and characters for the typo and
         /// scattered-letter matchers, made once with the cache instead of for
         /// every command on every keystroke.
-        let fuzzyTitle: ThunderstormFuzzyMatch.PreparedValue
+        let fuzzyTitle: VelaFuzzyMatch.PreparedValue
     }
 
     /// The loose matchers run only when the strict tiers found fewer
@@ -58,7 +58,7 @@ final class ThunderstormCommandCatalog {
         // Quicklinks, snippets, scripts and the rest of the library change
         // while Droppy runs; their commands are part of this same cache.
         libraryObserver = NotificationCenter.default.addObserver(
-            forName: ThunderstormLibrary.didChange,
+            forName: VelaLibrary.didChange,
             object: nil,
             queue: .main
         ) { [weak self] _ in
@@ -77,7 +77,7 @@ final class ThunderstormCommandCatalog {
         }
     }
 
-    func searchResults(matching query: String, usageStore: ThunderstormUsageStore) -> [ThunderstormSearchResult] {
+    func searchResults(matching query: String, usageStore: VelaUsageStore) -> [VelaSearchResult] {
         let normalizedQuery = normalized(query)
         guard !normalizedQuery.isEmpty else { return [] }
 
@@ -86,7 +86,7 @@ final class ThunderstormCommandCatalog {
             .map(String.init)
             .filter { !$0.isEmpty }
 
-        let libraryRows = ThunderstormLibrary.providers.flatMap { provider in
+        let libraryRows = VelaLibrary.providers.flatMap { provider in
             provider.queryResults(for: query).map { row in
                 row.replacing(score: row.score + usageStore.boost(for: row.id))
             }
@@ -103,8 +103,8 @@ final class ThunderstormCommandCatalog {
         if strictMatches < Self.fuzzyTierThreshold {
             // The query's characters once per search, and one set of rows
             // for every typo check of it.
-            let preparedQuery = ThunderstormFuzzyMatch.PreparedQuery(normalizedQuery)
-            let scratch = ThunderstormFuzzyMatch.TypoScratch()
+            let preparedQuery = VelaFuzzyMatch.PreparedQuery(normalizedQuery)
+            let scratch = VelaFuzzyMatch.TypoScratch()
             for index in descriptors.indices where scores[index] == 0 {
                 scores[index] = Self.fuzzyScore(for: descriptors[index], query: preparedQuery, scratch: scratch)
             }
@@ -113,7 +113,7 @@ final class ThunderstormCommandCatalog {
         var results = libraryRows
         for index in descriptors.indices where scores[index] > 0 {
             let cached = descriptors[index]
-            results.append(ThunderstormSearchResult(
+            results.append(VelaSearchResult(
                 kind: .command,
                 title: cached.descriptor.title,
                 subtitle: cached.descriptor.subtitle,
@@ -142,8 +142,8 @@ final class ThunderstormCommandCatalog {
                 normalizedSubtitle: normalized(descriptor.subtitle),
                 normalizedDetail: normalized(descriptor.detail),
                 normalizedKeywords: descriptor.keywords.map(normalized),
-                initials: ThunderstormFuzzyMatch.boundaryInitials(descriptor.title),
-                fuzzyTitle: ThunderstormFuzzyMatch.PreparedValue(normalizedTitle)
+                initials: VelaFuzzyMatch.boundaryInitials(descriptor.title),
+                fuzzyTitle: VelaFuzzyMatch.PreparedValue(normalizedTitle)
             )
         }
         cachedDescriptors = descriptors
@@ -161,7 +161,7 @@ final class ThunderstormCommandCatalog {
     }
 
     /// The command behind `id`, while it is available.
-    func descriptor(forCommandID id: String) -> ThunderstormCommandDescriptor? {
+    func descriptor(forCommandID id: String) -> VelaCommandDescriptor? {
         guard let position = descriptorIndex()[id] else { return nil }
         let descriptors = resolvedDescriptors()
         return descriptors.indices.contains(position) ? descriptors[position].descriptor : nil
@@ -169,13 +169,13 @@ final class ThunderstormCommandCatalog {
 
     /// The commands of one family, by id prefix ("quicklink:", "windowSnap."),
     /// for a section of the launcher's list.
-    func descriptors(withIDPrefix prefix: String) -> [ThunderstormCommandDescriptor] {
+    func descriptors(withIDPrefix prefix: String) -> [VelaCommandDescriptor] {
         resolvedDescriptors().compactMap { $0.descriptor.id.hasPrefix(prefix) ? $0.descriptor : nil }
     }
 
     /// The Mac's own commands (`system.*`), each of which can be switched off
-    /// on its own on Thunderstorm's Search results page.
-    var systemDescriptors: [ThunderstormCommandDescriptor] {
+    /// on its own on Vela's Search results page.
+    var systemDescriptors: [VelaCommandDescriptor] {
         descriptors(withIDPrefix: "system.")
     }
 
@@ -192,9 +192,9 @@ final class ThunderstormCommandCatalog {
     /// A pinned command's row in the idle listing, the same row a search
     /// finds it as. Nil while the command is not available (its droplet
     /// switched off, its extension removed); the pin is kept for when it is.
-    func favoriteResult(forCommandID id: String) -> ThunderstormSearchResult? {
+    func favoriteResult(forCommandID id: String) -> VelaSearchResult? {
         if let descriptor = descriptor(forCommandID: id) {
-            return ThunderstormSearchResult(
+            return VelaSearchResult(
                 kind: .command,
                 title: descriptor.title,
                 subtitle: descriptor.subtitle,
@@ -217,9 +217,9 @@ final class ThunderstormCommandCatalog {
         // Apps and system actions: a command that asks first (restart, empty
         // the Trash…) or opens a screen of its own (the uninstaller) starts
         // with the launcher up, so a Cancel leaves it as it was.
-        if ThunderstormSystemCommands.runInLauncher(commandID) { return true }
+        if VelaSystemCommands.runInLauncher(commandID) { return true }
         guard let action = action(for: commandID) else { return false }
-        ThunderstormWindowController.shared.dismissForExternalAction(action)
+        VelaWindowController.shared.dismissForExternalAction(action)
         return true
     }
 
@@ -227,25 +227,25 @@ final class ThunderstormCommandCatalog {
 
     /// Every command available right now, for a droplet launcher's catalog
     /// (`DroppyLauncherBridge`). The same list `searchResults` ranks.
-    var launcherDescriptors: [ThunderstormCommandDescriptor] {
+    var launcherDescriptors: [VelaCommandDescriptor] {
         resolvedDescriptors().map(\.descriptor)
     }
 
     /// The command's action, for a caller that owns its own window and
-    /// dismissal. `execute(commandID:)` is Thunderstorm's.
+    /// dismissal. `execute(commandID:)` is Vela's.
     func launcherAction(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
         action(for: commandID)
     }
 
-    private func activeDescriptors() -> [ThunderstormCommandDescriptor] {
-        var descriptors: [ThunderstormCommandDescriptor] = []
+    private func activeDescriptors() -> [VelaCommandDescriptor] {
+        var descriptors: [VelaCommandDescriptor] = []
 
         // System power / lock commands — always available.
         descriptors.append(contentsOf: systemCommandDescriptors())
 
         if isExtensionActive(.voiceTranscribe) {
             descriptors.append(
-                ThunderstormCommandDescriptor(
+                VelaCommandDescriptor(
                     id: "voiceTranscribe.quickRecord",
                     title: String(localized: "Quick Record"),
                     subtitle: commandSubtitle(
@@ -266,7 +266,7 @@ final class ThunderstormCommandCatalog {
                 )
             )
             descriptors.append(
-                ThunderstormCommandDescriptor(
+                VelaCommandDescriptor(
                     id: "voiceTranscribe.invisiRecord",
                     title: String(localized: "Invisi-record"),
                     subtitle: commandSubtitle(
@@ -292,7 +292,7 @@ final class ThunderstormCommandCatalog {
         if isExtensionActive(.elementCapture) {
             descriptors.append(contentsOf: ElementCaptureMode.allCases.filter { $0.isAvailable }.enumerated().map { entry in
                 let (index, mode) = entry
-                return ThunderstormCommandDescriptor(
+                return VelaCommandDescriptor(
                     id: "elementCapture.\(mode.rawValue)",
                     title: String(localized: "Capture \(mode.displayName)"),
                     subtitle: commandSubtitle(
@@ -309,7 +309,7 @@ final class ThunderstormCommandCatalog {
 
         if isExtensionActive(.ring) {
             descriptors.append(
-                ThunderstormCommandDescriptor(
+                VelaCommandDescriptor(
                     id: "ring.open",
                     title: String(localized: "Open Action Ring"),
                     subtitle: commandSubtitle(
@@ -329,13 +329,13 @@ final class ThunderstormCommandCatalog {
             )
         }
 
-        // Window management: Thunderstorm's own commands, sharing Window
+        // Window management: Vela's own commands, sharing Window
         // Snap's engine and ids, whether or not that droplet is on.
-        descriptors.append(contentsOf: ThunderstormWindowCommands.descriptors())
+        descriptors.append(contentsOf: VelaWindowCommands.descriptors())
 
         if isExtensionActive(.todo) {
             descriptors.append(
-                ThunderstormCommandDescriptor(
+                VelaCommandDescriptor(
                     id: "todo.quickOpen",
                     title: String(localized: "Quick Open Tasks"),
                     subtitle: commandSubtitle(
@@ -356,11 +356,11 @@ final class ThunderstormCommandCatalog {
             )
         }
 
-        descriptors.append(contentsOf: ThunderstormLibrary.providers.flatMap(\.commandDescriptors))
+        descriptors.append(contentsOf: VelaLibrary.providers.flatMap(\.commandDescriptors))
 
         if isExtensionActive(.quickshare) {
             descriptors.append(
-                ThunderstormCommandDescriptor(
+                VelaCommandDescriptor(
                     id: "quickshare.open",
                     title: String(localized: "Open Allie Cloud"),
                     subtitle: "Allie Cloud",
@@ -382,27 +382,27 @@ final class ThunderstormCommandCatalog {
     }
 
     /// The Mac's own commands and the Stay Awake droplet's, each a real
-    /// entry (`ThunderstormSystemCommands`).
-    private func systemCommandDescriptors() -> [ThunderstormCommandDescriptor] {
-        ThunderstormSystemCommands.descriptors()
+    /// entry (`VelaSystemCommands`).
+    private func systemCommandDescriptors() -> [VelaCommandDescriptor] {
+        VelaSystemCommands.descriptors()
     }
 
     private func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
-        if let systemAction = ThunderstormSystemCommands.action(for: commandID) {
+        if let systemAction = VelaSystemCommands.action(for: commandID) {
             return systemAction
         }
         switch commandID {
         case "voiceTranscribe.quickRecord":
             return {
-                VoiceTranscribeManager.shared.runQuickRecordFromThunderstorm()
+                VoiceTranscribeManager.shared.runQuickRecordFromVela()
             }
         case "voiceTranscribe.invisiRecord":
             return {
-                VoiceTranscribeManager.shared.runInvisiRecordFromThunderstorm()
+                VoiceTranscribeManager.shared.runInvisiRecordFromVela()
             }
         case "todo.quickOpen":
             return {
-                ToDoManager.shared.triggerQuickOpenFromThunderstorm()
+                ToDoManager.shared.triggerQuickOpenFromVela()
             }
         case "quickshare.open":
             return {
@@ -413,19 +413,19 @@ final class ThunderstormCommandCatalog {
                 RingManager.shared.present()
             }
         default:
-            if let provider = ThunderstormLibrary.provider(for: commandID) {
+            if let provider = VelaLibrary.provider(for: commandID) {
                 return provider.action(for: commandID)
             }
 
             if commandID.hasPrefix("eject:") {
                 let path = String(commandID.dropFirst("eject:".count))
-                return { ThunderstormSystemActions.eject(URL(fileURLWithPath: path)) }
+                return { VelaSystemActions.eject(URL(fileURLWithPath: path)) }
             }
 
             if commandID.hasPrefix("uninstall:") {
                 // The review of the app and its leftovers, never a silent move.
                 let path = String(commandID.dropFirst("uninstall:".count))
-                return { ThunderstormUninstaller.review(appAt: URL(fileURLWithPath: path)) }
+                return { VelaUninstaller.review(appAt: URL(fileURLWithPath: path)) }
             }
 
             if let mode = elementCaptureMode(for: commandID) {
@@ -434,7 +434,7 @@ final class ThunderstormCommandCatalog {
                 }
             }
 
-            if let windowAction = ThunderstormWindowCommands.action(for: commandID) {
+            if let windowAction = VelaWindowCommands.action(for: commandID) {
                 return windowAction
             }
 
@@ -512,7 +512,7 @@ final class ThunderstormCommandCatalog {
 
         // Initials of the words and CamelCase humps ("ls" for Lock Screen)
         // are deliberate: the word-prefix tier.
-        if score == 0, ThunderstormFuzzyMatch.initialsMatch(initials: cached.initials, query: normalizedQuery) {
+        if score == 0, VelaFuzzyMatch.initialsMatch(initials: cached.initials, query: normalizedQuery) {
             score = 1160
         }
         guard score > 0 else { return 0 }
@@ -524,13 +524,13 @@ final class ThunderstormCommandCatalog {
     /// without the ranking bias, so a fuzzy hit never outranks a prefix hit.
     private static func fuzzyScore(
         for cached: CachedDescriptor,
-        query: ThunderstormFuzzyMatch.PreparedQuery,
-        scratch: ThunderstormFuzzyMatch.TypoScratch
+        query: VelaFuzzyMatch.PreparedQuery,
+        scratch: VelaFuzzyMatch.TypoScratch
     ) -> Double {
-        if ThunderstormFuzzyMatch.isOneTypoMatch(cached.fuzzyTitle, query: query, scratch: scratch) {
+        if VelaFuzzyMatch.isOneTypoMatch(cached.fuzzyTitle, query: query, scratch: scratch) {
             return 300
         }
-        if ThunderstormFuzzyMatch.isScatteredMatch(cached.fuzzyTitle, query: query) {
+        if VelaFuzzyMatch.isScatteredMatch(cached.fuzzyTitle, query: query) {
             return 60
         }
         return 0
@@ -607,10 +607,10 @@ final class ThunderstormCommandCatalog {
     }
 
     private func containsWordPrefix(_ value: String, query: String) -> Bool {
-        ThunderstormStringUtilities.containsWordPrefix(value, query: query)
+        VelaStringUtilities.containsWordPrefix(value, query: query)
     }
 
     private func normalized(_ value: String) -> String {
-        ThunderstormStringUtilities.normalized(value)
+        VelaStringUtilities.normalized(value)
     }
 }

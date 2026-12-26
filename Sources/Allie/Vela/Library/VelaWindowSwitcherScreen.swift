@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormWindowSwitcherScreen.swift
+//  VelaWindowSwitcherScreen.swift
 //  Droppy
 //
 //  "Switch Windows": every window on the Mac, the app you used last first,
@@ -11,7 +11,7 @@ import DroppyKit
 //  brings it back, ⇧⌘W closes it, ⌘H hides its app, ⌃⇧Q quits its app
 //  (asked first), ⌘R reads the windows again.
 //
-//  Its own hotkey (Settings, Shortcuts, Thunderstorm) opens it with the
+//  Its own hotkey (Settings, Shortcuts, Vela) opens it with the
 //  window behind the current one highlighted, as the app switcher does, so
 //  Return goes back to where you were. Pressed again while it is up, the
 //  hotkey moves to the next window, and with ⇧ added to the previous one.
@@ -25,10 +25,10 @@ import Combine
 import SwiftUI
 
 @MainActor
-final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
-    static let screenID = "thunderstorm.windowSwitcher"
+final class VelaWindowSwitcherScreen: VelaScreen {
+    static let screenID = "vela.windowSwitcher"
 
-    @Published private(set) var windows: [ThunderstormSwitcherWindow] = []
+    @Published private(set) var windows: [VelaSwitcherWindow] = []
     @Published private(set) var isReading = true
     @Published private(set) var needsAccessibility = false
     @Published var selectedID: String?
@@ -54,11 +54,11 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
 
     /// The switcher's entry ran (its hotkey, a link): pressed while it is up,
     /// the next window; otherwise the switcher opens on its own.
-    static func run(entryID: String, _ run: ThunderstormEntryRun) {
-        let controller = ThunderstormWindowController.shared
-        let cycle = ThunderstormWindowSwitcherCycle.shared
+    static func run(entryID: String, _ run: VelaEntryRun) {
+        let controller = VelaWindowController.shared
+        let cycle = VelaWindowSwitcherCycle.shared
         if controller.isVisible, !controller.isClosing,
-           let screen = controller.palette.topScreen as? ThunderstormWindowSwitcherScreen {
+           let screen = controller.palette.topScreen as? VelaWindowSwitcherScreen {
             screen.step(by: 1, wraps: true)
             cycle.noteRepeat()
             return
@@ -69,26 +69,26 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
             controller.palette.clearStandalone()
         }
         if let text = run.fallbackText, !text.isEmpty,
-           let screen = controller.palette.topScreen as? ThunderstormWindowSwitcherScreen {
+           let screen = controller.palette.topScreen as? VelaWindowSwitcherScreen {
             screen.query = text
         }
-        cycle.begin(hotkey: run.origin == .hotkey ? ThunderstormEntryStore.shared.hotkey(for: entryID) : nil)
+        cycle.begin(hotkey: run.origin == .hotkey ? VelaEntryStore.shared.hotkey(for: entryID) : nil)
     }
 
     // MARK: The list
 
     /// The windows the search field lets through, in the switcher's order.
-    var items: [ThunderstormSwitcherWindow] {
-        let needle = ThunderstormStringUtilities.normalized(query)
+    var items: [VelaSwitcherWindow] {
+        let needle = VelaStringUtilities.normalized(query)
         guard !needle.isEmpty else { return windows }
         let words = needle.split(separator: " ").map(String.init)
         return windows.filter { window in
-            let haystack = ThunderstormStringUtilities.normalized(window.displayTitle + " " + window.appName)
+            let haystack = VelaStringUtilities.normalized(window.displayTitle + " " + window.appName)
             return words.allSatisfy { haystack.contains($0) }
         }
     }
 
-    var current: ThunderstormSwitcherWindow? {
+    var current: VelaSwitcherWindow? {
         let items = self.items
         return items.first { $0.id == selectedID } ?? items.first
     }
@@ -98,7 +98,7 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
     }
 
     override func willDisappear() {
-        ThunderstormWindowSwitcherCycle.shared.cancel()
+        VelaWindowSwitcherCycle.shared.cancel()
     }
 
     override func queryDidChange(_ query: String) {
@@ -108,7 +108,7 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
 
     /// Reads the windows again, asking for Accessibility the first time.
     func reload() {
-        guard ThunderstormNavigationAccess.request(
+        guard VelaNavigationAccess.request(
             because: String(localized: "Allie needs Accessibility access to list and switch windows.")
         ) else {
             needsAccessibility = true
@@ -116,20 +116,20 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
             return
         }
         needsAccessibility = false
-        ThunderstormNavigationSettings.windowSwitcherWasUsed = true
-        let inventory = ThunderstormWindowSwitcherInventory.shared
+        VelaNavigationSettings.windowSwitcherWasUsed = true
+        let inventory = VelaWindowSwitcherInventory.shared
         // A read from the moment the launcher opened is good enough to show
         // while this one runs.
         if windows.isEmpty, let readAt = inventory.latestAt, Date().timeIntervalSince(readAt) < 2 {
             apply(inventory.latest, isFinal: false)
         }
         Task { [weak self] in
-            let windows = await ThunderstormWindowSwitcherInventory.shared.refresh()
+            let windows = await VelaWindowSwitcherInventory.shared.refresh()
             self?.apply(windows, isFinal: true)
         }
     }
 
-    private func apply(_ windows: [ThunderstormSwitcherWindow], isFinal: Bool) {
+    private func apply(_ windows: [VelaSwitcherWindow], isFinal: Bool) {
         self.windows = windows
         if isFinal { isReading = false }
         let items = self.items
@@ -153,10 +153,10 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
     /// the one in front, as the app switcher does: Return goes back. When
     /// the first row is not the window in front (its app has none here),
     /// it starts on the first row.
-    private func startingID(in items: [ThunderstormSwitcherWindow]) -> String? {
+    private func startingID(in items: [VelaSwitcherWindow]) -> String? {
         if query.isEmpty, items.count > 1,
            let front = items.first, !front.isMinimized, !front.isOnOtherSpace,
-           front.pid == ThunderstormWindowSwitcherInventory.shared.frontPID {
+           front.pid == VelaWindowSwitcherInventory.shared.frontPID {
             return items[1].id
         }
         return items.first?.id
@@ -179,7 +179,7 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
         selectedID = items[next].id
     }
 
-    func select(_ window: ThunderstormSwitcherWindow) {
+    func select(_ window: VelaSwitcherWindow) {
         hasMovedSelection = true
         selectedID = window.id
     }
@@ -195,11 +195,11 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
         switchTo(window)
     }
 
-    func switchTo(_ window: ThunderstormSwitcherWindow) {
-        ThunderstormWindowSwitcherCycle.shared.cancel()
-        ThunderstormWindowSwitching.switchTo(window) { [weak self] switched in
+    func switchTo(_ window: VelaSwitcherWindow) {
+        VelaWindowSwitcherCycle.shared.cancel()
+        VelaWindowSwitching.switchTo(window) { [weak self] switched in
             guard !switched, let self else { return }
-            self.windows = ThunderstormWindowSwitcherInventory.shared.latest
+            self.windows = VelaWindowSwitcherInventory.shared.latest
             self.selectedID = self.startingID(in: self.items)
         }
     }
@@ -210,7 +210,7 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
         Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(350))
             guard let self else { return }
-            let windows = await ThunderstormWindowSwitcherInventory.shared.refresh()
+            let windows = await VelaWindowSwitcherInventory.shared.refresh()
             self.apply(windows, isFinal: true)
         }
     }
@@ -219,17 +219,17 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
 
     override func handleKey(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        if ThunderstormKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) {
+        if VelaKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) {
             step(by: 1, wraps: false)
             return true
         }
-        if ThunderstormKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) {
+        if VelaKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) {
             step(by: -1, wraps: false)
             return true
         }
-        if ThunderstormWindowSwitcherCycle.isReverseHotkey(event) {
+        if VelaWindowSwitcherCycle.isReverseHotkey(event) {
             step(by: -1, wraps: true)
-            ThunderstormWindowSwitcherCycle.shared.noteRepeat()
+            VelaWindowSwitcherCycle.shared.noteRepeat()
             return true
         }
         return false
@@ -239,19 +239,19 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
 
     override var actionsTitle: String? { current?.displayTitle }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         if needsAccessibility {
-            return ThunderstormMenuItem(
+            return VelaMenuItem(
                 id: "open",
                 title: String(localized: "Open Accessibility Settings"),
                 symbolName: "lock.shield",
                 shortcut: ["↵"]
             ) {
-                ThunderstormNavigationAccess.openSettings()
+                VelaNavigationAccess.openSettings()
             }
         }
         guard let window = current else { return nil }
-        return ThunderstormMenuItem(
+        return VelaMenuItem(
             id: "open",
             title: String(localized: "Switch to Window"),
             symbolName: "macwindow",
@@ -261,54 +261,54 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
         }
     }
 
-    override var actions: [ThunderstormMenuItem] {
+    override var actions: [VelaMenuItem] {
         guard let window = current else { return primaryAction.map { [$0] } ?? [] }
-        var items: [ThunderstormMenuItem] = []
+        var items: [VelaMenuItem] = []
         if let primary = primaryAction { items.append(primary) }
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "windows.minimize",
             title: window.isMinimized ? String(localized: "Show Window") : String(localized: "Minimize Window"),
             symbolName: window.isMinimized ? "macwindow" : "minus.rectangle",
             startsSection: true,
-            chord: ThunderstormKeyChord("m", [.command])
+            chord: VelaKeyChord("m", [.command])
         ) { [weak self] in
             Task { @MainActor in
-                await ThunderstormWindowSwitching.setMinimized(window, !window.isMinimized)
+                await VelaWindowSwitching.setMinimized(window, !window.isMinimized)
                 self?.reloadSoon()
             }
         })
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "windows.close",
             title: String(localized: "Close Window"),
             symbolName: "xmark.rectangle",
-            chord: ThunderstormKeyChord("w", [.command, .shift])
+            chord: VelaKeyChord("w", [.command, .shift])
         ) { [weak self] in
             Task { @MainActor in
-                if await ThunderstormWindowSwitching.close(window) {
+                if await VelaWindowSwitching.close(window) {
                     self?.reloadSoon()
                 } else {
-                    ThunderstormStatus.neutral(String(localized: "This window has no close button."))
+                    VelaStatus.neutral(String(localized: "This window has no close button."))
                 }
             }
         })
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "windows.hideApp",
             title: String(localized: "Hide \(window.appName)"),
             symbolName: "eye.slash",
-            chord: ThunderstormKeyChord("h", [.command])
+            chord: VelaKeyChord("h", [.command])
         ) { [weak self] in
             NSRunningApplication(processIdentifier: window.pid)?.hide()
             self?.reloadSoon()
         })
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "windows.reload",
             title: String(localized: "Read Windows Again"),
             symbolName: "arrow.clockwise",
-            chord: ThunderstormKeyChord("r", [.command])
+            chord: VelaKeyChord("r", [.command])
         ) { [weak self] in
             self?.reload()
         })
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "quit",
             title: String(localized: "Quit \(window.appName)…"),
             symbolName: "xmark.app",
@@ -320,9 +320,9 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
         return items
     }
 
-    private func confirmQuit(_ window: ThunderstormSwitcherWindow) {
+    private func confirmQuit(_ window: VelaSwitcherWindow) {
         let pid = window.pid
-        ThunderstormConfirmation.ask(ThunderstormConfirmationQuestion(
+        VelaConfirmation.ask(VelaConfirmationQuestion(
             title: String(localized: "Quit \(window.appName)?"),
             message: String(localized: "The app asks about unsaved changes first."),
             actionTitle: String(localized: "Quit"),
@@ -335,7 +335,7 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
     }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormWindowSwitcherView(screen: self))
+        AnyView(VelaWindowSwitcherView(screen: self))
     }
 }
 
@@ -347,8 +347,8 @@ final class ThunderstormWindowSwitcherScreen: ThunderstormScreen {
 /// panel and global for the moment before Droppy is in front (macOS hands
 /// that one over only with Accessibility, which the switcher has).
 @MainActor
-final class ThunderstormWindowSwitcherCycle {
-    static let shared = ThunderstormWindowSwitcherCycle()
+final class VelaWindowSwitcherCycle {
+    static let shared = VelaWindowSwitcherCycle()
 
     private static let relevantModifiers: NSEvent.ModifierFlags = [.command, .option, .control, .shift]
 
@@ -371,13 +371,13 @@ final class ThunderstormWindowSwitcherCycle {
         globalMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: .flagsChanged,
             handler: NotchWindowController.makeMainThreadEventMonitorHandler { event in
-                ThunderstormWindowSwitcherCycle.shared.modifiersChanged(event.modifierFlags)
+                VelaWindowSwitcherCycle.shared.modifiersChanged(event.modifierFlags)
             }
         )
         localMonitor = NSEvent.addLocalMonitorForEvents(
             matching: .flagsChanged,
             handler: NotchWindowController.makeMainThreadLocalEventMonitorHandler { event in
-                ThunderstormWindowSwitcherCycle.shared.modifiersChanged(event.modifierFlags)
+                VelaWindowSwitcherCycle.shared.modifiersChanged(event.modifierFlags)
                 return event
             }
         )
@@ -407,9 +407,9 @@ final class ThunderstormWindowSwitcherCycle {
         let switches = hasCycled
         cancel()
         guard switches else { return }
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         guard controller.isVisible, !controller.isClosing,
-              let screen = controller.palette.topScreen as? ThunderstormWindowSwitcherScreen else { return }
+              let screen = controller.palette.topScreen as? VelaWindowSwitcherScreen else { return }
         screen.activateSelection()
     }
 
@@ -417,8 +417,8 @@ final class ThunderstormWindowSwitcherCycle {
     /// for a hotkey that has no ⇧ of its own.
     static func isReverseHotkey(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown else { return false }
-        let entryID = ThunderstormEntryID.command(ThunderstormWindowSwitcherProvider.switcherCommandID)
-        guard let hotkey = ThunderstormEntryStore.shared.hotkey(for: entryID),
+        let entryID = VelaEntryID.command(VelaWindowSwitcherProvider.switcherCommandID)
+        guard let hotkey = VelaEntryStore.shared.hotkey(for: entryID),
               !hotkey.isDoubleTap, hotkey.mouseButton == nil,
               Int(event.keyCode) == hotkey.keyCode else { return false }
         let base = NSEvent.ModifierFlags(rawValue: hotkey.modifiers).intersection(relevantModifiers)
@@ -429,22 +429,22 @@ final class ThunderstormWindowSwitcherCycle {
 
 // MARK: - The view
 
-private struct ThunderstormWindowSwitcherView: View {
-    @ObservedObject var screen: ThunderstormWindowSwitcherScreen
+private struct VelaWindowSwitcherView: View {
+    @ObservedObject var screen: VelaWindowSwitcherScreen
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         let items = screen.items
         let current = screen.current
         if screen.needsAccessibility {
-            ThunderstormEmptyResults(
+            VelaEmptyResults(
                 text: String(localized: "Vela needs Accessibility to see your windows."),
                 symbolName: "lock.shield"
             )
             .padding(.bottom, Style.Metric.footerHeight)
         } else if items.isEmpty {
-            ThunderstormEmptyResults(
+            VelaEmptyResults(
                 text: emptyText,
                 isSearching: screen.isReading && screen.windows.isEmpty,
                 symbolName: "macwindow"
@@ -455,7 +455,7 @@ private struct ThunderstormWindowSwitcherView: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(items) { window in
-                            ThunderstormWindowSwitcherRow(window: window, isSelected: window.id == current?.id)
+                            VelaWindowSwitcherRow(window: window, isSelected: window.id == current?.id)
                                 .equatable()
                                 .id(window.id)
                                 .onTapGesture(count: 2) { screen.switchTo(window) }
@@ -483,13 +483,13 @@ private struct ThunderstormWindowSwitcherView: View {
 }
 
 /// Equatable, so a selection step redraws the two rows it moves between.
-private struct ThunderstormWindowSwitcherRow: View, Equatable {
-    let window: ThunderstormSwitcherWindow
+private struct VelaWindowSwitcherRow: View, Equatable {
+    let window: VelaSwitcherWindow
     let isSelected: Bool
 
     @State private var hovered = false
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.window == rhs.window && lhs.isSelected == rhs.isSelected
@@ -497,7 +497,7 @@ private struct ThunderstormWindowSwitcherRow: View, Equatable {
 
     var body: some View {
         HStack(spacing: Style.Gap.relaxed) {
-            Image(nsImage: ThunderstormWindowAppIcons.icon(bundleID: window.bundleID, path: window.appPath))
+            Image(nsImage: VelaWindowAppIcons.icon(bundleID: window.bundleID, path: window.appPath))
                 .resizable()
                 .interpolation(.high)
                 .aspectRatio(contentMode: .fit)
@@ -530,13 +530,13 @@ private struct ThunderstormWindowSwitcherRow: View, Equatable {
         .padding(.horizontal, Style.Gap.standard)
         .padding(.vertical, Style.Gap.snug)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: ThunderstormLayout.resultsRowHeight)
+        .frame(height: VelaLayout.resultsRowHeight)
         .background(
             RoundedRectangle(cornerRadius: Style.Corner.listRow, style: .continuous)
                 .fill(isSelected ? Style.Ink.selectedRow : (hovered ? Style.Ink.hoveredRow : Color.clear))
         )
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }

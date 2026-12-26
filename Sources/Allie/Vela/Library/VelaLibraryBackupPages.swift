@@ -1,15 +1,15 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormLibraryBackupPages.swift
+//  VelaLibraryBackupPages.swift
 //  Droppy
 //
-//  Backing up and bringing in, where the user does it: Thunderstorm's
+//  Backing up and bringing in, where the user does it: Vela's
 //  Backup page in Settings (what a backup holds, Export, Import, Import from
 //  Raycast, the readable copy), the Import page a chosen file opens on (what
 //  the file holds, ticked, then a summary of what each part did), and the
-//  launcher's "Export Thunderstorm Backup", "Import Thunderstorm Backup" and
+//  launcher's "Export Vela Backup", "Import Vela Backup" and
 //  "Import Raycast Settings" commands. Native Form sections throughout
-//  (`ThunderstormSettingsPages`); every question is the glass dialog.
+//  (`VelaSettingsPages`); every question is the glass dialog.
 //
 
 import AppKit
@@ -21,8 +21,8 @@ import UniformTypeIdentifiers
 
 /// Export, and choosing what to import, from Settings or from the launcher.
 @MainActor
-final class ThunderstormBackupFlows: ObservableObject {
-    static let shared = ThunderstormBackupFlows()
+final class VelaBackupFlows: ObservableObject {
+    static let shared = VelaBackupFlows()
 
     /// What the last export or choice did, for the Backup page.
     @Published private(set) var message: String?
@@ -36,7 +36,7 @@ final class ThunderstormBackupFlows: ObservableObject {
         guard !isWorking else { return }
         isWorking = true
         defer { isWorking = false }
-        let ids = ThunderstormLibraryBackup.chosenForExport
+        let ids = VelaLibraryBackup.chosenForExport
         guard !ids.isEmpty else {
             report(String(localized: "Tick at least one part to back up."), fromLauncher: fromLauncher, failed: true)
             return
@@ -47,8 +47,8 @@ final class ThunderstormBackupFlows: ObservableObject {
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
         panel.nameFieldStringValue = Self.suggestedFileName()
-        guard let url = await ThunderstormBackupPanels.choose(panel) else { return }
-        guard let data = ThunderstormLibraryBackup.makeFile(categories: ids) else {
+        guard let url = await VelaBackupPanels.choose(panel) else { return }
+        guard let data = VelaLibraryBackup.makeFile(categories: ids) else {
             report(String(localized: "The backup could not be written."), fromLauncher: fromLauncher, failed: true)
             return
         }
@@ -69,11 +69,11 @@ final class ThunderstormBackupFlows: ObservableObject {
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        guard let url = await ThunderstormBackupPanels.choose(panel) else { return }
+        guard let url = await VelaBackupPanels.choose(panel) else { return }
         isWorking = true
         let data = await Task.detached(priority: .userInitiated) { try? Data(contentsOf: url) }.value
         isWorking = false
-        guard let data, let document = ThunderstormLibraryBackup.document(from: data, sourceName: url.lastPathComponent) else {
+        guard let data, let document = VelaLibraryBackup.document(from: data, sourceName: url.lastPathComponent) else {
             report(
                 String(localized: "This file is not a library backup or an export Vela can read."),
                 fromLauncher: fromLauncher,
@@ -82,7 +82,7 @@ final class ThunderstormBackupFlows: ObservableObject {
             return
         }
         message = nil
-        ThunderstormBackupImportSession.shared.review(document)
+        VelaBackupImportSession.shared.review(document)
         openImportPage(fromLauncher: fromLauncher)
     }
 
@@ -92,21 +92,21 @@ final class ThunderstormBackupFlows: ObservableObject {
         guard !isWorking else { return }
         let panel = NSOpenPanel()
         panel.title = String(localized: "Import from Raycast")
-        panel.allowedContentTypes = [UTType(filenameExtension: ThunderstormRaycastConfigImport.fileExtension) ?? .data]
+        panel.allowedContentTypes = [UTType(filenameExtension: VelaRaycastConfigImport.fileExtension) ?? .data]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        guard let url = await ThunderstormBackupPanels.choose(panel) else { return }
+        guard let url = await VelaBackupPanels.choose(panel) else { return }
         message = nil
-        ThunderstormBackupImportSession.shared.askForPassphrase(file: url)
+        VelaBackupImportSession.shared.askForPassphrase(file: url)
         openImportPage(fromLauncher: fromLauncher)
     }
 
     private func openImportPage(fromLauncher: Bool) {
         let title = String(localized: "Import")
         if fromLauncher {
-            AppDelegate.openVelaSettingsPage(pageID: ThunderstormBackupImportPage.pageID, title: title)
+            AppDelegate.openVelaSettingsPage(pageID: VelaBackupImportPage.pageID, title: title)
         } else {
-            BuiltInDropletSettingsPages.open(.thunderstorm, page: ThunderstormBackupImportPage.pageID, title: title)
+            BuiltInDropletSettingsPages.open(.vela, page: VelaBackupImportPage.pageID, title: title)
         }
     }
 
@@ -114,9 +114,9 @@ final class ThunderstormBackupFlows: ObservableObject {
         message = text
         guard fromLauncher else { return }
         if failed {
-            ThunderstormStatus.failure(text)
+            VelaStatus.failure(text)
         } else {
-            ThunderstormStatus.success(text)
+            VelaStatus.success(text)
         }
     }
 
@@ -131,7 +131,7 @@ final class ThunderstormBackupFlows: ObservableObject {
 /// Save and open panels without a nested modal loop: a SwiftUI button's
 /// action finishes while the panel is up.
 @MainActor
-enum ThunderstormBackupPanels {
+enum VelaBackupPanels {
     static func choose(_ panel: NSSavePanel) async -> URL? {
         NSApp.activate(ignoringOtherApps: true)
         let response: NSApplication.ModalResponse = await withOneShotContinuation { completion in
@@ -151,8 +151,8 @@ enum ThunderstormBackupPanels {
 /// The import the Import page shows: the file chosen, what it holds, what
 /// is ticked, and once it ran, what each part did.
 @MainActor
-final class ThunderstormBackupImportSession: ObservableObject {
-    static let shared = ThunderstormBackupImportSession()
+final class VelaBackupImportSession: ObservableObject {
+    static let shared = VelaBackupImportSession()
 
     enum Phase: Equatable {
         case empty
@@ -182,24 +182,24 @@ final class ThunderstormBackupImportSession: ObservableObject {
     /// Parts a newer Droppy wrote that this one does not know.
     @Published private(set) var unknownCount = 0
     @Published private(set) var error: String?
-    @Published private(set) var summary: [ThunderstormBackupSummaryLine] = []
+    @Published private(set) var summary: [VelaBackupSummaryLine] = []
 
-    private var document: ThunderstormBackupDocument?
+    private var document: VelaBackupDocument?
     private var lockedFile: URL?
     private var work: Task<Void, Never>?
     private var operationID = UUID()
 
     private init() {}
 
-    func review(_ document: ThunderstormBackupDocument) {
+    func review(_ document: VelaBackupDocument) {
         cancelWork()
         self.document = document
         lockedFile = nil
         sourceName = document.sourceName
         sourceDetail = Self.detail(of: document)
         notes = document.notes
-        unknownCount = ThunderstormLibraryBackup.unknownCategories(in: document).count
-        rows = ThunderstormLibraryBackup.allCategories.compactMap { category in
+        unknownCount = VelaLibraryBackup.unknownCategories(in: document).count
+        rows = VelaLibraryBackup.allCategories.compactMap { category in
             guard let payload = document.payloads[category.id] else { return nil }
             let count = category.count(payload)
             guard count > 0 else { return nil }
@@ -214,8 +214,8 @@ final class ThunderstormBackupImportSession: ObservableObject {
         // Everything ticked, except a part that replaces what this Mac
         // already has (learned ranking): that one waits to be asked for.
         selected = Set(rows.filter { row in
-            guard row.replaces, let category = ThunderstormLibraryBackup.category(row.id) else { return true }
-            return ThunderstormLibraryBackup.localCount(of: category) == 0
+            guard row.replaces, let category = VelaLibraryBackup.category(row.id) else { return true }
+            return VelaLibraryBackup.localCount(of: category) == 0
         }.map { $0.id })
         error = nil
         summary = []
@@ -247,14 +247,14 @@ final class ThunderstormBackupImportSession: ObservableObject {
         let operation = UUID()
         operationID = operation
         work = Task { @MainActor [weak self] in
-            let result: Result<ThunderstormRaycastScan, Error> = await Task.detached(priority: .userInitiated) {
-                Result { try ThunderstormRaycastConfigImport.scan(file: file, passphrase: passphrase) }
+            let result: Result<VelaRaycastScan, Error> = await Task.detached(priority: .userInitiated) {
+                Result { try VelaRaycastConfigImport.scan(file: file, passphrase: passphrase) }
             }.value
             guard let self, !Task.isCancelled, self.operationID == operation,
                   self.phase == .unlocking, self.lockedFile == file else { return }
             switch result {
             case .success(let scan):
-                if let document = ThunderstormRaycastConfigImport.document(from: scan, fileName: name) {
+                if let document = VelaRaycastConfigImport.document(from: scan, fileName: name) {
                     self.review(document)
                 } else {
                     self.error = String(localized: "This export holds nothing Vela can bring in.")
@@ -280,7 +280,7 @@ final class ThunderstormBackupImportSession: ObservableObject {
             guard let self, !Task.isCancelled, self.operationID == operation else { return }
             var ids = chosen
             if !code.isEmpty {
-                let confirmed = await ThunderstormBackupImportSession.confirmCommands(code)
+                let confirmed = await VelaBackupImportSession.confirmCommands(code)
                 guard !Task.isCancelled, self.operationID == operation else { return }
                 if !confirmed { ids.subtract(code.map { $0.id }) }
             }
@@ -288,7 +288,7 @@ final class ThunderstormBackupImportSession: ObservableObject {
                 self.phase = .review
                 return
             }
-            let summary = await ThunderstormLibraryBackup.restore(document, categories: ids)
+            let summary = await VelaLibraryBackup.restore(document, categories: ids)
             guard !Task.isCancelled, self.operationID == operation else { return }
             self.summary = summary
             self.document = nil
@@ -328,7 +328,7 @@ final class ThunderstormBackupImportSession: ObservableObject {
         return await DroppyNativeAlert.askWithSafeDefault(alert) == .alertFirstButtonReturn
     }
 
-    private static func detail(of document: ThunderstormBackupDocument) -> String {
+    private static func detail(of document: VelaBackupDocument) -> String {
         if document.source == .raycast { return String(localized: "Raycast export") }
         guard let created = document.created else { return "" }
         let date = created.formatted(date: .abbreviated, time: .shortened)
@@ -341,13 +341,13 @@ final class ThunderstormBackupImportSession: ObservableObject {
 
 // MARK: - The Backup page
 
-struct ThunderstormBackupPage: View {
-    static let backupAnchor = "droplet-thunderstorm-backup"
-    static let raycastAnchor = "droplet-thunderstorm-raycast-import"
-    static let mirrorAnchor = "droplet-thunderstorm-backup-mirror"
+struct VelaBackupPage: View {
+    static let backupAnchor = "droplet-vela-backup"
+    static let raycastAnchor = "droplet-vela-raycast-import"
+    static let mirrorAnchor = "droplet-vela-backup-mirror"
 
-    @ObservedObject private var flows = ThunderstormBackupFlows.shared
-    @ObservedObject private var mirror = ThunderstormBackupMirror.shared
+    @ObservedObject private var flows = VelaBackupFlows.shared
+    @ObservedObject private var mirror = VelaBackupMirror.shared
     @State private var rows: [Row] = []
     @State private var chosen: Set<String> = []
 
@@ -363,10 +363,10 @@ struct ThunderstormBackupPage: View {
                 LabeledContent {
                     HStack(spacing: 8) {
                         Button(String(localized: "Import…")) {
-                            Task { await ThunderstormBackupFlows.shared.chooseBackup(fromLauncher: false) }
+                            Task { await VelaBackupFlows.shared.chooseBackup(fromLauncher: false) }
                         }
                         Button(String(localized: "Export…")) {
-                            Task { await ThunderstormBackupFlows.shared.export(fromLauncher: false) }
+                            Task { await VelaBackupFlows.shared.export(fromLauncher: false) }
                         }
                         .disabled(chosen.isEmpty)
                     }
@@ -378,7 +378,7 @@ struct ThunderstormBackupPage: View {
                 .settingsSearchAnchor(Self.backupAnchor)
                 LabeledContent {
                     Button(String(localized: "Choose export…")) {
-                        Task { await ThunderstormBackupFlows.shared.chooseRaycastExport(fromLauncher: false) }
+                        Task { await VelaBackupFlows.shared.chooseRaycastExport(fromLauncher: false) }
                     }
                     .disabled(flows.isWorking)
                 } label: {
@@ -415,9 +415,9 @@ struct ThunderstormBackupPage: View {
                         get: { mirror.isOn },
                         set: { isOn in
                             if isOn {
-                                Task { await ThunderstormBackupMirror.shared.chooseFolder() }
+                                Task { await VelaBackupMirror.shared.chooseFolder() }
                             } else {
-                                ThunderstormBackupMirror.shared.setFolder(nil)
+                                VelaBackupMirror.shared.setFolder(nil)
                             }
                         }
                     )
@@ -426,7 +426,7 @@ struct ThunderstormBackupPage: View {
                 if let folder = mirror.folder {
                     LabeledContent {
                         Button(String(localized: "Choose…")) {
-                            Task { await ThunderstormBackupMirror.shared.chooseFolder() }
+                            Task { await VelaBackupMirror.shared.chooseFolder() }
                         }
                     } label: {
                         Text("Folder")
@@ -442,25 +442,25 @@ struct ThunderstormBackupPage: View {
             get: { chosen.contains(id) },
             set: { isOn in
                 if isOn { chosen.insert(id) } else { chosen.remove(id) }
-                ThunderstormLibraryBackup.setChosenForExport(isOn, categoryID: id)
+                VelaLibraryBackup.setChosenForExport(isOn, categoryID: id)
             }
         )
     }
 
     private func reload() {
-        rows = ThunderstormLibraryBackup.allCategories.map { category in
-            Row(id: category.id, title: category.title(), count: ThunderstormLibraryBackup.localCount(of: category))
+        rows = VelaLibraryBackup.allCategories.map { category in
+            Row(id: category.id, title: category.title(), count: VelaLibraryBackup.localCount(of: category))
         }
-        chosen = ThunderstormLibraryBackup.chosenForExport
+        chosen = VelaLibraryBackup.chosenForExport
     }
 }
 
 // MARK: - The Import page
 
-struct ThunderstormBackupImportPage: View {
+struct VelaBackupImportPage: View {
     static let pageID = "backup:import"
 
-    @ObservedObject private var session = ThunderstormBackupImportSession.shared
+    @ObservedObject private var session = VelaBackupImportSession.shared
     @State private var passphrase = ""
 
     var body: some View {
@@ -558,7 +558,7 @@ struct ThunderstormBackupImportPage: View {
             settingsFooterButtonBar {
                 Button(String(localized: "Cancel"), action: close)
                 Button(String(localized: "Import")) {
-                    ThunderstormBackupImportSession.shared.runImport()
+                    VelaBackupImportSession.shared.runImport()
                 }
                 .disabled(session.selected.isEmpty)
             }
@@ -602,9 +602,9 @@ struct ThunderstormBackupImportPage: View {
             get: { session.selected.contains(id) },
             set: { isOn in
                 if isOn {
-                    ThunderstormBackupImportSession.shared.selected.insert(id)
+                    VelaBackupImportSession.shared.selected.insert(id)
                 } else {
-                    ThunderstormBackupImportSession.shared.selected.remove(id)
+                    VelaBackupImportSession.shared.selected.remove(id)
                 }
             }
         )
@@ -613,24 +613,24 @@ struct ThunderstormBackupImportPage: View {
     private func unlock() {
         let typed = passphrase
         passphrase = ""
-        ThunderstormBackupImportSession.shared.unlock(passphrase: typed)
+        VelaBackupImportSession.shared.unlock(passphrase: typed)
     }
 
     private func close() {
         passphrase = ""
-        ThunderstormBackupImportSession.shared.reset()
-        BuiltInDropletSettingsPages.goBack(from: .thunderstorm)
+        VelaBackupImportSession.shared.reset()
+        BuiltInDropletSettingsPages.goBack(from: .vela)
     }
 }
 
 // MARK: - Launcher commands
 
-/// "Export Thunderstorm Backup", "Import Thunderstorm Backup" and "Import
+/// "Export Vela Backup", "Import Vela Backup" and "Import
 /// Raycast Settings": catalog commands, so each can have a hotkey, an alias
 /// and a place in favourites like any other.
 @MainActor
-final class ThunderstormBackupCommandProvider: ThunderstormLibraryProvider {
-    static let shared = ThunderstormBackupCommandProvider()
+final class VelaBackupCommandProvider: VelaLibraryProvider {
+    static let shared = VelaBackupCommandProvider()
     let commandPrefix = "backup"
 
     static let exportCommandID = "backup:export"
@@ -639,9 +639,9 @@ final class ThunderstormBackupCommandProvider: ThunderstormLibraryProvider {
 
     private init() {}
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         [
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.exportCommandID,
                 title: String(localized: "Export Vela Backup"),
                 subtitle: String(localized: "Backup"),
@@ -650,7 +650,7 @@ final class ThunderstormBackupCommandProvider: ThunderstormLibraryProvider {
                 keywords: ["backup", "back up", "export", "save library", "settings"],
                 rankingBias: 12
             ),
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.importCommandID,
                 title: String(localized: "Import Vela Backup"),
                 subtitle: String(localized: "Backup"),
@@ -659,7 +659,7 @@ final class ThunderstormBackupCommandProvider: ThunderstormLibraryProvider {
                 keywords: ["backup", "import", "restore", "library"],
                 rankingBias: 12
             ),
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.importRaycastCommandID,
                 title: String(localized: "Import Raycast Settings"),
                 subtitle: String(localized: "Backup"),
@@ -676,11 +676,11 @@ final class ThunderstormBackupCommandProvider: ThunderstormLibraryProvider {
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
         switch commandID {
         case Self.exportCommandID:
-            return { Task { await ThunderstormBackupFlows.shared.export(fromLauncher: true) } }
+            return { Task { await VelaBackupFlows.shared.export(fromLauncher: true) } }
         case Self.importCommandID:
-            return { Task { await ThunderstormBackupFlows.shared.chooseBackup(fromLauncher: true) } }
+            return { Task { await VelaBackupFlows.shared.chooseBackup(fromLauncher: true) } }
         case Self.importRaycastCommandID:
-            return { Task { await ThunderstormBackupFlows.shared.chooseRaycastExport(fromLauncher: true) } }
+            return { Task { await VelaBackupFlows.shared.chooseRaycastExport(fromLauncher: true) } }
         default:
             return nil
         }

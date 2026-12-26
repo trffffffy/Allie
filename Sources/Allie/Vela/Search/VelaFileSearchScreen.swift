@@ -1,15 +1,15 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormFileSearchScreen.swift
+//  VelaFileSearchScreen.swift
 //  Droppy
 //
 //  "Search Files": a screen of its own for files and folders, opened by its
 //  command (and its hotkey), by Space on the empty root search, and by the
 //  "Search files" fallback with the typed text. Results on the left, the
-//  highlighted file in detail on the right (`ThunderstormFileDetailPane`).
+//  highlighted file in detail on the right (`VelaFileDetailPane`).
 //
 //  Keys: ↑ ↓ (⌃N ⌃P) move, ↵ opens, ⌘1 to ⌘0 open the first ten rows, ⌘Y
-//  Quick Look, ⌘K every action (`ThunderstormFileActions`), ⌘P the filter:
+//  Quick Look, ⌘K every action (`VelaFileActions`), ⌘P the filter:
 //  All, Folders, Documents, Images, Audio, Video, Archives, Code, and a
 //  Finder tag. With the filter up, ↑ ↓ ← → move through it, ↵ or a digit
 //  picks, ⌘P or Escape closes it (and Escape closes only it, before the
@@ -27,7 +27,7 @@ import Combine
 import SwiftUI
 
 @MainActor
-final class ThunderstormFileSearchScreen: ThunderstormScreen {
+final class VelaFileSearchScreen: VelaScreen {
     static let screenID = "files.search"
 
     enum Phase: Equatable {
@@ -39,14 +39,14 @@ final class ThunderstormFileSearchScreen: ThunderstormScreen {
 
     /// One row of the filter menu: a kind, or a tag (nil: any).
     enum FilterEntry: Hashable {
-        case kind(ThunderstormFileTypeFilter)
+        case kind(VelaFileTypeFilter)
         case tag(Int?)
     }
 
-    @Published private(set) var hits: [ThunderstormFileHit] = []
+    @Published private(set) var hits: [VelaFileHit] = []
     @Published private(set) var phase: Phase = .searching
     @Published private(set) var selectedPath: String?
-    @Published private(set) var typeFilter: ThunderstormFileTypeFilter = .anyKind
+    @Published private(set) var typeFilter: VelaFileTypeFilter = .anyKind
     /// A Finder colour picked in the filter menu.
     @Published private(set) var tagColor: Int?
     /// No folder is searched at all (File search page).
@@ -55,11 +55,11 @@ final class ThunderstormFileSearchScreen: ThunderstormScreen {
     @Published private(set) var filterMenuIndex = 0
 
     /// What the rows on screen were found for.
-    private(set) var listedQuery = ThunderstormFileQuery("")
+    private(set) var listedQuery = VelaFileQuery("")
     private(set) var listsRecents = true
 
     /// The detail pane's reader, observed by the pane alone.
-    let previewLoader = ThunderstormFilePreviewLoader()
+    let previewLoader = VelaFilePreviewLoader()
 
     private var searchTask: Task<Void, Never>?
     private var generation = 0
@@ -69,13 +69,13 @@ final class ThunderstormFileSearchScreen: ThunderstormScreen {
     private var observers: [AnyCancellable] = []
 
     static let filterEntries: [FilterEntry] =
-        ThunderstormFileTypeFilter.allCases.map { FilterEntry.kind($0) }
+        VelaFileTypeFilter.allCases.map { FilterEntry.kind($0) }
         + [FilterEntry.tag(nil)]
-        + ThunderstormFileTags.colorOrder.map { FilterEntry.tag($0) }
+        + VelaFileTags.colorOrder.map { FilterEntry.tag($0) }
 
     init(query: String = "") {
         super.init(
-            id: ThunderstormFileSearchScreen.screenID,
+            id: VelaFileSearchScreen.screenID,
             title: String(localized: "Search Files"),
             symbolName: "doc.text.magnifyingglass",
             searchPlaceholder: String(localized: "Search files…")
@@ -90,15 +90,15 @@ final class ThunderstormFileSearchScreen: ThunderstormScreen {
         // The folders the system index is asked for are worked out once per
         // appearance; a change to the searched folders starts over. This
         // arrives before the exclusions' notification that searches again.
-        NotificationCenter.default.publisher(for: ThunderstormFileScopes.didChange)
-            .sink { _ in ThunderstormFileSearchEngine.invalidateSpotlightScopes() }
+        NotificationCenter.default.publisher(for: VelaFileScopes.didChange)
+            .sink { _ in VelaFileSearchEngine.invalidateSpotlightScopes() }
             .store(in: &observers)
         // A change to the searched folders posts this one too.
-        NotificationCenter.default.publisher(for: ThunderstormFileExclusions.didChange)
+        NotificationCenter.default.publisher(for: VelaFileExclusions.didChange)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.search(immediately: true) }
             .store(in: &observers)
-        ThunderstormFileSearchSettings.shared.objectWillChange
+        VelaFileSearchSettings.shared.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.search(immediately: true) }
             .store(in: &observers)
@@ -114,16 +114,16 @@ final class ThunderstormFileSearchScreen: ThunderstormScreen {
 
     override func didAppear() {
         // A folder made in the home folder since the last time is searched.
-        ThunderstormFileSearchEngine.invalidateSpotlightScopes()
-        Task(priority: .utility) { await ThunderstormPathIndex.shared.warm() }
-        ThunderstormFileTextIndex.screenOpened()
+        VelaFileSearchEngine.invalidateSpotlightScopes()
+        Task(priority: .utility) { await VelaPathIndex.shared.warm() }
+        VelaFileTextIndex.screenOpened()
         search(immediately: true)
     }
 
     override func willDisappear() {
         searchTask?.cancel()
         previewLoader.cancel()
-        ThunderstormQuickLook.shared.dismiss()
+        VelaQuickLook.shared.dismiss()
     }
 
     /// Runs the search for what is typed and the filter, a beat after the
@@ -132,7 +132,7 @@ final class ThunderstormFileSearchScreen: ThunderstormScreen {
         searchTask?.cancel()
         generation += 1
         let generation = self.generation
-        let request = ThunderstormFileSearchEngine.request(for: query, typeFilter: typeFilter, tagColor: tagColor)
+        let request = VelaFileSearchEngine.request(for: query, typeFilter: typeFilter, tagColor: tagColor)
         if hasNoScopes != request.scopes.isEmpty { hasNoScopes = request.scopes.isEmpty }
         if phase != .searching { phase = .searching }
         searchTask = Task { [weak self] in
@@ -140,13 +140,13 @@ final class ThunderstormFileSearchScreen: ThunderstormScreen {
                 try? await Task.sleep(nanoseconds: 110_000_000)
             }
             guard !Task.isCancelled else { return }
-            await ThunderstormFileSearchEngine.run(request) { [weak self] stage in
+            await VelaFileSearchEngine.run(request) { [weak self] stage in
                 self?.apply(stage, generation: generation, request: request)
             }
         }
     }
 
-    private func apply(_ stage: ThunderstormFileSearchEngine.Stage, generation: Int, request: ThunderstormFileSearchEngine.Request) {
+    private func apply(_ stage: VelaFileSearchEngine.Stage, generation: Int, request: VelaFileSearchEngine.Request) {
         guard generation == self.generation else { return }
         listedQuery = request.query
         listsRecents = request.listsRecents
@@ -162,7 +162,7 @@ final class ThunderstormFileSearchScreen: ThunderstormScreen {
 
     // MARK: - Selection
 
-    var selectedHit: ThunderstormFileHit? {
+    var selectedHit: VelaFileHit? {
         guard let selectedPath else { return nil }
         return hits.first { $0.path == selectedPath }
     }
@@ -176,14 +176,14 @@ final class ThunderstormFileSearchScreen: ThunderstormScreen {
     /// read ahead.
     private func showSelection() {
         let hit = selectedHit
-        var neighbors: [ThunderstormFileHit] = []
+        var neighbors: [VelaFileHit] = []
         if let hit, let index = hits.firstIndex(of: hit) {
             if index + 1 < hits.count { neighbors.append(hits[index + 1]) }
             if index + 2 < hits.count { neighbors.append(hits[index + 2]) }
             if index > 0 { neighbors.append(hits[index - 1]) }
         }
         previewLoader.show(hit, neighbors: neighbors)
-        ThunderstormQuickLook.shared.follow(hit?.url)
+        VelaQuickLook.shared.follow(hit?.url)
     }
 
     private func step(by offset: Int) {
@@ -194,13 +194,13 @@ final class ThunderstormFileSearchScreen: ThunderstormScreen {
     }
 
     /// A click on a row.
-    func choose(_ hit: ThunderstormFileHit) {
+    func choose(_ hit: VelaFileHit) {
         selectionFollowsTop = false
         select(hit.path)
     }
 
-    func open(_ hit: ThunderstormFileHit) {
-        ThunderstormFileOperations.open(hit, query: query)
+    func open(_ hit: VelaFileHit) {
+        VelaFileOperations.open(hit, query: query)
     }
 
     /// After a move, a copy or the Trash: the list again, keeping the place.
@@ -238,24 +238,24 @@ final class ThunderstormFileSearchScreen: ThunderstormScreen {
     }
 
     /// The menu's two columns: kinds, then tags.
-    static var kindCount: Int { ThunderstormFileTypeFilter.allCases.count }
+    static var kindCount: Int { VelaFileTypeFilter.allCases.count }
 
     // MARK: - Keys
 
     override func handleKey(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        if ThunderstormKeyChord.dropdown.matches(event) {
+        if VelaKeyChord.dropdown.matches(event) {
             toggleFilterMenu()
             return true
         }
         if isFilterMenuOpen {
             return handleFilterMenuKey(event, modifiers: modifiers)
         }
-        if ThunderstormKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) {
+        if VelaKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) {
             step(by: 1)
             return true
         }
-        if ThunderstormKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) {
+        if VelaKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) {
             step(by: -1)
             return true
         }
@@ -267,7 +267,7 @@ final class ThunderstormFileSearchScreen: ThunderstormScreen {
             step(by: -8)
             return true
         }
-        for slot in 0..<10 where ThunderstormKeyChord.quickOpen(slot: slot).matches(event) {
+        for slot in 0..<10 where VelaKeyChord.quickOpen(slot: slot).matches(event) {
             if hits.indices.contains(slot) { open(hits[slot]) }
             return true
         }
@@ -275,11 +275,11 @@ final class ThunderstormFileSearchScreen: ThunderstormScreen {
     }
 
     private func handleFilterMenuKey(_ event: NSEvent, modifiers: NSEvent.ModifierFlags) -> Bool {
-        if ThunderstormKeyChord.nextRow.matches(event) {
+        if VelaKeyChord.nextRow.matches(event) {
             moveFilterHighlight(by: 1)
             return true
         }
-        if ThunderstormKeyChord.previousRow.matches(event) {
+        if VelaKeyChord.previousRow.matches(event) {
             moveFilterHighlight(by: -1)
             return true
         }
@@ -327,84 +327,84 @@ final class ThunderstormFileSearchScreen: ThunderstormScreen {
     // MARK: - Actions
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormFileSearchView(screen: self))
+        AnyView(VelaFileSearchView(screen: self))
     }
 
     override var actionsTitle: String? { selectedHit?.name }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         if hasNoScopes { return settingsItem(startsSection: false, isPrimary: true) }
         guard let hit = selectedHit else { return nil }
-        return ThunderstormFileActions.openItem(hit, query: query)
+        return VelaFileActions.openItem(hit, query: query)
     }
 
-    override var actions: [ThunderstormMenuItem] {
-        var items: [ThunderstormMenuItem] = []
+    override var actions: [VelaMenuItem] {
+        var items: [VelaMenuItem] = []
         if let hit = selectedHit {
-            items += ThunderstormFileActions.screenItems(for: hit, query: query) { [weak self] in
+            items += VelaFileActions.screenItems(for: hit, query: query) { [weak self] in
                 self?.refresh()
             }
         }
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "files.filter",
             title: String(localized: "Filter…"),
             symbolName: "line.3.horizontal.decrease.circle",
             startsSection: !items.isEmpty,
-            chord: ThunderstormKeyChord.dropdown
+            chord: VelaKeyChord.dropdown
         ) { [weak self] in
             self?.toggleFilterMenu()
         })
-        let searchesContents = ThunderstormFileSearchSettings.shared.searchesContents
-        items.append(ThunderstormMenuItem(
+        let searchesContents = VelaFileSearchSettings.shared.searchesContents
+        items.append(VelaMenuItem(
             id: "files.contents",
             title: searchesContents
                 ? String(localized: "Search Names Only")
                 : String(localized: "Search File Contents"),
             symbolName: searchesContents ? "textformat" : "doc.text.magnifyingglass"
         ) {
-            ThunderstormFileSearchSettings.shared.searchesContents.toggle()
+            VelaFileSearchSettings.shared.searchesContents.toggle()
         })
         items.append(settingsItem(startsSection: false, isPrimary: false))
         return items
     }
 
-    private func settingsItem(startsSection: Bool, isPrimary: Bool) -> ThunderstormMenuItem {
-        ThunderstormMenuItem(
+    private func settingsItem(startsSection: Bool, isPrimary: Bool) -> VelaMenuItem {
+        VelaMenuItem(
             id: isPrimary ? "open" : "files.settings",
             title: String(localized: "File Search Settings…"),
             symbolName: "slider.horizontal.3",
             startsSection: startsSection,
             shortcut: isPrimary ? ["↵"] : nil
         ) {
-            ThunderstormFileSearchFeature.openSettings()
+            VelaFileSearchFeature.openSettings()
         }
     }
 }
 
 // MARK: - The screen
 
-private struct ThunderstormFileSearchView: View {
-    @ObservedObject var screen: ThunderstormFileSearchScreen
+private struct VelaFileSearchView: View {
+    @ObservedObject var screen: VelaFileSearchScreen
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         let hits = screen.hits
         HStack(spacing: 0) {
             VStack(spacing: 0) {
-                ThunderstormFileSearchBar(screen: screen)
+                VelaFileSearchBar(screen: screen)
                 if hits.isEmpty {
                     emptyState
                         .padding(.bottom, Style.Metric.footerHeight)
                 } else {
-                    ThunderstormFileResultList(screen: screen, hits: hits)
+                    VelaFileResultList(screen: screen, hits: hits)
                 }
             }
             .frame(width: hits.isEmpty ? nil : Style.Metric.windowWidth * Style.Metric.splitListFraction)
             .frame(maxWidth: hits.isEmpty ? CGFloat.infinity : nil, maxHeight: .infinity, alignment: .top)
             .overlay(alignment: .topTrailing) {
                 if screen.isFilterMenuOpen {
-                    ThunderstormFileFilterMenu(screen: screen)
+                    VelaFileFilterMenu(screen: screen)
                         .padding(.top, Style.scaled(30))
                         .padding(.trailing, Style.Gap.standard)
                         .transition(.opacity)
@@ -417,7 +417,7 @@ private struct ThunderstormFileSearchView: View {
                     .fill(Style.Ink.divider)
                     .frame(width: Style.Metric.hairline)
                     .padding(.bottom, Style.Metric.footerHeight)
-                ThunderstormFileDetailPane(hit: hit, loader: screen.previewLoader)
+                VelaFileDetailPane(hit: hit, loader: screen.previewLoader)
             }
         }
     }
@@ -425,38 +425,38 @@ private struct ThunderstormFileSearchView: View {
     @ViewBuilder
     private var emptyState: some View {
         if screen.hasNoScopes {
-            ThunderstormEmptyResults(
+            VelaEmptyResults(
                 text: String(localized: "No folders are searched. Add one in File search settings."),
                 symbolName: "folder.badge.questionmark"
             )
         } else if screen.phase == .unavailable {
-            ThunderstormEmptyResults(
+            VelaEmptyResults(
                 text: String(localized: "File search is unavailable. Spotlight may be off for these folders."),
                 symbolName: "exclamationmark.magnifyingglass"
             )
         } else if screen.phase == .searching {
-            ThunderstormEmptyResults(text: String(localized: "Searching…"), isSearching: true)
+            VelaEmptyResults(text: String(localized: "Searching…"), isSearching: true)
         } else if screen.listsRecents {
-            ThunderstormEmptyResults(
+            VelaEmptyResults(
                 text: String(localized: "Type to search your files."),
                 symbolName: "doc.text.magnifyingglass"
             )
         } else if screen.listedQuery.tagText != nil || screen.tagColor != nil {
-            ThunderstormEmptyResults(
+            VelaEmptyResults(
                 text: String(localized: "No files with that tag."),
                 symbolName: "tag"
             )
         } else {
-            ThunderstormEmptyResults(text: screen.typeFilter.emptyMessage, symbolName: screen.typeFilter.symbolName)
+            VelaEmptyResults(text: screen.typeFilter.emptyMessage, symbolName: screen.typeFilter.symbolName)
         }
     }
 }
 
 /// Above the list: what it shows, and the filter.
-private struct ThunderstormFileSearchBar: View {
-    @ObservedObject var screen: ThunderstormFileSearchScreen
+private struct VelaFileSearchBar: View {
+    @ObservedObject var screen: VelaFileSearchScreen
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         HStack(spacing: Style.Gap.snug) {
@@ -476,10 +476,10 @@ private struct ThunderstormFileSearchBar: View {
                         .font(.system(size: Style.scaled(10), weight: .semibold))
                     Text(verbatim: screen.typeFilter.title)
                         .font(Style.Fonts.chip)
-                    if let color = screen.tagColor.flatMap(ThunderstormFileTags.color(forIndex:)) {
+                    if let color = screen.tagColor.flatMap(VelaFileTags.color(forIndex:)) {
                         Circle().fill(color).frame(width: Style.scaled(7), height: Style.scaled(7))
                     }
-                    ThunderstormKeyCaps(caps: ["⌘", "P"])
+                    VelaKeyCaps(caps: ["⌘", "P"])
                 }
                 .foregroundStyle(Style.Ink.secondary)
                 .padding(.leading, Style.Gap.snug)
@@ -500,11 +500,11 @@ private struct ThunderstormFileSearchBar: View {
 }
 
 /// The rows, kept scrolled to the highlight.
-private struct ThunderstormFileResultList: View {
-    @ObservedObject var screen: ThunderstormFileSearchScreen
-    let hits: [ThunderstormFileHit]
+private struct VelaFileResultList: View {
+    @ObservedObject var screen: VelaFileSearchScreen
+    let hits: [VelaFileHit]
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         let selectedPath = screen.selectedPath
@@ -512,7 +512,7 @@ private struct ThunderstormFileResultList: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(hits.enumerated()), id: \.element.id) { index, hit in
-                        ThunderstormFileRow(
+                        VelaFileRow(
                             hit: hit,
                             isSelected: hit.path == selectedPath,
                             slotKey: index < 10 ? (index == 9 ? "0" : String(index + 1)) : nil,
@@ -545,8 +545,8 @@ private struct ThunderstormFileResultList: View {
 
 /// Equatable on what it draws, so a selection step redraws the two rows it
 /// moves between, not every row on screen.
-private struct ThunderstormFileRow: View, Equatable {
-    let hit: ThunderstormFileHit
+private struct VelaFileRow: View, Equatable {
+    let hit: VelaFileHit
     let isSelected: Bool
     let slotKey: String?
     let showsDate: Bool
@@ -554,7 +554,7 @@ private struct ThunderstormFileRow: View, Equatable {
     @State private var hovered = false
     @State private var icon: NSImage?
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.hit == rhs.hit
@@ -566,7 +566,7 @@ private struct ThunderstormFileRow: View, Equatable {
     /// The icon as soon as the cache has it, so a row scrolled back into
     /// view draws it on its first frame.
     private var shownIcon: NSImage? {
-        icon ?? ThunderstormIconProvider.shared.iconIfAvailable(for: hit.searchResult)
+        icon ?? VelaIconProvider.shared.iconIfAvailable(for: hit.searchResult)
     }
 
     var body: some View {
@@ -593,7 +593,7 @@ private struct ThunderstormFileRow: View, Equatable {
                         .lineLimit(1)
                         .truncationMode(.middle)
                     if !hit.tags.isEmpty {
-                        ThunderstormFileTagDots(tags: hit.tags)
+                        VelaFileTagDots(tags: hit.tags)
                     }
                 }
                 Text(verbatim: hit.location)
@@ -607,7 +607,7 @@ private struct ThunderstormFileRow: View, Equatable {
             Spacer(minLength: Style.Gap.tight)
 
             if slotKey != nil || accessory != nil {
-                ThunderstormFileRowTrailing(slotKey: slotKey, accessory: accessory)
+                VelaFileRowTrailing(slotKey: slotKey, accessory: accessory)
             }
         }
         .padding(.horizontal, Style.Gap.standard)
@@ -618,11 +618,11 @@ private struct ThunderstormFileRow: View, Equatable {
                 .fill(isSelected ? Style.Ink.selectedRow : (hovered ? Style.Ink.hoveredRow : Color.clear))
         )
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
         .task(id: hit.path) {
             let result = hit.searchResult
-            guard ThunderstormIconProvider.shared.iconIfAvailable(for: result) == nil else { return }
-            icon = try? await ThunderstormIconProvider.shared.loadIcon(for: result)
+            guard VelaIconProvider.shared.iconIfAvailable(for: result) == nil else { return }
+            icon = try? await VelaIconProvider.shared.loadIcon(for: result)
         }
     }
 
@@ -645,17 +645,17 @@ private struct ThunderstormFileRow: View, Equatable {
 /// A row's ⌘1…⌘0 while ⌘ is held, else why it is listed. Only this
 /// observes the key (and nothing else of the pointer), so pressing it
 /// redraws these, not every row.
-private struct ThunderstormFileRowTrailing: View {
+private struct VelaFileRowTrailing: View {
     let slotKey: String?
     let accessory: String?
 
-    @ObservedObject private var command = ThunderstormPointerState.shared.command
+    @ObservedObject private var command = VelaPointerState.shared.command
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         if let slotKey, command.isHeld {
-            ThunderstormKeyCaps(caps: ["⌘", slotKey], style: .filled)
+            VelaKeyCaps(caps: ["⌘", slotKey], style: .filled)
         } else if let accessory {
             Text(verbatim: accessory)
                 .font(.system(size: Style.scaled(10)))
@@ -667,24 +667,24 @@ private struct ThunderstormFileRowTrailing: View {
 }
 
 /// ⌘P: the kinds on the left, the tags on the right.
-private struct ThunderstormFileFilterMenu: View {
-    @ObservedObject var screen: ThunderstormFileSearchScreen
+private struct VelaFileFilterMenu: View {
+    @ObservedObject var screen: VelaFileSearchScreen
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
-        let entries = ThunderstormFileSearchScreen.filterEntries
-        let kindCount = ThunderstormFileSearchScreen.kindCount
+        let entries = VelaFileSearchScreen.filterEntries
+        let kindCount = VelaFileSearchScreen.kindCount
         HStack(alignment: .top, spacing: Style.Gap.tight) {
             column(title: String(localized: "Kind"), range: 0..<kindCount, entries: entries)
             column(title: String(localized: "Tags"), range: kindCount..<entries.count, entries: entries)
         }
         .padding(Style.Gap.tight)
         .frame(width: Style.scaled(340))
-        .thunderstormMenuSurface(in: RoundedRectangle(cornerRadius: Style.Corner.menu, style: .continuous))
+        .velaMenuSurface(in: RoundedRectangle(cornerRadius: Style.Corner.menu, style: .continuous))
     }
 
-    private func column(title: String, range: Range<Int>, entries: [ThunderstormFileSearchScreen.FilterEntry]) -> some View {
+    private func column(title: String, range: Range<Int>, entries: [VelaFileSearchScreen.FilterEntry]) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(verbatim: title)
                 .font(Style.Fonts.sectionTitle)
@@ -692,9 +692,9 @@ private struct ThunderstormFileFilterMenu: View {
                 .padding(.horizontal, Style.Gap.standard)
                 .padding(.vertical, Style.Gap.hair)
             ForEach(Array(range), id: \.self) { index in
-                ThunderstormFileFilterRow(
+                VelaFileFilterRow(
                     entry: entries[index],
-                    number: index < ThunderstormFileSearchScreen.kindCount ? index + 1 : nil,
+                    number: index < VelaFileSearchScreen.kindCount ? index + 1 : nil,
                     isChosen: isChosen(entries[index]),
                     isHighlighted: screen.filterMenuIndex == index
                 ) {
@@ -705,7 +705,7 @@ private struct ThunderstormFileFilterMenu: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func isChosen(_ entry: ThunderstormFileSearchScreen.FilterEntry) -> Bool {
+    private func isChosen(_ entry: VelaFileSearchScreen.FilterEntry) -> Bool {
         switch entry {
         case .kind(let filter): return filter == screen.typeFilter
         case .tag(let color): return color == screen.tagColor
@@ -713,8 +713,8 @@ private struct ThunderstormFileFilterMenu: View {
     }
 }
 
-private struct ThunderstormFileFilterRow: View {
-    let entry: ThunderstormFileSearchScreen.FilterEntry
+private struct VelaFileFilterRow: View {
+    let entry: VelaFileSearchScreen.FilterEntry
     let number: Int?
     let isChosen: Bool
     let isHighlighted: Bool
@@ -722,7 +722,7 @@ private struct ThunderstormFileFilterRow: View {
 
     @State private var hovered = false
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         HStack(spacing: Style.Gap.snug) {
@@ -734,7 +734,7 @@ private struct ThunderstormFileFilterRow: View {
                         .foregroundStyle(Style.Ink.menuGlyph)
                 case .tag(let color?):
                     Circle()
-                        .fill(ThunderstormFileTags.color(forIndex: color) ?? Style.Ink.secondary)
+                        .fill(VelaFileTags.color(forIndex: color) ?? Style.Ink.secondary)
                         .frame(width: Style.scaled(9), height: Style.scaled(9))
                 case .tag(nil):
                     Image(systemName: "tag")
@@ -768,7 +768,7 @@ private struct ThunderstormFileFilterRow: View {
                 .fill(isHighlighted || hovered ? Style.Ink.hoveredMenuItem : Color.clear)
         )
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
         .onTapGesture(perform: onPick)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isHighlighted ? [.isButton, .isSelected] : .isButton)
@@ -778,7 +778,7 @@ private struct ThunderstormFileFilterRow: View {
     private var title: String {
         switch entry {
         case .kind(let filter): return filter.title
-        case .tag(let color?): return ThunderstormFileTags.colorTitle(forIndex: color)
+        case .tag(let color?): return VelaFileTags.colorTitle(forIndex: color)
         case .tag(nil): return String(localized: "Any tag")
         }
     }

@@ -1,19 +1,19 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormDeeplinks.swift
+//  VelaDeeplinks.swift
 //  Droppy
 //
-//  Links that run anything in Thunderstorm, for Shortcuts, scripts, other
+//  Links that run anything in Vela, for Shortcuts, scripts, other
 //  launchers and web pages:
 //
-//    droppy://thunderstorm                         opens the launcher
-//    droppy://thunderstorm/search?query=…          opens it searching for …
-//    droppy://thunderstorm/run?entry=<entry id>    runs that entry
+//    droppy://vela                         opens the launcher
+//    droppy://vela/search?query=…          opens it searching for …
+//    droppy://vela/run?entry=<entry id>    runs that entry
 //        &arguments=<JSON object, or array>        values for its arguments
 //        &argument=<value>                         or one value, repeatable
 //        &fallbackText=<text>                      text for the search field
-//    droppy://thunderstorm/screen/<screen id>      opens a registered screen
-//    droppy://thunderstorm/extensions/<owner>/<extension>/<command>
+//    droppy://vela/screen/<screen id>      opens a registered screen
+//    droppy://vela/extensions/<owner>/<extension>/<command>
 //        ?arguments=…&launchType=…&fallbackText=…&context=…
 //
 //  The last is the shape Raycast's public documentation gives extension
@@ -34,7 +34,7 @@ import AppKit
 import Foundation
 
 @MainActor
-enum ThunderstormDeeplinks {
+enum VelaDeeplinks {
     enum Origin {
         /// Another app, a web page, Shortcuts: anything `URLSchemeHandler`
         /// was handed.
@@ -44,10 +44,10 @@ enum ThunderstormDeeplinks {
     }
 
     static let scheme = "droppy"
-    static let host = "thunderstorm"
+    static let host = "vela"
 
     /// The entries links from outside may run without asking, by entry id.
-    private static let consentKey = "thunderstormDeeplinkConsents"
+    private static let consentKey = "velaDeeplinkConsents"
 
     // MARK: - Building
 
@@ -70,7 +70,7 @@ enum ThunderstormDeeplinks {
         pasteboard.clearContents()
         pasteboard.setString(url.absoluteString, forType: .string)
         HapticFeedback.copy()
-        ThunderstormStatus.success(String(localized: "Deeplink copied"))
+        VelaStatus.success(String(localized: "Deeplink copied"))
     }
 
     /// Query values keep `&`, `=`, `+` and `#` encoded, which the URL query
@@ -83,11 +83,11 @@ enum ThunderstormDeeplinks {
 
     // MARK: - Routing
 
-    /// Routes a Thunderstorm link. True when it ran or opened something.
+    /// Routes a Vela link. True when it ran or opened something.
     @discardableResult
     static func handle(_ url: URL, origin: Origin) async -> Bool {
-        ThunderstormBootstrap.run()
-        guard ThunderstormWindowController.isOn else { return false }
+        VelaBootstrap.run()
+        guard VelaWindowController.isOn else { return false }
 
         let query = Query(url)
         let scheme = url.scheme?.lowercased()
@@ -118,10 +118,10 @@ enum ThunderstormDeeplinks {
             guard parts.count >= 4 else { return false }
             return await runExtension(parts: Array(parts[1...3]), query: query, origin: origin)
         case "screen":
-            guard parts.count > 1, ThunderstormScreens.isRegistered(parts[1]) else { return false }
-            return ThunderstormEntryRunner.run(
+            guard parts.count > 1, VelaScreens.isRegistered(parts[1]) else { return false }
+            return VelaEntryRunner.run(
                 entryID: "screen:\(parts[1])",
-                ThunderstormEntryRun(origin: .deeplink, fallbackText: query.fallbackText)
+                VelaEntryRun(origin: .deeplink, fallbackText: query.fallbackText)
             )
         default:
             return false
@@ -132,10 +132,10 @@ enum ThunderstormDeeplinks {
 
     private static func runEntry(_ entryID: String, query: Query, origin: Origin) async -> Bool {
         if origin == .external, needsConsent(entryID) {
-            let title = ThunderstormEntryResolver.title(for: entryID)
+            let title = VelaEntryResolver.title(for: entryID)
             guard await askConsent(key: entryID, title: title, remembers: !query.hasExecutionInput) else { return false }
         }
-        return ThunderstormEntryRunner.run(entryID: entryID, ThunderstormEntryRun(
+        return VelaEntryRunner.run(entryID: entryID, VelaEntryRun(
             origin: .deeplink,
             arguments: query.arguments,
             orderedArguments: query.orderedArguments,
@@ -145,7 +145,7 @@ enum ThunderstormDeeplinks {
 
     /// Opening something asks nothing; running a command requires consent.
     private static func needsConsent(_ entryID: String) -> Bool {
-        switch ThunderstormEntryID.kind(of: entryID) {
+        switch VelaEntryID.kind(of: entryID) {
         case .app, .setting, .integration:
             return false
         case .command, .unknown:
@@ -156,7 +156,7 @@ enum ThunderstormDeeplinks {
     // MARK: - Extensions
 
     private static func runExtension(parts: [String], query: Query, origin: Origin) async -> Bool {
-        let link = ThunderstormExtensionDeeplink(
+        let link = VelaExtensionDeeplink(
             owner: parts[0],
             extensionName: parts[1],
             commandName: parts[2],
@@ -166,8 +166,8 @@ enum ThunderstormDeeplinks {
             context: query.value("context")
         )
         var entryID: String?
-        if let commandID = ThunderstormExtensionDeeplinkRoute.commandID(for: link) {
-            entryID = ThunderstormEntryID.command(commandID)
+        if let commandID = VelaExtensionDeeplinkRoute.commandID(for: link) {
+            entryID = VelaEntryID.command(commandID)
         }
 
         if origin == .external {
@@ -175,7 +175,7 @@ enum ThunderstormDeeplinks {
             let title: String
             if let entryID {
                 key = entryID
-                title = ThunderstormEntryResolver.title(for: entryID)
+                title = VelaEntryResolver.title(for: entryID)
             } else {
                 key = "extension-link:\(link.owner)/\(link.extensionName)/\(link.commandName)"
                 title = link.commandName
@@ -185,18 +185,18 @@ enum ThunderstormDeeplinks {
 
         // The extension runtime takes these itself once it knows launch
         // types and context; until then the command runs like any entry.
-        if let handler = ThunderstormExtensionDeeplinkRoute.handler, handler(link) {
+        if let handler = VelaExtensionDeeplinkRoute.handler, handler(link) {
             return true
         }
         guard let entryID else {
             if let text = link.fallbackText, !text.isEmpty {
                 showLauncher(searching: text)
             } else {
-                ThunderstormStatus.failure(String(localized: "Vela could not find that."))
+                VelaStatus.failure(String(localized: "Vela could not find that."))
             }
             return false
         }
-        return ThunderstormEntryRunner.run(entryID: entryID, ThunderstormEntryRun(
+        return VelaEntryRunner.run(entryID: entryID, VelaEntryRun(
             origin: .deeplink,
             arguments: link.arguments,
             fallbackText: link.fallbackText
@@ -238,7 +238,7 @@ enum ThunderstormDeeplinks {
     // MARK: - Launcher
 
     private static func showLauncher(searching text: String?) {
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         guard let text, !text.isEmpty else {
             if !controller.isVisible { controller.show() }
             return
@@ -322,7 +322,7 @@ enum ThunderstormDeeplinks {
 /// An extension command link, in the shape Raycast's public documentation
 /// gives them: the command by owner, extension and command name, with the
 /// values it is launched with.
-struct ThunderstormExtensionDeeplink: Sendable {
+struct VelaExtensionDeeplink: Sendable {
     let owner: String
     let extensionName: String
     let commandName: String
@@ -337,19 +337,19 @@ struct ThunderstormExtensionDeeplink: Sendable {
 
 /// Where an extension link goes. The extension runtime owns what a command
 /// does with its launch type and context: it sets `handler` (from its own
-/// line in `ThunderstormBootstrap`) and takes every extension link from
+/// line in `VelaBootstrap`) and takes every extension link from
 /// then on. Until it does, the command runs like any other entry, with its
 /// arguments.
 @MainActor
-enum ThunderstormExtensionDeeplinkRoute {
+enum VelaExtensionDeeplinkRoute {
     /// True when it ran (or opened) the command.
-    static var handler: (@MainActor (ThunderstormExtensionDeeplink) -> Bool)?
+    static var handler: (@MainActor (VelaExtensionDeeplink) -> Bool)?
 
     /// The installed command a link names: the copy installed from that
     /// owner's listing ("owner.extension"), else any installed extension of
     /// that name.
-    static func commandID(for link: ThunderstormExtensionDeeplink) -> String? {
-        let store = ThunderstormExtensionStore.shared
+    static func commandID(for link: VelaExtensionDeeplink) -> String? {
+        let store = VelaExtensionStore.shared
         var installed = store.installedExtension(id: "\(link.owner).\(link.extensionName)")
         if installed == nil {
             for candidate in store.installed
@@ -360,7 +360,7 @@ enum ThunderstormExtensionDeeplinkRoute {
         }
         guard let installed else { return nil }
         for command in installed.manifest.commands where command.name == link.commandName {
-            return ThunderstormExtensionCommandProvider.commandID(installed, command)
+            return VelaExtensionCommandProvider.commandID(installed, command)
         }
         return nil
     }

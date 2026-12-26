@@ -1,17 +1,17 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormSnippets.swift
+//  VelaSnippets.swift
 //  Droppy
 //
-//  Snippets: saved text, pasted from Thunderstorm, or typed out anywhere by
-//  its keyword (`ThunderstormSnippetExpander`). Type ";addr" in any app and
+//  Snippets: saved text, pasted from Vela, or typed out anywhere by
+//  its keyword (`VelaSnippetExpander`). Type ";addr" in any app and
 //  it becomes the address. Text may carry placeholders
-//  (`ThunderstormPlaceholders`): `{clipboard}`, `{date}`, `{cursor}`,
+//  (`VelaPlaceholders`): `{clipboard}`, `{date}`, `{cursor}`,
 //  `{argument name="…"}`, another snippet with `{snippet name="…"}`.
 //
-//  Snippets live in Thunderstorm's library file, or, when the user picks a
+//  Snippets live in Vela's library file, or, when the user picks a
 //  folder, one Markdown file each in that folder
-//  (`ThunderstormSnippetFolder`), so they can sync through iCloud Drive or
+//  (`VelaSnippetFolder`), so they can sync through iCloud Drive or
 //  Git and be edited in any text editor.
 //
 
@@ -20,7 +20,7 @@ import ApplicationServices
 import Combine
 import Foundation
 
-struct ThunderstormSnippet: Codable, Identifiable, Hashable {
+struct VelaSnippet: Codable, Identifiable, Hashable {
     enum Format: String, Codable, CaseIterable, Sendable {
         /// Pasted as it is.
         case plain
@@ -95,25 +95,25 @@ struct ThunderstormSnippet: Codable, Identifiable, Hashable {
 }
 
 @MainActor
-final class ThunderstormSnippetStore: ObservableObject {
-    static let shared = ThunderstormSnippetStore()
+final class VelaSnippetStore: ObservableObject {
+    static let shared = VelaSnippetStore()
 
     /// The switch as it was before expansion asked for consent. Read once
     /// (`migrateExpansionSwitch`) and never again, so a library backup that
     /// still carries it cannot turn expansion on.
-    static let expansionEnabledKey = "thunderstormSnippetExpansionEnabled"
+    static let expansionEnabledKey = "velaSnippetExpansionEnabled"
     /// Keyword expansion: off until the user turns it on.
-    static let expansionOnKey = "thunderstormSnippetExpansionOn"
-    private static let expansionMigratedKey = "thunderstormSnippetExpansionMigrated"
+    static let expansionOnKey = "velaSnippetExpansionOn"
+    private static let expansionMigratedKey = "velaSnippetExpansionMigrated"
     /// Expand only once a space, Return or punctuation follows the keyword.
-    static let delimiterKey = "thunderstormSnippetExpandAfterDelimiter"
+    static let delimiterKey = "velaSnippetExpandAfterDelimiter"
     /// A keyword typed with a capital capitalises the snippet.
-    static let matchCaseKey = "thunderstormSnippetMatchKeywordCase"
+    static let matchCaseKey = "velaSnippetMatchKeywordCase"
     /// The folder snippets are kept in, one Markdown file each; unset for
     /// the library file.
-    static let folderKey = "thunderstormSnippetsFolder"
+    static let folderKey = "velaSnippetsFolder"
 
-    @Published private(set) var snippets: [ThunderstormSnippet]
+    @Published private(set) var snippets: [VelaSnippet]
     /// The snippets folder in use, nil for the library file.
     @Published private(set) var folderURL: URL?
     /// The folder is set but cannot be read (an unplugged disk): the last
@@ -123,13 +123,13 @@ final class ThunderstormSnippetStore: ObservableObject {
     /// they were last read, and read-only until the file reads again.
     @Published private(set) var unreadableIDs: Set<UUID> = []
 
-    private let file = ThunderstormJSONFile<[ThunderstormSnippet]>(name: "snippets.json")
-    private var folder: ThunderstormSnippetFolder?
+    private let file = VelaJSONFile<[VelaSnippet]>(name: "snippets.json")
+    private var folder: VelaSnippetFolder?
     /// Folder writes wait a moment, so typing in the editor is one write.
     private var pendingWrites: [UUID: Task<Void, Never>] = [:]
     private struct DirtyEdit {
         let generation = UUID()
-        let snippet: ThunderstormSnippet
+        let snippet: VelaSnippet
     }
     private var dirtyEdits: [UUID: DirtyEdit] = [:]
     private var conflictDialogs: [UUID: UUID] = [:]
@@ -153,7 +153,7 @@ final class ThunderstormSnippetStore: ObservableObject {
         snippets = file.load() ?? []
         Self.migrateExpansionSwitch(hasKeywords: snippets.contains { $0.keyword.count >= 2 })
         if let path = UserDefaults.standard.string(forKey: Self.folderKey), !path.isEmpty {
-            attachFolder(ThunderstormSnippetFolder(url: URL(fileURLWithPath: path, isDirectory: true)), loaded: nil)
+            attachFolder(VelaSnippetFolder(url: URL(fileURLWithPath: path, isDirectory: true)), loaded: nil)
         }
     }
 
@@ -169,7 +169,7 @@ final class ThunderstormSnippetStore: ObservableObject {
             if newValue, PermissionManager.shared.isInputMonitoringUndetermined {
                 _ = PermissionManager.shared.requestInputMonitoring()
             }
-            ThunderstormSnippetExpander.shared.reload()
+            VelaSnippetExpander.shared.reload()
         }
     }
 
@@ -178,7 +178,7 @@ final class ThunderstormSnippetStore: ObservableObject {
         set {
             UserDefaults.standard.set(newValue, forKey: Self.delimiterKey)
             objectWillChange.send()
-            ThunderstormSnippetExpander.shared.reload()
+            VelaSnippetExpander.shared.reload()
         }
     }
 
@@ -187,7 +187,7 @@ final class ThunderstormSnippetStore: ObservableObject {
         set {
             UserDefaults.standard.set(newValue, forKey: Self.matchCaseKey)
             objectWillChange.send()
-            ThunderstormSnippetExpander.shared.reload()
+            VelaSnippetExpander.shared.reload()
         }
     }
 
@@ -206,12 +206,12 @@ final class ThunderstormSnippetStore: ObservableObject {
 
     // MARK: Reading
 
-    func snippet(id: UUID) -> ThunderstormSnippet? {
+    func snippet(id: UUID) -> VelaSnippet? {
         snippets.first { $0.id == id }
     }
 
-    func snippet(forCommandID commandID: String) -> ThunderstormSnippet? {
-        let base = ThunderstormEntryID.baseCommandID(commandID)
+    func snippet(forCommandID commandID: String) -> VelaSnippet? {
+        let base = VelaEntryID.baseCommandID(commandID)
         guard base.hasPrefix("snippet:"), let id = UUID(uuidString: String(base.dropFirst("snippet:".count))) else {
             return nil
         }
@@ -219,11 +219,11 @@ final class ThunderstormSnippetStore: ObservableObject {
     }
 
     /// Pinned first, in the order they were pinned, then by name.
-    var sorted: [ThunderstormSnippet] {
+    var sorted: [VelaSnippet] {
         snippets.sorted(by: Self.listOrder)
     }
 
-    nonisolated static func listOrder(_ lhs: ThunderstormSnippet, _ rhs: ThunderstormSnippet) -> Bool {
+    nonisolated static func listOrder(_ lhs: VelaSnippet, _ rhs: VelaSnippet) -> Bool {
         switch (lhs.pinnedAt, rhs.pinnedAt) {
         case let (left?, right?): return left < right
         case (.some, nil): return true
@@ -242,8 +242,8 @@ final class ThunderstormSnippetStore: ObservableObject {
     }
 
     /// The arguments a snippet asks for, nested snippets included.
-    func arguments(of snippet: ThunderstormSnippet) -> [ThunderstormPlaceholderArgument] {
-        ThunderstormPlaceholders.arguments(in: snippet.text) { [weak self] in self?.placeholderText(named: $0) }
+    func arguments(of snippet: VelaSnippet) -> [VelaPlaceholderArgument] {
+        VelaPlaceholders.arguments(in: snippet.text) { [weak self] in self?.placeholderText(named: $0) }
     }
 
     // MARK: Changing
@@ -271,7 +271,7 @@ final class ThunderstormSnippetStore: ObservableObject {
         await reading.value
     }
 
-    private static func isBlank(_ snippet: ThunderstormSnippet) -> Bool {
+    private static func isBlank(_ snippet: VelaSnippet) -> Bool {
         snippet.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && snippet.text.isEmpty
     }
 
@@ -279,12 +279,12 @@ final class ThunderstormSnippetStore: ObservableObject {
     /// read-only (`isReadOnly`): an edit made to a copy the file may have
     /// moved past would overwrite that file without asking.
     @discardableResult
-    func save(_ snippet: ThunderstormSnippet) -> Bool {
+    func save(_ snippet: VelaSnippet) -> Bool {
         let isNew: Bool
         if let index = snippets.firstIndex(where: { $0.id == snippet.id }) {
             guard snippets[index] != snippet else { return true }
             guard !isReadOnly(snippet.id) else {
-                ThunderstormStatus.failure(unreadableIDs.contains(snippet.id)
+                VelaStatus.failure(unreadableIDs.contains(snippet.id)
                     ? String(localized: "“\(snippet.name)” was not saved: its file could not be read.")
                     : String(localized: "The snippets folder is still being read. Try again in a moment."))
                 return false
@@ -317,10 +317,10 @@ final class ThunderstormSnippetStore: ObservableObject {
     /// one scheduled file write each in the snippets folder) and one change
     /// announced, however many there are. Imports and backups use it; one
     /// save each rewrote the whole library file per snippet.
-    func insert(_ incoming: [ThunderstormSnippet]) {
+    func insert(_ incoming: [VelaSnippet]) {
         guard !incoming.isEmpty else { return }
         var taken = Set(snippets.map(\.id))
-        var added: [ThunderstormSnippet] = []
+        var added: [VelaSnippet] = []
         for var snippet in incoming {
             if taken.contains(snippet.id) { snippet.id = UUID() }
             taken.insert(snippet.id)
@@ -349,14 +349,14 @@ final class ThunderstormSnippetStore: ObservableObject {
         }
         if let folder {
             guard !isFolderUnavailable else {
-                ThunderstormStatus.failure(String(localized: "The snippets folder is unavailable. Nothing was deleted."))
+                VelaStatus.failure(String(localized: "The snippets folder is unavailable. Nothing was deleted."))
                 return false
             }
             if isFolderLoaded {
                 do {
                     try folder.remove(id)
                 } catch {
-                    ThunderstormStatus.failure(String(localized: "Could not delete the snippet: \(error.localizedDescription)"))
+                    VelaStatus.failure(String(localized: "Could not delete the snippet: \(error.localizedDescription)"))
                     return false
                 }
             } else {
@@ -379,11 +379,11 @@ final class ThunderstormSnippetStore: ObservableObject {
     /// A copy under a new id, so nothing kept for the original (its hotkey,
     /// alias, keyword, pin) comes along.
     @discardableResult
-    func duplicate(_ id: UUID) -> ThunderstormSnippet? {
+    func duplicate(_ id: UUID) -> VelaSnippet? {
         guard let original = snippet(id: id) else { return nil }
         var copy = original
         copy.id = UUID()
-        copy.name = ThunderstormQuicklinkStore.copyName(original.name, existing: Set(snippets.map(\.name)))
+        copy.name = VelaQuicklinkStore.copyName(original.name, existing: Set(snippets.map(\.name)))
         copy.keyword = ""
         copy.pinnedAt = nil
         copy.created = Date()
@@ -400,13 +400,13 @@ final class ThunderstormSnippetStore: ObservableObject {
     /// Whether it shows up in the launcher's own search (the entry is not
     /// hidden). Its hotkey, keyword, alias and favourite work either way.
     func isShownInSearch(_ id: UUID) -> Bool {
-        !ThunderstormEntryStore.shared.isHidden(ThunderstormEntryID.command("snippet:" + id.uuidString))
+        !VelaEntryStore.shared.isHidden(VelaEntryID.command("snippet:" + id.uuidString))
     }
 
     func setShownInSearch(_ shown: Bool, for id: UUID) {
-        ThunderstormEntryStore.shared.setHidden(
+        VelaEntryStore.shared.setHidden(
             !shown,
-            for: ThunderstormEntryID.command("snippet:" + id.uuidString),
+            for: VelaEntryID.command("snippet:" + id.uuidString),
             title: snippet(id: id)?.name
         )
         objectWillChange.send()
@@ -414,10 +414,10 @@ final class ThunderstormSnippetStore: ObservableObject {
 
     /// An import: adds what is new, skips one with a name or text already
     /// here (or twice in the file), and says how many of each.
-    func add(importing incoming: [ThunderstormSnippet]) -> (added: Int, skipped: Int) {
+    func add(importing incoming: [VelaSnippet]) -> (added: Int, skipped: Int) {
         var names = Set(snippets.map { $0.name.lowercased() })
         var texts = Set(snippets.map(\.text))
-        var fresh: [ThunderstormSnippet] = []
+        var fresh: [VelaSnippet] = []
         var skipped = 0
         for snippet in incoming {
             let name = snippet.name.lowercased()
@@ -435,7 +435,7 @@ final class ThunderstormSnippetStore: ObservableObject {
 
     /// What the library file, a moved folder, a backup and the readable copy
     /// hold: every snippet but the new ones nothing has been typed into yet.
-    var storedSnippets: [ThunderstormSnippet] {
+    var storedSnippets: [VelaSnippet] {
         unsavedBlankIDs.isEmpty ? snippets : snippets.filter { !unsavedBlankIDs.contains($0.id) }
     }
 
@@ -445,8 +445,8 @@ final class ThunderstormSnippetStore: ObservableObject {
     }
 
     private func didChange() {
-        ThunderstormLibrary.notifyChanged()
-        ThunderstormSnippetExpander.shared.reload()
+        VelaLibrary.notifyChanged()
+        VelaSnippetExpander.shared.reload()
     }
 
     // MARK: The snippets folder
@@ -468,7 +468,7 @@ final class ThunderstormSnippetStore: ObservableObject {
             return String(localized: "Save or resolve the pending snippet edits before changing folders.")
         }
         if let url {
-            let target = ThunderstormSnippetFolder(url: url)
+            let target = VelaSnippetFolder(url: url)
             guard case .loaded(let onDisk) = await Self.read(target), onDisk.unknownFileNames.isEmpty else {
                 return String(localized: "The selected snippets folder could not be read. Your current folder was kept.")
             }
@@ -479,7 +479,7 @@ final class ThunderstormSnippetStore: ObservableObject {
             }
             let moving = storedSnippets
             var written = 0
-            var copied: [ThunderstormSnippet] = []
+            var copied: [VelaSnippet] = []
             for snippet in moving where !onDisk.snippets.contains(where: {
                 $0.id == snippet.id || ($0.name == snippet.name && $0.text == snippet.text)
             }) {
@@ -534,7 +534,7 @@ final class ThunderstormSnippetStore: ObservableObject {
     /// off the main thread. Until that read lands the snippets in memory
     /// stay (the library file's copy at launch), so nothing that hangs off a
     /// snippet is pruned, and nothing is written to the folder.
-    private func attachFolder(_ folder: ThunderstormSnippetFolder, loaded: ThunderstormSnippetFolder.Loaded?) {
+    private func attachFolder(_ folder: VelaSnippetFolder, loaded: VelaSnippetFolder.Loaded?) {
         self.folder = folder
         folderURL = folder.url
         if isFolderLoaded { isFolderLoaded = false }
@@ -561,7 +561,7 @@ final class ThunderstormSnippetStore: ObservableObject {
     }
 
     private enum FolderRead {
-        case loaded(ThunderstormSnippetFolder.Loaded)
+        case loaded(VelaSnippetFolder.Loaded)
         case unchanged
         case unavailable
         /// Droppy kept writing while the folder was read.
@@ -571,9 +571,9 @@ final class ThunderstormSnippetStore: ObservableObject {
     /// Reads `folder` off the main thread and applies what it found. A read
     /// that one of Droppy's own writes overtook is taken again.
     private static func read(
-        _ folder: ThunderstormSnippetFolder,
+        _ folder: VelaSnippetFolder,
         preservingBaselines dirtyIDs: @MainActor () -> Set<UUID> = { [] },
-        known: @MainActor () -> [ThunderstormSnippet] = { [] },
+        known: @MainActor () -> [VelaSnippet] = { [] },
         allowsUnchanged: Bool = false
     ) async -> FolderRead {
         for _ in 0..<3 {
@@ -628,12 +628,12 @@ final class ThunderstormSnippetStore: ObservableObject {
     /// The snippets an unreadable file the folder never read may hold: the
     /// ones in memory, but not an edit still waiting to be written or a new
     /// one nothing has been typed into (those stay on their own).
-    private var snippetsFromBefore: [ThunderstormSnippet] {
+    private var snippetsFromBefore: [VelaSnippet] {
         snippets.filter { dirtyEdits[$0.id] == nil && !unsavedBlankIDs.contains($0.id) }
     }
 
     /// Takes in what a read of the folder found.
-    private func adopt(_ loaded: ThunderstormSnippetFolder.Loaded, from folder: ThunderstormSnippetFolder) {
+    private func adopt(_ loaded: VelaSnippetFolder.Loaded, from folder: VelaSnippetFolder) {
         let isFirstRead = !isFolderLoaded
         // Published once, on the first read: the snippets it held stop being
         // read-only, even when the read changed none of them.
@@ -647,7 +647,7 @@ final class ThunderstormSnippetStore: ObservableObject {
                 do {
                     try folder.remove(id)
                 } catch {
-                    ThunderstormStatus.failure(String(localized: "Could not delete the snippet: \(error.localizedDescription)"))
+                    VelaStatus.failure(String(localized: "Could not delete the snippet: \(error.localizedDescription)"))
                 }
             }
             disk.removeAll { pendingFolderDeletes.contains($0.id) }
@@ -663,7 +663,7 @@ final class ThunderstormSnippetStore: ObservableObject {
         didChange()
     }
 
-    private func preservingDirtyEdits(in disk: [ThunderstormSnippet]) -> [ThunderstormSnippet] {
+    private func preservingDirtyEdits(in disk: [VelaSnippet]) -> [VelaSnippet] {
         var loaded = disk
         for (id, edit) in dirtyEdits {
             let mine = edit.snippet
@@ -708,14 +708,14 @@ final class ThunderstormSnippetStore: ObservableObject {
         guard !unreadableIDs.contains(id) else {
             // Its file could not be read: writing would overwrite or
             // duplicate what it holds. The edit waits until it reads again.
-            ThunderstormStatus.failure(String(localized: "“\(edit.snippet.name)” was not saved: its file could not be read."))
+            VelaStatus.failure(String(localized: "“\(edit.snippet.name)” was not saved: its file could not be read."))
             return
         }
         switch folder.write(edit.snippet, force: force) {
         case .written:
             dirtyEdits[id] = nil
         case .failed(let message):
-            ThunderstormStatus.failure(message)
+            VelaStatus.failure(message)
         case .conflict(let onDisk):
             resolveConflict(edit, onDisk: onDisk, folder: folder)
         }
@@ -724,7 +724,7 @@ final class ThunderstormSnippetStore: ObservableObject {
     /// The file changed on disk after it was last read here, and this edit
     /// would overwrite that. Asked in a glass dialog; keeping both is the
     /// answer that loses nothing, so it is the default.
-    private func resolveConflict(_ edit: DirtyEdit, onDisk: ThunderstormSnippet?, folder: ThunderstormSnippetFolder) {
+    private func resolveConflict(_ edit: DirtyEdit, onDisk: VelaSnippet?, folder: VelaSnippetFolder) {
         let mine = edit.snippet
         guard conflictDialogs[mine.id] == nil else { return }
         conflictDialogs[mine.id] = edit.generation
@@ -750,12 +750,12 @@ final class ThunderstormSnippetStore: ObservableObject {
                 // Mine becomes a new snippet; the file keeps its own.
                 var copy = mine
                 copy.id = UUID()
-                copy.name = ThunderstormQuicklinkStore.copyName(mine.name, existing: Set(self.snippets.map(\.name)))
+                copy.name = VelaQuicklinkStore.copyName(mine.name, existing: Set(self.snippets.map(\.name)))
                 copy.keyword = ""
                 switch folder.write(copy, force: false) {
                 case .written: break
                 case .failed(let message):
-                    ThunderstormStatus.failure(message)
+                    VelaStatus.failure(message)
                     return
                 case .conflict: return
                 }
@@ -772,7 +772,7 @@ final class ThunderstormSnippetStore: ObservableObject {
 
     /// The file's version wins: read off the main thread, then the edit made
     /// here is dropped.
-    private func useDiskVersion(of id: UUID, in folder: ThunderstormSnippetFolder) {
+    private func useDiskVersion(of id: UUID, in folder: VelaSnippetFolder) {
         Task { @MainActor [weak self] in
             guard let self else { return }
             let result = await Self.read(
@@ -782,7 +782,7 @@ final class ThunderstormSnippetStore: ObservableObject {
             )
             guard self.folder === folder else { return }
             guard case .loaded(let loaded) = result else {
-                ThunderstormStatus.failure(String(localized: "The snippets folder could not be read. Your pending edit was kept."))
+                VelaStatus.failure(String(localized: "The snippets folder could not be read. Your pending edit was kept."))
                 return
             }
             self.dirtyEdits[id] = nil
@@ -796,23 +796,23 @@ final class ThunderstormSnippetStore: ObservableObject {
 
     /// Fills the snippet's placeholders and puts the text where the caret
     /// is (typed when short, pasted otherwise).
-    static func insert(_ snippet: ThunderstormSnippet, arguments: [String: String] = [:]) {
+    static func insert(_ snippet: VelaSnippet, arguments: [String: String] = [:]) {
         let rendering = render(snippet, arguments: arguments)
-        ThunderstormTextInsertion.insert(
+        VelaTextInsertion.insert(
             rendering.text,
             cursorOffsetFromEnd: rendering.cursorOffsetFromEnd,
             markdown: snippet.format == .markdown
         )
     }
 
-    static func render(_ snippet: ThunderstormSnippet, arguments: [String: String] = [:]) -> ThunderstormPlaceholderRendering {
-        var context = ThunderstormPlaceholderContext(target: .text)
+    static func render(_ snippet: VelaSnippet, arguments: [String: String] = [:]) -> VelaPlaceholderRendering {
+        var context = VelaPlaceholderContext(target: .text)
         context.arguments = arguments
-        return ThunderstormPlaceholders.render(snippet.text, context: context)
+        return VelaPlaceholders.render(snippet.text, context: context)
     }
 
     /// Puts the filled-in text on the clipboard.
-    static func copy(_ snippet: ThunderstormSnippet, arguments: [String: String] = [:]) {
+    static func copy(_ snippet: VelaSnippet, arguments: [String: String] = [:]) {
         let text = render(snippet, arguments: arguments).text
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
@@ -824,8 +824,8 @@ final class ThunderstormSnippetStore: ObservableObject {
 // MARK: - The launcher's commands
 
 @MainActor
-final class ThunderstormSnippetProvider: ThunderstormLibraryProvider {
-    static let shared = ThunderstormSnippetProvider()
+final class VelaSnippetProvider: VelaLibraryProvider {
+    static let shared = VelaSnippetProvider()
     let commandPrefix = "snippet"
 
     /// Opens the list of every snippet.
@@ -833,11 +833,11 @@ final class ThunderstormSnippetProvider: ThunderstormLibraryProvider {
     /// Opens the snippet editor.
     static let createCommandID = "snippet:create"
 
-    private var store: ThunderstormSnippetStore { .shared }
+    private var store: VelaSnippetStore { .shared }
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         var descriptors = [
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.searchCommandID,
                 title: String(localized: "Search Snippets"),
                 subtitle: String(localized: "Snippets"),
@@ -846,7 +846,7 @@ final class ThunderstormSnippetProvider: ThunderstormLibraryProvider {
                 keywords: ["snippets", "text", "templates", "browse snippets", "manage snippets"],
                 rankingBias: 30
             ),
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.createCommandID,
                 title: String(localized: "Create Snippet"),
                 subtitle: String(localized: "Snippets"),
@@ -857,7 +857,7 @@ final class ThunderstormSnippetProvider: ThunderstormLibraryProvider {
             ),
         ]
         for snippet in store.snippets where snippet.isEnabled && !snippet.name.isEmpty {
-            descriptors.append(ThunderstormCommandDescriptor(
+            descriptors.append(VelaCommandDescriptor(
                 id: snippet.commandID,
                 title: snippet.name,
                 subtitle: snippet.keyword.isEmpty
@@ -874,39 +874,39 @@ final class ThunderstormSnippetProvider: ThunderstormLibraryProvider {
 
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
         if commandID == Self.searchCommandID {
-            return { ThunderstormWindowController.shared.toggleStandaloneScreen(id: ThunderstormSnippetBrowserScreen.screenID) }
+            return { VelaWindowController.shared.toggleStandaloneScreen(id: VelaSnippetBrowserScreen.screenID) }
         }
         if commandID == Self.createCommandID {
-            return { ThunderstormLibraryEditors.presentSnippetEditor() }
+            return { VelaLibraryEditors.presentSnippetEditor() }
         }
         guard let snippet = store.snippet(forCommandID: commandID), snippet.isEnabled else { return nil }
         if store.arguments(of: snippet).contains(where: { $0.defaultValue == nil }),
            let request = argumentRequest(for: commandID) {
             // Run with nothing typed (a hotkey, a droplet launcher): ask.
-            return { ThunderstormWindowController.shared.presentArguments(request, standalone: true) }
+            return { VelaWindowController.shared.presentArguments(request, standalone: true) }
         }
-        return { ThunderstormSnippetStore.insert(snippet) }
+        return { VelaSnippetStore.insert(snippet) }
     }
 }
 
-extension ThunderstormSnippetProvider: ThunderstormArgumentProviding {
+extension VelaSnippetProvider: VelaArgumentProviding {
     /// A snippet with `{argument}` asks for its values in the bar, then
     /// pastes. Before, `{argument}` was always empty.
-    func argumentRequest(for commandID: String) -> ThunderstormArgumentRequest? {
+    func argumentRequest(for commandID: String) -> VelaArgumentRequest? {
         guard !commandID.contains("|"),
               let snippet = store.snippet(forCommandID: commandID), snippet.isEnabled else { return nil }
         let arguments = store.arguments(of: snippet)
         guard !arguments.isEmpty else { return nil }
-        return ThunderstormArgumentRequest(
+        return VelaArgumentRequest(
             commandID: snippet.commandID,
             title: snippet.name,
             symbolName: "text.quote",
-            arguments: ThunderstormPlaceholders.argumentFields(arguments),
+            arguments: VelaPlaceholders.argumentFields(arguments),
             actionTitle: String(localized: "Paste")
         ) { values in
-            ThunderstormSnippetStore.insert(
+            VelaSnippetStore.insert(
                 snippet,
-                arguments: ThunderstormPlaceholders.argumentValues(from: values, for: arguments)
+                arguments: VelaPlaceholders.argumentValues(from: values, for: arguments)
             )
         }
     }
@@ -920,13 +920,13 @@ extension ThunderstormSnippetProvider: ThunderstormArgumentProviding {
     }
 }
 
-extension ThunderstormSnippetProvider: ThunderstormPanelCommandProviding {
+extension VelaSnippetProvider: VelaPanelCommandProviding {
     func panelAction(for commandID: String) -> (@MainActor () -> Void)? {
         switch commandID {
         case Self.searchCommandID:
-            return { ThunderstormWindowController.shared.push(ThunderstormSnippetBrowserScreen()) }
+            return { VelaWindowController.shared.push(VelaSnippetBrowserScreen()) }
         case Self.createCommandID:
-            return { ThunderstormLibraryEditors.presentSnippetEditor() }
+            return { VelaLibraryEditors.presentSnippetEditor() }
         default:
             return nil
         }

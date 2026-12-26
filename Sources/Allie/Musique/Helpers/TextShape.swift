@@ -8,7 +8,7 @@ import CoreText
 /// only ever frosts the box around it, which is the card look, not the iOS 26 lock
 /// screen clock. Core Text hands back the glyph outlines, and glass poured into
 /// those refracts the artwork per numeral, rim and all.
-struct TextShape: Shape {
+struct TextShape: Shape, @unchecked Sendable {
     let string: String
     let font: NSFont
 

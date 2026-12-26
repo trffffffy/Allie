@@ -332,7 +332,7 @@ struct ScrubBar: View {
             .frame(maxHeight: .infinity)
             .animation(.snappy(duration: 0.25), value: isActive)
             .contentShape(Rectangle())
-            .gesture(
+            .highPriorityGesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
                         onScrub(min(max(value.location.x / max(width, 1), 0), 1))

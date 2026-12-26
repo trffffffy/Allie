@@ -1,10 +1,10 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormLibraryBackupMirror.swift
+//  VelaLibraryBackupMirror.swift
 //  Droppy
 //
-//  The readable copy: when the user turns it on (Settings, Thunderstorm,
-//  Backup) and picks a folder, "Thunderstorm Settings.json" there holds the
+//  The readable copy: when the user turns it on (Settings, Vela,
+//  Backup) and picks a folder, "Vela Settings.json" there holds the
 //  library and settings in the backup's own format, rewritten a moment
 //  after anything in them changes. Off until turned on; turning it off
 //  leaves the file where it is. It is written, never read back: to bring
@@ -17,7 +17,7 @@ import DroppyKit
 //  then (the copy carries no date). A defaults write anywhere in Droppy is
 //  checked first against the defaults the copy is made of, a few lookups:
 //  the settings a backup carries and the library data kept in the defaults
-//  (the favourites, `ThunderstormLibraryBackup.mirroredDefaultsKeys`). Only
+//  (the favourites, `VelaLibraryBackup.mirroredDefaultsKeys`). Only
 //  a change to one of them asks for a write. A write waits for a quiet
 //  moment, but never longer than `maximumWait` after the first change.
 //
@@ -34,12 +34,12 @@ import Combine
 import Foundation
 
 @MainActor
-final class ThunderstormBackupMirror: ObservableObject {
-    static let shared = ThunderstormBackupMirror()
+final class VelaBackupMirror: ObservableObject {
+    static let shared = VelaBackupMirror()
 
     /// The folder the copy is kept in: this Mac's choice, never in a backup.
-    static let folderKey = "thunderstormBackupMirrorFolder"
-    static let fileName = "Thunderstorm Settings.json"
+    static let folderKey = "velaBackupMirrorFolder"
+    static let fileName = "Vela Settings.json"
     /// How long after a change the copy is written, so a burst of edits is
     /// one write.
     private static let delay: Duration = .seconds(2)
@@ -83,10 +83,10 @@ final class ThunderstormBackupMirror: ObservableObject {
         // The library's items and the entries' aliases, hidden states and
         // hotkeys live in files that say when they change; the settings and
         // the favourites are in the defaults.
-        for name in [ThunderstormLibrary.didChange, ThunderstormEntryStore.didChange] {
+        for name in [VelaLibrary.didChange, VelaEntryStore.didChange] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { _ in
                 withMainThreadIsolation {
-                    ThunderstormBackupMirror.shared.scheduleWrite()
+                    VelaBackupMirror.shared.scheduleWrite()
                 }
             })
         }
@@ -94,7 +94,7 @@ final class ThunderstormBackupMirror: ObservableObject {
         observers.append(center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: nil) { _ in
             DispatchQueue.main.async {
                 withMainThreadIsolation {
-                    ThunderstormBackupMirror.shared.defaultsDidChange()
+                    VelaBackupMirror.shared.defaultsDidChange()
                 }
             }
         })
@@ -117,7 +117,7 @@ final class ThunderstormBackupMirror: ObservableObject {
     private static func readWatchedDefaults() -> NSDictionary {
         let defaults = UserDefaults.standard
         let values = NSMutableDictionary()
-        let keys = Array(ThunderstormLibraryBackup.settings.keys) + ThunderstormLibraryBackup.mirroredDefaultsKeys
+        let keys = Array(VelaLibraryBackup.settings.keys) + VelaLibraryBackup.mirroredDefaultsKeys
         for key in keys {
             if let value = defaults.object(forKey: key) { values[key] = value }
         }
@@ -149,7 +149,7 @@ final class ThunderstormBackupMirror: ObservableObject {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = true
-        guard let url = await ThunderstormBackupPanels.choose(panel) else { return }
+        guard let url = await VelaBackupPanels.choose(panel) else { return }
         setFolder(url)
     }
 
@@ -196,15 +196,15 @@ final class ThunderstormBackupMirror: ObservableObject {
         needsWrite = false
         // Registry snapshots stay on the main actor; destination I/O does
         // not. Coalesce changes before taking the next immutable snapshot.
-        let ids = Set(ThunderstormLibraryBackup.allCategories.filter { $0.isMirrored }.map { $0.id })
-        guard let data = ThunderstormLibraryBackup.makeFile(categories: ids, includesDate: false), data != lastWritten else {
+        let ids = Set(VelaLibraryBackup.allCategories.filter { $0.isMirrored }.map { $0.id })
+        guard let data = VelaLibraryBackup.makeFile(categories: ids, includesDate: false), data != lastWritten else {
             return
         }
         let owner = UUID()
         let destination = destinationID
         writeID = owner
         inFlightWrite = Task { @MainActor [weak self] in
-            let outcome = await ThunderstormBackupMirrorWriter.write(data, to: fileURL)
+            let outcome = await VelaBackupMirrorWriter.write(data, to: fileURL)
             guard let self, self.writeID == owner else { return }
             self.inFlightWrite = nil
             self.writeID = nil
@@ -226,14 +226,14 @@ final class ThunderstormBackupMirror: ObservableObject {
 
 /// One ordered filesystem lane, including when the destination changes
 /// while a cloud or network volume is still completing an atomic write.
-nonisolated private enum ThunderstormBackupMirrorWriter {
+nonisolated private enum VelaBackupMirrorWriter {
     enum Outcome: Sendable {
         case written
         case failed(String)
         case cancelled
     }
 
-    private static let queue = DispatchQueue(label: "app.droppy.thunderstorm.backup-mirror", qos: .utility)
+    private static let queue = DispatchQueue(label: "app.droppy.vela.backup-mirror", qos: .utility)
 
     private final class Request: @unchecked Sendable {
         private let lock = NSLock()

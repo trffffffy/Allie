@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMeeting.swift
+//  VelaMeeting.swift
 //  Droppy
 //
 //  One timed meeting as the launcher shows it, and its row.
@@ -12,14 +12,14 @@ import DroppyKit
 //  reaches back into the meetings store: start, end, calendar colour,
 //  whether it has a link, and the occurrence key it is found by.
 //
-//  A meeting row is not an entry (`ThunderstormEntryID`): it exists for one
+//  A meeting row is not an entry (`VelaEntryID`): it exists for one
 //  occurrence, so it takes no alias, favourite or hotkey. "Join Next Meeting"
 //  and "Show Today's Meetings" are the entries for that.
 //
 
 import Foundation
 
-struct ThunderstormMeeting: Identifiable, Hashable, Sendable {
+struct VelaMeeting: Identifiable, Hashable, Sendable {
     enum Source: String, Hashable, Sendable {
         /// The Mac's calendars, through EventKit.
         case calendar
@@ -80,8 +80,8 @@ struct ThunderstormMeeting: Identifiable, Hashable, Sendable {
         start.addingTimeInterval(-lead) <= now && now < end
     }
 
-    var service: ThunderstormMeetingService? {
-        joinURL.map(ThunderstormMeetingService.identify)
+    var service: VelaMeetingService? {
+        joinURL.map(VelaMeetingService.identify)
     }
 }
 
@@ -89,7 +89,7 @@ struct ThunderstormMeeting: Identifiable, Hashable, Sendable {
 
 /// A meeting's launcher row: built from a meeting, read back from its
 /// command id. Pure, so the row's label and icon cost no lookups.
-enum ThunderstormMeetingRow {
+enum VelaMeetingRow {
     /// Every meeting row's command id starts with this.
     static let commandPrefix = "meetings:event|"
 
@@ -101,7 +101,7 @@ enum ThunderstormMeetingRow {
         let key: String
     }
 
-    static func commandID(for meeting: ThunderstormMeeting) -> String {
+    static func commandID(for meeting: VelaMeeting) -> String {
         let color = meeting.colorHex ?? "-"
         let start = Int(meeting.start.timeIntervalSince1970)
         let end = Int(meeting.end.timeIntervalSince1970)
@@ -165,7 +165,7 @@ enum ThunderstormMeetingRow {
 
     /// The row, as every list shows it: title, time and calendar, the
     /// calendar's colour, a countdown.
-    static func result(for meeting: ThunderstormMeeting, score: Double = 0, now: Date = Date()) -> ThunderstormSearchResult {
+    static func result(for meeting: VelaMeeting, score: Double = 0, now: Date = Date()) -> VelaSearchResult {
         let time = timeRange(start: meeting.start, end: meeting.end, now: now)
         let subtitle = meeting.calendarTitle.isEmpty ? time : time + " · " + meeting.calendarTitle
         return .libraryCommand(

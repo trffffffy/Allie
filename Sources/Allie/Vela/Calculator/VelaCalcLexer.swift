@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCalcLexer.swift
+//  VelaCalcLexer.swift
 //  Droppy
 //
 //  Turns what was typed into the calculator's tokens: numbers in the Mac's
@@ -13,13 +13,13 @@ import DroppyKit
 import Foundation
 
 /// What a calculation needs from outside it.
-struct ThunderstormCalcContext: Sendable {
+struct VelaCalcContext: Sendable {
     var locale: Locale = .autoupdatingCurrent
     /// The pixel density pixels, ems and rems convert at.
-    var pixelsPerInch = ThunderstormCalcUnits.referencePixelsPerInch
+    var pixelsPerInch = VelaCalcUnits.referencePixelsPerInch
     /// Units of each currency per euro, by uppercase code.
     var rates: [String: Double] = [:]
-    var currencies: ThunderstormCalcCurrencies.Index
+    var currencies: VelaCalcCurrencies.Index
     /// Unit names in the Mac's language, lowercased, to unit ids.
     var localizedUnitNames: [String: String] = [:]
     /// Whether a word that is both a unit and money ("pounds") means money.
@@ -34,7 +34,7 @@ struct ThunderstormCalcContext: Sendable {
     }
 }
 
-enum ThunderstormCalcLiteral: Sendable, Equatable {
+enum VelaCalcLiteral: Sendable, Equatable {
     case plain
     case hexadecimal
     case binary
@@ -52,26 +52,26 @@ enum ThunderstormCalcLiteral: Sendable, Equatable {
     }
 }
 
-enum ThunderstormCalcOperator: Sendable, Equatable {
+enum VelaCalcOperator: Sendable, Equatable {
     case plus, minus, times, divide, power, percent, factorial, modulo
     case bitAnd, bitOr, bitXor, bitNot, shiftLeft, shiftRight
     case equal, notEqual, less, lessEqual, greater, greaterEqual
 }
 
-enum ThunderstormCalcToken: Sendable, Equatable {
-    case number(Double, ThunderstormCalcLiteral)
-    case unit(ThunderstormCalcUnit)
+enum VelaCalcToken: Sendable, Equatable {
+    case number(Double, VelaCalcLiteral)
+    case unit(VelaCalcUnit)
     case currency(String)
     /// A word that is both a unit and a currency ("pounds").
-    case ambiguous(ThunderstormCalcUnit, String)
+    case ambiguous(VelaCalcUnit, String)
     case identifier(String)
-    case op(ThunderstormCalcOperator)
+    case op(VelaCalcOperator)
     case leftParen
     case rightParen
     case comma
 }
 
-enum ThunderstormCalcError: Error, Equatable {
+enum VelaCalcError: Error, Equatable {
     case syntax
     /// No real answer (a square root of a negative number, a division by
     /// zero).
@@ -82,22 +82,22 @@ enum ThunderstormCalcError: Error, Equatable {
     case missingRate
 }
 
-struct ThunderstormCalcLexer {
+struct VelaCalcLexer {
     private let chars: [Character]
-    private let context: ThunderstormCalcContext
+    private let context: VelaCalcContext
     private var index = 0
-    private var tokens: [ThunderstormCalcToken] = []
+    private var tokens: [VelaCalcToken] = []
     private var pendingCurrency: String?
 
-    private init(_ text: String, context: ThunderstormCalcContext) {
+    private init(_ text: String, context: VelaCalcContext) {
         chars = Array(Self.prepared(text))
         self.context = context
     }
 
-    static func tokenize(_ text: String, context: ThunderstormCalcContext) throws -> [ThunderstormCalcToken] {
-        var lexer = ThunderstormCalcLexer(text, context: context)
+    static func tokenize(_ text: String, context: VelaCalcContext) throws -> [VelaCalcToken] {
+        var lexer = VelaCalcLexer(text, context: context)
         try lexer.run()
-        guard !lexer.tokens.isEmpty, lexer.pendingCurrency == nil else { throw ThunderstormCalcError.syntax }
+        guard !lexer.tokens.isEmpty, lexer.pendingCurrency == nil else { throw VelaCalcError.syntax }
         return lexer.tokens
     }
 
@@ -105,7 +105,7 @@ struct ThunderstormCalcLexer {
     /// word forms ("square root of 25", "half of 80", "average of 1, 2
     /// and 3") as symbols.
     static func prepared(_ text: String) -> String {
-        var value = ThunderstormCalcWordForms.rewritten(text)
+        var value = VelaCalcWordForms.rewritten(text)
         let replacements: [(String, String)] = [
             ("−", "-"), ("–", "-"), ("—", "-"), ("×", "*"), ("✕", "*"), ("÷", "/"), ("∕", "/"),
             ("**", "^"), ("≠", "!="), ("≤", "<="), ("≥", ">="), ("π", " pi "), ("τ", " tau "),
@@ -142,7 +142,7 @@ struct ThunderstormCalcLexer {
                 lexWord()
                 continue
             }
-            throw ThunderstormCalcError.syntax
+            throw VelaCalcError.syntax
         }
     }
 
@@ -204,7 +204,7 @@ struct ThunderstormCalcLexer {
             break
         }
 
-        var literal: ThunderstormCalcLiteral = .plain
+        var literal: VelaCalcLiteral = .plain
         var exponent = ""
         if index < chars.count, chars[index] == "e" || chars[index] == "E" {
             var lookahead = index + 1
@@ -227,7 +227,7 @@ struct ThunderstormCalcLexer {
 
         let digits = try resolvedDigits(text, separators: separators)
         guard var value = Double(digits + exponent), value.isFinite else {
-            throw ThunderstormCalcError.syntax
+            throw VelaCalcError.syntax
         }
         if literal == .plain, let multiplier = lexMultiplier() {
             value *= multiplier
@@ -255,7 +255,7 @@ struct ThunderstormCalcLexer {
         let groupingPositions = separators.map(\.position).filter { $0 != decimalPosition }
         for (offset, position) in groupingPositions.enumerated() {
             let next = offset + 1 < groupingPositions.count ? groupingPositions[offset + 1] : (decimalPosition ?? characters.count)
-            guard next - position - 1 == 3 else { throw ThunderstormCalcError.syntax }
+            guard next - position - 1 == 3 else { throw VelaCalcError.syntax }
         }
         var result = ""
         for (position, character) in characters.enumerated() {
@@ -271,11 +271,11 @@ struct ThunderstormCalcLexer {
         return result
     }
 
-    private mutating func lexPrefixedInteger() -> (Double, ThunderstormCalcLiteral)? {
+    private mutating func lexPrefixedInteger() -> (Double, VelaCalcLiteral)? {
         guard chars[index] == "0", index + 2 < chars.count else { return nil }
         let marker = chars[index + 1]
         let radix: Int
-        let literal: ThunderstormCalcLiteral
+        let literal: VelaCalcLiteral
         switch marker {
         case "x", "X": radix = 16; literal = .hexadecimal
         case "b", "B": radix = 2; literal = .binary
@@ -348,7 +348,7 @@ struct ThunderstormCalcLexer {
 
     // MARK: Units and currencies
 
-    private func matchSuffix(at start: Int) -> (ThunderstormCalcToken, Int)? {
+    private func matchSuffix(at start: Int) -> (VelaCalcToken, Int)? {
         var cursor = start
         while cursor < chars.count, chars[cursor] == " " { cursor += 1 }
         guard cursor < chars.count else { return nil }
@@ -379,7 +379,7 @@ struct ThunderstormCalcLexer {
 
     /// A unit with its powers and quotients: "km/h", "m²", "ft^3",
     /// "MB/s", "liters per minute".
-    func matchCompositeUnit(at start: Int) -> (unit: ThunderstormCalcUnit, end: Int)? {
+    func matchCompositeUnit(at start: Int) -> (unit: VelaCalcUnit, end: Int)? {
         guard var (unit, cursor) = matchUnitAtom(at: start) else { return nil }
         while cursor < chars.count {
             var next = cursor
@@ -391,7 +391,7 @@ struct ThunderstormCalcLexer {
                 break
             }
             guard let (denominator, end) = matchUnitAtom(at: next) else { break }
-            unit = ThunderstormCalcUnit.quotient(unit, denominator)
+            unit = VelaCalcUnit.quotient(unit, denominator)
             cursor = end
         }
         guard unit.dimension.isReasonable else { return nil }
@@ -413,8 +413,8 @@ struct ThunderstormCalcLexer {
     }
 
     /// One unit and its power.
-    private func matchUnitAtom(at start: Int) -> (ThunderstormCalcUnit, Int)? {
-        let index = ThunderstormCalcUnits.index
+    private func matchUnitAtom(at start: Int) -> (VelaCalcUnit, Int)? {
+        let index = VelaCalcUnits.index
         let maxLength = min(index.longestName, chars.count - start)
         guard maxLength > 0 else { return nil }
         for length in stride(from: maxLength, through: 1, by: -1) {
@@ -464,16 +464,16 @@ struct ThunderstormCalcLexer {
         return nil
     }
 
-    private func resolve(_ id: String) -> ThunderstormCalcUnit? {
-        guard id.hasPrefix("@") else { return ThunderstormCalcUnits.unit(id: id) }
+    private func resolve(_ id: String) -> VelaCalcUnit? {
+        guard id.hasPrefix("@") else { return VelaCalcUnits.unit(id: id) }
         let word = String(id.dropFirst())
         switch word {
-        case "ton", "tons": return ThunderstormCalcUnits.tonUnit(for: context.locale)
-        case "gallon", "gallons", "gal": return ThunderstormCalcUnits.gallonUnit(for: context.locale)
-        case "pint", "pints": return ThunderstormCalcUnits.pintUnit(for: context.locale)
+        case "ton", "tons": return VelaCalcUnits.tonUnit(for: context.locale)
+        case "gallon", "gallons", "gal": return VelaCalcUnits.gallonUnit(for: context.locale)
+        case "pint", "pints": return VelaCalcUnits.pintUnit(for: context.locale)
         default:
-            guard let pixel = ThunderstormCalcUnits.pixelUnits.first(where: { $0.id == word }) else { return nil }
-            return ThunderstormCalcUnits.pixelUnit(
+            guard let pixel = VelaCalcUnits.pixelUnits.first(where: { $0.id == word }) else { return nil }
+            return VelaCalcUnits.pixelUnit(
                 id: pixel.id, symbol: pixel.symbol, pixels: pixel.pixels, pixelsPerInch: context.pixelsPerInch
             )
         }
@@ -481,9 +481,9 @@ struct ThunderstormCalcLexer {
 
     /// A composite that is a catalog unit under another name (km/h,
     /// kW·h, m²) becomes that unit, so it formats like one.
-    static func canonical(_ unit: ThunderstormCalcUnit) -> ThunderstormCalcUnit {
+    static func canonical(_ unit: VelaCalcUnit) -> VelaCalcUnit {
         guard unit.id.hasPrefix("("), unit.offset == 0 else { return unit }
-        for entry in ThunderstormCalcUnits.entries where entry.unit.dimension == unit.dimension && entry.unit.offset == 0 {
+        for entry in VelaCalcUnits.entries where entry.unit.dimension == unit.dimension && entry.unit.offset == 0 {
             if abs(entry.unit.factor - unit.factor) <= abs(unit.factor) * 1e-9 {
                 return entry.unit
             }
@@ -535,7 +535,7 @@ struct ThunderstormCalcLexer {
     private mutating func lexOperator(_ character: Character) throws -> Bool {
         let next: Character? = index + 1 < chars.count ? chars[index + 1] : nil
         var length = 1
-        let token: ThunderstormCalcToken
+        let token: VelaCalcToken
         switch character {
         case "+": token = .op(.plus)
         case "-": token = .op(.minus)
@@ -608,7 +608,7 @@ struct ThunderstormCalcLexer {
         }
     }
 
-    private static func endsAmount(_ token: ThunderstormCalcToken) -> Bool {
+    private static func endsAmount(_ token: VelaCalcToken) -> Bool {
         switch token {
         case .number, .unit, .currency, .ambiguous, .rightParen: return true
         default: return false
@@ -635,7 +635,7 @@ struct ThunderstormCalcLexer {
 
     /// What "to …" names: a unit, a currency, a number base, a percentage
     /// or scientific notation.
-    static func target(_ text: String, context: ThunderstormCalcContext) -> ThunderstormCalcTarget? {
+    static func target(_ text: String, context: VelaCalcContext) -> VelaCalcTarget? {
         let trimmed = prepared(text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         let lowered = trimmed.lowercased()
@@ -652,7 +652,7 @@ struct ThunderstormCalcLexer {
            let base = Int(lowered.dropFirst(4).trimmingCharacters(in: .whitespaces)), (2...36).contains(base) {
             return .base(base)
         }
-        let lexer = ThunderstormCalcLexer(trimmed, context: context)
+        let lexer = VelaCalcLexer(trimmed, context: context)
         let length = lexer.chars.count
         let unit = lexer.matchCompositeUnit(at: 0).flatMap { $0.end == length ? $0.unit : nil }
         let currency = lexer.matchCurrency(at: 0).flatMap { $0.end == length ? $0.code : nil }
@@ -675,10 +675,10 @@ struct ThunderstormCalcLexer {
 }
 
 /// What a conversion asks for.
-enum ThunderstormCalcTarget: Sendable, Equatable {
-    case unit(ThunderstormCalcUnit)
+enum VelaCalcTarget: Sendable, Equatable {
+    case unit(VelaCalcUnit)
     case currency(String)
-    case ambiguous(ThunderstormCalcUnit, String)
+    case ambiguous(VelaCalcUnit, String)
     case base(Int)
     case percent
     case scientific
@@ -692,7 +692,7 @@ enum ThunderstormCalcTarget: Sendable, Equatable {
 }
 
 /// The calculator's words as symbols.
-enum ThunderstormCalcWordForms {
+enum VelaCalcWordForms {
     private static let replacements: [(pattern: String, template: String)] = [
         ("\\b(?:the )?square root of\\b", " sqrt "),
         ("\\b(?:the )?cube root of\\b", " cbrt "),

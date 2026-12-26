@@ -1,10 +1,10 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAISettingsPage.swift
+//  VelaAISettingsPage.swift
 //  Droppy
 //
-//  Settings, Thunderstorm, AI. A category page of Thunderstorm's droplet
-//  page (`ThunderstormSettingsPages`), so a native Form: a `Group` of
+//  Settings, Vela, AI. A category page of Vela's droplet
+//  page (`VelaSettingsPages`), so a native Form: a `Group` of
 //  sections. The switch that turns AI on comes first and asks in a glass
 //  dialog; everything else shows once it is on: the models, the providers
 //  (each on a page of its own, with its key, address and models), the
@@ -17,28 +17,28 @@ import DroppyKit
 
 import SwiftUI
 
-struct ThunderstormAISettingsPage: View {
+struct VelaAISettingsPage: View {
     nonisolated static let categoryID = "ai"
     nonisolated static let providerPagePrefix = "ai.provider:"
     nonisolated static let mcpPagePrefix = "ai.mcp:"
 
-    /// The page for a Thunderstorm page id this file owns.
+    /// The page for a Vela page id this file owns.
     @MainActor
     static func page(id: String) -> AnyView? {
-        if id == categoryID { return AnyView(ThunderstormAISettingsPage()) }
+        if id == categoryID { return AnyView(VelaAISettingsPage()) }
         if id.hasPrefix(providerPagePrefix) {
-            return AnyView(ThunderstormAIProviderPage(providerID: String(id.dropFirst(providerPagePrefix.count))))
+            return AnyView(VelaAIProviderPage(providerID: String(id.dropFirst(providerPagePrefix.count))))
         }
         if id.hasPrefix(mcpPagePrefix), let uuid = UUID(uuidString: String(id.dropFirst(mcpPagePrefix.count))) {
-            return AnyView(ThunderstormMCPServerPage(serverID: uuid))
+            return AnyView(VelaMCPServerPage(serverID: uuid))
         }
         return nil
     }
 
-    @ObservedObject private var settings = ThunderstormAISettings.shared
-    @ObservedObject private var catalog = ThunderstormAIModelCatalog.shared
-    @ObservedObject private var mcp = ThunderstormMCPSettings.shared
-    @ObservedObject private var tools = ThunderstormAICommandLineTools.shared
+    @ObservedObject private var settings = VelaAISettings.shared
+    @ObservedObject private var catalog = VelaAIModelCatalog.shared
+    @ObservedObject private var mcp = VelaMCPSettings.shared
+    @ObservedObject private var tools = VelaAICommandLineTools.shared
     @State private var showsInstructions = false
 
     var body: some View {
@@ -51,7 +51,7 @@ struct ThunderstormAISettingsPage: View {
                     localizesInfoTip: false,
                     isOn: Binding(get: { settings.isEnabled }, set: { settings.requestEnabled($0) })
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-ai-enabled")
+                .settingsSearchAnchor("droplet-vela-ai-enabled")
             }
             if settings.isEnabled {
                 modelsSection
@@ -79,15 +79,15 @@ struct ThunderstormAISettingsPage: View {
             settingsSectionHeader("Models")
         } content: {
             DropletSettingsCard {
-                ThunderstormAIModelPickerRow(
+                VelaAIModelPickerRow(
                     title: String(localized: "Default model"),
                     subtitle: String(localized: "What new chats use."),
                     automaticTitle: String(localized: "Automatic"),
                     selection: $settings.defaultModelKey,
                     groupPosition: .top
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-ai-models")
-                ThunderstormAIModelPickerRow(
+                .settingsSearchAnchor("droplet-vela-ai-models")
+                VelaAIModelPickerRow(
                     title: String(localized: "Quick questions"),
                     subtitle: String(localized: "For text sent from search with Tab, and Ask AI."),
                     automaticTitle: String(localized: "Same as default"),
@@ -97,7 +97,7 @@ struct ThunderstormAISettingsPage: View {
                 settingsUnifiedPickerRow(
                     title: String(localized: "Reasoning effort"),
                     subtitle: String(localized: "How hard a reasoning model thinks, unless a chat says otherwise."),
-                    options: ThunderstormAIReasoningEffort.standard,
+                    options: VelaAIReasoningEffort.standard,
                     localizesTitle: false,
                     localizesInfoTip: false,
                     localizesAccessibilityText: false,
@@ -124,7 +124,7 @@ struct ThunderstormAISettingsPage: View {
                     page: Self.providerPagePrefix + config.id,
                     pageTitle: config.name
                 )
-                .settingsSearchAnchorIfPresent(index == 0 ? "droplet-thunderstorm-ai-providers" : nil)
+                .settingsSearchAnchorIfPresent(index == 0 ? "droplet-vela-ai-providers" : nil)
             }
         } header: {
             VStack(alignment: .leading, spacing: 2) {
@@ -144,7 +144,7 @@ struct ThunderstormAISettingsPage: View {
         }
     }
 
-    static func providerSubtitle(_ config: ThunderstormAIProviderConfig) -> String {
+    static func providerSubtitle(_ config: VelaAIProviderConfig) -> String {
         switch config.kind {
         case .apple: return String(localized: "Private, free, text only.")
         case .openAI, .anthropic, .google: return String(localized: "With your API key.")
@@ -155,11 +155,11 @@ struct ThunderstormAISettingsPage: View {
     }
 
     @MainActor
-    static func providerState(_ config: ThunderstormAIProviderConfig, settings: ThunderstormAISettings) -> String {
+    static func providerState(_ config: VelaAIProviderConfig, settings: VelaAISettings) -> String {
         guard config.isEnabled else { return String(localized: "Off") }
         switch config.kind {
         case .apple:
-            return ThunderstormAIOnDevice.status == .available ? String(localized: "On") : String(localized: "Unavailable")
+            return VelaAIOnDevice.status == .available ? String(localized: "On") : String(localized: "Unavailable")
         case .commandLine:
             return settings.isUsable(config) ? String(localized: "On") : String(localized: "Not found")
         default:
@@ -174,12 +174,12 @@ struct ThunderstormAISettingsPage: View {
             ForEach(Array(settings.providers.filter { $0.kind == .commandLine }.enumerated()), id: \.element.id) { index, config in
                 DropletPageRow(
                     title: config.name,
-                    subtitle: tools.paths[ThunderstormAICommandLineTool.tool(forProviderID: config.id)?.id ?? ""] ?? String(localized: "Not found on this Mac yet"),
+                    subtitle: tools.paths[VelaAICommandLineTool.tool(forProviderID: config.id)?.id ?? ""] ?? String(localized: "Not found on this Mac yet"),
                     value: Self.providerState(config, settings: settings),
                     page: Self.providerPagePrefix + config.id,
                     pageTitle: config.name
                 )
-                .settingsSearchAnchorIfPresent(index == 0 ? "droplet-thunderstorm-ai-command-line" : nil)
+                .settingsSearchAnchorIfPresent(index == 0 ? "droplet-vela-ai-command-line" : nil)
             }
         } header: {
             VStack(alignment: .leading, spacing: 2) {
@@ -202,7 +202,7 @@ struct ThunderstormAISettingsPage: View {
                 settingsUnifiedPickerRow(
                     title: String(localized: "Continue the last chat"),
                     subtitle: String(localized: "Opening chat goes back to the last one unless it has been quiet this long."),
-                    options: ThunderstormAISettings.continueOptions,
+                    options: VelaAISettings.continueOptions,
                     localizesTitle: false,
                     localizesInfoTip: false,
                     localizesAccessibilityText: false,
@@ -213,11 +213,11 @@ struct ThunderstormAISettingsPage: View {
                         SettingsPickerLabel(title: Self.continueTitle(minutes), localizesTitle: false)
                     }
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-ai-chats")
+                .settingsSearchAnchor("droplet-vela-ai-chats")
                 settingsUnifiedPickerRow(
                     title: String(localized: "Keep chats"),
                     subtitle: String(localized: "Older chats go; pinned chats stay."),
-                    options: ThunderstormAISettings.retentionOptions,
+                    options: VelaAISettings.retentionOptions,
                     localizesTitle: false,
                     localizesInfoTip: false,
                     localizesAccessibilityText: false,
@@ -245,10 +245,10 @@ struct ThunderstormAISettingsPage: View {
         } footer: {
             settingsFooterButtonBar {
                 Button(String(localized: "Open chat window")) {
-                    ThunderstormAIChatWindowController.shared.showContinuing()
+                    VelaAIChatWindowController.shared.showContinuing()
                 }
                 Button(String(localized: "Delete all chats…")) {
-                    ThunderstormAIChatCommands.confirmDeleteAll(then: nil)
+                    VelaAIChatCommands.confirmDeleteAll(then: nil)
                 }
             }
         }
@@ -288,7 +288,7 @@ struct ThunderstormAISettingsPage: View {
                         showsInstructions.toggle()
                     }
                 }
-                .settingsSearchAnchor("droplet-thunderstorm-ai-instructions")
+                .settingsSearchAnchor("droplet-vela-ai-instructions")
                 if showsInstructions {
                     DropletStackedRow(
                         title: String(localized: "Instructions"),
@@ -318,7 +318,7 @@ struct ThunderstormAISettingsPage: View {
                 localizesInfoTip: false,
                 isOn: $settings.allowsWebSearch
             )
-            .settingsSearchAnchor("droplet-thunderstorm-ai-web-search")
+            .settingsSearchAnchor("droplet-vela-ai-web-search")
         }
     }
 
@@ -333,12 +333,12 @@ struct ThunderstormAISettingsPage: View {
                 localizesInfoTip: false,
                 isOn: Binding(get: { mcp.isEnabled }, set: { mcp.requestEnabled($0) })
             )
-            .settingsSearchAnchor("droplet-thunderstorm-ai-mcp")
+            .settingsSearchAnchor("droplet-vela-ai-mcp")
             if mcp.isEnabled {
                 settingsUnifiedPickerRow(
                     title: String(localized: "Tool rounds per reply"),
                     subtitle: String(localized: "How many times one reply may call tools."),
-                    options: ThunderstormAISettings.toolRoundOptions,
+                    options: VelaAISettings.toolRoundOptions,
                     localizesTitle: false,
                     localizesInfoTip: false,
                     localizesAccessibilityText: false,
@@ -374,7 +374,7 @@ struct ThunderstormAISettingsPage: View {
         }
     }
 
-    private func addServer(_ transport: ThunderstormMCPServer.Transport) {
+    private func addServer(_ transport: VelaMCPServer.Transport) {
         let id = mcp.add(transport)
         AppDelegate.openVelaSettingsPage(
             pageID: Self.mcpPagePrefix + id.uuidString,
@@ -387,8 +387,8 @@ struct ThunderstormAISettingsPage: View {
     private var shortcutsSection: some View {
         DropletSettingsCard {
             ShortcutsSettingsLinkRow(
-                sectionID: ThunderstormHotkeyCatalog.sectionID,
-                entryID: ThunderstormHotkeyCatalog.anchorID(forEntryID: ThunderstormEntryID.command(ThunderstormAIChatCommands.chatCommandID)),
+                sectionID: VelaHotkeyCatalog.sectionID,
+                entryID: VelaHotkeyCatalog.anchorID(forEntryID: VelaEntryID.command(VelaAIChatCommands.chatCommandID)),
                 subtitle: String(localized: "Give AI Chat or the chat window a hotkey of its own.")
             )
         }
@@ -401,15 +401,15 @@ struct ThunderstormAISettingsPage: View {
 /// the enabled providers offer, one section per provider. Selection is a
 /// "provider/model" key, "" for automatic. For AI quick actions' model
 /// override too.
-struct ThunderstormAIModelPickerRow: View {
+struct VelaAIModelPickerRow: View {
     let title: String
     let subtitle: String
     let automaticTitle: String
     @Binding var selection: String
     var groupPosition: SettingsGroupPosition = .bottom
 
-    @ObservedObject private var settings = ThunderstormAISettings.shared
-    @ObservedObject private var catalog = ThunderstormAIModelCatalog.shared
+    @ObservedObject private var settings = VelaAISettings.shared
+    @ObservedObject private var catalog = VelaAIModelCatalog.shared
 
     var body: some View {
         // Once per pass: every provider's list is walked here and nowhere
@@ -421,7 +421,7 @@ struct ThunderstormAIModelPickerRow: View {
             localizesTitle: false,
             localizesInfoTip: false
         ) {
-            ThunderstormAIModelSectionedPicker(
+            VelaAIModelSectionedPicker(
                 accessibilityLabel: title,
                 automaticTitle: automaticTitle,
                 models: models,
@@ -434,10 +434,10 @@ struct ThunderstormAIModelPickerRow: View {
 /// The pop-up itself: a native menu with a section per provider. In a
 /// grouped Form it is the row (it takes the row's label); elsewhere it is a
 /// plain menu pop-up beside the row's title.
-private struct ThunderstormAIModelSectionedPicker: View, SettingsPickerRowLabelConsuming {
+private struct VelaAIModelSectionedPicker: View, SettingsPickerRowLabelConsuming {
     let accessibilityLabel: String
     let automaticTitle: String
-    let models: [ThunderstormAIModel]
+    let models: [VelaAIModel]
     @Binding var selection: String
 
     @Environment(\.settingsNativeForm) private var isNativeForm
@@ -445,13 +445,13 @@ private struct ThunderstormAIModelSectionedPicker: View, SettingsPickerRowLabelC
 
     private struct Provider: Identifiable {
         let name: String
-        var models: [ThunderstormAIModel]
+        var models: [VelaAIModel]
         var id: String { name }
     }
 
     var body: some View {
         var providers: [Provider] = []
-        var byKey: [String: ThunderstormAIModel] = [:]
+        var byKey: [String: VelaAIModel] = [:]
         for model in models {
             byKey[model.id] = model
             if let index = providers.firstIndex(where: { $0.name == model.providerName }) {

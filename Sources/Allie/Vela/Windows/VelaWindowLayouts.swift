@@ -1,13 +1,13 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormWindowLayouts.swift
+//  VelaWindowLayouts.swift
 //  Droppy
 //
 //  Window layouts: where a set of windows goes, per display, put back with
 //  one command.
 //
 //  "Save Window Layout" captures the windows on screen (or starts empty)
-//  and opens the editor (`ThunderstormWindowLayoutEditorScreen`). Each
+//  and opens the editor (`VelaWindowLayoutEditorScreen`). Each
 //  window keeps its app, its title, a region on a 3x3 grid of its display
 //  with fine offsets in points, and optionally a file, folder, link or
 //  quicklink to open when it is missing. One window can be brought to the
@@ -29,7 +29,7 @@ import Foundation
 
 // MARK: - Model
 
-struct ThunderstormWindowLayout: Codable, Identifiable, Hashable, Sendable {
+struct VelaWindowLayout: Codable, Identifiable, Hashable, Sendable {
     var id: UUID = UUID()
     var name: String
     var displays: [Display]
@@ -37,7 +37,7 @@ struct ThunderstormWindowLayout: Codable, Identifiable, Hashable, Sendable {
     var frontSlotID: UUID?
 
     struct Display: Codable, Identifiable, Hashable, Sendable {
-        /// The display's UUID (`ThunderstormDisplays.identifier`).
+        /// The display's UUID (`VelaDisplays.identifier`).
         var id: String
         var name: String
         /// Its usable area's proportions, for the editor's preview while it
@@ -92,8 +92,8 @@ struct ThunderstormWindowLayout: Codable, Identifiable, Hashable, Sendable {
 
         static let full = GridCell(column: 0, row: 0, columnSpan: 3, rowSpan: 3)
 
-        var unitRect: ThunderstormUnitRect {
-            ThunderstormUnitRect(
+        var unitRect: VelaUnitRect {
+            VelaUnitRect(
                 x: Double(column) / 3,
                 y: Double(row) / 3,
                 width: Double(columnSpan) / 3,
@@ -119,7 +119,7 @@ struct ThunderstormWindowLayout: Codable, Identifiable, Hashable, Sendable {
         }
 
         /// The cells nearest a region.
-        static func nearest(to unit: ThunderstormUnitRect) -> GridCell {
+        static func nearest(to unit: VelaUnitRect) -> GridCell {
             func edges(_ start: Double, _ length: Double) -> (Int, Int) {
                 let first = min(max(Int((start * 3).rounded()), 0), 2)
                 let last = min(max(Int(((start + length) * 3).rounded()), first + 1), 3)
@@ -140,7 +140,7 @@ struct ThunderstormWindowLayout: Codable, Identifiable, Hashable, Sendable {
         var bottom: Double = 0
     }
 
-    var commandID: String { ThunderstormWindowLayoutStore.commandID(for: id) }
+    var commandID: String { VelaWindowLayoutStore.commandID(for: id) }
 
     var windowCount: Int {
         displays.reduce(0) { $0 + $1.slots.count }
@@ -154,16 +154,16 @@ struct ThunderstormWindowLayout: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-extension ThunderstormWindowLayout.Slot {
+extension VelaWindowLayout.Slot {
     /// Where this slot puts its window in `area`.
     func frame(in area: CGRect, gap: CGFloat) -> CGRect {
-        ThunderstormWindowLayout.frame(cell: cell, offsets: offsets, in: area, gap: gap)
+        VelaWindowLayout.frame(cell: cell, offsets: offsets, in: area, gap: gap)
     }
 }
 
-extension ThunderstormWindowLayout {
+extension VelaWindowLayout {
     static func frame(cell: GridCell, offsets: Offsets, in area: CGRect, gap: CGFloat) -> CGRect {
-        let grid = ThunderstormWindowGeometry.applyingGap(cell.unitRect.rect(in: area), in: area, gap: gap)
+        let grid = VelaWindowGeometry.applyingGap(cell.unitRect.rect(in: area), in: area, gap: gap)
         let minX = grid.minX + CGFloat(offsets.left)
         let minY = grid.minY + CGFloat(offsets.top)
         let maxX = grid.maxX + CGFloat(offsets.right)
@@ -175,11 +175,11 @@ extension ThunderstormWindowLayout {
 // MARK: - Store
 
 @MainActor
-final class ThunderstormWindowLayoutStore: ObservableObject {
-    static let shared = ThunderstormWindowLayoutStore()
+final class VelaWindowLayoutStore: ObservableObject {
+    static let shared = VelaWindowLayoutStore()
 
-    @Published private(set) var layouts: [ThunderstormWindowLayout]
-    private let file = ThunderstormJSONFile<[ThunderstormWindowLayout]>(name: "window-layouts.json")
+    @Published private(set) var layouts: [VelaWindowLayout]
+    private let file = VelaJSONFile<[VelaWindowLayout]>(name: "window-layouts.json")
 
     private init() {
         layouts = file.load() ?? []
@@ -189,17 +189,17 @@ final class ThunderstormWindowLayoutStore: ObservableObject {
         "layout:" + id.uuidString
     }
 
-    func layout(id: UUID) -> ThunderstormWindowLayout? {
+    func layout(id: UUID) -> VelaWindowLayout? {
         layouts.first { $0.id == id }
     }
 
-    func layout(forCommandID commandID: String) -> ThunderstormWindowLayout? {
+    func layout(forCommandID commandID: String) -> VelaWindowLayout? {
         guard commandID.hasPrefix("layout:"),
               let id = UUID(uuidString: String(commandID.dropFirst("layout:".count))) else { return nil }
         return layout(id: id)
     }
 
-    func save(_ layout: ThunderstormWindowLayout) {
+    func save(_ layout: VelaWindowLayout) {
         if let index = layouts.firstIndex(where: { $0.id == layout.id }) {
             layouts[index] = layout
         } else {
@@ -211,14 +211,14 @@ final class ThunderstormWindowLayoutStore: ObservableObject {
     func delete(_ id: UUID) {
         layouts.removeAll { $0.id == id }
         // Its alias, hotkey and favourite go with it.
-        ThunderstormEntryStore.shared.forget(ThunderstormEntryID.command(Self.commandID(for: id)))
+        VelaEntryStore.shared.forget(VelaEntryID.command(Self.commandID(for: id)))
         persist()
     }
 
     /// A copy under new ids, so nothing kept for the original (its hotkey,
     /// alias, favourite) comes along.
     @discardableResult
-    func duplicate(_ id: UUID) -> ThunderstormWindowLayout? {
+    func duplicate(_ id: UUID) -> VelaWindowLayout? {
         guard let original = layout(id: id) else { return nil }
         var copy = original
         copy.id = UUID()
@@ -254,24 +254,24 @@ final class ThunderstormWindowLayoutStore: ObservableObject {
 
     private func persist() {
         file.save(layouts)
-        ThunderstormLibrary.notifyChanged()
+        VelaLibrary.notifyChanged()
     }
 }
 
 // MARK: - Commands
 
 @MainActor
-final class ThunderstormWindowLayoutProvider: ThunderstormPanelCommandProviding {
-    static let shared = ThunderstormWindowLayoutProvider()
+final class VelaWindowLayoutProvider: VelaPanelCommandProviding {
+    static let shared = VelaWindowLayoutProvider()
     static let saveCommandID = "layout:save"
 
     let commandPrefix = "layout"
-    private var store: ThunderstormWindowLayoutStore { .shared }
+    private var store: VelaWindowLayoutStore { .shared }
 
     private init() {}
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
-        var descriptors = [ThunderstormCommandDescriptor(
+    var commandDescriptors: [VelaCommandDescriptor] {
+        var descriptors = [VelaCommandDescriptor(
             id: Self.saveCommandID,
             title: String(localized: "Save Window Layout"),
             subtitle: String(localized: "Window layouts"),
@@ -281,7 +281,7 @@ final class ThunderstormWindowLayoutProvider: ThunderstormPanelCommandProviding 
             rankingBias: 14
         )]
         for layout in store.layouts {
-            descriptors.append(ThunderstormCommandDescriptor(
+            descriptors.append(VelaCommandDescriptor(
                 id: layout.commandID,
                 title: layout.name,
                 subtitle: String(localized: "Window layout"),
@@ -296,68 +296,68 @@ final class ThunderstormWindowLayoutProvider: ThunderstormPanelCommandProviding 
 
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
         if commandID == Self.saveCommandID {
-            return { ThunderstormWindowLayoutEditing.captureAndEdit() }
+            return { VelaWindowLayoutEditing.captureAndEdit() }
         }
         guard let layout = store.layout(forCommandID: commandID) else { return nil }
         let id = layout.id
-        return { ThunderstormWindowLayoutRunner.run(id) }
+        return { VelaWindowLayoutRunner.run(id) }
     }
 
     /// "Save Window Layout" opens its editor with the launcher up.
     func panelAction(for commandID: String) -> (@MainActor () -> Void)? {
         guard commandID == Self.saveCommandID else { return nil }
-        return { ThunderstormWindowLayoutEditing.captureAndEdit() }
+        return { VelaWindowLayoutEditing.captureAndEdit() }
     }
 
     /// ⌘K on a layout's row.
-    static func rowActions(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
+    static func rowActions(for result: VelaSearchResult) -> [VelaMenuItem] {
         guard let commandID = result.commandID,
-              let layout = ThunderstormWindowLayoutStore.shared.layout(forCommandID: commandID) else { return [] }
+              let layout = VelaWindowLayoutStore.shared.layout(forCommandID: commandID) else { return [] }
         let id = layout.id
         return [
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "windowLayout.edit",
                 title: String(localized: "Edit Layout…"),
                 symbolName: "pencil",
                 startsSection: true,
-                chord: ThunderstormKeyChord("e", [.command])
+                chord: VelaKeyChord("e", [.command])
             ) {
-                ThunderstormWindowLayoutEditing.edit(id)
+                VelaWindowLayoutEditing.edit(id)
             },
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "windowLayout.duplicate",
                 title: String(localized: "Duplicate Layout"),
                 symbolName: "plus.square.on.square",
-                chord: ThunderstormKeyChord("d", [.command])
+                chord: VelaKeyChord("d", [.command])
             ) {
-                ThunderstormWindowLayoutStore.shared.duplicate(id)
-                ThunderstormStatus.success(String(localized: "Layout duplicated"))
+                VelaWindowLayoutStore.shared.duplicate(id)
+                VelaStatus.success(String(localized: "Layout duplicated"))
             },
         ]
     }
 
-    static func deleteActions(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
+    static func deleteActions(for result: VelaSearchResult) -> [VelaMenuItem] {
         guard let commandID = result.commandID,
-              let layout = ThunderstormWindowLayoutStore.shared.layout(forCommandID: commandID) else { return [] }
+              let layout = VelaWindowLayoutStore.shared.layout(forCommandID: commandID) else { return [] }
         let id = layout.id
         let name = layout.name
-        return [ThunderstormMenuItem(
+        return [VelaMenuItem(
             id: "windowLayout.delete",
             title: String(localized: "Delete Layout…"),
             symbolName: "trash",
             startsSection: true,
-            chord: ThunderstormKeyChord("x", [.control]),
+            chord: VelaKeyChord("x", [.control]),
             isDestructive: true
         ) {
-            ThunderstormConfirmation.ask(ThunderstormConfirmationQuestion(
+            VelaConfirmation.ask(VelaConfirmationQuestion(
                 title: String(localized: "Delete “\(name)”?"),
                 message: String(localized: "Your windows stay where they are."),
                 actionTitle: String(localized: "Delete"),
                 isDestructive: true,
                 symbolName: "trash"
             )) {
-                ThunderstormWindowLayoutStore.shared.delete(id)
-                ThunderstormStatus.success(String(localized: "Layout deleted"))
+                VelaWindowLayoutStore.shared.delete(id)
+                VelaStatus.success(String(localized: "Layout deleted"))
             }
         }]
     }
@@ -366,36 +366,36 @@ final class ThunderstormWindowLayoutProvider: ThunderstormPanelCommandProviding 
 // MARK: - Capturing
 
 @MainActor
-enum ThunderstormWindowLayoutCapture {
+enum VelaWindowLayoutCapture {
     /// The windows on screen now, as a new layout: each on the grid cells
     /// nearest it, with the offsets that put it back exactly where it is.
-    static func capture() async -> ThunderstormWindowLayout {
-        let displays = ThunderstormDisplays.current()
-        let gap = ThunderstormWindowSettings.gap
-        let apps = ThunderstormWindowInventory.runningApps().filter { !$0.isHidden }
+    static func capture() async -> VelaWindowLayout {
+        let displays = VelaDisplays.current()
+        let gap = VelaWindowSettings.gap
+        let apps = VelaWindowInventory.runningApps().filter { !$0.isHidden }
         let frontPID = WindowSnapManager.shared.engineTargetPID
-        let found = await ThunderstormWindowWork.run { () -> (windows: [ThunderstormWindowSnapshot], front: WindowSnapWindow?) in
-            let windows = ThunderstormWindowInventory.windows(of: apps)
+        let found = await VelaWindowWork.run { () -> (windows: [VelaWindowSnapshot], front: WindowSnapWindow?) in
+            let windows = VelaWindowInventory.windows(of: apps)
             let front = frontPID.flatMap { WindowSnapEngine.focusedWindow(of: $0) }
             return (windows, front)
         }
 
-        var slotsByDisplay: [String: [ThunderstormWindowLayout.Slot]] = [:]
+        var slotsByDisplay: [String: [VelaWindowLayout.Slot]] = [:]
         var frontSlotID: UUID?
         for snapshot in found.windows where !snapshot.info.isMinimized && !snapshot.info.isFullScreen {
             let frame = snapshot.info.frame
-            guard let display = ThunderstormWindowGeometry.display(containing: frame, in: displays) else { continue }
+            guard let display = VelaWindowGeometry.display(containing: frame, in: displays) else { continue }
             let area = display.visibleFrame
-            let cell = ThunderstormWindowLayout.GridCell.nearest(to: ThunderstormUnitRect(frame, in: area))
-            let grid = ThunderstormWindowGeometry.applyingGap(cell.unitRect.rect(in: area), in: area, gap: gap)
-            let offsets = ThunderstormWindowLayout.Offsets(
+            let cell = VelaWindowLayout.GridCell.nearest(to: VelaUnitRect(frame, in: area))
+            let grid = VelaWindowGeometry.applyingGap(cell.unitRect.rect(in: area), in: area, gap: gap)
+            let offsets = VelaWindowLayout.Offsets(
                 left: Double(frame.minX - grid.minX),
                 top: Double(frame.minY - grid.minY),
                 right: Double(frame.maxX - grid.maxX),
                 bottom: Double(frame.maxY - grid.maxY)
             )
             let title = snapshot.info.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            let slot = ThunderstormWindowLayout.Slot(
+            let slot = VelaWindowLayout.Slot(
                 bundleID: snapshot.app.bundleID,
                 appName: snapshot.app.name,
                 appPath: snapshot.app.path,
@@ -407,10 +407,10 @@ enum ThunderstormWindowLayoutCapture {
             slotsByDisplay[display.id, default: []].append(slot)
         }
 
-        return ThunderstormWindowLayout(
-            name: ThunderstormWindowLayoutStore.shared.nextName(),
+        return VelaWindowLayout(
+            name: VelaWindowLayoutStore.shared.nextName(),
             displays: displays.map { display in
-                ThunderstormWindowLayout.Display(
+                VelaWindowLayout.Display(
                     id: display.id,
                     name: display.name,
                     aspectRatio: Double(display.visibleFrame.width / max(display.visibleFrame.height, 1)),
@@ -425,21 +425,21 @@ enum ThunderstormWindowLayoutCapture {
 // MARK: - Running
 
 @MainActor
-enum ThunderstormWindowLayoutRunner {
+enum VelaWindowLayoutRunner {
     private static var isRunning = false
     /// Windows already given a slot in the run under way.
     private static var claimed: Set<WindowSnapWindow> = []
 
     static func run(_ layoutID: UUID) {
-        guard let layout = ThunderstormWindowLayoutStore.shared.layout(id: layoutID) else { return }
+        guard let layout = VelaWindowLayoutStore.shared.layout(id: layoutID) else { return }
         run(layout)
     }
 
     /// Puts `layout` in place. Also runs a layout being edited, unsaved.
-    static func run(_ layout: ThunderstormWindowLayout) {
-        guard ThunderstormWindowAccess.isGranted() else { return }
+    static func run(_ layout: VelaWindowLayout) {
+        guard VelaWindowAccess.isGranted() else { return }
         guard !isRunning else {
-            ThunderstormStatus.neutral(String(localized: "A layout is already being put in place"))
+            VelaStatus.neutral(String(localized: "A layout is already being put in place"))
             return
         }
         isRunning = true
@@ -449,19 +449,19 @@ enum ThunderstormWindowLayoutRunner {
     }
 
     private struct Placement {
-        let slot: ThunderstormWindowLayout.Slot
+        let slot: VelaWindowLayout.Slot
         let frame: CGRect
     }
 
-    private static func perform(_ layout: ThunderstormWindowLayout) async {
+    private static func perform(_ layout: VelaWindowLayout) async {
         claimed = []
         defer {
             isRunning = false
             claimed = []
         }
 
-        let displays = ThunderstormDisplays.current()
-        let gap = ThunderstormWindowSettings.gap
+        let displays = VelaDisplays.current()
+        let gap = VelaWindowSettings.gap
         let startingApp = NSWorkspace.shared.frontmostApplication?.processIdentifier
 
         var placements: [Placement] = []
@@ -480,15 +480,15 @@ enum ThunderstormWindowLayoutRunner {
             }
         }
         guard !placements.isEmpty else {
-            ThunderstormStatus.neutral(String(localized: "This layout has no windows for these displays"))
+            VelaStatus.neutral(String(localized: "This layout has no windows for these displays"))
             return
         }
 
         // The open windows of the layout's apps.
         let bundleIDs = Set(placements.map(\.slot.bundleID))
-        let apps = ThunderstormWindowInventory.runningApps().filter { bundleIDs.contains($0.bundleID) }
-        let open = await ThunderstormWindowWork.run {
-            ThunderstormWindowInventory.windows(of: apps).filter { !$0.info.isMinimized && !$0.info.isFullScreen }
+        let apps = VelaWindowInventory.runningApps().filter { bundleIDs.contains($0.bundleID) }
+        let open = await VelaWindowWork.run {
+            VelaWindowInventory.windows(of: apps).filter { !$0.info.isMinimized && !$0.info.isFullScreen }
         }
 
         let assigned = assign(placements, to: open)
@@ -496,7 +496,7 @@ enum ThunderstormWindowLayoutRunner {
         let moves = placements.compactMap { placement in
             assigned[placement.slot.id].map { (window: $0, frame: placement.frame) }
         }
-        await ThunderstormWindowWork.run {
+        await VelaWindowWork.run {
             for move in moves {
                 WindowSnapEngine.setFrame(move.frame, of: move.window)
             }
@@ -526,21 +526,21 @@ enum ThunderstormWindowLayoutRunner {
             let now = NSWorkspace.shared.frontmostApplication?.processIdentifier
             let ownPID = ProcessInfo.processInfo.processIdentifier
             if now == startingApp || now == ownPID {
-                await ThunderstormWindowWork.run { WindowSnapEngine.raise(window) }
+                await VelaWindowWork.run { WindowSnapEngine.raise(window) }
                 NSRunningApplication(processIdentifier: window.pid)?.activate()
             }
         }
 
         if timedOut > 0 || leftOut > 0 {
-            ThunderstormStatus.neutral(String(localized: "“\(layout.name)” is in place, but some windows did not appear"))
+            VelaStatus.neutral(String(localized: "“\(layout.name)” is in place, but some windows did not appear"))
         } else {
-            ThunderstormStatus.success(String(localized: "“\(layout.name)” is in place"))
+            VelaStatus.success(String(localized: "“\(layout.name)” is in place"))
         }
     }
 
     /// Open windows to slots: the window with the slot's title first, then
     /// the closest of the app's windows that are left.
-    private static func assign(_ placements: [Placement], to open: [ThunderstormWindowSnapshot]) -> [UUID: WindowSnapWindow] {
+    private static func assign(_ placements: [Placement], to open: [VelaWindowSnapshot]) -> [UUID: WindowSnapWindow] {
         var assigned: [UUID: WindowSnapWindow] = [:]
         var used = Set<WindowSnapWindow>()
 
@@ -575,17 +575,17 @@ enum ThunderstormWindowLayoutRunner {
     /// appears.
     private static func bring(_ placement: Placement) async -> WindowSnapWindow? {
         let slot = placement.slot
-        let isOpen = ThunderstormWindowInventory.runningPID(bundleID: slot.bundleID) != nil
+        let isOpen = VelaWindowInventory.runningPID(bundleID: slot.bundleID) != nil
         if let opens = slot.opens, !opens.isEmpty {
-            ThunderstormWindowInventory.open(opens, bundleID: slot.bundleID, path: slot.appPath)
-        } else if isOpen, let url = ThunderstormWindowInventory.applicationURL(bundleID: slot.bundleID, path: slot.appPath) {
+            VelaWindowInventory.open(opens, bundleID: slot.bundleID, path: slot.appPath)
+        } else if isOpen, let url = VelaWindowInventory.applicationURL(bundleID: slot.bundleID, path: slot.appPath) {
             // Open with no free window: asked to open again, which gives
             // most apps a new window.
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = false
             NSWorkspace.shared.openApplication(at: url, configuration: configuration, completionHandler: nil)
         }
-        let window = await ThunderstormWindowInventory.waitForWindow(
+        let window = await VelaWindowInventory.waitForWindow(
             bundleID: slot.bundleID,
             path: slot.appPath,
             launchIfNeeded: !isOpen && (slot.opens ?? "").isEmpty,
@@ -594,7 +594,7 @@ enum ThunderstormWindowLayoutRunner {
         guard let window else { return nil }
         claimed.insert(window)
         let frame = placement.frame
-        await ThunderstormWindowWork.run { WindowSnapEngine.setFrame(frame, of: window) }
+        await VelaWindowWork.run { WindowSnapEngine.setFrame(frame, of: window) }
         return window
     }
 }

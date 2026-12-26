@@ -1,13 +1,13 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIChatScreen.swift
+//  VelaAIChatScreen.swift
 //  Droppy
 //
 //  AI chat inside the launcher: a Tab mode after root search, opened by Tab
 //  (with typed text it becomes a new chat's first question, sent to the
 //  quick-question model), by "AI Chat", by "Ask AI" at the end of a search,
 //  and by ⌘K "Ask AI About This" on a row. The chat's composer
-//  (`ThunderstormAIComposer`) is the launcher's footer while the chat is up:
+//  (`VelaAIComposer`) is the launcher's footer while the chat is up:
 //  one full-width capsule in the place of the menu circle and the action
 //  buttons, in their glass (`makeFooter`). The search field steps aside and
 //  names the chat.
@@ -31,20 +31,20 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 @MainActor
-final class ThunderstormAIChatScreen: ThunderstormScreen {
+final class VelaAIChatScreen: VelaScreen {
     static let screenID = "ai.chat"
 
-    @Published private(set) var session: ThunderstormAIChatSession
+    @Published private(set) var session: VelaAIChatSession
     /// The composer's model popover, here so ⌘P, Escape and the arrows
     /// reach it from the launcher's keys.
-    let modelPopover = ThunderstormAIModelPopover()
+    let modelPopover = VelaAIModelPopover()
     private var sessionObservers: Set<AnyCancellable> = []
     private var presentationObserver: AnyCancellable?
     private var pendingFirstMessage: String?
 
     /// `send`: a question to send as the screen opens (Tab with text, a
     /// fallback).
-    init(session: ThunderstormAIChatSession, send firstMessage: String? = nil) {
+    init(session: VelaAIChatSession, send firstMessage: String? = nil) {
         self.session = session
         super.init(
             id: Self.screenID,
@@ -57,22 +57,22 @@ final class ThunderstormAIChatScreen: ThunderstormScreen {
         refreshPlaceholder()
         // The launcher opening again starts with the popover shut: its
         // window went with the panel.
-        presentationObserver = ThunderstormWindowController.shared.palette.presentations
+        presentationObserver = VelaWindowController.shared.palette.presentations
             .sink { [weak self] _ in self?.modelPopover.dismiss() }
     }
 
     /// The chat Tab or "AI Chat" opens: the last one, unless it went quiet
     /// longer than Settings allow.
-    static func continuing() -> ThunderstormAIChatScreen {
-        ThunderstormAIChatScreen(session: ThunderstormAIChats.shared.sessionToContinue())
+    static func continuing() -> VelaAIChatScreen {
+        VelaAIChatScreen(session: VelaAIChats.shared.sessionToContinue())
     }
 
     /// A new chat whose first question is `text`, on the quick-question model.
-    static func quickQuestion(_ text: String) -> ThunderstormAIChatScreen {
-        ThunderstormAIChatScreen(session: ThunderstormAIChats.shared.newSession(model: ThunderstormAI.quickModel), send: text)
+    static func quickQuestion(_ text: String) -> VelaAIChatScreen {
+        VelaAIChatScreen(session: VelaAIChats.shared.newSession(model: VelaAI.quickModel), send: text)
     }
 
-    func show(_ session: ThunderstormAIChatSession) {
+    func show(_ session: VelaAIChatSession) {
         guard session !== self.session else { return }
         // The popover's picker belongs to the chat it opened on.
         modelPopover.dismiss()
@@ -81,7 +81,7 @@ final class ThunderstormAIChatScreen: ThunderstormScreen {
         refreshPlaceholder()
     }
 
-    private func observe(_ session: ThunderstormAIChatSession) {
+    private func observe(_ session: VelaAIChatSession) {
         sessionObservers = []
         // Only what the header and footer show; the reply's text and the
         // composer redraw on their own.
@@ -135,12 +135,12 @@ final class ThunderstormAIChatScreen: ThunderstormScreen {
     }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormAIChatScreenView(screen: self))
+        AnyView(VelaAIChatScreenView(screen: self))
     }
 
     /// The composer, in the footer's place.
     override func makeFooter() -> AnyView? {
-        AnyView(ThunderstormAIChatFooter(screen: self))
+        AnyView(VelaAIChatFooter(screen: self))
     }
 
     override func willDisappear() {
@@ -159,9 +159,9 @@ final class ThunderstormAIChatScreen: ThunderstormScreen {
     }
 
     override func didAppear() {
-        ThunderstormAIModelCatalog.shared.refreshStaleProviders()
+        VelaAIModelCatalog.shared.refreshStaleProviders()
         // After the launcher's opening animation, not during it.
-        ThunderstormMCPManager.shared.warmUpSoon()
+        VelaMCPManager.shared.warmUpSoon()
         guard let text = pendingFirstMessage, !text.isEmpty else { return }
         pendingFirstMessage = nil
         // After the screen is up, so a refusal shows over it.
@@ -175,15 +175,15 @@ final class ThunderstormAIChatScreen: ThunderstormScreen {
     /// A question to send as it is (Tab with text, a fallback).
     func send(_ text: String) {
         if let refusal = session.send(text, hint: .launcher) {
-            ThunderstormStatus.failure(refusal)
+            VelaStatus.failure(refusal)
         }
     }
 
     /// What is in the composer: sent, kept for when the reply finishes, or,
     /// with nothing typed, the reply stopped.
     func submit() {
-        if let refusal = session.submitDraft(hint: .launcher, onRefusal: { ThunderstormStatus.failure($0) }) {
-            ThunderstormStatus.failure(refusal)
+        if let refusal = session.submitDraft(hint: .launcher, onRefusal: { VelaStatus.failure($0) }) {
+            VelaStatus.failure(refusal)
         }
     }
 
@@ -198,14 +198,14 @@ final class ThunderstormAIChatScreen: ThunderstormScreen {
     }
 
     func newChat() {
-        show(ThunderstormAIChats.shared.newSession())
-        ThunderstormWindowController.shared.palette.requestFocus()
+        show(VelaAIChats.shared.newSession())
+        VelaWindowController.shared.palette.requestFocus()
     }
 
     func toggleWebSearch() {
         let on = session.conversation.usesWebSearch
         session.setWebSearch(!on)
-        ThunderstormStatus.success(on ? String(localized: "Web search off for this chat") : String(localized: "Web search on for this chat"))
+        VelaStatus.success(on ? String(localized: "Web search off for this chat") : String(localized: "Web search on for this chat"))
         objectWillChange.send()
     }
 
@@ -215,14 +215,14 @@ final class ThunderstormAIChatScreen: ThunderstormScreen {
     }
 
     func openHistory() {
-        ThunderstormWindowController.shared.palette.push(ThunderstormAIHistoryScreen())
+        VelaWindowController.shared.palette.push(VelaAIHistoryScreen())
     }
 
     func openInWindow() {
         // The draft lives on the session, so it moves with the chat.
         let session = self.session
-        ThunderstormWindowController.shared.close()
-        ThunderstormAIChatWindowController.shared.show(session)
+        VelaWindowController.shared.close()
+        VelaAIChatWindowController.shared.show(session)
     }
 
     func attachFiles() {
@@ -232,50 +232,50 @@ final class ThunderstormAIChatScreen: ThunderstormScreen {
         panel.allowedContentTypes = [.image, .pdf, .text, .sourceCode, .json, .data]
         panel.prompt = String(localized: "Attach")
         let session = self.session
-        ThunderstormWindowController.shared.withLauncherBelowModalLevel {
+        VelaWindowController.shared.withLauncherBelowModalLevel {
             guard panel.runModal() == .OK else { return }
-            session.attach(files: panel.urls, onRefusal: { ThunderstormStatus.failure($0) })
+            session.attach(files: panel.urls, onRefusal: { VelaStatus.failure($0) })
         }
-        ThunderstormWindowController.shared.palette.requestFocus()
+        VelaWindowController.shared.palette.requestFocus()
     }
 
     func attachShelf() {
-        let urls = ThunderstormAIAttachmentStore.shelfFileURLs
+        let urls = VelaAIAttachmentStore.shelfFileURLs
         guard !urls.isEmpty else {
-            ThunderstormStatus.neutral(String(localized: "The file tray is empty."))
+            VelaStatus.neutral(String(localized: "The file tray is empty."))
             return
         }
-        session.attach(files: urls, onRefusal: { ThunderstormStatus.failure($0) })
+        session.attach(files: urls, onRefusal: { VelaStatus.failure($0) })
     }
 
     func attachClipboard() {
-        guard let source = ThunderstormAIAttachmentStore.newestClipboardEntry() else {
-            ThunderstormStatus.neutral(String(localized: "Nothing on the clipboard to attach."))
+        guard let source = VelaAIAttachmentStore.newestClipboardEntry() else {
+            VelaStatus.neutral(String(localized: "Nothing on the clipboard to attach."))
             return
         }
-        session.attach(source, onRefusal: { ThunderstormStatus.failure($0) })
+        session.attach(source, onRefusal: { VelaStatus.failure($0) })
     }
 
     /// ⌘V with a picture or files on the pasteboard.
     private func pasteAttachments() -> Bool {
-        guard let contents = ThunderstormAIAttachmentStore.pasteboardContents() else { return false }
+        guard let contents = VelaAIAttachmentStore.pasteboardContents() else { return false }
         switch contents {
         case .files(let urls):
-            session.attach(files: urls, onRefusal: { ThunderstormStatus.failure($0) })
+            session.attach(files: urls, onRefusal: { VelaStatus.failure($0) })
         case .image(let data):
-            session.attach(imageData: data, name: String(localized: "Pasted picture"), onRefusal: { ThunderstormStatus.failure($0) })
+            session.attach(imageData: data, name: String(localized: "Pasted picture"), onRefusal: { VelaStatus.failure($0) })
         }
         return true
     }
 
     func copyLastReply() {
         guard let reply = session.conversation.messages.last(where: { $0.role == .assistant && !$0.text.isEmpty }) else {
-            ThunderstormStatus.neutral(String(localized: "No reply to copy yet."))
+            VelaStatus.neutral(String(localized: "No reply to copy yet."))
             return
         }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(reply.text, forType: .string)
-        ThunderstormStatus.success(String(localized: "Reply copied"))
+        VelaStatus.success(String(localized: "Reply copied"))
     }
 
     func deleteChat() {
@@ -284,9 +284,9 @@ final class ThunderstormAIChatScreen: ThunderstormScreen {
             newChat()
             return
         }
-        ThunderstormAIHistory.shared.delete(conversation.id)
+        VelaAIHistory.shared.delete(conversation.id)
         newChat()
-        ThunderstormStatus.success(String(localized: "Chat deleted"))
+        VelaStatus.success(String(localized: "Chat deleted"))
     }
 
     // MARK: Keys
@@ -325,13 +325,13 @@ final class ThunderstormAIChatScreen: ThunderstormScreen {
     /// popover over a panel that stays key): ← → step the effort on the
     /// slider, Return opens the model list, and in the list ↑ ↓ (or ⌃N ⌃P)
     /// move and Return chooses. Anything else still reaches the composer.
-    private func handlePickerKey(_ event: NSEvent, _ picker: ThunderstormAIModelPicker) -> Bool {
+    private func handlePickerKey(_ event: NSEvent, _ picker: VelaAIModelPicker) -> Bool {
         if picker.showsModels {
-            if ThunderstormKeyChord.nextRow.matches(event) {
+            if VelaKeyChord.nextRow.matches(event) {
                 picker.move(by: 1)
                 return true
             }
-            if ThunderstormKeyChord.previousRow.matches(event) {
+            if VelaKeyChord.previousRow.matches(event) {
                 picker.move(by: -1)
                 return true
             }
@@ -364,9 +364,9 @@ final class ThunderstormAIChatScreen: ThunderstormScreen {
         !session.draft.isBlank || !session.draftAttachments.isEmpty
     }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         if session.pendingApproval != nil, !hasDraft {
-            return ThunderstormMenuItem(id: "ai.allowOnce", title: String(localized: "Allow Once"), symbolName: "checkmark", shortcut: ["↵"]) { [weak self] in
+            return VelaMenuItem(id: "ai.allowOnce", title: String(localized: "Allow Once"), symbolName: "checkmark", shortcut: ["↵"]) { [weak self] in
                 self?.session.answerApproval(.allowOnce)
             }
         }
@@ -377,14 +377,14 @@ final class ThunderstormAIChatScreen: ThunderstormScreen {
         }
         // While a reply is written, the follow-up waits for it to finish.
         guard hasDraft else { return nil }
-        return ThunderstormMenuItem(id: "ai.send", title: String(localized: "Send"), symbolName: "arrow.up", shortcut: ["↵"]) { [weak self] in
+        return VelaMenuItem(id: "ai.send", title: String(localized: "Send"), symbolName: "arrow.up", shortcut: ["↵"]) { [weak self] in
             self?.submit()
         }
     }
 
     /// ⌘. stops a reply, as everywhere on the Mac, whatever Return does now.
-    private var stopItem: ThunderstormMenuItem {
-        ThunderstormMenuItem(id: "ai.stop", title: String(localized: "Stop"), symbolName: "stop.fill", chord: ThunderstormKeyChord(".", [.command])) { [weak self] in
+    private var stopItem: VelaMenuItem {
+        VelaMenuItem(id: "ai.stop", title: String(localized: "Stop"), symbolName: "stop.fill", chord: VelaKeyChord(".", [.command])) { [weak self] in
             self?.session.stop()
         }
     }
@@ -393,94 +393,94 @@ final class ThunderstormAIChatScreen: ThunderstormScreen {
         session.conversation.isEmpty ? String(localized: "AI Chat") : session.conversation.displayTitle
     }
 
-    override var actions: [ThunderstormMenuItem] {
-        var menu: [ThunderstormMenuItem] = []
+    override var actions: [VelaMenuItem] {
+        var menu: [VelaMenuItem] = []
         let primary = primaryAction
         if let primary { menu.append(primary) }
         if session.isResponding, primary?.id != stopItem.id {
             menu.append(stopItem)
         }
         if let approval = session.pendingApproval {
-            menu.append(ThunderstormMenuItem(id: "ai.allowChat", title: String(localized: "Allow in This Chat"), symbolName: "checkmark.circle", chord: ThunderstormKeyChord(.returnKey, [.command])) { [weak self] in
+            menu.append(VelaMenuItem(id: "ai.allowChat", title: String(localized: "Allow in This Chat"), symbolName: "checkmark.circle", chord: VelaKeyChord(.returnKey, [.command])) { [weak self] in
                 self?.session.answerApproval(.allowInChat)
             })
-            menu.append(ThunderstormMenuItem(id: "ai.allowAlways", title: String(localized: "Always Allow “\(approval.toolName)”"), symbolName: "checkmark.seal", chord: ThunderstormKeyChord(.returnKey, [.command, .option])) { [weak self] in
+            menu.append(VelaMenuItem(id: "ai.allowAlways", title: String(localized: "Always Allow “\(approval.toolName)”"), symbolName: "checkmark.seal", chord: VelaKeyChord(.returnKey, [.command, .option])) { [weak self] in
                 self?.session.answerApproval(.alwaysAllow)
             })
-            menu.append(ThunderstormMenuItem(id: "ai.deny", title: String(localized: "Don't Allow"), symbolName: "nosign") { [weak self] in
+            menu.append(VelaMenuItem(id: "ai.deny", title: String(localized: "Don't Allow"), symbolName: "nosign") { [weak self] in
                 self?.session.answerApproval(.deny)
             })
         }
 
-        menu.append(ThunderstormMenuItem(id: "ai.model", title: String(localized: "Choose Model…"), symbolName: "cpu", startsSection: true, chord: ThunderstormKeyChord("p", [.command])) { [weak self] in
+        menu.append(VelaMenuItem(id: "ai.model", title: String(localized: "Choose Model…"), symbolName: "cpu", startsSection: true, chord: VelaKeyChord("p", [.command])) { [weak self] in
             self?.chooseModel()
         })
         if session.canSearchWeb {
             let on = session.conversation.usesWebSearch
-            menu.append(ThunderstormMenuItem(
+            menu.append(VelaMenuItem(
                 id: "ai.webSearch",
                 title: on ? String(localized: "Stop Searching the Web") : String(localized: "Search the Web"),
                 symbolName: "globe",
-                chord: ThunderstormKeyChord("s", [.command, .shift])
+                chord: VelaKeyChord("s", [.command, .shift])
             ) { [weak self] in
                 self?.toggleWebSearch()
             })
         }
 
-        menu.append(ThunderstormMenuItem(id: "ai.attachFile", title: String(localized: "Attach File…"), symbolName: "paperclip", startsSection: true, chord: ThunderstormKeyChord("a", [.command, .shift])) { [weak self] in
+        menu.append(VelaMenuItem(id: "ai.attachFile", title: String(localized: "Attach File…"), symbolName: "paperclip", startsSection: true, chord: VelaKeyChord("a", [.command, .shift])) { [weak self] in
             self?.attachFiles()
         })
-        menu.append(ThunderstormMenuItem(id: "ai.attachShelf", title: String(localized: "Attach Files from File Tray"), symbolName: "tray.full", chord: ThunderstormKeyChord("s", [.command, .option])) { [weak self] in
+        menu.append(VelaMenuItem(id: "ai.attachShelf", title: String(localized: "Attach Files from File Tray"), symbolName: "tray.full", chord: VelaKeyChord("s", [.command, .option])) { [weak self] in
             self?.attachShelf()
         })
-        menu.append(ThunderstormMenuItem(id: "ai.attachClipboard", title: String(localized: "Attach Clipboard"), symbolName: "doc.on.clipboard", chord: ThunderstormKeyChord("v", [.command, .shift])) { [weak self] in
+        menu.append(VelaMenuItem(id: "ai.attachClipboard", title: String(localized: "Attach Clipboard"), symbolName: "doc.on.clipboard", chord: VelaKeyChord("v", [.command, .shift])) { [weak self] in
             self?.attachClipboard()
         })
         if !session.draftAttachments.isEmpty {
-            menu.append(ThunderstormMenuItem(id: "ai.removeAttachments", title: String(localized: "Remove Attachments"), symbolName: "paperclip.badge.ellipsis") { [weak self] in
+            menu.append(VelaMenuItem(id: "ai.removeAttachments", title: String(localized: "Remove Attachments"), symbolName: "paperclip.badge.ellipsis") { [weak self] in
                 guard let self else { return }
                 while self.session.removeLastAttachment() {}
             })
         }
 
-        menu.append(ThunderstormMenuItem(id: "ai.new", title: String(localized: "New Chat"), symbolName: "square.and.pencil", startsSection: true, chord: ThunderstormKeyChord("n", [.command])) { [weak self] in
+        menu.append(VelaMenuItem(id: "ai.new", title: String(localized: "New Chat"), symbolName: "square.and.pencil", startsSection: true, chord: VelaKeyChord("n", [.command])) { [weak self] in
             self?.newChat()
         })
-        menu.append(ThunderstormMenuItem(id: "ai.history", title: String(localized: "Chat History"), symbolName: "clock.arrow.circlepath", chord: ThunderstormKeyChord("y", [.command])) { [weak self] in
+        menu.append(VelaMenuItem(id: "ai.history", title: String(localized: "Chat History"), symbolName: "clock.arrow.circlepath", chord: VelaKeyChord("y", [.command])) { [weak self] in
             self?.openHistory()
         })
-        menu.append(ThunderstormMenuItem(id: "ai.window", title: String(localized: "Open in Window"), symbolName: "macwindow", chord: ThunderstormKeyChord("d", [.command])) { [weak self] in
+        menu.append(VelaMenuItem(id: "ai.window", title: String(localized: "Open in Window"), symbolName: "macwindow", chord: VelaKeyChord("d", [.command])) { [weak self] in
             self?.openInWindow()
         })
         if !session.conversation.isEmpty {
-            menu.append(ThunderstormMenuItem(id: "ai.copyReply", title: String(localized: "Copy Last Reply"), symbolName: "doc.on.doc", chord: ThunderstormKeyChord("c", [.command, .shift])) { [weak self] in
+            menu.append(VelaMenuItem(id: "ai.copyReply", title: String(localized: "Copy Last Reply"), symbolName: "doc.on.doc", chord: VelaKeyChord("c", [.command, .shift])) { [weak self] in
                 self?.copyLastReply()
             })
             if !session.isResponding {
-                menu.append(ThunderstormMenuItem(id: "ai.regenerate", title: String(localized: "Regenerate Reply"), symbolName: "arrow.clockwise", chord: ThunderstormKeyChord("r", [.command])) { [weak self] in
+                menu.append(VelaMenuItem(id: "ai.regenerate", title: String(localized: "Regenerate Reply"), symbolName: "arrow.clockwise", chord: VelaKeyChord("r", [.command])) { [weak self] in
                     self?.session.regenerate(hint: .launcher)
                 })
             }
             let pinned = session.conversation.isPinned
             // ⌘. is Stop while a reply is written.
-            let pinChord = session.isResponding ? nil : ThunderstormKeyChord(".", [.command])
-            menu.append(ThunderstormMenuItem(id: "ai.pin", title: pinned ? String(localized: "Unpin Chat") : String(localized: "Pin Chat"), symbolName: pinned ? "pin.slash" : "pin", chord: pinChord) { [weak self] in
+            let pinChord = session.isResponding ? nil : VelaKeyChord(".", [.command])
+            menu.append(VelaMenuItem(id: "ai.pin", title: pinned ? String(localized: "Unpin Chat") : String(localized: "Pin Chat"), symbolName: pinned ? "pin.slash" : "pin", chord: pinChord) { [weak self] in
                 guard let self else { return }
-                ThunderstormAIHistory.shared.setPinned(!pinned, self.session.id)
+                VelaAIHistory.shared.setPinned(!pinned, self.session.id)
                 self.objectWillChange.send()
             })
         }
 
-        menu.append(ThunderstormMenuItem(id: "ai.settings", title: String(localized: "AI Settings…"), symbolName: "gearshape", startsSection: true) {
-            ThunderstormAISettings.openSettings()
+        menu.append(VelaMenuItem(id: "ai.settings", title: String(localized: "AI Settings…"), symbolName: "gearshape", startsSection: true) {
+            VelaAISettings.openSettings()
         })
         if !session.conversation.isEmpty {
-            menu.append(ThunderstormMenuItem(id: "ai.delete", title: String(localized: "Delete Chat"), symbolName: "trash", chord: ThunderstormKeyChord("x", [.control]), isDestructive: true) { [weak self] in
+            menu.append(VelaMenuItem(id: "ai.delete", title: String(localized: "Delete Chat"), symbolName: "trash", chord: VelaKeyChord("x", [.control]), isDestructive: true) { [weak self] in
                 self?.deleteChat()
             })
         }
-        menu.append(ThunderstormMenuItem(id: "ai.deleteAll", title: String(localized: "Delete All Chats…"), symbolName: "trash.slash", chord: ThunderstormKeyChord("x", [.control, .shift]), isDestructive: true) { [weak self] in
-            ThunderstormAIChatCommands.confirmDeleteAll {
+        menu.append(VelaMenuItem(id: "ai.deleteAll", title: String(localized: "Delete All Chats…"), symbolName: "trash.slash", chord: VelaKeyChord("x", [.control, .shift]), isDestructive: true) { [weak self] in
+            VelaAIChatCommands.confirmDeleteAll {
                 self?.newChat()
             }
         })
@@ -490,47 +490,47 @@ final class ThunderstormAIChatScreen: ThunderstormScreen {
 
 // MARK: - The body
 
-private struct ThunderstormAIChatScreenView: View {
-    @ObservedObject var screen: ThunderstormAIChatScreen
+private struct VelaAIChatScreenView: View {
+    @ObservedObject var screen: VelaAIChatScreen
 
     var body: some View {
-        ThunderstormAIChatPanelContent(session: screen.session)
+        VelaAIChatPanelContent(session: screen.session)
             .id(screen.session.id)
     }
 }
 
-private struct ThunderstormAIChatPanelContent: View {
-    let session: ThunderstormAIChatSession
+private struct VelaAIChatPanelContent: View {
+    let session: VelaAIChatSession
     /// What the empty state shows, changing only when it would: a
     /// streamed reply never redraws this view, only the transcript.
-    @StateObject private var state: ThunderstormAIComposerState
+    @StateObject private var state: VelaAIComposerState
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
-    init(session: ThunderstormAIChatSession) {
+    init(session: VelaAIChatSession) {
         self.session = session
-        _state = StateObject(wrappedValue: ThunderstormAIComposerState(session: session))
+        _state = StateObject(wrappedValue: VelaAIComposerState(session: session))
     }
 
     var body: some View {
         let snapshot = state.snapshot
-        // The composer is the footer (`ThunderstormAIChatFooter`): the
+        // The composer is the footer (`VelaAIChatFooter`): the
         // transcript runs down to it and scrolls under its glass, its last
         // message kept clear of it by the footer's inset.
         Group {
             if snapshot.hasTranscript {
-                ThunderstormAITranscript(session: session, fontSize: Style.scaled(13), horizontalPadding: Style.Gap.wide, bottomPadding: Style.Gap.loose)
+                VelaAITranscript(session: session, fontSize: Style.scaled(13), horizontalPadding: Style.Gap.wide, bottomPadding: Style.Gap.loose)
             } else {
                 emptyState(snapshot)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onDrop(of: [.fileURL, .image], isTargeted: nil) { providers in
-            ThunderstormAIChatDrop.accept(providers, into: session) { ThunderstormStatus.failure($0) }
+            VelaAIChatDrop.accept(providers, into: session) { VelaStatus.failure($0) }
         }
     }
 
-    private func emptyState(_ snapshot: ThunderstormAIComposerState.Snapshot) -> some View {
+    private func emptyState(_ snapshot: VelaAIComposerState.Snapshot) -> some View {
         VStack(spacing: Style.Gap.relaxed) {
             Spacer(minLength: 0)
             Image(systemName: "sparkles")
@@ -551,7 +551,7 @@ private struct ThunderstormAIChatPanelContent: View {
                     .font(Style.Fonts.listTitle)
                     .foregroundStyle(Style.Ink.secondary)
                 Button(String(localized: "Open AI Settings")) {
-                    ThunderstormAISettings.openSettings()
+                    VelaAISettings.openSettings()
                 }
             }
             Spacer(minLength: 0)
@@ -565,20 +565,20 @@ private struct ThunderstormAIChatPanelContent: View {
 
 /// The chat's composer as the launcher's footer, spanning it at the insets
 /// its controls kept. It follows the screen to the chat it shows.
-private struct ThunderstormAIChatFooter: View {
-    @ObservedObject var screen: ThunderstormAIChatScreen
+private struct VelaAIChatFooter: View {
+    @ObservedObject var screen: VelaAIChatScreen
 
     var body: some View {
         let session = screen.session
-        ThunderstormAIComposer(
+        VelaAIComposer(
             session: session,
             placement: .launcher,
-            actions: ThunderstormAIComposer.Actions(
+            actions: VelaAIComposer.Actions(
                 attachFile: { screen.attachFiles() },
                 attachFileTray: { screen.attachShelf() },
                 attachClipboard: { screen.attachClipboard() },
                 toggleWebSearch: { screen.toggleWebSearch() },
-                refuse: { ThunderstormStatus.failure($0) }
+                refuse: { VelaStatus.failure($0) }
             ),
             modelPopover: screen.modelPopover,
             focusRequests: Self.focusRequests
@@ -586,7 +586,7 @@ private struct ThunderstormAIChatFooter: View {
         .equatable()
         .id(session.id)
         .onDrop(of: [.fileURL, .image], isTargeted: nil) { providers in
-            ThunderstormAIChatDrop.accept(providers, into: session) { ThunderstormStatus.failure($0) }
+            VelaAIChatDrop.accept(providers, into: session) { VelaStatus.failure($0) }
         }
     }
 
@@ -594,7 +594,7 @@ private struct ThunderstormAIChatFooter: View {
     /// composer takes the keyboard back. Opens arrive as the palette's
     /// `presentations` signal, which sends nothing until the next open.
     private static var focusRequests: AnyPublisher<Void, Never> {
-        let palette = ThunderstormWindowController.shared.palette
+        let palette = VelaWindowController.shared.palette
         return palette.$focusToken.dropFirst().map { _ in () }
             .merge(with: palette.presentations)
             .eraseToAnyPublisher()
@@ -604,13 +604,13 @@ private struct ThunderstormAIChatFooter: View {
 // MARK: - Dropping files
 
 @MainActor
-enum ThunderstormAIChatDrop {
+enum VelaAIChatDrop {
     /// Files and pictures dropped on a chat become attachments. A refusal
     /// is said where the chat is (`onRefusal`): a pill in the launcher, a
     /// dialog over the chat window.
     static func accept(
         _ providers: [NSItemProvider],
-        into session: ThunderstormAIChatSession,
+        into session: VelaAIChatSession,
         onRefusal: @escaping @MainActor (String) -> Void
     ) -> Bool {
         var accepted = false

@@ -1,15 +1,15 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionCommandProvider.swift
+//  VelaExtensionCommandProvider.swift
 //  Droppy
 //
-//  Installed extensions' commands in Thunderstorm's search, found by their
+//  Installed extensions' commands in Vela's search, found by their
 //  title, their extension's name and their keywords like any other command.
-//  Return runs the command inside the launcher (`ThunderstormSearchModel.
+//  Return runs the command inside the launcher (`VelaSearchModel.
 //  openExtensionCommand`); its icon is the command's or the extension's own,
 //  or the custom one set on the extension's page.
 //
-//  Only while extensions are on (`ThunderstormExtensionConfiguration`), and
+//  Only while extensions are on (`VelaExtensionConfiguration`), and
 //  only the commands switched on: a manifest's `disabledByDefault` starts a
 //  command off until its extension's page turns it on. A command that set
 //  a subtitle for itself (`updateCommandMetadata`) wears it.
@@ -20,16 +20,16 @@ import Foundation
 import Observation
 
 @MainActor
-final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
-    static let shared = ThunderstormExtensionCommandProvider()
+final class VelaExtensionCommandProvider: VelaLibraryProvider {
+    static let shared = VelaExtensionCommandProvider()
 
     let commandPrefix = "extension"
 
     /// Set by the launcher: runs a command inside it.
-    var launch: ((ThunderstormInstalledExtension, ThunderstormExtensionManifest.Command, ThunderstormExtensionLaunchOptions) -> Void)?
+    var launch: ((VelaInstalledExtension, VelaExtensionManifest.Command, VelaExtensionLaunchOptions) -> Void)?
 
     /// The store and the Raycast import, found from the launcher itself, so
-    /// nobody has to know extensions live under Thunderstorm's settings.
+    /// nobody has to know extensions live under Vela's settings.
     static let storeCommandID = "extension:store"
     static let importCommandID = "extension:importRaycast"
 
@@ -38,34 +38,34 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
 
     private init() {
         customIcons.countLimit = 128
-        customIconSnapshot = ThunderstormExtensionConfiguration.shared.records.compactMapValues(\.icon)
-        storeRevision = ThunderstormExtensionStore.shared.revision
+        customIconSnapshot = VelaExtensionConfiguration.shared.records.compactMapValues(\.icon)
+        storeRevision = VelaExtensionStore.shared.revision
         // A switched-off command or a custom icon changes what the rows show.
         configurationObserver = NotificationCenter.default.addObserver(
-            forName: ThunderstormExtensionConfiguration.didChange,
+            forName: VelaExtensionConfiguration.didChange,
             object: nil,
             queue: .main
         ) { _ in
             withMainThreadIsolation {
-                ThunderstormExtensionCommandProvider.shared.configurationDidChange()
-                ThunderstormLibrary.notifyChanged()
+                VelaExtensionCommandProvider.shared.configurationDidChange()
+                VelaLibrary.notifyChanged()
             }
         }
         // An install, update or removal can replace artwork at the same path.
         libraryObserver = NotificationCenter.default.addObserver(
-            forName: ThunderstormLibrary.didChange,
+            forName: VelaLibrary.didChange,
             object: nil,
             queue: .main
         ) { _ in
             withMainThreadIsolation {
-                ThunderstormExtensionCommandProvider.shared.libraryDidChange()
+                VelaExtensionCommandProvider.shared.libraryDidChange()
             }
         }
     }
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         var descriptors = [
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.storeCommandID,
                 title: String(localized: "Extension Store"),
                 subtitle: "Vela",
@@ -75,8 +75,8 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
                 rankingBias: 20
             )
         ]
-        if FileManager.default.fileExists(atPath: ThunderstormExtensionStore.raycastExtensionsDirectory.path) {
-            descriptors.append(ThunderstormCommandDescriptor(
+        if FileManager.default.fileExists(atPath: VelaExtensionStore.raycastExtensionsDirectory.path) {
+            descriptors.append(VelaCommandDescriptor(
                 id: Self.importCommandID,
                 title: String(localized: "Import Raycast Extensions"),
                 subtitle: "Vela",
@@ -89,15 +89,15 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
         return descriptors + installedCommandDescriptors
     }
 
-    private var installedCommandDescriptors: [ThunderstormCommandDescriptor] {
-        let configuration = ThunderstormExtensionConfiguration.shared
+    private var installedCommandDescriptors: [VelaCommandDescriptor] {
+        let configuration = VelaExtensionConfiguration.shared
         guard configuration.isEnabled else { return [] }
-        return ThunderstormExtensionStore.shared.installed.flatMap { installedExtension in
+        return VelaExtensionStore.shared.installed.flatMap { installedExtension in
             installedExtension.launchableCommands
                 .filter { configuration.isCommandEnabled(installedExtension, $0) }
                 .map { command in
                     let subtitle = configuration.subtitle(installedExtension.id, command.name)
-                    return ThunderstormCommandDescriptor(
+                    return VelaCommandDescriptor(
                         id: Self.commandID(installedExtension, command),
                         title: command.title,
                         subtitle: subtitle ?? installedExtension.title,
@@ -119,8 +119,8 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
             return {
                 Self.openExtensionsPage()
                 Task {
-                    guard await ThunderstormExtensionConfiguration.shared.enable() else { return }
-                    await ThunderstormExtensionStore.shared.importAllFromRaycast()
+                    guard await VelaExtensionConfiguration.shared.enable() else { return }
+                    await VelaExtensionStore.shared.importAllFromRaycast()
                 }
             }
         default:
@@ -128,33 +128,33 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
         }
         guard resolve(commandID) != nil else { return nil }
         return {
-            guard let (installedExtension, command) = ThunderstormExtensionCommandProvider.shared.resolve(commandID) else { return }
-            ThunderstormExtensionLauncher.launch(installedExtension, command)
+            guard let (installedExtension, command) = VelaExtensionCommandProvider.shared.resolve(commandID) else { return }
+            VelaExtensionLauncher.launch(installedExtension, command)
         }
     }
 
-    /// Settings, on Thunderstorm's Extensions page.
+    /// Settings, on Vela's Extensions page.
     static func openExtensionsPage() {
         AppDelegate.openVelaSettingsPage(
-            pageID: ThunderstormSettingsPages.extensions,
+            pageID: VelaSettingsPages.extensions,
             title: String(localized: "Extensions")
         )
     }
 
-    static func commandID(_ installedExtension: ThunderstormInstalledExtension, _ command: ThunderstormExtensionManifest.Command) -> String {
+    static func commandID(_ installedExtension: VelaInstalledExtension, _ command: VelaExtensionManifest.Command) -> String {
         "extension:" + installedExtension.id + "/" + command.name
     }
 
     /// The installed extension and command an id names, whether or not it
-    /// may run right now (`ThunderstormExtensionLauncher.refusal`): the entry
+    /// may run right now (`VelaExtensionLauncher.refusal`): the entry
     /// store asks this to know what is gone for good.
-    func resolve(_ commandID: String) -> (ThunderstormInstalledExtension, ThunderstormExtensionManifest.Command)? {
+    func resolve(_ commandID: String) -> (VelaInstalledExtension, VelaExtensionManifest.Command)? {
         guard owns(commandID) else { return nil }
         let payload = payload(of: commandID)
         guard let slash = payload.lastIndex(of: "/") else { return nil }
         let extensionID = String(payload[..<slash])
         let commandName = String(payload[payload.index(after: slash)...])
-        guard let installedExtension = ThunderstormExtensionStore.shared.installedExtension(id: extensionID),
+        guard let installedExtension = VelaExtensionStore.shared.installedExtension(id: extensionID),
               let command = installedExtension.manifest.commands.first(where: { $0.name == commandName }) else { return nil }
         return (installedExtension, command)
     }
@@ -164,7 +164,7 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
     // A row, a Settings tile or a Command Center tile asks for an icon in its
     // body, so asking never touches the disk: a command's or extension's
     // icon file is found once, off the main thread, and decoded at the size
-    // it is drawn at by `ThunderstormExtensionImageCache`, which wakes the
+    // it is drawn at by `VelaExtensionImageCache`, which wakes the
     // bodies that asked when it lands. A custom icon (an SF Symbol on a
     // colour tile) is drawn as asked, it is a few vector strokes.
 
@@ -199,7 +199,7 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
     /// does not land after it.
     private var iconGeneration = 0
     private let customIcons = NSCache<NSString, NSImage>()
-    private var customIconSnapshot: [String: ThunderstormExtensionCustomIcon] = [:]
+    private var customIconSnapshot: [String: VelaExtensionCustomIcon] = [:]
     private var storeRevision = 0
     private var warmTask: Task<Void, Never>?
 
@@ -207,7 +207,7 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
     /// own appearance: what is cached, never any file work.
     func iconLookup(forCommandID commandID: String) -> IconLookup {
         guard let request = rowRequest(commandID) else { return .noIcon }
-        if let custom = ThunderstormExtensionConfiguration.shared.customIcon(request.extensionID) {
+        if let custom = VelaExtensionConfiguration.shared.customIcon(request.extensionID) {
             return .ready(customImage(custom, side: request.side))
         }
         return lookup(request.key, side: request.side, dark: request.dark) {
@@ -240,7 +240,7 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
     /// returns nil while the icon is read and decoded off the main thread,
     /// and a view body that asked is woken when it lands.
     static func extensionImage(
-        _ installedExtension: ThunderstormInstalledExtension,
+        _ installedExtension: VelaInstalledExtension,
         iconName: String? = nil,
         side: CGFloat,
         dark: Bool
@@ -253,7 +253,7 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
 
     /// `extensionImage`, once read and decoded.
     static func loadExtensionImage(
-        _ installedExtension: ThunderstormInstalledExtension,
+        _ installedExtension: VelaInstalledExtension,
         iconName: String? = nil,
         side: CGFloat,
         dark: Bool
@@ -268,14 +268,14 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
 
     /// Reads every installed command's row icon ahead of the launcher, one
     /// at a time and off the main thread, so its first open draws real
-    /// icons instead of symbols that swap. From `ThunderstormExtensionsFeature`.
+    /// icons instead of symbols that swap. From `VelaExtensionsFeature`.
     func warmIcons() {
         warmTask?.cancel()
         warmTask = Task(priority: .utility) { [weak self] in
             try? await Task.sleep(for: .seconds(1))
-            let configuration = ThunderstormExtensionConfiguration.shared
-            guard !Task.isCancelled, let self, ThunderstormWindowController.isOn, configuration.isEnabled else { return }
-            for installedExtension in ThunderstormExtensionStore.shared.installed {
+            let configuration = VelaExtensionConfiguration.shared
+            guard !Task.isCancelled, let self, VelaWindowController.isOn, configuration.isEnabled else { return }
+            for installedExtension in VelaExtensionStore.shared.installed {
                 for command in installedExtension.launchableCommands where configuration.isCommandEnabled(installedExtension, command) {
                     guard !Task.isCancelled else { return }
                     _ = await self.loadIcon(forCommandID: Self.commandID(installedExtension, command))
@@ -297,26 +297,26 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
         guard owns(commandID) else { return nil }
         let payload = payload(of: commandID)
         guard let slash = payload.lastIndex(of: "/") else { return nil }
-        let dark = ThunderstormWindowController.shared.launcherIsDark
+        let dark = VelaWindowController.shared.launcherIsDark
         return RowRequest(
             key: "command|" + commandID + (dark ? "|dark" : "|light"),
             extensionID: String(payload[..<slash]),
-            side: ThunderstormStyle.Metric.listIcon,
+            side: VelaStyle.Metric.listIcon,
             dark: dark
         )
     }
 
-    private static func extensionKey(_ installedExtension: ThunderstormInstalledExtension, iconName: String?, dark: Bool) -> String {
+    private static func extensionKey(_ installedExtension: VelaInstalledExtension, iconName: String?, dark: Bool) -> String {
         "extension|" + installedExtension.id + "|" + (iconName ?? "") + (dark ? "|dark" : "|light")
     }
 
     private func extensionLookup(
-        _ installedExtension: ThunderstormInstalledExtension,
+        _ installedExtension: VelaInstalledExtension,
         iconName: String?,
         side: CGFloat,
         dark: Bool
     ) -> IconLookup {
-        if let custom = ThunderstormExtensionConfiguration.shared.customIcon(installedExtension.id) {
+        if let custom = VelaExtensionConfiguration.shared.customIcon(installedExtension.id) {
             return .ready(customImage(custom, side: side))
         }
         return lookup(Self.extensionKey(installedExtension, iconName: iconName, dark: dark), side: side, dark: dark) {
@@ -331,11 +331,11 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
         _ key: String,
         side: CGFloat,
         dark: Bool,
-        source: () -> (ThunderstormInstalledExtension, [String?])?
+        source: () -> (VelaInstalledExtension, [String?])?
     ) -> IconLookup {
         // A body that drew an icon redraws when a custom one changes.
         _ = iconRevision.value
-        let images = ThunderstormExtensionImageCache.shared
+        let images = VelaExtensionImageCache.shared
         switch iconFiles[key] {
         case .file(let url)?:
             return images.image(file: url, pixels: images.pixels(forPoints: side)).map(IconLookup.ready) ?? .loading
@@ -361,17 +361,17 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
 
     /// Finds a request's file off the main thread, then decodes it at
     /// `side`, which wakes the bodies that asked.
-    private func findFile(_ key: String, _ installedExtension: ThunderstormInstalledExtension, _ names: [String], side: CGFloat, dark: Bool) {
+    private func findFile(_ key: String, _ installedExtension: VelaInstalledExtension, _ names: [String], side: CGFloat, dark: Bool) {
         guard resolvingIcons[key] == nil else { return }
         let generation = iconGeneration
         resolvingIcons[key] = Task { [weak self] in
             let file = await Task.detached(priority: .userInitiated) {
-                ThunderstormExtensionCommandProvider.iconFile(installedExtension, names, dark: dark)
+                VelaExtensionCommandProvider.iconFile(installedExtension, names, dark: dark)
             }.value
             guard let self, self.iconGeneration == generation else { return }
             self.resolvingIcons[key] = nil
             self.iconFiles[key] = file
-            let images = ThunderstormExtensionImageCache.shared
+            let images = VelaExtensionImageCache.shared
             if case .file(let url) = file {
                 _ = await images.loadImage(file: url, pixels: images.pixels(forPoints: side))
             } else {
@@ -384,20 +384,20 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
     private func loadFile(_ key: String, side: CGFloat) async -> NSImage? {
         if let finding = resolvingIcons[key] { await finding.value }
         guard case .file(let url)? = iconFiles[key] else { return nil }
-        let images = ThunderstormExtensionImageCache.shared
+        let images = VelaExtensionImageCache.shared
         return await images.loadImage(file: url, pixels: images.pixels(forPoints: side))
     }
 
     /// The first of `names` that is a file in the extension's assets, in
     /// the variant for `dark`.
-    nonisolated private static func iconFile(_ installedExtension: ThunderstormInstalledExtension, _ names: [String], dark: Bool) -> IconFile {
+    nonisolated private static func iconFile(_ installedExtension: VelaInstalledExtension, _ names: [String], dark: Bool) -> IconFile {
         for name in names {
             if let url = installedExtension.iconURL(for: name, dark: dark) { return .file(url) }
         }
         return .missing
     }
 
-    private func customImage(_ custom: ThunderstormExtensionCustomIcon, side: CGFloat) -> NSImage {
+    private func customImage(_ custom: VelaExtensionCustomIcon, side: CGFloat) -> NSImage {
         let key = "\(custom.symbol)|\(custom.color)|\(side)" as NSString
         if let cached = customIcons.object(forKey: key) { return cached }
         let image = custom.image(side: side)
@@ -407,7 +407,7 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
 
     /// A custom icon set or taken away: what was drawn redraws.
     private func configurationDidChange() {
-        let icons = ThunderstormExtensionConfiguration.shared.records.compactMapValues(\.icon)
+        let icons = VelaExtensionConfiguration.shared.records.compactMapValues(\.icon)
         guard icons != customIconSnapshot else { return }
         customIconSnapshot = icons
         iconRevision.value &+= 1
@@ -417,13 +417,13 @@ final class ThunderstormExtensionCommandProvider: ThunderstormLibraryProvider {
     /// a rebuilt developer folder): their files are found and decoded again.
     /// Nothing else in the library touches icons.
     private func libraryDidChange() {
-        let revision = ThunderstormExtensionStore.shared.revision
+        let revision = VelaExtensionStore.shared.revision
         guard revision != storeRevision else { return }
         storeRevision = revision
         iconGeneration &+= 1
         iconFiles.removeAll()
         resolvingIcons.removeAll()
-        ThunderstormExtensionImageCache.shared.removeAll()
+        VelaExtensionImageCache.shared.removeAll()
         iconRevision.value &+= 1
         warmIcons()
     }

@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCamera.swift
+//  VelaCamera.swift
 //  Droppy
 //
 //  The launcher's camera: "Open Camera" and the camera check before an
@@ -28,7 +28,7 @@ import SwiftUI
 // MARK: - The capture graph
 
 /// The session and its photo output, changed only on `queue`.
-final class ThunderstormCameraEngine: NSObject, @unchecked Sendable {
+final class VelaCameraEngine: NSObject, @unchecked Sendable {
     struct Report: Sendable {
         enum Status: Sendable {
             case running
@@ -44,11 +44,11 @@ final class ThunderstormCameraEngine: NSObject, @unchecked Sendable {
 
     let session = AVCaptureSession()
     private let photoOutput = AVCapturePhotoOutput()
-    private let queue = DispatchQueue(label: "app.getdroppy.thunderstorm.camera", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "app.getdroppy.vela.camera", qos: .userInitiated)
     // Touched on `queue` only.
     private var input: AVCaptureDeviceInput?
     private var isStopped = false
-    private var captures: [UUID: ThunderstormPhotoCapture] = [:]
+    private var captures: [UUID: VelaPhotoCapture] = [:]
 
     /// Starts the camera `preferredID` names, else the Mac's preferred one.
     func start(preferredID: String?, report: @escaping @Sendable (Report) -> Void) {
@@ -160,7 +160,7 @@ final class ThunderstormCameraEngine: NSObject, @unchecked Sendable {
                 settings = AVCapturePhotoSettings()
             }
             let token = UUID()
-            let capture = ThunderstormPhotoCapture(flipsHorizontally: mirrored != connectionMirrors) { [weak self] data in
+            let capture = VelaPhotoCapture(flipsHorizontally: mirrored != connectionMirrors) { [weak self] data in
                 completion(data)
                 guard let self else { return }
                 self.queue.async { self.captures[token] = nil }
@@ -198,7 +198,7 @@ final class ThunderstormCameraEngine: NSObject, @unchecked Sendable {
 }
 
 /// One photo on its way: answers once, PNG or nil.
-private final class ThunderstormPhotoCapture: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
+private final class VelaPhotoCapture: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
     private let flipsHorizontally: Bool
     private let lock = NSLock()
     private var finish: (@Sendable (Data?) -> Void)?
@@ -259,7 +259,7 @@ private final class ThunderstormPhotoCapture: NSObject, AVCapturePhotoCaptureDel
 // MARK: - The camera, as views see it
 
 @MainActor
-final class ThunderstormCamera: ObservableObject {
+final class VelaCamera: ObservableObject {
     enum Phase: Equatable {
         /// macOS has not asked yet: the screen explains, then asks.
         case needsPermission
@@ -277,7 +277,7 @@ final class ThunderstormCamera: ObservableObject {
     /// The short white flash as a photo is taken.
     @Published private(set) var isFlashing = false
 
-    let engine: ThunderstormCameraEngine
+    let engine: VelaCameraEngine
     /// Wired to the session here, before anything starts it.
     let previewLayer: AVCaptureVideoPreviewLayer
     private var isOn = false
@@ -286,12 +286,12 @@ final class ThunderstormCamera: ObservableObject {
     private var reportID = UUID()
 
     init() {
-        let engine = ThunderstormCameraEngine()
+        let engine = VelaCameraEngine()
         self.engine = engine
         let layer = AVCaptureVideoPreviewLayer(session: engine.session)
         layer.videoGravity = .resizeAspectFill
         previewLayer = layer
-        isMirrored = ThunderstormMeetingsSettings.cameraMirrors
+        isMirrored = VelaMeetingsSettings.cameraMirrors
         phase = Self.phaseBeforeStart()
     }
 
@@ -319,7 +319,7 @@ final class ThunderstormCamera: ObservableObject {
         phase = .starting
         let reportID = UUID()
         self.reportID = reportID
-        engine.start(preferredID: ThunderstormMeetingsSettings.cameraDeviceID) { report in
+        engine.start(preferredID: VelaMeetingsSettings.cameraDeviceID) { report in
             Task { @MainActor [weak self] in self?.apply(report, owner: reportID) }
         }
     }
@@ -340,7 +340,7 @@ final class ThunderstormCamera: ObservableObject {
     func requestPermission() async -> Bool {
         guard wantsRunning, !Task.isCancelled else { return false }
         let owner = lifecycleID
-        let granted = await ThunderstormMeetingsAccess.requestCameraAccess()
+        let granted = await VelaMeetingsAccess.requestCameraAccess()
         guard !Task.isCancelled, wantsRunning, lifecycleID == owner else { return false }
         if !granted { phase = .denied }
         return granted
@@ -357,7 +357,7 @@ final class ThunderstormCamera: ObservableObject {
 
     func toggleMirror() {
         isMirrored.toggle()
-        ThunderstormMeetingsSettings.cameraMirrors = isMirrored
+        VelaMeetingsSettings.cameraMirrors = isMirrored
         applyMirroring()
     }
 
@@ -378,7 +378,7 @@ final class ThunderstormCamera: ObservableObject {
         return data
     }
 
-    private func apply(_ report: ThunderstormCameraEngine.Report, owner: UUID) {
+    private func apply(_ report: VelaCameraEngine.Report, owner: UUID) {
         // A previous start or camera choice cannot publish into its successor.
         guard wantsRunning, isOn, reportID == owner else { return }
         deviceName = report.deviceName
@@ -387,7 +387,7 @@ final class ThunderstormCamera: ObservableObject {
         case .running:
             phase = .running
             if let id = report.deviceID {
-                ThunderstormMeetingsSettings.cameraDeviceID = id
+                VelaMeetingsSettings.cameraDeviceID = id
             }
             applyMirroring()
         case .noCamera:
@@ -415,7 +415,7 @@ final class ThunderstormCamera: ObservableObject {
 /// Hosts the camera's preview layer. Layer-hosting (the layer is set before
 /// `wantsLayer`), so AppKit never swaps it out; `layout()` still re-checks
 /// the parenting, which costs one comparison when nothing is wrong.
-final class ThunderstormCameraPreviewNSView: NSView {
+final class VelaCameraPreviewNSView: NSView {
     private let previewLayer: AVCaptureVideoPreviewLayer
 
     init(previewLayer: AVCaptureVideoPreviewLayer, cornerRadius: CGFloat) {
@@ -449,17 +449,17 @@ final class ThunderstormCameraPreviewNSView: NSView {
     }
 }
 
-struct ThunderstormCameraPreview: NSViewRepresentable {
-    let camera: ThunderstormCamera
+struct VelaCameraPreview: NSViewRepresentable {
+    let camera: VelaCamera
     var cornerRadius: CGFloat = 12
 
-    func makeNSView(context: Context) -> ThunderstormCameraPreviewNSView {
-        ThunderstormCameraPreviewNSView(previewLayer: camera.previewLayer, cornerRadius: cornerRadius)
+    func makeNSView(context: Context) -> VelaCameraPreviewNSView {
+        VelaCameraPreviewNSView(previewLayer: camera.previewLayer, cornerRadius: cornerRadius)
     }
 
-    func updateNSView(_ nsView: ThunderstormCameraPreviewNSView, context: Context) {}
+    func updateNSView(_ nsView: VelaCameraPreviewNSView, context: Context) {}
 
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: ThunderstormCameraPreviewNSView, context: Context) -> CGSize? {
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: VelaCameraPreviewNSView, context: Context) -> CGSize? {
         DroppyPlatformViewSizing.fill(proposal)
     }
 }
@@ -469,15 +469,15 @@ struct ThunderstormCameraPreview: NSViewRepresentable {
 /// Auto-join's camera check: the meeting is starting, here is the camera,
 /// join when ready. Replaces the plain question. Taken back unanswered, and
 /// the camera stopped, once it is too late to join on time or the Mac locks
-/// (`ThunderstormAutoJoinQuestion`).
+/// (`VelaAutoJoinQuestion`).
 @MainActor
-enum ThunderstormCameraCheck {
-    static func ask(before meeting: ThunderstormMeeting) async -> Bool {
+enum VelaCameraCheck {
+    static func ask(before meeting: VelaMeeting) async -> Bool {
         // Too late already, or nobody there: the camera never turns on.
-        guard ThunderstormAutoJoinQuestion.canStillAsk(meeting) else { return false }
-        let camera = ThunderstormCamera()
+        guard VelaAutoJoinQuestion.canStillAsk(meeting) else { return false }
+        let camera = VelaCamera()
         camera.start()
-        let preview = ThunderstormCameraPreviewNSView(previewLayer: camera.previewLayer, cornerRadius: 12)
+        let preview = VelaCameraPreviewNSView(previewLayer: camera.previewLayer, cornerRadius: 12)
         preview.frame = NSRect(x: 0, y: 0, width: 360, height: 203)
 
         let alert = NSAlert()
@@ -488,7 +488,7 @@ enum ThunderstormCameraCheck {
         alert.accessoryView = preview
         alert.addButton(withTitle: String(localized: "Join Meeting"))
         alert.addButton(withTitle: String(localized: "Not now"))
-        let response = await ThunderstormAutoJoinQuestion.ask(alert, for: meeting)
+        let response = await VelaAutoJoinQuestion.ask(alert, for: meeting)
 
         // Off the moment the question is answered or taken back.
         camera.stop()

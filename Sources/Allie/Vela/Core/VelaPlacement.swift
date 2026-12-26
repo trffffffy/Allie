@@ -1,4 +1,4 @@
-import DroppyKit
+import AllieKit
 import AppKit
 
 /// Where the launcher rests on screen.
@@ -10,7 +10,7 @@ import AppKit
 /// will be and never moves once results arrive.
 ///
 /// It opens on the screen with the pointer, or on the main display (the one
-/// with the menu bar), as Settings, Thunderstorm, General says.
+/// with the menu bar), as Settings, Vela, General says.
 ///
 /// Dragging the search bar puts the launcher anywhere else, and that spot is
 /// remembered for that display, as a share of its visible frame, so it lands
@@ -18,11 +18,11 @@ import AppKit
 /// own (or one that is not connected) uses the centre. Recenter clears the
 /// display's spot. While dragging, the bar snaps to the horizontal centre and
 /// to the default height, with a guide line and a tick.
-enum ThunderstormPlacement {
+enum VelaPlacement {
     /// Spots by display, keyed by the display's UUID.
-    static let perDisplayKey = "thunderstormPlacementByDisplay"
+    static let perDisplayKey = "velaPlacementByDisplay"
     /// The single spot of earlier versions. Read once, as the main display's.
-    static let customKey = "thunderstormCustomPlacement"
+    static let customKey = "velaCustomPlacement"
 
     /// Room kept between the panel's bottom and the visible frame's.
     static let screenEdgeMargin: CGFloat = 8
@@ -41,7 +41,7 @@ enum ThunderstormPlacement {
     /// The screen the launcher opens on.
     @MainActor
     static func targetScreen() -> NSScreen? {
-        switch ThunderstormPaletteSettings.openOn {
+        switch VelaPaletteSettings.openOn {
         case .mainDisplay:
             // The first screen is the one with the menu bar.
             return NSScreen.screens.first ?? NSScreen.main
@@ -82,7 +82,7 @@ enum ThunderstormPlacement {
         clamped(
             Anchor(
                 midX: visibleFrame.midX,
-                top: visibleFrame.midY + ThunderstormLayout.expandedHeight / 2
+                top: visibleFrame.midY + VelaLayout.expandedHeight / 2
             ),
             in: visibleFrame
         )
@@ -92,14 +92,14 @@ enum ThunderstormPlacement {
     /// goes under the menu bar or off a side, and there is always room below
     /// it for the panel to open.
     static func clamped(_ anchor: Anchor, in visibleFrame: NSRect) -> Anchor {
-        let halfWidth = ThunderstormLayout.width / 2
+        let halfWidth = VelaLayout.width / 2
         let leftmost = visibleFrame.minX + halfWidth
         let rightmost = visibleFrame.maxX - halfWidth
         let midX = leftmost <= rightmost
             ? min(max(anchor.midX, leftmost), rightmost)
             : visibleFrame.midX
 
-        let lowest = visibleFrame.minY + ThunderstormLayout.expandedHeight + screenEdgeMargin
+        let lowest = visibleFrame.minY + VelaLayout.expandedHeight + screenEdgeMargin
         let top = lowest <= visibleFrame.maxY
             ? min(max(anchor.top, lowest), visibleFrame.maxY)
             : visibleFrame.maxY

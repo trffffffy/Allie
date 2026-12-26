@@ -25,13 +25,13 @@ enum AppPreferenceKey {
     static let pomodoroInstalled = "pomodoroInstalled"
     static let terminalNotchEnabled = "terminalNotchEnabled"
     static let terminalNotchInstalled = "terminalNotchInstalled"
-    static let thunderstormAppAliases = "thunderstormAppAliases"
-    static let thunderstormClipboardDeleteWarningEnabled = "thunderstormClipboardDeleteWarningEnabled"
-    static let thunderstormEmojiTrigger = "thunderstormEmojiTrigger"
-    static let thunderstormInstalled = "thunderstormInstalled"
-    static let thunderstormQueryPicks = "thunderstormQueryPicks"
-    static let thunderstormShortcut = "thunderstormShortcut"
-    static let thunderstormUsageRecords = "thunderstormUsageRecords"
+    static let velaAppAliases = "velaAppAliases"
+    static let velaClipboardDeleteWarningEnabled = "velaClipboardDeleteWarningEnabled"
+    static let velaEmojiTrigger = "velaEmojiTrigger"
+    static let velaInstalled = "velaInstalled"
+    static let velaQueryPicks = "velaQueryPicks"
+    static let velaShortcut = "velaShortcut"
+    static let velaUsageRecords = "velaUsageRecords"
     static let todoEnabled = "todoEnabled"
     static let todoInstalled = "todoInstalled"
     static let weatherEnabled = "weatherEnabled"
@@ -54,8 +54,8 @@ enum PreferenceDefault {
     static let pomodoroInstalled = false
     static let terminalNotchEnabled = true
     static let terminalNotchInstalled = false
-    static let thunderstormClipboardDeleteWarningEnabled = true
-    static let thunderstormEmojiTrigger = ";"
+    static let velaClipboardDeleteWarningEnabled = true
+    static let velaEmojiTrigger = ";"
     static let todoEnabled = true
     static let todoInstalled = false
 }

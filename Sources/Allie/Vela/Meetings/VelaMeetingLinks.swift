@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMeetingLinks.swift
+//  VelaMeetingLinks.swift
 //  Droppy
 //
 //  Joining a meeting: which service a call link belongs to, and how it
@@ -24,7 +24,7 @@ import DroppyKit
 import AppKit
 import Foundation
 
-enum ThunderstormMeetingService: String, Sendable {
+enum VelaMeetingService: String, Sendable {
     case zoom
     case googleMeet
     case teams
@@ -40,7 +40,7 @@ enum ThunderstormMeetingService: String, Sendable {
     case other
 
     /// The service a call link belongs to, from its scheme and host.
-    static func identify(_ url: URL) -> ThunderstormMeetingService {
+    static func identify(_ url: URL) -> VelaMeetingService {
         let scheme = url.scheme?.lowercased() ?? ""
         switch scheme {
         case "zoommtg", "zoomus": return .zoom
@@ -149,26 +149,26 @@ enum ThunderstormMeetingService: String, Sendable {
 }
 
 @MainActor
-enum ThunderstormMeetingLinks {
+enum VelaMeetingLinks {
     /// Opens `meeting`'s call (or the event in Calendar when it has none),
     /// and remembers it was joined so auto-join does not open it again.
-    static func join(_ meeting: ThunderstormMeeting) {
+    static func join(_ meeting: VelaMeeting) {
         guard let link = meeting.joinURL else {
             openInCalendar(meeting)
             return
         }
-        ThunderstormMeetings.shared.noteJoined(meeting.key)
+        VelaMeetings.shared.noteJoined(meeting.key)
         open(link, googleAccount: meeting.googleAccount)
     }
 
     /// Opens a call link the way Settings says: the service's app, else the
     /// chosen browser.
     static func open(_ link: URL, googleAccount: String?) {
-        let service = ThunderstormMeetingService.identify(link)
+        let service = VelaMeetingService.identify(link)
         let url = service == .googleMeet ? withGoogleAccount(link, account: googleAccount) : link
         let workspace = NSWorkspace.shared
 
-        if ThunderstormMeetingsSettings.opensNativeApps {
+        if VelaMeetingsSettings.opensNativeApps {
             if service == .faceTime,
                let faceTime = workspace.urlForApplication(withBundleIdentifier: "com.apple.FaceTime") {
                 workspace.open([url], withApplicationAt: faceTime, configuration: activating, completionHandler: nil)
@@ -183,33 +183,33 @@ enum ThunderstormMeetingLinks {
 
         let scheme = url.scheme?.lowercased() ?? ""
         let isWeb = scheme == "https" || scheme == "http"
-        let browserID = ThunderstormMeetingsSettings.browserBundleID
+        let browserID = VelaMeetingsSettings.browserBundleID
         if isWeb, !browserID.isEmpty,
            let browser = workspace.urlForApplication(withBundleIdentifier: browserID) {
             workspace.open([url], withApplicationAt: browser, configuration: activating, completionHandler: nil)
             return
         }
         if !workspace.open(url) {
-            ThunderstormStatus.failure(String(localized: "Couldn't open the meeting link"))
+            VelaStatus.failure(String(localized: "Couldn't open the meeting link"))
         }
     }
 
     /// Puts the call link on the clipboard.
-    static func copyLink(_ meeting: ThunderstormMeeting) {
+    static func copyLink(_ meeting: VelaMeeting) {
         guard let link = meeting.joinURL else {
-            ThunderstormStatus.neutral(String(localized: "This meeting has no call link"))
+            VelaStatus.neutral(String(localized: "This meeting has no call link"))
             return
         }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(link.absoluteString, forType: .string)
         HapticFeedback.copy()
-        ThunderstormStatus.success(String(localized: "Link copied"))
+        VelaStatus.success(String(localized: "Link copied"))
     }
 
     /// Calendar's own page for the event, or its page on Google Calendar;
     /// Calendar itself when the event cannot be found.
-    static func openInCalendar(_ meeting: ThunderstormMeeting) {
+    static func openInCalendar(_ meeting: VelaMeeting) {
         let workspace = NSWorkspace.shared
         if let calendarURL = meeting.calendarURL, workspace.open(calendarURL) { return }
         if let calendarApp = workspace.urlForApplication(withBundleIdentifier: "com.apple.iCal") {
@@ -234,7 +234,7 @@ enum ThunderstormMeetingLinks {
     static func refreshBrowsers() async -> [Browser] {
         if let browserRead { return await browserRead.value }
         let read = Task.detached(priority: .utility) {
-            ThunderstormMeetingLinks.installedBrowsers()
+            VelaMeetingLinks.installedBrowsers()
         }
         browserRead = read
         let found = await read.value

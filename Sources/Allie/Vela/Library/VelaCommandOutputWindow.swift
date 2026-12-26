@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCommandOutputWindow.swift
+//  VelaCommandOutputWindow.swift
 //  Droppy
 //
 //  The output window of a shell or script command: a floating Liquid Glass
@@ -25,7 +25,7 @@ import Combine
 import SwiftUI
 
 @MainActor
-enum ThunderstormCommandOutputWindows {
+enum VelaCommandOutputWindows {
     enum Metrics {
         static let size = NSSize(width: 680, height: 440)
         static let minimumSize = NSSize(width: 440, height: 260)
@@ -34,19 +34,19 @@ enum ThunderstormCommandOutputWindows {
         static let cascade: CGFloat = 26
     }
 
-    private static var panels: [UUID: ThunderstormCommandOutputPanel] = [:]
+    private static var panels: [UUID: VelaCommandOutputPanel] = [:]
 
     /// Opens `run`'s window, or brings it forward.
-    static func show(_ run: ThunderstormCommandRun) {
+    static func show(_ run: VelaCommandRun) {
         if let panel = panels[run.id] {
             NSApp.activate(ignoringOtherApps: true)
             panel.makeKeyAndOrderFront(nil)
             return
         }
 
-        let root = ThunderstormCommandOutputView(
+        let root = VelaCommandOutputView(
             run: run,
-            onClose: { ThunderstormCommandOutputWindows.close(runID: run.id) }
+            onClose: { VelaCommandOutputWindows.close(runID: run.id) }
         )
         .droppyFilledSymbols()
         .droppySurfaceRole(.floating)
@@ -58,7 +58,7 @@ enum ThunderstormCommandOutputWindows {
         container.frame = NSRect(origin: .zero, size: Metrics.size)
         container.wantsLayer = true
 
-        let panel = ThunderstormCommandOutputPanel(
+        let panel = VelaCommandOutputPanel(
             contentRect: NSRect(origin: .zero, size: Metrics.size),
             styleMask: [.borderless, .fullSizeContentView, .resizable],
             backing: .buffered,
@@ -77,11 +77,11 @@ enum ThunderstormCommandOutputWindows {
         panel.animationBehavior = .none
         panel.applyDroppySurfaceRole(.floating)
         panel.contentView = container
-        panel.onEscape = { ThunderstormCommandOutputWindows.close(runID: run.id) }
+        panel.onEscape = { VelaCommandOutputWindows.close(runID: run.id) }
         panel.onStop = { [weak run] in run?.stop() }
         panel.onRunAgain = { [weak run] in
             guard let run else { return }
-            ThunderstormCommandRunner.runAgain(run)
+            VelaCommandRunner.runAgain(run)
         }
         panel.setFrameOrigin(origin(for: Metrics.size))
         panels[run.id] = panel
@@ -92,7 +92,7 @@ enum ThunderstormCommandOutputWindows {
         AppKitMotion.animateIn(panel, initialScale: 0.96, duration: 0.22)
     }
 
-    static func isShowing(_ run: ThunderstormCommandRun) -> Bool {
+    static func isShowing(_ run: VelaCommandRun) -> Bool {
         panels[run.id]?.isVisible == true
     }
 
@@ -123,7 +123,7 @@ enum ThunderstormCommandOutputWindows {
 
 /// Borderless so its own glass draws it, able to become key so its keys
 /// work, and resizable from its edges.
-final class ThunderstormCommandOutputPanel: NSPanel {
+final class VelaCommandOutputPanel: NSPanel {
     var onEscape: (() -> Void)?
     var onStop: (() -> Void)?
     var onRunAgain: (() -> Void)?
@@ -192,16 +192,16 @@ final class ThunderstormCommandOutputPanel: NSPanel {
 
 // MARK: - The view
 
-private struct ThunderstormCommandOutputView: View {
-    @ObservedObject var run: ThunderstormCommandRun
+private struct VelaCommandOutputView: View {
+    @ObservedObject var run: VelaCommandRun
     let onClose: () -> Void
 
     @State private var isFollowing = true
     @State private var scrollToEndRequest = 0
     @State private var copied = false
 
-    private typealias Metrics = ThunderstormCommandOutputWindows.Metrics
-    private let shape = RoundedRectangle(cornerRadius: ThunderstormCommandOutputWindows.Metrics.cornerRadius, style: .continuous)
+    private typealias Metrics = VelaCommandOutputWindows.Metrics
+    private let shape = RoundedRectangle(cornerRadius: VelaCommandOutputWindows.Metrics.cornerRadius, style: .continuous)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -237,7 +237,7 @@ private struct ThunderstormCommandOutputView: View {
                     .textSelection(.enabled)
             }
             Spacer(minLength: 8)
-            ThunderstormCommandStatusLabel(run: run)
+            VelaCommandStatusLabel(run: run)
             Button(action: onClose) {
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .bold))
@@ -254,7 +254,7 @@ private struct ThunderstormCommandOutputView: View {
 
     private var outputArea: some View {
         ZStack(alignment: .bottomTrailing) {
-            ThunderstormCommandOutputText(
+            VelaCommandOutputText(
                 run: run,
                 isFollowing: $isFollowing,
                 scrollToEndRequest: scrollToEndRequest
@@ -327,7 +327,7 @@ private struct ThunderstormCommandOutputView: View {
                 }
             } else {
                 capsule(String(localized: "Run Again"), isEnabled: true, prominent: true) {
-                    ThunderstormCommandRunner.runAgain(run)
+                    VelaCommandRunner.runAgain(run)
                 }
             }
         }
@@ -357,8 +357,8 @@ private struct ThunderstormCommandOutputView: View {
 }
 
 /// Running with its time, then how it ended.
-private struct ThunderstormCommandStatusLabel: View {
-    @ObservedObject var run: ThunderstormCommandRun
+private struct VelaCommandStatusLabel: View {
+    @ObservedObject var run: VelaCommandRun
 
     var body: some View {
         HStack(spacing: 6) {
@@ -385,7 +385,7 @@ private struct ThunderstormCommandStatusLabel: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func title(for exit: ThunderstormCommandExit) -> String {
+    private func title(for exit: VelaCommandExit) -> String {
         if run.wasStopped { return String(localized: "Stopped") }
         switch exit {
         case .exited(0): return String(localized: "Finished")
@@ -395,12 +395,12 @@ private struct ThunderstormCommandStatusLabel: View {
         }
     }
 
-    private func symbol(for exit: ThunderstormCommandExit) -> String {
+    private func symbol(for exit: VelaCommandExit) -> String {
         if run.wasStopped { return "stop.circle.fill" }
         return exit.succeeded ? "checkmark.circle.fill" : "xmark.circle.fill"
     }
 
-    private func tint(for exit: ThunderstormCommandExit) -> Color {
+    private func tint(for exit: VelaCommandExit) -> Color {
         if run.wasStopped { return .secondary }
         return exit.succeeded ? .green : .red
     }
@@ -420,15 +420,15 @@ private struct ThunderstormCommandStatusLabel: View {
     /// `executor_check_hoist_contract`). The closure only builds a leaf.
     nonisolated private static func elapsedTimeline(since start: Date) -> some View {
         TimelineView(.periodic(from: start, by: 1)) { context in
-            ThunderstormCommandElapsedLeaf(start: start, date: context.date)
+            VelaCommandElapsedLeaf(start: start, date: context.date)
         }
     }
 }
 
 /// One second of a running command's time
-/// (`ThunderstormCommandStatusLabel.elapsedTimeline`), drawn in an ordinary
+/// (`VelaCommandStatusLabel.elapsedTimeline`), drawn in an ordinary
 /// body pass rather than inside the timeline's closure.
-private struct ThunderstormCommandElapsedLeaf: View {
+private struct VelaCommandElapsedLeaf: View {
     let start: Date
     let date: Date
 
@@ -440,7 +440,7 @@ private struct ThunderstormCommandElapsedLeaf: View {
     }
 
     var body: some View {
-        Text(verbatim: ThunderstormCommandStatusLabel.elapsed(from: start, to: date))
+        Text(verbatim: VelaCommandStatusLabel.elapsed(from: start, to: date))
             .monospacedDigit()
     }
 }
@@ -451,8 +451,8 @@ private struct ThunderstormCommandElapsedLeaf: View {
 /// around the run's own text storage, so output lands as it is read and
 /// nothing is copied. The view retains that storage (the root of its stack)
 /// for as long as it lives; AppKit's links up the stack are weak.
-private struct ThunderstormCommandOutputText: NSViewRepresentable {
-    let run: ThunderstormCommandRun
+private struct VelaCommandOutputText: NSViewRepresentable {
+    let run: VelaCommandRun
     @Binding var isFollowing: Bool
     let scrollToEndRequest: Int
 
@@ -469,7 +469,7 @@ private struct ThunderstormCommandOutputText: NSViewRepresentable {
         container.widthTracksTextView = true
         layoutManager.addTextContainer(container)
 
-        let textView = ThunderstormCommandOutputTextView(frame: .zero, textContainer: container)
+        let textView = VelaCommandOutputTextView(frame: .zero, textContainer: container)
         textView.adoptTextKitStackRoot(storage)
         textView.isEditable = false
         textView.isSelectable = true
@@ -484,7 +484,7 @@ private struct ThunderstormCommandOutputText: NSViewRepresentable {
         textView.autoresizingMask = [.width]
         textView.minSize = .zero
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-        textView.typingAttributes = ThunderstormTerminalRendering.baseAttributes
+        textView.typingAttributes = VelaTerminalRendering.baseAttributes
 
         let scrollView = NSScrollView()
         scrollView.drawsBackground = false
@@ -612,7 +612,7 @@ private struct ThunderstormCommandOutputText: NSViewRepresentable {
 
 /// Read-only output text. Holds the run's text storage, the root of the
 /// TextKit stack it was built from.
-private final class ThunderstormCommandOutputTextView: NSTextView {
+private final class VelaCommandOutputTextView: NSTextView {
     private var retainedTextKitRoot: NSTextStorage?
 
     func adoptTextKitStackRoot(_ storage: NSTextStorage) {
@@ -624,14 +624,14 @@ private final class ThunderstormCommandOutputTextView: NSTextView {
 
 /// A launcher row's trailing label while its command runs, in place of
 /// "Command".
-struct ThunderstormCommandRunningLabel: View {
+struct VelaCommandRunningLabel: View {
     var body: some View {
-        HStack(spacing: ThunderstormStyle.Gap.tight) {
+        HStack(spacing: VelaStyle.Gap.tight) {
             ProgressView()
                 .controlSize(.mini)
             Text(verbatim: String(localized: "Running…"))
-                .font(ThunderstormStyle.Fonts.listAccessory)
-                .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                .font(VelaStyle.Fonts.listAccessory)
+                .foregroundStyle(VelaStyle.Ink.secondary)
                 .lineLimit(1)
         }
         .accessibilityElement(children: .combine)

@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMultiFileDrag.swift
+//  VelaMultiFileDrag.swift
 //  Droppy
 //
 //  Dragging several selected clipboard entries at once. SwiftUI's `onDrag`
@@ -19,13 +19,13 @@ import SwiftUI
 
 /// One entry ready to leave: what it writes, and the picture under the
 /// pointer while it travels.
-struct ThunderstormDragWriter {
+struct VelaDragWriter {
     let writer: NSPasteboardWriting
     let icon: NSImage
 }
 
 final class MultiFileDragView: NSView, NSDraggingSource {
-    var writersProvider: () -> [ThunderstormDragWriter] = { [] }
+    var writersProvider: () -> [VelaDragWriter] = { [] }
     var onClick: (_ clickCount: Int, _ modifiers: NSEvent.ModifierFlags) -> Void = { _, _ in }
 
     /// Travel before a press becomes a drag, the same slop AppKit uses.
@@ -90,7 +90,7 @@ final class MultiFileDragView: NSView, NSDraggingSource {
 }
 
 struct MultiFileDragOverlay: NSViewRepresentable {
-    let writersProvider: () -> [ThunderstormDragWriter]
+    let writersProvider: () -> [VelaDragWriter]
     let onClick: (_ clickCount: Int, _ modifiers: NSEvent.ModifierFlags) -> Void
 
     func makeNSView(context: Context) -> MultiFileDragView {

@@ -1,15 +1,15 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
 /// Shorthand for the canonical usage-store key vocabulary. Boost lookups and
-/// `ThunderstormSearchResult.id` are built from the same functions so they
+/// `VelaSearchResult.id` are built from the same functions so they
 /// cannot drift apart the way they had.
-private typealias UsageKey = ThunderstormSearchResult.UsageIdentifier
+private typealias UsageKey = VelaSearchResult.UsageIdentifier
 
 /// Parses a complete localized conversion command without assuming either
 /// operand order or whitespace around the language's grammatical separators.
 /// Both extracted operands retain the user's exact spelling and punctuation.
-enum ThunderstormLocalizedConversionParsing {
+enum VelaLocalizedConversionParsing {
     static let sourceMarker = "\u{F8FF}droppy-conversion-source\u{F8FF}"
     static let targetMarker = "\u{F8FF}droppy-conversion-target\u{F8FF}"
 
@@ -188,8 +188,8 @@ enum ThunderstormLocalizedConversionParsing {
 }
 
 @MainActor
-final class ThunderstormUtilityIntentEngine {
-    static let shared = ThunderstormUtilityIntentEngine()
+final class VelaUtilityIntentEngine {
+    static let shared = VelaUtilityIntentEngine()
 
     /// One conversion to try: what to convert, and into what.
     private struct ConversionCandidate {
@@ -206,27 +206,27 @@ final class ThunderstormUtilityIntentEngine {
     /// lexed to: finding the currencies lexes them once, and evaluating
     /// them reuses those tokens instead of lexing again.
     private struct CalculationInput {
-        var context: ThunderstormCalcContext
-        var rates: ThunderstormCurrencyRateStore.Rates?
-        var tokens: [String: [ThunderstormCalcToken]] = [:]
+        var context: VelaCalcContext
+        var rates: VelaCurrencyRateStore.Rates?
+        var tokens: [String: [VelaCalcToken]] = [:]
         var unlexable: Set<String> = []
 
-        func evaluate(_ text: String) throws -> ThunderstormCalcEvaluation {
+        func evaluate(_ text: String) throws -> VelaCalcEvaluation {
             if let lexed = tokens[text] {
-                return try ThunderstormCalcParser.evaluate(tokens: lexed, context: context)
+                return try VelaCalcParser.evaluate(tokens: lexed, context: context)
             }
             // Lexing it again would fail the same way.
-            if unlexable.contains(text) { throw ThunderstormCalcError.syntax }
-            return try ThunderstormCalcParser.evaluate(text, context: context)
+            if unlexable.contains(text) { throw VelaCalcError.syntax }
+            return try VelaCalcParser.evaluate(text, context: context)
         }
     }
 
-    private let currencyRateStore = ThunderstormCurrencyRateStore.shared
+    private let currencyRateStore = VelaCurrencyRateStore.shared
     private lazy var localizedConversionPatterns = [
-        ThunderstormLocalizedConversionParsing.CommandPattern(
+        VelaLocalizedConversionParsing.CommandPattern(
             localizedTemplate: String(
-                localized: "Convert \(ThunderstormLocalizedConversionParsing.sourceMarker) to \(ThunderstormLocalizedConversionParsing.targetMarker)",
-                comment: "Thunderstorm conversion command pattern. The first placeholder is the source amount and unit or currency; the second is the target unit or currency."
+                localized: "Convert \(VelaLocalizedConversionParsing.sourceMarker) to \(VelaLocalizedConversionParsing.targetMarker)",
+                comment: "Vela conversion command pattern. The first placeholder is the source amount and unit or currency; the second is the target unit or currency."
             )
         )
     ]
@@ -252,7 +252,7 @@ final class ThunderstormUtilityIntentEngine {
     /// The money and unit names of the Mac's language, rebuilt when the
     /// language changes.
     private var contextLocaleIdentifier: String?
-    private var currencyIndex: ThunderstormCalcCurrencies.Index?
+    private var currencyIndex: VelaCalcCurrencies.Index?
     private var localizedUnitNames: [String: String] = [:]
     /// The tables being built off the main thread, for this language.
     private var warmingLocaleIdentifier: String?
@@ -272,11 +272,11 @@ final class ThunderstormUtilityIntentEngine {
         guard contextLocaleIdentifier != identifier || currencyIndex == nil,
               warmingLocaleIdentifier != identifier else { return }
         warmingLocaleIdentifier = identifier
-        let tables = Task.detached(priority: .utility) { () -> (ThunderstormCalcCurrencies.Index, [String: String]) in
-            ThunderstormCalcWordForms.warm()
-            _ = ThunderstormCalcUnits.index
-            ThunderstormCalcTimeZones.warm()
-            return (ThunderstormCalcCurrencies.makeIndex(locale: locale), ThunderstormCalcUnits.localizedNames(for: locale))
+        let tables = Task.detached(priority: .utility) { () -> (VelaCalcCurrencies.Index, [String: String]) in
+            VelaCalcWordForms.warm()
+            _ = VelaCalcUnits.index
+            VelaCalcTimeZones.warm()
+            return (VelaCalcCurrencies.makeIndex(locale: locale), VelaCalcUnits.localizedNames(for: locale))
         }
         Task { [weak self] in
             let (currencies, unitNames) = await tables.value
@@ -296,8 +296,8 @@ final class ThunderstormUtilityIntentEngine {
 
     func searchResults(
         for query: String,
-        usageStore: ThunderstormUsageStore
-    ) async -> [ThunderstormSearchResult] {
+        usageStore: VelaUsageStore
+    ) async -> [VelaSearchResult] {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmedQuery.isEmpty == false, trimmedQuery.count <= 256 else { return [] }
         // Single words never calculate ("pi", "july").
@@ -317,16 +317,16 @@ final class ThunderstormUtilityIntentEngine {
         guard !trimmed.isEmpty, trimmed.count <= 64 else { return false }
         var context = makeContext()
         context.prefersCurrency = true
-        return (try? ThunderstormCalcParser.evaluate(trimmed, context: context)) != nil
+        return (try? VelaCalcParser.evaluate(trimmed, context: context)) != nil
     }
 
     /// The first answer a query earns: a colour, a time zone, a date, a
     /// labelled sum (tip, discount, ratio), a conversion, then the
     /// calculation itself.
-    private func answer(for expression: String, localizedCommandQuery: String) async -> ThunderstormCalcAnswer? {
-        if let colour = ThunderstormColors.answer(for: expression) { return colour }
-        if let zone = ThunderstormCalcTimeZones.answer(for: expression) { return zone }
-        if let date = ThunderstormCalcDates.answer(for: expression) { return date }
+    private func answer(for expression: String, localizedCommandQuery: String) async -> VelaCalcAnswer? {
+        if let colour = VelaColors.answer(for: expression) { return colour }
+        if let zone = VelaCalcTimeZones.answer(for: expression) { return zone }
+        if let date = VelaCalcDates.answer(for: expression) { return date }
         if let labelled = await labelledAnswer(for: expression) { return labelled }
         if let conversion = await conversionAnswer(for: expression, localizedCommandQuery: localizedCommandQuery) {
             return conversion
@@ -335,13 +335,13 @@ final class ThunderstormUtilityIntentEngine {
     }
 
     private func result(
-        for answer: ThunderstormCalcAnswer,
+        for answer: VelaCalcAnswer,
         originalQuery: String,
-        usageStore: ThunderstormUsageStore
-    ) -> ThunderstormSearchResult {
+        usageStore: VelaUsageStore
+    ) -> VelaSearchResult {
         let title = answer.title
         let utilityIdentifier = answer.utilityIdentifier
-        return ThunderstormSearchResult(
+        return VelaSearchResult(
             kind: .utility,
             title: title,
             subtitle: answer.subtitle,
@@ -356,16 +356,16 @@ final class ThunderstormUtilityIntentEngine {
 
     // MARK: - Context
 
-    private func makeContext() -> ThunderstormCalcContext {
+    private func makeContext() -> VelaCalcContext {
         let locale = Locale.autoupdatingCurrent
         if contextLocaleIdentifier != locale.identifier || currencyIndex == nil {
             contextLocaleIdentifier = locale.identifier
-            currencyIndex = ThunderstormCalcCurrencies.makeIndex(locale: locale)
-            localizedUnitNames = ThunderstormCalcUnits.localizedNames(for: locale)
+            currencyIndex = VelaCalcCurrencies.makeIndex(locale: locale)
+            localizedUnitNames = VelaCalcUnits.localizedNames(for: locale)
         }
-        return ThunderstormCalcContext(
+        return VelaCalcContext(
             locale: locale,
-            currencies: currencyIndex ?? ThunderstormCalcCurrencies.makeIndex(locale: locale),
+            currencies: currencyIndex ?? VelaCalcCurrencies.makeIndex(locale: locale),
             localizedUnitNames: localizedUnitNames
         )
     }
@@ -373,7 +373,7 @@ final class ThunderstormUtilityIntentEngine {
     /// The pixel density named at the end of a query ("100 px to cm at
     /// 300 ppi"), for pixels, ems and rems; 96 ppi otherwise.
     private func pixelDensity(in expression: String) -> (expression: String, pixelsPerInch: Double?) {
-        guard let groups = ThunderstormCalcDates.captures("(.+?) ?(?:at|@) ?(\\d+(?:[.,]\\d+)?) ?(?:ppi|dpi)", in: expression),
+        guard let groups = VelaCalcDates.captures("(.+?) ?(?:at|@) ?(\\d+(?:[.,]\\d+)?) ?(?:ppi|dpi)", in: expression),
               let body = groups[0], let densityText = groups[1],
               let density = Double(densityText.replacingOccurrences(of: ",", with: ".")), density > 0 else {
             return (expression, nil)
@@ -388,17 +388,17 @@ final class ThunderstormUtilityIntentEngine {
     /// money preference, so they are the ones evaluating would make.
     private func calculationContext(
         for expressions: [String],
-        target: ThunderstormCalcTarget? = nil,
+        target: VelaCalcTarget? = nil,
         pixelsPerInch: Double? = nil
     ) async -> CalculationInput {
         var context = makeContext()
         if let pixelsPerInch { context.pixelsPerInch = pixelsPerInch }
-        var lexed: [String: [ThunderstormCalcToken]] = [:]
+        var lexed: [String: [VelaCalcToken]] = [:]
         var unlexable: Set<String> = []
         var codes: Set<String> = []
         var ambiguousCodes: Set<String> = []
         for expression in expressions {
-            guard let tokens = try? ThunderstormCalcLexer.tokenize(expression, context: context) else {
+            guard let tokens = try? VelaCalcLexer.tokenize(expression, context: context) else {
                 unlexable.insert(expression)
                 continue
             }
@@ -424,7 +424,7 @@ final class ThunderstormUtilityIntentEngine {
             return CalculationInput(context: context, rates: nil, tokens: lexed, unlexable: unlexable)
         }
         // A lone amount converts to the Mac's own currency.
-        if let home = ThunderstormCalcCurrencies.homeCurrency(for: context.locale) { codes.insert(home) }
+        if let home = VelaCalcCurrencies.homeCurrency(for: context.locale) { codes.insert(home) }
         let rates = await currencyRateStore.rates(covering: codes)
         context.rates = rates.rates
         return CalculationInput(context: context, rates: rates, tokens: lexed, unlexable: unlexable)
@@ -432,27 +432,27 @@ final class ThunderstormUtilityIntentEngine {
 
     // MARK: - Conversions
 
-    private func conversionAnswer(for expression: String, localizedCommandQuery: String) async -> ThunderstormCalcAnswer? {
+    private func conversionAnswer(for expression: String, localizedCommandQuery: String) async -> VelaCalcAnswer? {
         let (body, density) = pixelDensity(in: expression)
         for candidate in conversionCandidates(in: body, localizedCommandQuery: localizedCommandQuery) {
             let baseContext = makeContext()
-            guard let target = ThunderstormCalcLexer.target(candidate.target, context: baseContext) else { continue }
+            guard let target = VelaCalcLexer.target(candidate.target, context: baseContext) else { continue }
             let source = Self.closingBrackets(candidate.source)
             let input = await calculationContext(for: [source], target: target, pixelsPerInch: density)
             let context = input.context
             let rates = input.rates
-            let evaluation: ThunderstormCalcEvaluation
+            let evaluation: VelaCalcEvaluation
             do {
                 evaluation = try input.evaluate(source)
-            } catch ThunderstormCalcError.incompatible(let from, let to) {
+            } catch VelaCalcError.incompatible(let from, let to) {
                 return incompatibleAnswer(from, to)
             } catch {
                 continue
             }
             do {
-                let converted = try ThunderstormCalcParser.convert(evaluation.value, to: target, context: context)
+                let converted = try VelaCalcParser.convert(evaluation.value, to: target, context: context)
                 return conversionAnswer(from: evaluation.value, to: converted, target: target, rates: rates, context: context)
-            } catch ThunderstormCalcError.incompatible(let from, let to) {
+            } catch VelaCalcError.incompatible(let from, let to) {
                 // "5 kg to l" on the way to "5 kg to lb" is still being
                 // typed, not a mistake: no error card yet.
                 if let dimension = evaluation.value.unit?.dimension,
@@ -517,12 +517,12 @@ final class ThunderstormUtilityIntentEngine {
     }
 
     private func conversionAnswer(
-        from source: ThunderstormCalcValue,
-        to converted: ThunderstormCalcValue,
-        target: ThunderstormCalcTarget,
-        rates: ThunderstormCurrencyRateStore.Rates?,
-        context: ThunderstormCalcContext
-    ) -> ThunderstormCalcAnswer {
+        from source: VelaCalcValue,
+        to converted: VelaCalcValue,
+        target: VelaCalcTarget,
+        rates: VelaCurrencyRateStore.Rates?,
+        context: VelaCalcContext
+    ) -> VelaCalcAnswer {
         let shown = display(converted, context: context)
         let sourceSummary = display(source, context: context).title
         switch target {
@@ -532,20 +532,20 @@ final class ThunderstormUtilityIntentEngine {
                 rates: rates, context: context
             )
         case .base, .percent, .scientific:
-            let label: ThunderstormCalcLabel
+            let label: VelaCalcLabel
             switch target {
             case .percent: label = .ratio
             case .scientific: label = .answer
             default: label = shown.label ?? .answer
             }
-            return ThunderstormCalcAnswer(
+            return VelaCalcAnswer(
                 title: shown.title,
                 subtitle: sourceSummary,
                 copyText: shown.copy,
                 label: label
             )
         default:
-            return ThunderstormCalcAnswer(
+            return VelaCalcAnswer(
                 title: shown.title,
                 subtitle: String(localized: "\(sourceSummary) → \(converted.unit?.symbol ?? "")"),
                 copyText: shown.copy,
@@ -559,9 +559,9 @@ final class ThunderstormUtilityIntentEngine {
         from source: String,
         converted: Double,
         to target: String,
-        rates: ThunderstormCurrencyRateStore.Rates?,
-        context: ThunderstormCalcContext
-    ) -> ThunderstormCalcAnswer {
+        rates: VelaCurrencyRateStore.Rates?,
+        context: VelaCalcContext
+    ) -> VelaCalcAnswer {
         let title = formatCurrency(converted, code: target, locale: context.locale)
         let sourceSummary = formatCurrency(amount, code: source, locale: context.locale)
         var subtitle = "\(sourceSummary) → \(target)"
@@ -572,33 +572,33 @@ final class ThunderstormUtilityIntentEngine {
                 : String(localized: "Daily rate from \(rateDate)")
             subtitle = String(localized: "\(sourceSummary) → \(target) • \(rateSummary)")
         }
-        return ThunderstormCalcAnswer(
+        return VelaCalcAnswer(
             title: title,
             subtitle: subtitle,
-            copyText: ThunderstormCalcFormat.moneyRaw(converted, code: target, locale: context.locale),
+            copyText: VelaCalcFormat.moneyRaw(converted, code: target, locale: context.locale),
             label: .currency
         )
     }
 
     /// Whether `typed` is the start of a longer unit name that measures
     /// `dimension`.
-    private static func beginsCompatibleUnit(_ typed: String, dimension: ThunderstormCalcDimension) -> Bool {
+    private static func beginsCompatibleUnit(_ typed: String, dimension: VelaCalcDimension) -> Bool {
         let key = typed.trimmingCharacters(in: .whitespaces)
         guard !key.isEmpty else { return false }
-        let index = ThunderstormCalcUnits.index
+        let index = VelaCalcUnits.index
         let lowered = key.lowercased()
         let byName = index.names.contains { name, id in
             name.count > lowered.count && name.hasPrefix(lowered)
-                && ThunderstormCalcUnits.unit(id: id)?.dimension == dimension
+                && VelaCalcUnits.unit(id: id)?.dimension == dimension
         }
         return byName || index.symbols.contains { symbol, id in
             symbol.count > key.count && symbol.hasPrefix(key)
-                && ThunderstormCalcUnits.unit(id: id)?.dimension == dimension
+                && VelaCalcUnits.unit(id: id)?.dimension == dimension
         }
     }
 
-    private func incompatibleAnswer(_ from: String, _ to: String) -> ThunderstormCalcAnswer {
-        ThunderstormCalcAnswer(
+    private func incompatibleAnswer(_ from: String, _ to: String) -> VelaCalcAnswer {
+        VelaCalcAnswer(
             title: String(localized: "Can’t convert \(from) to \(to)"),
             subtitle: incompatibleSubtitle(from, to),
             copyText: nil,
@@ -617,17 +617,17 @@ final class ThunderstormUtilityIntentEngine {
               fromQuantity != toQuantity else { return "" }
         let sentence = String(
             localized: "\(fromQuantity) and \(toQuantity) are different quantities",
-            comment: "Thunderstorm calculator: the line under “Can’t convert kg to l”, giving the reason. Both placeholders are lowercase quantity names, such as “mass” and “volume”; the line’s first letter is capitalized when shown."
+            comment: "Vela calculator: the line under “Can’t convert kg to l”, giving the reason. Both placeholders are lowercase quantity names, such as “mass” and “volume”; the line’s first letter is capitalized when shown."
         )
         guard let first = sentence.first else { return sentence }
         return String(first).uppercased(with: context.locale) + sentence.dropFirst()
     }
 
     /// The quantity a unit symbol or currency code measures, as a word.
-    private static func quantityName(of symbol: String, context: ThunderstormCalcContext) -> String? {
-        switch ThunderstormCalcLexer.target(symbol, context: context) {
+    private static func quantityName(of symbol: String, context: VelaCalcContext) -> String? {
+        switch VelaCalcLexer.target(symbol, context: context) {
         case .currency?:
-            return String(localized: "thunderstorm.calculator.quantity.money", defaultValue: "money", comment: "Quantity name, mid-sentence: Mass and money are different quantities.")
+            return String(localized: "vela.calculator.quantity.money", defaultValue: "money", comment: "Quantity name, mid-sentence: Mass and money are different quantities.")
         case .unit(let unit)?, .ambiguous(let unit, _)?:
             return quantityName(of: unit.dimension)
         default:
@@ -637,48 +637,48 @@ final class ThunderstormUtilityIntentEngine {
 
     /// Keyed, because "time", "volume", "power" and "area" already mean
     /// other things in the catalog (sound volume, search keywords).
-    private static func quantityName(of dimension: ThunderstormCalcDimension) -> String? {
+    private static func quantityName(of dimension: VelaCalcDimension) -> String? {
         switch dimension {
         case .length:
-            return String(localized: "thunderstorm.calculator.quantity.length", defaultValue: "length", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.length", defaultValue: "length", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .mass:
-            return String(localized: "thunderstorm.calculator.quantity.mass", defaultValue: "mass", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.mass", defaultValue: "mass", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .time:
-            return String(localized: "thunderstorm.calculator.quantity.time", defaultValue: "time", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.time", defaultValue: "time", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .temperature:
-            return String(localized: "thunderstorm.calculator.quantity.temperature", defaultValue: "temperature", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.temperature", defaultValue: "temperature", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .current:
-            return String(localized: "thunderstorm.calculator.quantity.current", defaultValue: "electric current", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.current", defaultValue: "electric current", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .data:
-            return String(localized: "thunderstorm.calculator.quantity.data", defaultValue: "data", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.data", defaultValue: "data", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .angle:
-            return String(localized: "thunderstorm.calculator.quantity.angle", defaultValue: "angle", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.angle", defaultValue: "angle", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .area:
-            return String(localized: "thunderstorm.calculator.quantity.area", defaultValue: "area", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.area", defaultValue: "area", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .volume:
-            return String(localized: "thunderstorm.calculator.quantity.volume", defaultValue: "volume", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.volume", defaultValue: "volume", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .speed:
-            return String(localized: "thunderstorm.calculator.quantity.speed", defaultValue: "speed", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.speed", defaultValue: "speed", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .frequency:
-            return String(localized: "thunderstorm.calculator.quantity.frequency", defaultValue: "frequency", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.frequency", defaultValue: "frequency", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .force:
-            return String(localized: "thunderstorm.calculator.quantity.force", defaultValue: "force", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.force", defaultValue: "force", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .pressure:
-            return String(localized: "thunderstorm.calculator.quantity.pressure", defaultValue: "pressure", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.pressure", defaultValue: "pressure", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .energy:
-            return String(localized: "thunderstorm.calculator.quantity.energy", defaultValue: "energy", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.energy", defaultValue: "energy", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .power:
-            return String(localized: "thunderstorm.calculator.quantity.power", defaultValue: "power", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.power", defaultValue: "power", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .voltage:
-            return String(localized: "thunderstorm.calculator.quantity.voltage", defaultValue: "voltage", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.voltage", defaultValue: "voltage", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .resistance:
-            return String(localized: "thunderstorm.calculator.quantity.resistance", defaultValue: "resistance", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.resistance", defaultValue: "resistance", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .charge:
-            return String(localized: "thunderstorm.calculator.quantity.charge", defaultValue: "electric charge", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.charge", defaultValue: "electric charge", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .dataRate:
-            return String(localized: "thunderstorm.calculator.quantity.data-rate", defaultValue: "data rate", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.data-rate", defaultValue: "data rate", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         case .flow:
-            return String(localized: "thunderstorm.calculator.quantity.flow", defaultValue: "flow rate", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
+            return String(localized: "vela.calculator.quantity.flow", defaultValue: "flow rate", comment: "Quantity name, mid-sentence: Mass and volume are different quantities.")
         default: return nil
         }
     }
@@ -686,16 +686,16 @@ final class ThunderstormUtilityIntentEngine {
     // MARK: - Labelled answers
 
     /// Tips, discounts, ratios and totals, each labelled on its card.
-    private func labelledAnswer(for expression: String) async -> ThunderstormCalcAnswer? {
+    private func labelledAnswer(for expression: String) async -> VelaCalcAnswer? {
         // Every labelled form has a digit or a percent: most queries have
         // neither and skip every pattern below.
         guard expression.contains(where: \.isNumber) || expression.contains("%")
                 || expression.range(of: "percent", options: .caseInsensitive) != nil else { return nil }
-        let text = ThunderstormCalcDates.collapsingWhitespace(expression)
+        let text = VelaCalcDates.collapsingWhitespace(expression)
         let percent = "([0-9]+(?:[.,][0-9]+)?) ?(?:%|percent)"
 
         // "15% tip on 80", "tip 15% of 80": the tip, with the total.
-        if let groups = ThunderstormCalcDates.captures("(?:\(percent) tip|tip (?:of )?\(percent)) (?:on|of|for) (.+)", in: text),
+        if let groups = VelaCalcDates.captures("(?:\(percent) tip|tip (?:of )?\(percent)) (?:on|of|for) (.+)", in: text),
            let rateText = groups[0] ?? groups[1], let amountText = groups[2],
            let (rate, value, context) = await percentAndAmount(rateText, amountText) {
             var tip = value
@@ -703,7 +703,7 @@ final class ThunderstormUtilityIntentEngine {
             var total = value
             total.number = value.number + tip.number
             let shown = display(tip, context: context)
-            return ThunderstormCalcAnswer(
+            return VelaCalcAnswer(
                 title: shown.title,
                 subtitle: "\(String(localized: "Total")) \(display(total, context: context).title)",
                 copyText: shown.copy,
@@ -711,7 +711,7 @@ final class ThunderstormUtilityIntentEngine {
             )
         }
         // "80 + 15% tip": the total, with the tip.
-        if let groups = ThunderstormCalcDates.captures("(.+?) ?(?:\\+|plus|with) ?\(percent) tip", in: text),
+        if let groups = VelaCalcDates.captures("(.+?) ?(?:\\+|plus|with) ?\(percent) tip", in: text),
            let amountText = groups[0], let rateText = groups[1],
            let (rate, value, context) = await percentAndAmount(rateText, amountText) {
             var tip = value
@@ -719,7 +719,7 @@ final class ThunderstormUtilityIntentEngine {
             var total = value
             total.number = value.number + tip.number
             let shown = display(total, context: context)
-            return ThunderstormCalcAnswer(
+            return VelaCalcAnswer(
                 title: shown.title,
                 subtitle: "\(String(localized: "Tip")) \(display(tip, context: context).title)",
                 copyText: shown.copy,
@@ -728,10 +728,10 @@ final class ThunderstormUtilityIntentEngine {
         }
         // "20% off 95", "95 - 20% discount".
         var discount: (String, String)?
-        if let groups = ThunderstormCalcDates.captures("\(percent) (?:off|discount)(?: on| of)? (.+)", in: text),
+        if let groups = VelaCalcDates.captures("\(percent) (?:off|discount)(?: on| of)? (.+)", in: text),
            let rateText = groups[0], let amountText = groups[1] {
             discount = (rateText, amountText)
-        } else if let groups = ThunderstormCalcDates.captures("(.+?) ?(?:-|minus|less|with) ?\(percent) (?:off|discount)", in: text),
+        } else if let groups = VelaCalcDates.captures("(.+?) ?(?:-|minus|less|with) ?\(percent) (?:off|discount)", in: text),
                   let amountText = groups[0], let rateText = groups[1] {
             discount = (rateText, amountText)
         }
@@ -742,7 +742,7 @@ final class ThunderstormUtilityIntentEngine {
             var saved = value
             saved.number = value.number - price.number
             let shown = display(price, context: context)
-            return ThunderstormCalcAnswer(
+            return VelaCalcAnswer(
                 title: shown.title,
                 subtitle: "−\(display(saved, context: context).title)",
                 copyText: shown.copy,
@@ -751,11 +751,11 @@ final class ThunderstormUtilityIntentEngine {
         }
         // "20 is what % of 80", "what % is 20 of 80", "20 as a % of 80".
         var ratio: (String, String)?
-        if let groups = ThunderstormCalcDates.captures("(.+?) (?:is )?what (?:percent|percentage|%) of (.+)", in: text) {
+        if let groups = VelaCalcDates.captures("(.+?) (?:is )?what (?:percent|percentage|%) of (.+)", in: text) {
             ratio = (groups[0] ?? "", groups[1] ?? "")
-        } else if let groups = ThunderstormCalcDates.captures("what (?:percent|percentage|%) (?:is|of) (.+?) (?:of|is) (.+)", in: text) {
+        } else if let groups = VelaCalcDates.captures("what (?:percent|percentage|%) (?:is|of) (.+?) (?:of|is) (.+)", in: text) {
             ratio = (groups[0] ?? "", groups[1] ?? "")
-        } else if let groups = ThunderstormCalcDates.captures("(.+?) (?:as a|as|in) (?:percent|percentage|%) of (.+)", in: text) {
+        } else if let groups = VelaCalcDates.captures("(.+?) (?:as a|as|in) (?:percent|percentage|%) of (.+)", in: text) {
             ratio = (groups[0] ?? "", groups[1] ?? "")
         }
         if let (partText, wholeText) = ratio, !partText.isEmpty, !wholeText.isEmpty {
@@ -763,10 +763,10 @@ final class ThunderstormUtilityIntentEngine {
             let context = input.context
             if let part = try? input.evaluate(partText).value,
                let whole = try? input.evaluate(wholeText).value,
-               let share = try? ThunderstormCalcParser.evaluateRatio(part, of: whole, context: context) {
-                let value = ThunderstormCalcValue(share * 100, isPercent: true)
+               let share = try? VelaCalcParser.evaluateRatio(part, of: whole, context: context) {
+                let value = VelaCalcValue(share * 100, isPercent: true)
                 let shown = display(value, context: context)
-                return ThunderstormCalcAnswer(
+                return VelaCalcAnswer(
                     title: shown.title,
                     subtitle: "\(partText) / \(wholeText)",
                     copyText: shown.copy,
@@ -775,7 +775,7 @@ final class ThunderstormUtilityIntentEngine {
             }
         }
         // "ratio 1920:1080", "1920x1080 aspect ratio": in lowest terms.
-        if let groups = ThunderstormCalcDates.captures(
+        if let groups = VelaCalcDates.captures(
             "(?:(?:aspect )?ratio (?:of )?([0-9]+) ?[:x×/] ?([0-9]+)|([0-9]+) ?[:x×/] ?([0-9]+) (?:aspect )?ratio)",
             in: text
         ) {
@@ -784,9 +784,9 @@ final class ThunderstormUtilityIntentEngine {
                 let divisor = Self.gcd(numbers[0], numbers[1])
                 let reduced = "\(numbers[0] / divisor):\(numbers[1] / divisor)"
                 let context = makeContext()
-                return ThunderstormCalcAnswer(
+                return VelaCalcAnswer(
                     title: reduced,
-                    subtitle: ThunderstormCalcFormat.number(Double(numbers[0]) / Double(numbers[1]), locale: context.locale),
+                    subtitle: VelaCalcFormat.number(Double(numbers[0]) / Double(numbers[1]), locale: context.locale),
                     copyText: reduced,
                     label: .aspectRatio
                 )
@@ -798,10 +798,10 @@ final class ThunderstormUtilityIntentEngine {
     private func percentAndAmount(
         _ rateText: String,
         _ amountText: String
-    ) async -> (Double, ThunderstormCalcValue, ThunderstormCalcContext)? {
+    ) async -> (Double, VelaCalcValue, VelaCalcContext)? {
         let input = await calculationContext(for: [amountText])
         let context = input.context
-        guard let rate = try? ThunderstormCalcParser.evaluate(rateText, context: context).value, rate.isPlain,
+        guard let rate = try? VelaCalcParser.evaluate(rateText, context: context).value, rate.isPlain,
               let amount = try? input.evaluate(Self.closingBrackets(amountText)).value,
               !amount.isBoolean, !amount.isPercent else { return nil }
         return (rate.number, amount, context)
@@ -815,7 +815,7 @@ final class ThunderstormUtilityIntentEngine {
 
     // MARK: - Calculation
 
-    private func calculationAnswer(for expression: String) async -> ThunderstormCalcAnswer? {
+    private func calculationAnswer(for expression: String) async -> VelaCalcAnswer? {
         let (body, density) = pixelDensity(in: expression)
         let attempts = Self.typingTolerantVariants(of: calculationExpression(from: body))
         for attempt in attempts {
@@ -823,7 +823,7 @@ final class ThunderstormUtilityIntentEngine {
             do {
                 let evaluation = try input.evaluate(attempt)
                 return calculationAnswer(evaluation, expression: attempt, rates: input.rates, context: input.context)
-            } catch ThunderstormCalcError.incompatible(let from, let to) {
+            } catch VelaCalcError.incompatible(let from, let to) {
                 return incompatibleAnswer(from, to)
             } catch {
                 continue
@@ -833,29 +833,29 @@ final class ThunderstormUtilityIntentEngine {
     }
 
     private func calculationAnswer(
-        _ evaluation: ThunderstormCalcEvaluation,
+        _ evaluation: VelaCalcEvaluation,
         expression: String,
-        rates: ThunderstormCurrencyRateStore.Rates?,
-        context: ThunderstormCalcContext
-    ) -> ThunderstormCalcAnswer? {
+        rates: VelaCurrencyRateStore.Rates?,
+        context: VelaCalcContext
+    ) -> VelaCalcAnswer? {
         var value = evaluation.value
         if evaluation.isLoneLiteral {
             // A lone amount of money converts to the Mac's own currency.
             if let code = value.currency {
-                guard let home = ThunderstormCalcCurrencies.homeCurrency(for: context.locale), home != code,
-                      let converted = try? ThunderstormCalcParser.convert(value.number, from: code, to: home, rates: context.rates) else {
+                guard let home = VelaCalcCurrencies.homeCurrency(for: context.locale), home != code,
+                      let converted = try? VelaCalcParser.convert(value.number, from: code, to: home, rates: context.rates) else {
                     return nil
                 }
                 return currencyAnswer(amount: value.number, from: code, converted: converted, to: home, rates: rates, context: context)
             }
             // A lone temperature shows on the other scale.
             if let unit = value.unit, unit.isTemperature,
-               let target = ThunderstormCalcUnits.unit(id: unit.id == "celsius" ? "fahrenheit" : "celsius") {
+               let target = VelaCalcUnits.unit(id: unit.id == "celsius" ? "fahrenheit" : "celsius") {
                 let number = target.fromBase(unit.toBase(value.number))
                 guard number.isFinite else { return nil }
-                let converted = ThunderstormCalcValue(number, unit: target)
+                let converted = VelaCalcValue(number, unit: target)
                 let shown = display(converted, context: context)
-                return ThunderstormCalcAnswer(
+                return VelaCalcAnswer(
                     title: shown.title,
                     subtitle: String(localized: "\(display(value, context: context).title) → \(target.symbol)"),
                     copyText: shown.copy,
@@ -867,7 +867,7 @@ final class ThunderstormUtilityIntentEngine {
             guard value.isPlain, evaluation.literal != .plain else { return nil }
             if evaluation.inputBase != nil {
                 let shown = display(value, context: context)
-                return ThunderstormCalcAnswer(
+                return VelaCalcAnswer(
                     title: shown.title,
                     subtitle: cleanedCalculationSubtitle(from: expression),
                     copyText: shown.copy,
@@ -880,7 +880,7 @@ final class ThunderstormUtilityIntentEngine {
             value.displayBase = 10
         }
         let shown = display(value, context: context)
-        return ThunderstormCalcAnswer(
+        return VelaCalcAnswer(
             title: shown.title,
             subtitle: cleanedCalculationSubtitle(from: expression),
             copyText: shown.copy,
@@ -927,62 +927,62 @@ final class ThunderstormUtilityIntentEngine {
     /// The answer as the card shows it, as Return copies it, and the label
     /// its kind earns.
     private func display(
-        _ value: ThunderstormCalcValue,
-        context: ThunderstormCalcContext
-    ) -> (title: String, copy: String, label: ThunderstormCalcLabel?) {
+        _ value: VelaCalcValue,
+        context: VelaCalcContext
+    ) -> (title: String, copy: String, label: VelaCalcLabel?) {
         let locale = context.locale
         if value.isBoolean {
             let truth = value.number != 0
             return (truth ? String(localized: "True") : String(localized: "False"), truth ? "true" : "false", .boolean)
         }
-        if let base = value.displayBase, let text = ThunderstormCalcFormat.integer(value.number, base: base) {
+        if let base = value.displayBase, let text = VelaCalcFormat.integer(value.number, base: base) {
             switch base {
             case 16: return (text, text, .hex)
             case 2: return (text, text, .binary)
             case 8: return (text, text, .octal)
             case 10:
-                let shown = ThunderstormCalcFormat.number(value.number, locale: locale)
-                return (shown, ThunderstormCalcFormat.raw(value.number, locale: locale), .decimal)
+                let shown = VelaCalcFormat.number(value.number, locale: locale)
+                return (shown, VelaCalcFormat.raw(value.number, locale: locale), .decimal)
             default: return (text, text, .base)
             }
         }
         if value.isScientific {
             return (
-                ThunderstormCalcFormat.scientific(value.number, locale: locale, forCopy: false),
-                ThunderstormCalcFormat.scientific(value.number, locale: locale, forCopy: true),
+                VelaCalcFormat.scientific(value.number, locale: locale, forCopy: false),
+                VelaCalcFormat.scientific(value.number, locale: locale, forCopy: true),
                 .answer
             )
         }
         if let code = value.currency {
             return (
                 formatCurrency(value.number, code: code, locale: locale),
-                ThunderstormCalcFormat.moneyRaw(value.number, code: code, locale: locale),
+                VelaCalcFormat.moneyRaw(value.number, code: code, locale: locale),
                 .currency
             )
         }
         if let unit = value.unit {
             return (
                 formatMeasurement(value.number, unit: unit, locale: locale),
-                "\(ThunderstormCalcFormat.raw(value.number, locale: locale)) \(Self.copySymbol(for: unit))",
+                "\(VelaCalcFormat.raw(value.number, locale: locale)) \(Self.copySymbol(for: unit))",
                 nil
             )
         }
         if value.isPercent {
             return (
-                ThunderstormCalcFormat.number(value.number, locale: locale) + "%",
-                ThunderstormCalcFormat.raw(value.number, locale: locale) + "%",
+                VelaCalcFormat.number(value.number, locale: locale) + "%",
+                VelaCalcFormat.raw(value.number, locale: locale) + "%",
                 nil
             )
         }
         return (
-            ThunderstormCalcFormat.number(value.number, locale: locale),
-            ThunderstormCalcFormat.raw(value.number, locale: locale),
+            VelaCalcFormat.number(value.number, locale: locale),
+            VelaCalcFormat.raw(value.number, locale: locale),
             nil
         )
     }
 
     /// A unit as it reads back in: "uk gal" rather than "gal (UK)".
-    private static func copySymbol(for unit: ThunderstormCalcUnit) -> String {
+    private static func copySymbol(for unit: VelaCalcUnit) -> String {
         switch unit.id {
         case "imperialGallons": return "uk gal"
         case "imperialQuarts": return "uk quart"
@@ -993,14 +993,14 @@ final class ThunderstormUtilityIntentEngine {
         }
     }
 
-    private func formatMeasurement(_ value: Double, unit: ThunderstormCalcUnit, locale: Locale) -> String {
-        let rounded = ThunderstormCalcFormat.rounded(value)
-        guard !ThunderstormCalcFormat.usesScientific(rounded),
-              let foundationUnit = ThunderstormCalcUnits.foundationUnit(forID: unit.id) else {
-            return "\(ThunderstormCalcFormat.number(rounded, locale: locale)) \(unit.symbol)"
+    private func formatMeasurement(_ value: Double, unit: VelaCalcUnit, locale: Locale) -> String {
+        let rounded = VelaCalcFormat.rounded(value)
+        guard !VelaCalcFormat.usesScientific(rounded),
+              let foundationUnit = VelaCalcUnits.foundationUnit(forID: unit.id) else {
+            return "\(VelaCalcFormat.number(rounded, locale: locale)) \(unit.symbol)"
         }
         let numberStyle = FloatingPointFormatStyle<Double>(locale: locale)
-            .precision(.fractionLength(0...ThunderstormCalcFormat.fractionDigits(for: rounded)))
+            .precision(.fractionLength(0...VelaCalcFormat.fractionDigits(for: rounded)))
         return Measurement(value: rounded, unit: foundationUnit)
             .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: numberStyle).locale(locale))
     }
@@ -1008,10 +1008,10 @@ final class ThunderstormUtilityIntentEngine {
     /// Money to the cent (or significant digits under one), a
     /// cryptocurrency to eight decimals.
     private func formatCurrency(_ amount: Double, code: String, locale: Locale) -> String {
-        if ThunderstormCalcCurrencies.isCrypto(code) {
-            return ThunderstormCalcFormat.crypto(amount, code: code, locale: locale, forCopy: false)
+        if VelaCalcCurrencies.isCrypto(code) {
+            return VelaCalcFormat.crypto(amount, code: code, locale: locale, forCopy: false)
         }
-        if ThunderstormCalcFormat.isBelowSmallestUnit(amount, code: code) {
+        if VelaCalcFormat.isBelowSmallestUnit(amount, code: code) {
             return amount.formatted(.currency(code: code).precision(.significantDigits(1...3)).locale(locale))
         }
         return amount.formatted(.currency(code: code))
@@ -1139,7 +1139,7 @@ final class ThunderstormUtilityIntentEngine {
     /// What was typed, without "=", "what is", "calculate" and the like,
     /// keeping its letter case (megabits are "Mb", megabytes "MB").
     private func preparedUtilityQuery(from query: String) -> String {
-        var prepared = ThunderstormCalcDates.collapsingWhitespace(calculationExpression(from: query))
+        var prepared = VelaCalcDates.collapsingWhitespace(calculationExpression(from: query))
             .trimmingCharacters(in: CharacterSet(charactersIn: "?"))
 
         while let stripped = conversationalPrefixes.lazy.compactMap({
@@ -1152,7 +1152,7 @@ final class ThunderstormUtilityIntentEngine {
     }
 
     private func normalizeQuery(_ query: String) -> String {
-        ThunderstormStringUtilities.normalized(query)
+        VelaStringUtilities.normalized(query)
             .lowercased()
             .replacingOccurrences(of: "−", with: "-")
             .replacingOccurrences(of: "–", with: "-")
@@ -1179,9 +1179,9 @@ final class ThunderstormUtilityIntentEngine {
     }
 
     private func score(
-        for answer: ThunderstormCalcAnswer,
+        for answer: VelaCalcAnswer,
         utilityIdentifier: String,
-        usageStore: ThunderstormUsageStore
+        usageStore: VelaUsageStore
     ) -> Double {
         let boost = usageStore.boost(for: UsageKey.utility(utilityIdentifier))
         // A guess ("tokyo time") carries a lower score of its own.

@@ -1,4 +1,4 @@
-import DroppyKit
+import AllieKit
 import AppKit
 import Combine
 import SwiftUI
@@ -8,19 +8,19 @@ import SwiftUI
 /// machinery as the results (origin anchor, selection following, thin
 /// scrollbar, edge dissolve). A click or Return opens the droplet's settings
 /// page; the row's actions menu (right click, ⌘K) installs or removes it.
-struct ThunderstormDropletsLibraryView: View {
+struct VelaDropletsLibraryView: View {
     private static let coalescedRefreshDelayNanoseconds: UInt64 = 80_000_000
 
-    let items: [ThunderstormDropletLibraryItem]
+    let items: [VelaDropletLibraryItem]
     let selectedItemID: String?
     /// Asked only when the list should scroll, so a click never yanks it
-    /// (`ThunderstormScrollChannel`).
-    let scroll: ThunderstormScrollChannel
+    /// (`VelaScrollChannel`).
+    let scroll: VelaScrollChannel
     let onRefreshItems: () -> Void
-    let onOpen: (ThunderstormDropletLibraryItem) -> Void
-    let onActions: (ThunderstormDropletLibraryItem) -> Void
+    let onOpen: (VelaDropletLibraryItem) -> Void
+    let onActions: (VelaDropletLibraryItem) -> Void
 
-    @ObservedObject private var installer = ThunderstormDropletInstaller.shared
+    @ObservedObject private var installer = VelaDropletInstaller.shared
     /// Observed so an install's progress text repaints the row as it moves.
     @ObservedObject private var aiInstallManager = AIInstallManager.shared
     @ObservedObject private var ffmpegInstallManager = FFmpegInstallManager.shared
@@ -31,7 +31,7 @@ struct ThunderstormDropletsLibraryView: View {
     /// and headers never consume a selection index.
     private enum Row: Identifiable {
         case header(String, isFirst: Bool)
-        case droplet(ThunderstormDropletLibraryItem)
+        case droplet(VelaDropletLibraryItem)
 
         var id: String {
             switch self {
@@ -171,8 +171,8 @@ struct ThunderstormDropletsLibraryView: View {
             }
             .padding(.bottom, 14)
         }
-        .thunderstormEdgeDissolve()
-        .thunderstormSlimScrollbar()
+        .velaEdgeDissolve()
+        .velaSlimScrollbar()
     }
 
     private func sectionHeader(_ title: String, count: Int) -> some View {
@@ -379,7 +379,7 @@ struct ThunderstormDropletsLibraryView: View {
                 }
                 .padding(14)
             }
-            .thunderstormSlimScrollbar()
+            .velaSlimScrollbar()
         }
     }
 
@@ -409,33 +409,33 @@ struct ThunderstormDropletsLibraryView: View {
                     ForEach(rows) { row in
                         switch row {
                         case .header(let title, let isFirst):
-                            ThunderstormSectionHeader(title: title, isFirst: isFirst)
+                            VelaSectionHeader(title: title, isFirst: isFirst)
                         case .droplet(let item):
-                            ThunderstormDropletLibraryRow(
+                            VelaDropletLibraryRow(
                                 item: item,
                                 subtitle: installer.subtitle(for: item),
                                 isSelected: item.id == selectedItemID,
                                 isProcessing: installer.isProcessing(item)
                             )
-                            .frame(height: ThunderstormLayout.resultsRowHeight)
+                            .frame(height: VelaLayout.resultsRowHeight)
                             .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isButton)
                             .onTapGesture { onOpen(item) }
-                            .thunderstormRightClick { onActions(item) }
-                            .thunderstormMeasuresSelection(item.id == selectedItemID)
+                            .velaRightClick { onActions(item) }
+                            .velaMeasuresSelection(item.id == selectedItemID)
                             .id(item.id)
                         }
                     }
                 }
-                .padding(.horizontal, ThunderstormStyle.Gap.standard)
-                .padding(.top, ThunderstormStyle.Gap.tight)
-                .padding(.bottom, ThunderstormStyle.Gap.standard)
-                .thunderstormSuppressesSystemScrollers()
+                .padding(.horizontal, VelaStyle.Gap.standard)
+                .padding(.top, VelaStyle.Gap.tight)
+                .padding(.bottom, VelaStyle.Gap.standard)
+                .velaSuppressesSystemScrollers()
             }
-            .thunderstormEdgeDissolve()
-            .thunderstormSlimScrollbar()
+            .velaEdgeDissolve()
+            .velaSlimScrollbar()
             // Snap to the origin on the first row so its header shows too.
-            .thunderstormKeepsSelectionInView(
+            .velaKeepsSelectionInView(
                 scroll,
                 selectedID: selectedItemID,
                 isFirstRow: selectedItemID != nil && selectedItemID == items.first?.id,
@@ -462,8 +462,8 @@ struct ThunderstormDropletsLibraryView: View {
 /// the list, reaches the same in-flight state the rows draw their progress
 /// from. One droplet at a time: a second request waits for the first.
 @MainActor
-final class ThunderstormDropletInstaller: ObservableObject {
-    static let shared = ThunderstormDropletInstaller()
+final class VelaDropletInstaller: ObservableObject {
+    static let shared = VelaDropletInstaller()
 
     private enum DropletActionKind {
         case install
@@ -483,7 +483,7 @@ final class ThunderstormDropletInstaller: ObservableObject {
         ffmpegInstallManager.checkInstallationStatus()
     }
 
-    func subtitle(for item: ThunderstormDropletLibraryItem) -> String {
+    func subtitle(for item: VelaDropletLibraryItem) -> String {
         if item.extensionType == .aiBackgroundRemoval {
             if aiInstallManager.isInstalling {
                 return aiInstallManager.installProgressDetail.isEmpty ? aiInstallManager.installProgress : aiInstallManager.installProgressDetail
@@ -518,7 +518,7 @@ final class ThunderstormDropletInstaller: ObservableObject {
         return item.subtitle
     }
 
-    func isProcessing(_ item: ThunderstormDropletLibraryItem) -> Bool {
+    func isProcessing(_ item: VelaDropletLibraryItem) -> Bool {
         if item.extensionType == .aiBackgroundRemoval {
             return aiInstallManager.isInstalling || activeActionExtensionID == item.extensionType.rawValue
         }
@@ -534,7 +534,7 @@ final class ThunderstormDropletInstaller: ObservableObject {
         activeActionExtensionID != nil || aiInstallManager.isInstalling || ffmpegInstallManager.isInstalling
     }
 
-    func toggleInstallation(for item: ThunderstormDropletLibraryItem) async {
+    func toggleInstallation(for item: VelaDropletLibraryItem) async {
         guard !areActionsLocked || activeActionExtensionID == item.extensionType.rawValue else { return }
 
         activeActionExtensionID = item.extensionType.rawValue
@@ -642,7 +642,7 @@ final class ThunderstormDropletInstaller: ObservableObject {
         case .elementCapture:
             ElementCaptureManager.shared.loadAndStartMonitoring()
         case .emojiPicker:
-            ThunderstormEmojiPickerController.shared.reloadConfiguration()
+            VelaEmojiPickerController.shared.reloadConfiguration()
         case .macDuo:
             MacDuoManager.shared.refreshForCurrentPreferences()
         case .windowSwitcher:
@@ -659,8 +659,8 @@ final class ThunderstormDropletInstaller: ObservableObject {
             Task { await ThawInstallManager.shared.refresh() }
         case .meetingControls:
             MeetingControlsManager.shared.start()
-        case .thunderstorm:
-            ThunderstormWindowController.shared.startBackgroundServices()
+        case .vela:
+            VelaWindowController.shared.startBackgroundServices()
         case .betterMice:
             BetterMiceManager.shared.refreshForCurrentPreferences()
         case .spotify:

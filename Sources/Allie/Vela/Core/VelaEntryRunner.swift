@@ -1,15 +1,15 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormEntryRunner.swift
+//  VelaEntryRunner.swift
 //  Droppy
 //
-//  Runs any launcher entry by its id (`ThunderstormEntryID`), from outside
-//  the list: its global hotkey, a `droppy://thunderstorm/…` link, an
+//  Runs any launcher entry by its id (`VelaEntryID`), from outside
+//  the list: its global hotkey, a `droppy://vela/…` link, an
 //  extension launching another command. One path for every kind of entry, so
 //  an entry type a feature adds later (a window layout, an AI action, a note
 //  command) runs from a hotkey and a link the day it lands:
 //
-//  - An entry whose row takes values (`ThunderstormArguments`) runs at once
+//  - An entry whose row takes values (`VelaArguments`) runs at once
 //    when every required value was handed in; otherwise the panel opens on
 //    its argument bar alone, focused on the first empty field, with what was
 //    handed in already filled. Pressed again while that bar is up, the hotkey
@@ -32,12 +32,12 @@ import AppKit
 import Foundation
 
 /// How an entry is asked to run.
-struct ThunderstormEntryRun {
+struct VelaEntryRun {
     enum Origin: Sendable {
         /// Its global hotkey or double tap.
         case hotkey
         /// A link. The router has already asked when the link came from
-        /// outside Droppy (`ThunderstormDeeplinks`).
+        /// outside Droppy (`VelaDeeplinks`).
         case deeplink
         /// Droppy's own code: an extension launching another command.
         case code
@@ -73,10 +73,10 @@ struct ThunderstormEntryRun {
 }
 
 @MainActor
-enum ThunderstormEntryRunner {
+enum VelaEntryRunner {
     /// Runs one entry of a kind this file does not know. True when it ran
     /// (or opened what it needs).
-    typealias Handler = @MainActor (_ entryID: String, _ run: ThunderstormEntryRun) -> Bool
+    typealias Handler = @MainActor (_ entryID: String, _ run: VelaEntryRun) -> Bool
 
     private static var handlers: [(prefix: String, handle: Handler)] = []
 
@@ -91,39 +91,39 @@ enum ThunderstormEntryRunner {
 
     /// Runs `entryID` the way `run` asks. True when it ran or opened what it
     /// needs (its argument bar, its screen); false when it could not be
-    /// found, Thunderstorm is off, or (from a hotkey) its kind of result is
+    /// found, Vela is off, or (from a hotkey) its kind of result is
     /// switched off on the Search results page.
     @discardableResult
-    static func run(entryID: String, _ run: ThunderstormEntryRun) -> Bool {
+    static func run(entryID: String, _ run: VelaEntryRun) -> Bool {
         // A hotkey can fire before any search model exists.
-        ThunderstormBootstrap.run()
-        guard ThunderstormWindowController.isOn else { return false }
+        VelaBootstrap.run()
+        guard VelaWindowController.isOn else { return false }
 
         for handler in handlers where entryID.hasPrefix(handler.prefix) {
             return handler.handle(entryID, run)
         }
 
         // A row of Droppy's own settings, which the resolver leaves out.
-        if let settingID = ThunderstormEntryID.settingID(of: entryID),
+        if let settingID = VelaEntryID.settingID(of: entryID),
            MacSystemSettingsCatalog.entry(id: settingID) == nil {
-            guard let category = ThunderstormSettingsPages.category(forSearchAnchor: settingID) else { return notFound(run) }
+            guard let category = VelaSettingsPages.category(forSearchAnchor: settingID) else { return notFound(run) }
             dismissPanel {
                 AppDelegate.openVelaSettingsPage(pageID: category.id, title: category.title)
             }
             return true
         }
 
-        guard let row = ThunderstormEntryResolver.row(for: entryID) else { return notFound(run) }
+        guard let row = VelaEntryResolver.row(for: entryID) else { return notFound(run) }
 
         // A kind of result switched off on the Search results page takes its
         // hotkeys with it; hiding one entry does not.
-        if run.origin == .hotkey, !ThunderstormSearchSources.shared.allows(row) { return false }
+        if run.origin == .hotkey, !VelaSearchSources.shared.allows(row) { return false }
 
-        if let request = ThunderstormArguments.request(for: row) {
+        if let request = VelaArguments.request(for: row) {
             return runWithArguments(request, entryID: entryID, row: row, run: run)
         }
 
-        switch ThunderstormEntryID.kind(of: entryID) {
+        switch VelaEntryID.kind(of: entryID) {
         case .app:
             return openApplication(row, entryID: entryID, run: run)
         case .setting:
@@ -134,7 +134,7 @@ enum ThunderstormEntryRunner {
             return true
         case .integration:
             if let integrationID = row.integrationID,
-               ThunderstormIntegrationCatalog.shared.descriptor(for: integrationID)?.builtInSettingsKind == .droppyApp {
+               VelaIntegrationCatalog.shared.descriptor(for: integrationID)?.builtInSettingsKind == .droppyApp {
                 dismissPanel {
                     AppDelegate.openVelaSettings()
                 }
@@ -147,13 +147,13 @@ enum ThunderstormEntryRunner {
         case .command:
             guard let commandID = row.commandID else { return notFound(run) }
             // An extension's command draws in the panel.
-            if ThunderstormExtensionCommandProvider.shared.resolve(commandID) != nil {
+            if VelaExtensionCommandProvider.shared.resolve(commandID) != nil {
                 openInPanel(key: entryID, run: run) { model in
                     model.open(result: row, teachesRanking: false)
                 }
                 return true
             }
-            guard let action = ThunderstormCommandCatalog.shared.launcherAction(for: commandID) else {
+            guard let action = VelaCommandCatalog.shared.launcherAction(for: commandID) else {
                 return notFound(run)
             }
             dismissPanel(then: action)
@@ -166,16 +166,16 @@ enum ThunderstormEntryRunner {
     /// The common case, spelled out: a hotkey firing for `entryID`.
     @discardableResult
     static func runFromHotkey(_ entryID: String) -> Bool {
-        run(entryID: entryID, ThunderstormEntryRun(origin: .hotkey))
+        run(entryID: entryID, VelaEntryRun(origin: .hotkey))
     }
 
     // MARK: - Arguments
 
     private static func runWithArguments(
-        _ request: ThunderstormArgumentRequest,
+        _ request: VelaArgumentRequest,
         entryID: String,
-        row: ThunderstormSearchResult,
-        run: ThunderstormEntryRun
+        row: VelaSearchResult,
+        run: VelaEntryRun
     ) -> Bool {
         let filled = filling(request, from: run, row: row)
         let values = values(of: filled)
@@ -190,7 +190,7 @@ enum ThunderstormEntryRunner {
             return true
         }
 
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         // The hotkey pressed again while its own bar is waiting closes it.
         if run.standalone, controller.isVisible, !controller.isClosing,
            let bar = controller.palette.argumentBar, bar.isStandalone,
@@ -204,11 +204,11 @@ enum ThunderstormEntryRunner {
 
     /// `request` with what the run handed in as each field's starting value.
     private static func filling(
-        _ request: ThunderstormArgumentRequest,
-        from run: ThunderstormEntryRun,
-        row: ThunderstormSearchResult
-    ) -> ThunderstormArgumentRequest {
-        var arguments: [ThunderstormArgument] = []
+        _ request: VelaArgumentRequest,
+        from run: VelaEntryRun,
+        row: VelaSearchResult
+    ) -> VelaArgumentRequest {
+        var arguments: [VelaArgument] = []
         for (index, argument) in request.arguments.enumerated() {
             var provided = run.arguments[argument.id]
             if provided == nil {
@@ -238,7 +238,7 @@ enum ThunderstormEntryRunner {
                 }
                 startingValue = match
             }
-            arguments.append(ThunderstormArgument(
+            arguments.append(VelaArgument(
                 id: argument.id,
                 placeholder: argument.placeholder,
                 kind: argument.kind,
@@ -246,7 +246,7 @@ enum ThunderstormEntryRunner {
                 defaultValue: startingValue
             ))
         }
-        return ThunderstormArgumentRequest(
+        return VelaArgumentRequest(
             commandID: request.commandID,
             title: request.title,
             symbolName: request.symbolName,
@@ -259,7 +259,7 @@ enum ThunderstormEntryRunner {
     }
 
     /// Each field's starting value, as the bar would hand it back untouched.
-    private static func values(of request: ThunderstormArgumentRequest) -> ThunderstormArgumentValues {
+    private static func values(of request: VelaArgumentRequest) -> VelaArgumentValues {
         var ordered: [String] = []
         var byID: [String: String] = [:]
         for argument in request.arguments {
@@ -267,14 +267,14 @@ enum ThunderstormEntryRunner {
             ordered.append(value)
             byID[argument.id] = value
         }
-        return ThunderstormArgumentValues(ordered: ordered, byID: byID)
+        return VelaArgumentValues(ordered: ordered, byID: byID)
     }
 
     private static func perform(
-        _ request: ThunderstormArgumentRequest,
-        values: ThunderstormArgumentValues,
+        _ request: VelaArgumentRequest,
+        values: VelaArgumentValues,
         entryID: String,
-        run: ThunderstormEntryRun
+        run: VelaEntryRun
     ) {
         let action = request.perform
         switch request.completion {
@@ -293,13 +293,13 @@ enum ThunderstormEntryRunner {
 
     /// Opens the app or brings it forward. From its hotkey, pressed while
     /// the app is already in front, it hides it instead.
-    private static func openApplication(_ row: ThunderstormSearchResult, entryID: String, run: ThunderstormEntryRun) -> Bool {
+    private static func openApplication(_ row: VelaSearchResult, entryID: String, run: VelaEntryRun) -> Bool {
         guard let url = row.url else { return notFound(run) }
         let target = url.standardizedFileURL
         if run.origin == .hotkey,
            let front = NSWorkspace.shared.frontmostApplication,
            front.processIdentifier != ProcessInfo.processInfo.processIdentifier {
-            let bundleIdentifier = ThunderstormEntryID.bundleIdentifier(of: entryID)
+            let bundleIdentifier = VelaEntryID.bundleIdentifier(of: entryID)
             let isTarget = (bundleIdentifier != nil && front.bundleIdentifier == bundleIdentifier)
                 || front.bundleURL?.standardizedFileURL == target
             if isTarget {
@@ -320,7 +320,7 @@ enum ThunderstormEntryRunner {
     /// Runs `action` with the launcher out of the way: after it has faded
     /// out when it is up, at once when it is not.
     private static func dismissPanel(then action: @escaping @MainActor @Sendable () -> Void) {
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         if controller.isVisible {
             controller.dismissForExternalAction(action)
         } else {
@@ -332,10 +332,10 @@ enum ThunderstormEntryRunner {
     /// says otherwise, and hands the fallback text to its search field.
     private static func openInPanel(
         key: String,
-        run: ThunderstormEntryRun,
-        _ open: @MainActor (ThunderstormSearchModel) -> Void
+        run: VelaEntryRun,
+        _ open: @MainActor (VelaSearchModel) -> Void
     ) {
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         controller.showStandalone(key: "entry:\(key)", open: open)
         guard controller.isVisible, !controller.isClosing else { return }
         if !run.standalone {
@@ -349,12 +349,12 @@ enum ThunderstormEntryRunner {
 
     /// The entry is gone or not available right now (its droplet off). With
     /// fallback text the launcher opens searching for it instead.
-    private static func notFound(_ run: ThunderstormEntryRun) -> Bool {
+    private static func notFound(_ run: VelaEntryRun) -> Bool {
         if let text = run.fallbackText, !text.isEmpty {
-            ThunderstormWindowController.shared.show(query: text)
+            VelaWindowController.shared.show(query: text)
             return false
         }
-        ThunderstormStatus.failure(String(localized: "Vela could not find that."))
+        VelaStatus.failure(String(localized: "Vela could not find that."))
         return false
     }
 }

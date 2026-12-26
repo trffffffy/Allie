@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 import AppKit
 import Combine
 import SwiftUI
 
-extension ThunderstormAIModel {
+extension VelaAIModel {
     /// The same compact labels used by Droppy Code's model picker.
     var shortName: String {
         let trimmed = name.lowercased().hasPrefix("gpt-") ? String(name.dropFirst(4)) : name
@@ -26,14 +26,14 @@ extension ThunderstormAIModel {
     }
 }
 
-struct ThunderstormAIModelIcon: View {
-    let model: ThunderstormAIModel
+struct VelaAIModelIcon: View {
+    let model: VelaAIModel
     var size: CGFloat = 14
 
     private var assetName: String? {
         let id = model.ref.providerID
-        if id == ThunderstormAIProviderID.anthropic || id == ThunderstormAIProviderID.commandLinePrefix + "claude" { return "ThunderstormAIClaude" }
-        if id == ThunderstormAIProviderID.openAI || id == ThunderstormAIProviderID.commandLinePrefix + "codex" { return "ThunderstormAICodex" }
+        if id == VelaAIProviderID.anthropic || id == VelaAIProviderID.commandLinePrefix + "claude" { return "VelaAIClaude" }
+        if id == VelaAIProviderID.openAI || id == VelaAIProviderID.commandLinePrefix + "codex" { return "VelaAICodex" }
         return nil
     }
 
@@ -59,9 +59,9 @@ struct ThunderstormAIModelIcon: View {
 /// on, the one in use ticked. Made fresh each time the popover opens, so it
 /// always opens on the slider, as Droppy Code's does.
 @MainActor
-final class ThunderstormAIModelPicker: ObservableObject {
-    let session: ThunderstormAIChatSession
-    @Published private(set) var models: [ThunderstormAIModel] = []
+final class VelaAIModelPicker: ObservableObject {
+    let session: VelaAIChatSession
+    @Published private(set) var models: [VelaAIModel] = []
     /// The row the launcher's ↑ ↓ move through and its Return chooses.
     @Published private(set) var highlightedID: String?
     /// Bumped when the highlight moves by key, so the list scrolls to it.
@@ -75,13 +75,13 @@ final class ThunderstormAIModelPicker: ObservableObject {
     }
     private var observers: Set<AnyCancellable> = []
 
-    init(session: ThunderstormAIChatSession) {
+    init(session: VelaAIChatSession) {
         self.session = session
         refresh()
         Publishers.MergeMany([
-            ThunderstormAIModelCatalog.shared.objectWillChange.eraseToAnyPublisher(),
-            ThunderstormAISettings.shared.objectWillChange.eraseToAnyPublisher(),
-            ThunderstormAICommandLineTools.shared.objectWillChange.eraseToAnyPublisher(),
+            VelaAIModelCatalog.shared.objectWillChange.eraseToAnyPublisher(),
+            VelaAISettings.shared.objectWillChange.eraseToAnyPublisher(),
+            VelaAICommandLineTools.shared.objectWillChange.eraseToAnyPublisher(),
         ])
         .receive(on: DispatchQueue.main)
         .sink { [weak self] _ in self?.refresh() }
@@ -89,7 +89,7 @@ final class ThunderstormAIModelPicker: ObservableObject {
     }
 
     private func refresh() {
-        models = ThunderstormAI.models
+        models = VelaAI.models
         if highlightedID == nil || !models.contains(where: { $0.id == highlightedID }) {
             highlightedID = session.model?.id ?? models.first?.id
         }
@@ -115,7 +115,7 @@ final class ThunderstormAIModelPicker: ObservableObject {
 
     /// A model from the list, or the highlighted one; the popover goes back
     /// to the slider for it, as Droppy Code's does.
-    func choose(_ model: ThunderstormAIModel? = nil) {
+    func choose(_ model: VelaAIModel? = nil) {
         guard let model = model ?? models.first(where: { $0.id == highlightedID }) else { return }
         session.choose(model, effort: nil)
         showsModels = false
@@ -124,17 +124,17 @@ final class ThunderstormAIModelPicker: ObservableObject {
 
 /// A composer's model popover: whether it is open and, while it is, the
 /// picker it shows. Held where something besides the chip opens and closes
-/// it too: the launcher's ⌘P, Escape and keys (`ThunderstormAIChatScreen`).
+/// it too: the launcher's ⌘P, Escape and keys (`VelaAIChatScreen`).
 @MainActor
-final class ThunderstormAIModelPopover: ObservableObject {
+final class VelaAIModelPopover: ObservableObject {
     @Published private(set) var isPresented = false
     /// Kept after the popover closes, so it still has something to draw
     /// while it goes.
-    private(set) var picker: ThunderstormAIModelPicker?
+    private(set) var picker: VelaAIModelPicker?
 
-    func present(for session: ThunderstormAIChatSession) {
+    func present(for session: VelaAIChatSession) {
         guard !isPresented else { return }
-        picker = ThunderstormAIModelPicker(session: session)
+        picker = VelaAIModelPicker(session: session)
         isPresented = true
     }
 
@@ -146,7 +146,7 @@ final class ThunderstormAIModelPopover: ObservableObject {
         return true
     }
 
-    func toggle(for session: ThunderstormAIChatSession) {
+    func toggle(for session: VelaAIChatSession) {
         if isPresented {
             dismiss()
         } else {
@@ -156,7 +156,7 @@ final class ThunderstormAIModelPopover: ObservableObject {
 
     /// The popover's own presentation: the chip, and AppKit closing it (a
     /// click outside, Escape while it has the keyboard).
-    func binding(for session: ThunderstormAIChatSession) -> Binding<Bool> {
+    func binding(for session: VelaAIChatSession) -> Binding<Bool> {
         Binding(
             get: { self.isPresented },
             set: { isOn in
@@ -174,14 +174,14 @@ final class ThunderstormAIModelPopover: ObservableObject {
 
 /// The popover's content, the same in the launcher and the chat window:
 /// Droppy Code's slider first, the model list behind its title.
-struct ThunderstormAIModelPanel: View {
-    @ObservedObject var picker: ThunderstormAIModelPicker
-    @ObservedObject private var session: ThunderstormAIChatSession
-    @ObservedObject private var catalog = ThunderstormAIModelCatalog.shared
+struct VelaAIModelPanel: View {
+    @ObservedObject var picker: VelaAIModelPicker
+    @ObservedObject private var session: VelaAIChatSession
+    @ObservedObject private var catalog = VelaAIModelCatalog.shared
 
     private static let maximumListHeight: CGFloat = 440
 
-    init(picker: ThunderstormAIModelPicker) {
+    init(picker: VelaAIModelPicker) {
         self.picker = picker
         session = picker.session
     }
@@ -191,7 +191,7 @@ struct ThunderstormAIModelPanel: View {
             if picker.showsModels || session.model == nil {
                 modelList.transition(.opacity)
             } else if let model = session.model {
-                ThunderstormAIEffortSliderCard(
+                VelaAIEffortSliderCard(
                     model: model,
                     effort: Binding(get: { session.reasoningEffort }, set: { session.setReasoningEffort($0) }),
                     fastMode: Binding(get: { session.fastMode }, set: { session.setFastMode($0) }),
@@ -203,7 +203,7 @@ struct ThunderstormAIModelPanel: View {
         }
         .frame(width: 330)
         .animation(.easeOut(duration: 0.12), value: picker.showsModels)
-        .task { ThunderstormAIModelCatalog.shared.refreshStaleProviders() }
+        .task { VelaAIModelCatalog.shared.refreshStaleProviders() }
     }
 
     private var showsProviders: Bool {
@@ -241,7 +241,7 @@ struct ThunderstormAIModelPanel: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 1) {
                         ForEach(picker.models) { model in
-                            ThunderstormAIModelListRow(
+                            VelaAIModelListRow(
                                 model: model,
                                 showsProvider: showsProviders,
                                 rowHeight: rowHeight,
@@ -269,7 +269,7 @@ struct ThunderstormAIModelPanel: View {
                 }
             }
             if session.model == nil {
-                Button("AI Settings…") { ThunderstormAISettings.openSettings() }
+                Button("AI Settings…") { VelaAISettings.openSettings() }
                     .padding(10)
             }
         }
@@ -277,8 +277,8 @@ struct ThunderstormAIModelPanel: View {
     }
 }
 
-private struct ThunderstormAIModelListRow: View {
-    let model: ThunderstormAIModel
+private struct VelaAIModelListRow: View {
+    let model: VelaAIModel
     let showsProvider: Bool
     let rowHeight: CGFloat
     let isSelected: Bool
@@ -290,7 +290,7 @@ private struct ThunderstormAIModelListRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 if showsProvider {
-                    ThunderstormAIModelIcon(model: model, size: 14)
+                    VelaAIModelIcon(model: model, size: 14)
                         .foregroundStyle(.secondary)
                         .frame(width: 18)
                 }

@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionNode.swift
+//  VelaExtensionNode.swift
 //  Droppy
 //
 //  What an extension command draws, as the host script sends it: a tree of
@@ -18,13 +18,13 @@ import SwiftUI
 
 // MARK: - JSON
 
-enum ThunderstormJSON: Equatable, Sendable {
+enum VelaJSON: Equatable, Sendable {
     case null
     case bool(Bool)
     case number(Double)
     case string(String)
-    case array([ThunderstormJSON])
-    case object([String: ThunderstormJSON])
+    case array([VelaJSON])
+    case object([String: VelaJSON])
 
     init(any value: Any?) {
         switch value {
@@ -39,9 +39,9 @@ enum ThunderstormJSON: Equatable, Sendable {
         case let string as String:
             self = .string(string)
         case let array as [Any]:
-            self = .array(array.map { ThunderstormJSON(any: $0) })
+            self = .array(array.map { VelaJSON(any: $0) })
         case let object as [String: Any]:
-            self = .object(object.mapValues { ThunderstormJSON(any: $0) })
+            self = .object(object.mapValues { VelaJSON(any: $0) })
         default:
             self = .null
         }
@@ -59,7 +59,7 @@ enum ThunderstormJSON: Equatable, Sendable {
         }
     }
 
-    subscript(key: String) -> ThunderstormJSON? {
+    subscript(key: String) -> VelaJSON? {
         if case .object(let values) = self { return values[key] }
         return nil
     }
@@ -87,12 +87,12 @@ enum ThunderstormJSON: Equatable, Sendable {
         number.flatMap { Int(exactly: $0) }
     }
 
-    var array: [ThunderstormJSON]? {
+    var array: [VelaJSON]? {
         if case .array(let values) = self { return values }
         return nil
     }
 
-    var object: [String: ThunderstormJSON]? {
+    var object: [String: VelaJSON]? {
         if case .object(let values) = self { return values }
         return nil
     }
@@ -105,7 +105,7 @@ enum ThunderstormJSON: Equatable, Sendable {
     /// A `{"$date": iso}` value, or an ISO string.
     var date: Date? {
         if let iso = self["$date"]?.string ?? string {
-            return ThunderstormJSON.isoFormatter.date(from: iso) ?? ThunderstormJSON.isoFormatterPlain.date(from: iso)
+            return VelaJSON.isoFormatter.date(from: iso) ?? VelaJSON.isoFormatterPlain.date(from: iso)
         }
         return nil
     }
@@ -121,22 +121,22 @@ enum ThunderstormJSON: Equatable, Sendable {
 
 // MARK: - Nodes
 
-struct ThunderstormExtensionNode: Identifiable, Equatable, Sendable {
+struct VelaExtensionNode: Identifiable, Equatable, Sendable {
     let type: String
-    let props: [String: ThunderstormJSON]
-    let children: [ThunderstormExtensionNode]
+    let props: [String: VelaJSON]
+    let children: [VelaExtensionNode]
     /// Stable within one tree: the path of child indexes from the root.
     let id: String
 
-    init(json: ThunderstormJSON, path: String = "0") {
+    init(json: VelaJSON, path: String = "0") {
         type = json["type"]?.string ?? "unknown"
         props = json["props"]?.object ?? [:]
         let childJSON = json["children"]?.array ?? []
-        children = childJSON.enumerated().map { ThunderstormExtensionNode(json: $1, path: path + "." + String($0)) }
+        children = childJSON.enumerated().map { VelaExtensionNode(json: $1, path: path + "." + String($0)) }
         id = path
     }
 
-    subscript(prop: String) -> ThunderstormJSON? { props[prop] }
+    subscript(prop: String) -> VelaJSON? { props[prop] }
 
     func string(_ prop: String) -> String? {
         guard let value = props[prop] else { return nil }
@@ -149,18 +149,18 @@ struct ThunderstormExtensionNode: Identifiable, Equatable, Sendable {
     func handler(_ prop: String) -> String? { props[prop]?.handlerID }
 
     /// The children of a named slot (`actions`, `detail`, `metadata`, …).
-    func slot(_ name: String) -> ThunderstormExtensionNode? {
+    func slot(_ name: String) -> VelaExtensionNode? {
         children.first { $0.type == "slot" && $0.props["name"]?.string == name }?.children.first
     }
 
     /// Children that are not slots.
-    var content: [ThunderstormExtensionNode] {
+    var content: [VelaExtensionNode] {
         children.filter { $0.type != "slot" }
     }
 
     /// Descends through the wrappers the host script adds (navigation,
     /// screen, a component that rendered nothing of its own).
-    var screen: ThunderstormExtensionNode? {
+    var screen: VelaExtensionNode? {
         switch type {
         case "root", "navigation", "screen":
             for child in children {
@@ -174,8 +174,8 @@ struct ThunderstormExtensionNode: Identifiable, Equatable, Sendable {
 
     /// Every node of `type` below this one, in order, not descending into
     /// slots.
-    func descendants(ofType type: String) -> [ThunderstormExtensionNode] {
-        var out: [ThunderstormExtensionNode] = []
+    func descendants(ofType type: String) -> [VelaExtensionNode] {
+        var out: [VelaExtensionNode] = []
         for child in content {
             if child.type == type { out.append(child) } else { out += child.descendants(ofType: type) }
         }
@@ -186,21 +186,21 @@ struct ThunderstormExtensionNode: Identifiable, Equatable, Sendable {
 // MARK: - Actions
 
 /// One action of an action panel, with the section it sits in.
-struct ThunderstormExtensionAction: Identifiable, Equatable {
+struct VelaExtensionAction: Identifiable, Equatable {
     let id: String
-    let node: ThunderstormExtensionNode
+    let node: VelaExtensionNode
     let section: String?
 
     var kind: String { node.string("kind") ?? "custom" }
     var title: String { node.string("title") ?? String(localized: "Action") }
     var isDestructive: Bool { node.string("style") == "destructive" }
-    var shortcut: String? { ThunderstormExtensionAction.describe(shortcut: node["shortcut"]) }
+    var shortcut: String? { VelaExtensionAction.describe(shortcut: node["shortcut"]) }
 
     /// One row of a panel's menu: an action, or a submenu that opens a level
     /// of its own (`ActionPanel.Submenu`).
     enum Entry: Identifiable, Equatable {
-        case action(ThunderstormExtensionAction)
-        case submenu(ThunderstormExtensionNode, section: String?)
+        case action(VelaExtensionAction)
+        case submenu(VelaExtensionNode, section: String?)
 
         var id: String {
             switch self {
@@ -219,14 +219,14 @@ struct ThunderstormExtensionAction: Identifiable, Equatable {
 
     /// The rows of one level of a panel (or of a submenu): its actions and
     /// its submenus, sections kept, submenus not opened.
-    static func entries(_ panel: ThunderstormExtensionNode?) -> [Entry] {
+    static func entries(_ panel: VelaExtensionNode?) -> [Entry] {
         guard let panel else { return [] }
         var out: [Entry] = []
-        func walk(_ node: ThunderstormExtensionNode, section: String?) {
+        func walk(_ node: VelaExtensionNode, section: String?) {
             for child in node.content {
                 switch child.type {
                 case "action":
-                    out.append(.action(ThunderstormExtensionAction(id: child.id, node: child, section: section)))
+                    out.append(.action(VelaExtensionAction(id: child.id, node: child, section: section)))
                 case "action-panel-section":
                     walk(child, section: child.string("title") ?? child.id)
                 case "action-panel-submenu":
@@ -243,7 +243,7 @@ struct ThunderstormExtensionAction: Identifiable, Equatable {
     /// The actions of a panel's first level, in order: the first is the
     /// primary action (↵), the second the secondary one (⌘↵). A submenu's
     /// actions wait for it to open.
-    static func flatten(_ panel: ThunderstormExtensionNode?) -> [ThunderstormExtensionAction] {
+    static func flatten(_ panel: VelaExtensionNode?) -> [VelaExtensionAction] {
         entries(panel).compactMap { entry in
             if case .action(let action) = entry { return action }
             return nil
@@ -253,14 +253,14 @@ struct ThunderstormExtensionAction: Identifiable, Equatable {
     /// Every action of a panel, its submenus' included, in order: what a
     /// declared shortcut can reach without the submenu being open. The ⌘K
     /// menu still shows one level at a time (`entries`).
-    static func allActions(_ panel: ThunderstormExtensionNode?) -> [ThunderstormExtensionAction] {
+    static func allActions(_ panel: VelaExtensionNode?) -> [VelaExtensionAction] {
         guard let panel else { return [] }
-        var out: [ThunderstormExtensionAction] = []
-        func walk(_ node: ThunderstormExtensionNode, section: String?) {
+        var out: [VelaExtensionAction] = []
+        func walk(_ node: VelaExtensionNode, section: String?) {
             for child in node.content {
                 switch child.type {
                 case "action":
-                    out.append(ThunderstormExtensionAction(id: child.id, node: child, section: section))
+                    out.append(VelaExtensionAction(id: child.id, node: child, section: section))
                 case "action-panel-section":
                     walk(child, section: child.string("title") ?? child.id)
                 default:
@@ -273,7 +273,7 @@ struct ThunderstormExtensionAction: Identifiable, Equatable {
     }
 
     /// The node of the submenu `id` anywhere in `panel`.
-    static func submenu(_ id: String, in panel: ThunderstormExtensionNode?) -> ThunderstormExtensionNode? {
+    static func submenu(_ id: String, in panel: VelaExtensionNode?) -> VelaExtensionNode? {
         guard let panel else { return nil }
         for child in panel.content {
             if child.type == "action-panel-submenu", child.id == id { return child }
@@ -283,7 +283,7 @@ struct ThunderstormExtensionAction: Identifiable, Equatable {
     }
 
     /// "⌘⇧C" for `{ modifiers: ["cmd", "shift"], key: "c" }`.
-    static func describe(shortcut: ThunderstormJSON?) -> String? {
+    static func describe(shortcut: VelaJSON?) -> String? {
         guard let shortcut else { return nil }
         let value = shortcut["macOS"] ?? shortcut
         guard let key = value["key"]?.string else { return nil }
@@ -302,18 +302,18 @@ struct ThunderstormExtensionAction: Identifiable, Equatable {
 // MARK: - Images
 
 /// Where an icon comes from, resolved against the extension's assets.
-indirect enum ThunderstormExtensionImage: Equatable {
+indirect enum VelaExtensionImage: Equatable {
     case symbol(String, tint: Color?)
     case file(URL, tint: Color?, circle: Bool)
     /// A web or `data:` image, and what draws while it loads or when it
     /// cannot (`Image.fallback`).
-    case remote(URL, circle: Bool, fallback: ThunderstormExtensionImage?)
+    case remote(URL, circle: Bool, fallback: VelaExtensionImage?)
     case fileIcon(URL)
     case text(String)
     case color(Color)
     case none
 
-    static func resolve(_ value: ThunderstormJSON?, assets: URL, appearanceIsDark: Bool = true) -> ThunderstormExtensionImage {
+    static func resolve(_ value: VelaJSON?, assets: URL, appearanceIsDark: Bool = true) -> VelaExtensionImage {
         guard let value, !value.isNull else { return .none }
         if let text = value.string {
             return resolveSource(text, assets: assets, tint: nil, circle: false, fallback: nil)
@@ -321,11 +321,11 @@ indirect enum ThunderstormExtensionImage: Equatable {
         if let path = value["fileIcon"]?.string {
             return .fileIcon(URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
         }
-        let tint = ThunderstormExtensionColor.resolve(value["tintColor"], appearanceIsDark: appearanceIsDark)
+        let tint = VelaExtensionColor.resolve(value["tintColor"], appearanceIsDark: appearanceIsDark)
         let circle = value["mask"]?.string == "circle"
         // A fallback is a whole image of its own (an Icon, a file, a URL);
         // one that names no source draws nothing, so it is left out.
-        let fallback: ThunderstormExtensionImage? = value["fallback"].flatMap { candidate in
+        let fallback: VelaExtensionImage? = value["fallback"].flatMap { candidate in
             guard !candidate.isNull else { return nil }
             let resolved = resolve(candidate, assets: assets, appearanceIsDark: appearanceIsDark)
             return resolved == .none ? nil : resolved
@@ -354,10 +354,10 @@ indirect enum ThunderstormExtensionImage: Equatable {
         assets: URL,
         tint: Color?,
         circle: Bool,
-        fallback: ThunderstormExtensionImage?
-    ) -> ThunderstormExtensionImage {
+        fallback: VelaExtensionImage?
+    ) -> VelaExtensionImage {
         if source.hasPrefix("droppy-icon:") {
-            return .symbol(ThunderstormExtensionIcons.symbolName(forIcon: String(source.dropFirst("droppy-icon:".count))), tint: tint)
+            return .symbol(VelaExtensionIcons.symbolName(forIcon: String(source.dropFirst("droppy-icon:".count))), tint: tint)
         }
         if source.hasPrefix("http://") || source.hasPrefix("https://"), let url = URL(string: source) {
             return .remote(url, circle: circle, fallback: fallback)
@@ -384,8 +384,8 @@ indirect enum ThunderstormExtensionImage: Equatable {
     }
 }
 
-enum ThunderstormExtensionColor {
-    static func resolve(_ value: ThunderstormJSON?, appearanceIsDark: Bool = true) -> Color? {
+enum VelaExtensionColor {
+    static func resolve(_ value: VelaJSON?, appearanceIsDark: Bool = true) -> Color? {
         guard let value, !value.isNull else { return nil }
         if let text = value.string { return named(text) }
         if let themed = value[appearanceIsDark ? "dark" : "light"]?.string ?? value["light"]?.string {

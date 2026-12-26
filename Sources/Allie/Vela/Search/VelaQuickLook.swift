@@ -1,4 +1,4 @@
-import DroppyKit
+import AllieKit
 import AppKit
 import Quartz
 
@@ -6,8 +6,8 @@ import Quartz
 /// preview panel opens without taking the keyboard, so the arrows keep
 /// moving through the results and the preview follows them.
 @MainActor
-final class ThunderstormQuickLook: NSObject, QLPreviewPanelDataSource {
-    static let shared = ThunderstormQuickLook()
+final class VelaQuickLook: NSObject, QLPreviewPanelDataSource {
+    static let shared = VelaQuickLook()
 
     private(set) var url: URL?
 

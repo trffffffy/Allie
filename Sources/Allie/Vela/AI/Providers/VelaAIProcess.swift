@@ -1,28 +1,28 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIProcess.swift
+//  VelaAIProcess.swift
 //  Droppy
 //
 //  A program the AI layer runs and talks to: a command-line AI tool (a
 //  prompt in on standard input, the answer read as it is printed) or a
 //  local MCP server (JSON messages both ways). It starts in the user's login
 //  shell, so the PATH their profile sets (Homebrew, nvm, pyenv…) finds what
-//  they installed, the same way Thunderstorm's shell commands start
-//  (`ThunderstormShell`). Its output is read off the main thread; its end is
+//  they installed, the same way Vela's shell commands start
+//  (`VelaShell`). Its output is read off the main thread; its end is
 //  reported once.
 //
 
 import Darwin
 import Foundation
 
-final class ThunderstormAIProcess: @unchecked Sendable {
+final class VelaAIProcess: @unchecked Sendable {
     private let process = Process()
     private let input = Pipe()
     private let output = Pipe()
     private let errors = Pipe()
     private let lock = NSLock()
     private let deliveryLock = NSLock()
-    private let inputQueue = DispatchQueue(label: "app.getdroppy.thunderstorm.ai.stdin", qos: .userInitiated)
+    private let inputQueue = DispatchQueue(label: "app.getdroppy.vela.ai.stdin", qos: .userInitiated)
     private var errorTail = Data()
     private var pendingBytes = Data()
     private var exited = false
@@ -41,9 +41,9 @@ final class ThunderstormAIProcess: @unchecked Sendable {
     /// `command` runs in the login shell (`$SHELL -l -c`); `arguments`
     /// reach it as "$@", never pasted into its text.
     init(shellCommand command: String, arguments: [String] = [], environment extra: [String: String] = [:], workingDirectory: URL? = nil) {
-        process.executableURL = URL(fileURLWithPath: ThunderstormShell.loginShellPath())
+        process.executableURL = URL(fileURLWithPath: VelaShell.loginShellPath())
         process.arguments = ["-l", "-c", command, "droppy"] + arguments
-        var environment = ThunderstormShell.environment()
+        var environment = VelaShell.environment()
         for (key, value) in extra { environment[key] = value }
         process.environment = environment
         process.currentDirectoryURL = workingDirectory ?? FileManager.default.temporaryDirectory
@@ -144,7 +144,7 @@ final class ThunderstormAIProcess: @unchecked Sendable {
     func writeAsync(_ text: String) async throws {
         try Task.checkCancellation()
         let data = Data(text.utf8)
-        let ownership = ThunderstormAIPipeWrite()
+        let ownership = VelaAIPipeWrite()
         try await withTaskCancellationHandler {
             try await withOneShotThrowingContinuation { (continuation: OneShotContinuation<Void, any Error>) in
                 inputQueue.async { [self] in
@@ -271,7 +271,7 @@ final class ThunderstormAIProcess: @unchecked Sendable {
 
 /// Cancellation before a queued write skips it; only a write already inside
 /// the pipe needs the child stopped. A completed write no longer owns it.
-private final class ThunderstormAIPipeWrite: @unchecked Sendable {
+private final class VelaAIPipeWrite: @unchecked Sendable {
     private enum State { case queued, writing, finished, cancelled }
     private let lock = NSLock()
     private var state = State.queued

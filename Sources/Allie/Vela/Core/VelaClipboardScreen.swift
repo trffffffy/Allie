@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormClipboardScreen.swift
+//  VelaClipboardScreen.swift
 //  Droppy
 //
 //  The launcher's Clipboard screen: Droppy's clipboard history in a list on
@@ -26,16 +26,16 @@ import Combine
 import SwiftUI
 
 @MainActor
-final class ThunderstormClipboardScreen: ThunderstormScreen {
+final class VelaClipboardScreen: VelaScreen {
     static let screenID = "clipboard"
 
     /// What the list shows.
-    @Published private(set) var listing: ThunderstormClipboardListing = .empty
+    @Published private(set) var listing: VelaClipboardListing = .empty
     /// The highlighted entry.
     @Published private(set) var selectedID: UUID?
     /// More entries selected with it (⇧↑ ⇧↓, ⌘-click, ⇧-click).
     @Published private(set) var extraSelection: Set<UUID> = []
-    @Published private(set) var kindFilter: ThunderstormClipboardKind?
+    @Published private(set) var kindFilter: VelaClipboardKind?
     @Published private(set) var tagFilter: UUID?
     /// False until the first listing is in, so the screen never says
     /// "empty" for the beat a large history takes.
@@ -54,12 +54,12 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
     private var lastSelectedIndex = 0
     /// The query the current selection was chosen for; a new query picks
     /// a new highlight, a refresh of the same one keeps it.
-    private var selectionQuery: ThunderstormClipboardQuery?
+    private var selectionQuery: VelaClipboardQuery?
 
     init(
         selecting itemID: UUID? = nil,
         query initialQuery: String = "",
-        kind: ThunderstormClipboardKind? = nil,
+        kind: VelaClipboardKind? = nil,
         tag: UUID? = nil
     ) {
         super.init(
@@ -95,7 +95,7 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
             .sink { [weak self] _ in self?.refresh() }
             .store(in: &observers)
         // Text read out of files arrives in the background.
-        ThunderstormClipboardTextIndex.shared.$revision
+        VelaClipboardTextIndex.shared.$revision
             .dropFirst()
             .debounce(for: .milliseconds(600), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -105,19 +105,19 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
             .store(in: &observers)
         // The filters start over each time the launcher opens again, even
         // when it opens where it was.
-        ThunderstormWindowController.shared.palette.presentations
+        VelaWindowController.shared.palette.presentations
             .sink { [weak self] _ in self?.resetFilters() }
             .store(in: &observers)
     }
 
     // MARK: - Query
 
-    var currentQuery: ThunderstormClipboardQuery {
-        ThunderstormClipboardQuery(
+    var currentQuery: VelaClipboardQuery {
+        VelaClipboardQuery(
             text: query,
             kind: kindFilter,
             tagID: tagFilter,
-            searchesRecognizedText: ThunderstormClipboardTextIndex.isEnabled
+            searchesRecognizedText: VelaClipboardTextIndex.isEnabled
         )
     }
 
@@ -125,7 +125,7 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
         // "images: invoice" is the Images filter and a search for invoice.
         // A type filter replaces a tag filter, as a click on its chip does,
         // so the chip bar never shows one filter while two apply.
-        if let prefix = ThunderstormClipboardKind.parsePrefix(query) {
+        if let prefix = VelaClipboardKind.parsePrefix(query) {
             tagFilter = nil
             kindFilter = prefix.kind
             self.query = prefix.rest
@@ -134,7 +134,7 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
         refresh()
     }
 
-    func setKindFilter(_ kind: ThunderstormClipboardKind?) {
+    func setKindFilter(_ kind: VelaClipboardKind?) {
         tagFilter = nil
         kindFilter = kind
         refresh()
@@ -149,7 +149,7 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
     /// The filters in order: everything, each type, then each tag.
     enum Filter: Hashable {
         case all
-        case kind(ThunderstormClipboardKind)
+        case kind(VelaClipboardKind)
         case tag(UUID)
     }
 
@@ -160,7 +160,7 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
     }
 
     var availableFilters: [Filter] {
-        var filters: [Filter] = [.all] + ThunderstormClipboardKind.filterOrder.map { .kind($0) }
+        var filters: [Filter] = [.all] + VelaClipboardKind.filterOrder.map { .kind($0) }
         if Self.tagsEnabled {
             filters += ClipboardManager.shared.tags.map { .tag($0.id) }
         }
@@ -196,7 +196,7 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
 
     // MARK: - Listing
 
-    private func makeInputs() -> ThunderstormClipboardSearch.Inputs {
+    private func makeInputs() -> VelaClipboardSearch.Inputs {
         let manager = ClipboardManager.shared
         let enabled = ClipboardManager.isFeatureEnabled
         if enabled { manager.bootstrapIfNeeded() }
@@ -204,12 +204,12 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
         for tag in manager.tags where tagNames[tag.id] == nil {
             tagNames[tag.id] = tag.name
         }
-        return ThunderstormClipboardSearch.Inputs(
+        return VelaClipboardSearch.Inputs(
             history: enabled ? manager.history : [],
             tagNames: tagNames,
             tagsEnabled: Self.tagsEnabled,
             pinnedBeforeFavorites: ClipboardManager.pinnedBeforeFavorites,
-            recognizedText: ThunderstormClipboardTextIndex.isEnabled ? ThunderstormClipboardTextIndex.shared.snapshot : [:]
+            recognizedText: VelaClipboardTextIndex.isEnabled ? VelaClipboardTextIndex.shared.snapshot : [:]
         )
     }
 
@@ -222,7 +222,7 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
         let inputs = makeInputs()
         if query.trimmedText.isEmpty, inputs.history.count <= 2_000 {
             searchTask = nil
-            apply(ThunderstormClipboardSearch.listing(for: query, inputs: inputs), for: query)
+            apply(VelaClipboardSearch.listing(for: query, inputs: inputs), for: query)
             return
         }
         searchTask = Task { [weak self] in
@@ -236,13 +236,13 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
 
     @concurrent
     private nonisolated static func computeListing(
-        _ query: ThunderstormClipboardQuery,
-        _ inputs: ThunderstormClipboardSearch.Inputs
-    ) async -> ThunderstormClipboardListing {
-        ThunderstormClipboardSearch.listing(for: query, inputs: inputs)
+        _ query: VelaClipboardQuery,
+        _ inputs: VelaClipboardSearch.Inputs
+    ) async -> VelaClipboardListing {
+        VelaClipboardSearch.listing(for: query, inputs: inputs)
     }
 
-    private func apply(_ listing: ThunderstormClipboardListing, for query: ThunderstormClipboardQuery) {
+    private func apply(_ listing: VelaClipboardListing, for query: VelaClipboardQuery) {
         self.listing = listing
         hasLoaded = true
         let rows = listing.rows
@@ -272,7 +272,7 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
 
     // MARK: - Selection
 
-    var selectedMatch: ThunderstormClipboardMatch? {
+    var selectedMatch: VelaClipboardMatch? {
         guard let selectedID else { return nil }
         return listing.rows.first { $0.item.id == selectedID }
     }
@@ -375,20 +375,20 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
     // MARK: - Screen
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormClipboardScreenView(screen: self))
+        AnyView(VelaClipboardScreenView(screen: self))
     }
 
     override func didAppear() {
         // Reading text in copied files that stopped on battery carries on
         // here once the Mac is plugged in again: plugging in posts nothing
         // the index hears.
-        ThunderstormClipboardTextIndex.shared.resumeIfPowerReturned()
+        VelaClipboardTextIndex.shared.resumeIfPowerReturned()
     }
 
     override func willDisappear() {
         searchTask?.cancel()
         searchTask = nil
-        ThunderstormQuickLook.shared.dismiss()
+        VelaQuickLook.shared.dismiss()
     }
 
     /// Escape with the search empty: a selection of several goes back to
@@ -401,11 +401,11 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
 
     override func handleKey(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        if ThunderstormKeyChord.nextRow.matches(event) {
+        if VelaKeyChord.nextRow.matches(event) {
             move(by: 1, extending: false)
             return true
         }
-        if ThunderstormKeyChord.previousRow.matches(event) {
+        if VelaKeyChord.previousRow.matches(event) {
             move(by: -1, extending: false)
             return true
         }
@@ -423,7 +423,7 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
             break
         }
         // ⌘1 to ⌘0: the pinned entries, in their order.
-        for slot in 0..<10 where ThunderstormKeyChord.quickOpen(slot: slot).matches(event) {
+        for slot in 0..<10 where VelaKeyChord.quickOpen(slot: slot).matches(event) {
             pastePinned(at: slot)
             return true
         }
@@ -433,16 +433,16 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
     // MARK: - Doing
 
     func pasteSelection(plainText: Bool = false) {
-        ThunderstormClipboardActions.paste(selectedItems, plainText: plainText)
+        VelaClipboardActions.paste(selectedItems, plainText: plainText)
     }
 
     func copySelection() {
-        ThunderstormClipboardActions.copy(selectedItems, closingLauncher: true)
+        VelaClipboardActions.copy(selectedItems, closingLauncher: true)
     }
 
     /// Return, as "Return copies clipboard items" says.
     func performReturn() {
-        if ThunderstormClipboardActions.returnCopies {
+        if VelaClipboardActions.returnCopies {
             copySelection()
         } else {
             pasteSelection()
@@ -458,11 +458,11 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
     func pastePinned(at slot: Int) {
         let pinned = listing.pinnedRows
         guard pinned.indices.contains(slot) else {
-            let key = String(ThunderstormSearchModel.quickOpenKey(for: slot))
-            ThunderstormStatus.neutral(String(localized: "Nothing pinned at ⌘\(key)"))
+            let key = String(VelaSearchModel.quickOpenKey(for: slot))
+            VelaStatus.neutral(String(localized: "Nothing pinned at ⌘\(key)"))
             return
         }
-        ThunderstormClipboardActions.paste([pinned[slot].item])
+        VelaClipboardActions.paste([pinned[slot].item])
     }
 
     /// ⌥↵: pastes, then the launcher comes back on this screen, where it
@@ -471,8 +471,8 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
     func pasteKeepingLauncher() {
         let items = selectedItems
         guard !items.isEmpty else { return }
-        let controller = ThunderstormWindowController.shared
-        let wasStandalone = controller.palette.standalone?.key == ThunderstormHotkeysFeature.screenPrefix + Self.screenID
+        let controller = VelaWindowController.shared
+        let wasStandalone = controller.palette.standalone?.key == VelaHotkeysFeature.screenPrefix + Self.screenID
         let text = query
         let kind = kindFilter
         let tag = tagFilter
@@ -481,7 +481,7 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
             ClipboardManager.shared.paste(items: items)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                 withMainThreadIsolation {
-                    ThunderstormClipboardScreen.reopen(query: text, kind: kind, tag: tag, selecting: selection, standalone: wasStandalone)
+                    VelaClipboardScreen.reopen(query: text, kind: kind, tag: tag, selecting: selection, standalone: wasStandalone)
                 }
             }
         }
@@ -489,25 +489,25 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
 
     private static func reopen(
         query: String,
-        kind: ThunderstormClipboardKind?,
+        kind: VelaClipboardKind?,
         tag: UUID?,
         selecting: UUID?,
         standalone: Bool
     ) {
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         // Opened for something else meanwhile: leave it be.
         guard !controller.isVisible else { return }
-        let open: @MainActor (ThunderstormSearchModel) -> Void = { _ in
+        let open: @MainActor (VelaSearchModel) -> Void = { _ in
             // "Return to root search" may have kept the screen.
-            guard !(controller.palette.topScreen is ThunderstormClipboardScreen) else { return }
-            controller.palette.push(ThunderstormClipboardScreen(selecting: selecting, query: query, kind: kind, tag: tag))
+            guard !(controller.palette.topScreen is VelaClipboardScreen) else { return }
+            controller.palette.push(VelaClipboardScreen(selecting: selecting, query: query, kind: kind, tag: tag))
         }
         if standalone {
-            controller.showStandalone(key: ThunderstormHotkeysFeature.screenPrefix + screenID, open: open)
+            controller.showStandalone(key: VelaHotkeysFeature.screenPrefix + screenID, open: open)
         } else {
             controller.show()
-            guard !(controller.palette.topScreen is ThunderstormClipboardScreen) else { return }
-            controller.palette.push(ThunderstormClipboardScreen(selecting: selecting, query: query, kind: kind, tag: tag))
+            guard !(controller.palette.topScreen is VelaClipboardScreen) else { return }
+            controller.palette.push(VelaClipboardScreen(selecting: selecting, query: query, kind: kind, tag: tag))
         }
     }
 
@@ -521,14 +521,14 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
         return selectedMatch?.title
     }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         let count = selectedItems.count
         guard count > 0 else { return nil }
-        if ThunderstormClipboardActions.returnCopies {
-            return ThunderstormMenuItem(
+        if VelaClipboardActions.returnCopies {
+            return VelaMenuItem(
                 id: "clipboard.copy",
                 title: count > 1
-                    ? String(localized: "thunderstorm.clipboard.copy-item-count", defaultValue: "Copy \(count) Items")
+                    ? String(localized: "vela.clipboard.copy-item-count", defaultValue: "Copy \(count) Items")
                     : String(localized: "Copy to Clipboard"),
                 symbolName: "doc.on.doc",
                 shortcut: ["↵"]
@@ -536,7 +536,7 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
                 self?.copySelection()
             }
         }
-        return ThunderstormMenuItem(
+        return VelaMenuItem(
             id: "clipboard.paste",
             title: count > 1
                 ? String(localized: "clipboard.selection.paste-item-count", defaultValue: "Paste \(count) Items")
@@ -548,14 +548,14 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
         }
     }
 
-    override var actions: [ThunderstormMenuItem] {
+    override var actions: [VelaMenuItem] {
         menuItems(for: selectedItems, isSelection: true)
     }
 
     /// Every action for `items`, in menu order. ⌘K asks for the selection;
     /// a right click for the one entry under the pointer.
-    func menuItems(for items: [ClipboardItem], isSelection: Bool = false) -> [ThunderstormMenuItem] {
-        var menu: [ThunderstormMenuItem] = []
+    func menuItems(for items: [ClipboardItem], isSelection: Bool = false) -> [VelaMenuItem] {
+        var menu: [VelaMenuItem] = []
 
         if !items.isEmpty {
             menu += deliveryItems(for: items, isSelection: isSelection)
@@ -564,80 +564,80 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
             menu += entryItems(for: item)
         }
         if !items.isEmpty {
-            menu.append(ThunderstormClipboardActions.pinItem(for: items, startsSection: true))
+            menu.append(VelaClipboardActions.pinItem(for: items, startsSection: true))
         }
         if items.count == 1, let item = items.first {
             menu += metadataItems(for: item)
         }
         menu += filterItems(for: items.count == 1 ? items.first : nil)
-        menu.append(ThunderstormMenuItem(
+        menu.append(VelaMenuItem(
             id: "clipboard.settings",
             title: String(localized: "Clipboard Settings…"),
             symbolName: "gearshape",
             startsSection: true
         ) {
-            ThunderstormClipboardActions.openClipboardSettings()
+            VelaClipboardActions.openClipboardSettings()
         })
         if !items.isEmpty {
-            menu.append(ThunderstormClipboardActions.deleteItem(for: items, startsSection: true) { [weak self] in
+            menu.append(VelaClipboardActions.deleteItem(for: items, startsSection: true) { [weak self] in
                 self?.extraSelection = []
             })
         }
-        menu.append(ThunderstormMenuItem(
+        menu.append(VelaMenuItem(
             id: "clipboard.clear",
             title: String(localized: "Clear History…"),
             symbolName: "trash.slash",
             startsSection: items.isEmpty,
-            chord: ThunderstormClipboardActions.clearChord,
+            chord: VelaClipboardActions.clearChord,
             isDestructive: true
         ) {
-            ThunderstormClipboardActions.confirmClearHistory()
+            VelaClipboardActions.confirmClearHistory()
         })
         return menu
     }
 
     /// Paste, copy and their variants.
-    private func deliveryItems(for items: [ClipboardItem], isSelection: Bool) -> [ThunderstormMenuItem] {
-        let copies = ThunderstormClipboardActions.returnCopies
-        let paste = ThunderstormMenuItem(
+    private func deliveryItems(for items: [ClipboardItem], isSelection: Bool) -> [VelaMenuItem] {
+        let copies = VelaClipboardActions.returnCopies
+        let paste = VelaMenuItem(
             id: "clipboard.paste",
             title: items.count > 1
                 ? String(localized: "clipboard.selection.paste-item-count", defaultValue: "Paste \(items.count) Items")
                 : String(localized: "Paste"),
             symbolName: "doc.on.clipboard",
-            chord: copies ? ThunderstormClipboardActions.alternateChord : ThunderstormKeyChord(.returnKey)
+            chord: copies ? VelaClipboardActions.alternateChord : VelaKeyChord(.returnKey)
         ) {
-            ThunderstormClipboardActions.paste(items)
+            VelaClipboardActions.paste(items)
         }
-        let copy = ThunderstormMenuItem(
+        let copy = VelaMenuItem(
             id: "clipboard.copy",
             title: items.count > 1
-                ? String(localized: "thunderstorm.clipboard.copy-item-count", defaultValue: "Copy \(items.count) Items")
+                ? String(localized: "vela.clipboard.copy-item-count", defaultValue: "Copy \(items.count) Items")
                 : String(localized: "Copy to Clipboard"),
             symbolName: "doc.on.doc",
-            chord: copies ? ThunderstormKeyChord(.returnKey) : ThunderstormClipboardActions.alternateChord
+            chord: copies ? VelaKeyChord(.returnKey) : VelaClipboardActions.alternateChord
         ) {
-            ThunderstormClipboardActions.copy(items, closingLauncher: true)
+            VelaClipboardActions.copy(items, closingLauncher: true)
         }
         var menu = copies ? [copy, paste] : [paste, copy]
         if isSelection {
-            menu.append(ThunderstormMenuItem(
+            menu.append(VelaMenuItem(
                 id: "clipboard.pasteKeepOpen",
                 title: String(localized: "Paste and Keep Open"),
                 symbolName: "arrow.uturn.backward.circle",
-                chord: ThunderstormClipboardActions.keepOpenChord
+                chord: VelaClipboardActions.keepOpenChord
             ) { [weak self] in
                 self?.pasteKeepingLauncher()
             })
         }
-        if ThunderstormClipboardActions.offersPlainText(items) {
-            menu.append(ThunderstormMenuItem(
+        if VelaClipboardActions.offersPlainText(items) {
+            menu.append(VelaMenuItem(
                 id: "clipboard.pastePlain",
                 title: String(localized: "Paste as Plain Text"),
                 symbolName: "textformat",
-                chord: ThunderstormClipboardActions.plainTextChord
+                chord: VelaClipboardActions.plainTextChord
             ) {
-                ThunderstormClipboardActions.paste(items, plainText: true)
+                VelaClipboardActions.paste(items, plainText: true)
             })
         }
         return menu
@@ -645,132 +645,132 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
 
     /// What an entry is, as its row worked it out when the list was built;
     /// worked out here only for an entry the list no longer shows.
-    private func listedKind(of item: ClipboardItem) -> ThunderstormClipboardKind? {
+    private func listedKind(of item: ClipboardItem) -> VelaClipboardKind? {
         if let match = selectedMatch, match.item.id == item.id { return match.kind }
         if let match = listing.rows.first(where: { $0.item.id == item.id }) { return match.kind }
-        return ThunderstormClipboardKind.kind(of: item)
+        return VelaClipboardKind.kind(of: item)
     }
 
     /// What one entry's kind offers: open it, find it, look at it, read it.
     /// Built whenever the launcher reads `actions` (every step of the
     /// highlight), so nothing here reads a whole clip or writes a file:
     /// Quick Look makes its file only when it is chosen.
-    private func entryItems(for item: ClipboardItem) -> [ThunderstormMenuItem] {
-        var menu: [ThunderstormMenuItem] = []
+    private func entryItems(for item: ClipboardItem) -> [VelaMenuItem] {
+        var menu: [VelaMenuItem] = []
         let kind = listedKind(of: item)
-        if let url = ThunderstormClipboardActions.openableURL(of: item, kind: kind) {
+        if let url = VelaClipboardActions.openableURL(of: item, kind: kind) {
             let isFile = url.isFileURL
             let isMail = url.scheme?.lowercased() == "mailto"
-            menu.append(ThunderstormMenuItem(
+            menu.append(VelaMenuItem(
                 id: "clipboard.open",
                 title: isFile ? String(localized: "Open") : (isMail ? String(localized: "Write Email") : String(localized: "Open Link")),
                 symbolName: isFile ? "arrow.up.forward.app" : (isMail ? "envelope" : "safari"),
                 startsSection: true,
-                chord: ThunderstormKeyChord("o", [.command])
+                chord: VelaKeyChord("o", [.command])
             ) {
-                ThunderstormClipboardActions.open(url)
+                VelaClipboardActions.open(url)
             })
             if isFile {
-                menu.append(ThunderstormMenuItem(
+                menu.append(VelaMenuItem(
                     id: "clipboard.reveal",
                     title: String(localized: "Show in Finder"),
                     symbolName: "folder",
-                    chord: ThunderstormKeyChord(.returnKey, [.command, .option])
+                    chord: VelaKeyChord(.returnKey, [.command, .option])
                 ) {
-                    ThunderstormClipboardActions.reveal(url)
+                    VelaClipboardActions.reveal(url)
                 })
-                menu.append(ThunderstormMenuItem(
+                menu.append(VelaMenuItem(
                     id: "copyPath",
                     title: String(localized: "Copy Path"),
                     symbolName: "link"
                 ) {
-                    ThunderstormClipboardActions.copyString(url.path, confirmation: String(localized: "Path copied"))
+                    VelaClipboardActions.copyString(url.path, confirmation: String(localized: "Path copied"))
                 })
             }
         }
-        if ThunderstormClipboardActions.offersQuickLook(item) {
-            menu.append(ThunderstormMenuItem(
+        if VelaClipboardActions.offersQuickLook(item) {
+            menu.append(VelaMenuItem(
                 id: "quickLook",
                 title: String(localized: "Quick Look"),
                 symbolName: "eye",
                 startsSection: menu.isEmpty,
-                chord: ThunderstormKeyChord("y", [.command])
+                chord: VelaKeyChord("y", [.command])
             ) {
                 // ⌘Y again closes it, without writing the clip out first.
-                if ThunderstormQuickLook.shared.isVisible {
-                    ThunderstormQuickLook.shared.dismiss()
+                if VelaQuickLook.shared.isVisible {
+                    VelaQuickLook.shared.dismiss()
                     return
                 }
-                guard let lookURL = ThunderstormClipboardActions.quickLookURL(of: item) else {
+                guard let lookURL = VelaClipboardActions.quickLookURL(of: item) else {
                     NSSound.beep()
                     return
                 }
-                ThunderstormQuickLook.shared.toggle(lookURL)
+                VelaQuickLook.shared.toggle(lookURL)
             })
         }
-        if ThunderstormClipboardActions.canRecognizeText(in: item) {
-            menu.append(ThunderstormMenuItem(
+        if VelaClipboardActions.canRecognizeText(in: item) {
+            menu.append(VelaMenuItem(
                 id: "clipboard.copyText",
                 title: String(localized: "Copy Text (OCR)"),
                 symbolName: "text.viewfinder",
                 startsSection: menu.isEmpty,
-                chord: ThunderstormKeyChord("t", [.command, .shift])
+                chord: VelaKeyChord("t", [.command, .shift])
             ) {
-                ThunderstormClipboardActions.copyRecognizedText(from: item)
+                VelaClipboardActions.copyRecognizedText(from: item)
             })
         }
-        if !item.isConcealed, kind == .color, let color = ThunderstormClipboardService.colorValue(of: item) {
+        if !item.isConcealed, kind == .color, let color = VelaClipboardService.colorValue(of: item) {
             let notations: [(String, String)] = [
                 (String(localized: "Copy HEX"), color.hex),
                 (String(localized: "Copy RGB"), color.rgb),
                 (String(localized: "Copy HSL"), color.hsl),
             ]
             for (offset, notation) in notations.enumerated() {
-                menu.append(ThunderstormMenuItem(
+                menu.append(VelaMenuItem(
                     id: "clipboard.copyColor\(offset)",
                     title: notation.0,
                     symbolName: "paintpalette",
                     startsSection: offset == 0
                 ) {
-                    ThunderstormClipboardActions.copyString(notation.1, confirmation: String(localized: "Copied to clipboard"))
+                    VelaClipboardActions.copyString(notation.1, confirmation: String(localized: "Copied to clipboard"))
                 })
             }
         }
         if !item.isConcealed, item.type == .text || item.type == .url, let text = item.content, !text.isEmpty {
-            menu.append(ThunderstormMenuItem(
+            menu.append(VelaMenuItem(
                 id: "library.saveAsSnippet",
                 title: String(localized: "Save as Snippet…"),
                 symbolName: "text.badge.plus",
                 startsSection: true
             ) {
-                ThunderstormLibraryEditors.presentSnippetEditor(ThunderstormLibraryEditors.SnippetPrefill(text: text))
+                VelaLibraryEditors.presentSnippetEditor(VelaLibraryEditors.SnippetPrefill(text: text))
             })
         }
         return menu
     }
 
     /// Favorite, name and tag.
-    private func metadataItems(for item: ClipboardItem) -> [ThunderstormMenuItem] {
-        var menu: [ThunderstormMenuItem] = []
-        menu.append(ThunderstormMenuItem(
+    private func metadataItems(for item: ClipboardItem) -> [VelaMenuItem] {
+        var menu: [VelaMenuItem] = []
+        menu.append(VelaMenuItem(
             id: "clipboard.favorite",
             title: item.isFavorite ? String(localized: "Remove from Favorites") : String(localized: "Add to Favorites"),
             symbolName: item.isFavorite ? "star.slash" : "star",
-            chord: ThunderstormKeyChord("f", [.command, .shift])
+            chord: VelaKeyChord("f", [.command, .shift])
         ) {
             ClipboardManager.shared.toggleFavorite(item)
         })
-        menu.append(ThunderstormMenuItem(
+        menu.append(VelaMenuItem(
             id: "clipboard.rename",
             title: String(localized: "Rename…"),
             symbolName: "pencil"
         ) {
-            ThunderstormClipboardActions.presentRename(for: item)
+            VelaClipboardActions.presentRename(for: item)
         })
         guard Self.tagsEnabled else { return menu }
         let manager = ClipboardManager.shared
         for tag in manager.tags where tag.id != item.tagId {
-            menu.append(ThunderstormMenuItem(
+            menu.append(VelaMenuItem(
                 id: "clipboard.tag.\(tag.id.uuidString)",
                 title: String(localized: "Tag as “\(tag.name)”"),
                 symbolName: "tag"
@@ -779,7 +779,7 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
             })
         }
         if item.tagId != nil {
-            menu.append(ThunderstormMenuItem(
+            menu.append(VelaMenuItem(
                 id: "clipboard.untag",
                 title: String(localized: "Remove Tag"),
                 symbolName: "tag.slash"
@@ -791,27 +791,27 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
     }
 
     /// The type filters.
-    private func filterItems(for item: ClipboardItem?) -> [ThunderstormMenuItem] {
-        var menu: [ThunderstormMenuItem] = []
-        menu.append(ThunderstormMenuItem(
+    private func filterItems(for item: ClipboardItem?) -> [VelaMenuItem] {
+        var menu: [VelaMenuItem] = []
+        menu.append(VelaMenuItem(
             id: "clipboard.nextFilter",
             title: String(localized: "Next Filter"),
             symbolName: "line.3.horizontal.decrease.circle",
             startsSection: true,
-            chord: ThunderstormKeyChord("p", [.command])
+            chord: VelaKeyChord("p", [.command])
         ) { [weak self] in
             self?.stepFilter(by: 1)
         })
-        menu.append(ThunderstormMenuItem(
+        menu.append(VelaMenuItem(
             id: "clipboard.previousFilter",
             title: String(localized: "Previous Filter"),
             symbolName: "line.3.horizontal.decrease.circle",
-            chord: ThunderstormKeyChord("p", [.command, .shift])
+            chord: VelaKeyChord("p", [.command, .shift])
         ) { [weak self] in
             self?.stepFilter(by: -1)
         })
         if activeFilter != .all {
-            menu.append(ThunderstormMenuItem(
+            menu.append(VelaMenuItem(
                 id: "clipboard.showAll",
                 title: String(localized: "Show All Items"),
                 symbolName: "tray.full"
@@ -819,7 +819,7 @@ final class ThunderstormClipboardScreen: ThunderstormScreen {
                 self?.apply(.all)
             })
         } else if let item, let kind = listedKind(of: item) {
-            menu.append(ThunderstormMenuItem(
+            menu.append(VelaMenuItem(
                 id: "clipboard.showKind",
                 title: String(localized: "Show Only \(kind.title)"),
                 symbolName: kind.symbolName

@@ -1,5 +1,5 @@
 //
-//  ThunderstormClipboardSequence.swift
+//  VelaClipboardSequence.swift
 //  Droppy
 //
 //  "Paste One by One": a hotkey that pastes the newest clipboard entry,
@@ -10,16 +10,16 @@
 //  entry. Each press shows "3 of 12" in the notch.
 //
 //  The hotkey is the "Paste One by One" command's, set on the Shortcuts
-//  page like any other (`ThunderstormClipboardCommands`).
+//  page like any other (`VelaClipboardCommands`).
 //
 
 import AppKit
-import DroppyKit
+import AllieKit
 import SwiftUI
 
 @MainActor
-final class ThunderstormClipboardSequence {
-    static let shared = ThunderstormClipboardSequence()
+final class VelaClipboardSequence {
+    static let shared = VelaClipboardSequence()
 
     /// A run ends after this long without a press.
     static let idleTimeout: TimeInterval = 60
@@ -33,10 +33,10 @@ final class ThunderstormClipboardSequence {
     /// Pastes the next entry into the app in front.
     func pasteNext() {
         guard ClipboardManager.isFeatureEnabled else {
-            ThunderstormStatus.failure(
+            VelaStatus.failure(
                 String(localized: "Clipboard history is off"),
                 openSettings: {
-                    AppDelegate.openVelaSettingsPage(pageID: ThunderstormSettingsPages.clipboard, title: "Clipboard")
+                    AppDelegate.openVelaSettingsPage(pageID: VelaSettingsPages.clipboard, title: "Clipboard")
                 }
             )
             return
@@ -61,12 +61,12 @@ final class ThunderstormClipboardSequence {
         guard let item = next else {
             order = []
             position = 0
-            ThunderstormStatus.neutral(String(localized: "No more clips to paste"))
+            VelaStatus.neutral(String(localized: "No more clips to paste"))
             return
         }
 
         manager.paste(item: item)
-        presentHUD(index: position, count: order.count, title: ThunderstormClipboardSearch.title(for: item))
+        presentHUD(index: position, count: order.count, title: VelaClipboardSearch.title(for: item))
     }
 
     /// Starts a run over: the newest entry first, by the time it was copied.
@@ -80,7 +80,7 @@ final class ThunderstormClipboardSequence {
 
     // MARK: - HUD
 
-    private static let hudOwner = DropletID("droppy.thunderstorm.clipboard")
+    private static let hudOwner = DropletID("droppy.vela.clipboard")
     private static let hudID = "paste-sequentially"
 
     private func presentHUD(index: Int, count: Int, title: String) {
@@ -92,21 +92,21 @@ final class ThunderstormClipboardSequence {
             priority: .high,
             accessibilityLabel: String(localized: "Pasted \(counter)"),
             isExpanded: true,
-            expandedContentHeight: ThunderstormClipboardSequenceCard.contentHeight,
-            content: { ThunderstormClipboardSequenceStrip(counter: counter) },
-            expanded: { ThunderstormClipboardSequenceCard(counter: counter, title: title) }
+            expandedContentHeight: VelaClipboardSequenceCard.contentHeight,
+            content: { VelaClipboardSequenceStrip(counter: counter) },
+            expanded: { VelaClipboardSequenceCard(counter: counter, title: title) }
         )
         let shownInNotch = !DroppyState.shared.isExpanded(for: displayID)
             && DropletHUDPresenter.shared.present(request, from: Self.hudOwner, on: displayID)
         if !shownInNotch {
-            ThunderstormExtensionFeedback.showHUD(String(localized: "Pasted \(counter)"))
+            VelaExtensionFeedback.showHUD(String(localized: "Pasted \(counter)"))
         }
     }
 }
 
 // MARK: - In the notch
 
-private struct ThunderstormClipboardSequenceStrip: View {
+private struct VelaClipboardSequenceStrip: View {
     let counter: String
 
     var body: some View {
@@ -125,7 +125,7 @@ private struct ThunderstormClipboardSequenceStrip: View {
     }
 }
 
-private struct ThunderstormClipboardSequenceCard: View {
+private struct VelaClipboardSequenceCard: View {
     static let contentHeight: CGFloat = 40
 
     let counter: String

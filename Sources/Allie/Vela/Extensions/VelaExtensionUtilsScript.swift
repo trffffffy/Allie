@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionUtilsScript.swift
+//  VelaExtensionUtilsScript.swift
 //  Droppy
 //
 //  Droppy's own implementation of the common utilities package extensions
@@ -14,13 +14,13 @@ import DroppyKit
 //  Store bundles carry their own copy, compiled in; this one is what a
 //  bundle that left the package out gets instead (the host script resolves
 //  `@raycast/utils` here only when the bundle cannot). Written next to the
-//  host script by `ThunderstormExtensionRuntime`.
+//  host script by `VelaExtensionRuntime`.
 //
 //  Favicons come from the site itself (`/favicon.ico`), never from a
 //  third-party favicon service.
 //
 
-enum ThunderstormExtensionUtilsScript {
+enum VelaExtensionUtilsScript {
     static let source = #"""
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -556,7 +556,7 @@ function createDeeplink(options) {
   const add = (name, value) => { if (value !== undefined && value !== null && value !== "") query.push(name + "=" + encodeURIComponent(value)); };
   if (options.type === DeeplinkType.ScriptCommand) {
     add("query", options.command);
-    return "droppy://thunderstorm/search" + (query.length ? "?" + query.join("&") : "");
+    return "droppy://vela/search" + (query.length ? "?" + query.join("&") : "");
   }
   const owner = options.ownerOrAuthorName || api.environment.ownerOrAuthorName || "";
   const extension = options.extensionName || api.environment.extensionName;
@@ -564,7 +564,7 @@ function createDeeplink(options) {
   if (options.arguments) add("arguments", JSON.stringify(options.arguments));
   if (options.context) add("context", JSON.stringify(options.context));
   if (options.fallbackText) add("fallbackText", options.fallbackText);
-  return "droppy://thunderstorm/extensions/" + encodeURIComponent(owner) + "/" + encodeURIComponent(extension) + "/" + encodeURIComponent(options.command)
+  return "droppy://vela/extensions/" + encodeURIComponent(owner) + "/" + encodeURIComponent(extension) + "/" + encodeURIComponent(options.command)
     + (query.length ? "?" + query.join("&") : "");
 }
 
@@ -592,7 +592,7 @@ function withCache(fn, options) {
 
 // ---------------------------------------------------------------- AI
 
-// The answer to `prompt` from `AI.ask` (Thunderstorm AI), asked again when
+// The answer to `prompt` from `AI.ask` (Vela AI), asked again when
 // the prompt or its options change and cancelled when a newer question
 // replaces it. Streamed by default: `data` grows as the answer arrives.
 function useAI(prompt, options) {

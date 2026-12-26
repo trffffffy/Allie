@@ -1,38 +1,38 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMeetingsSettingsPage.swift
+//  VelaMeetingsSettingsPage.swift
 //  Droppy
 //
-//  Settings, Thunderstorm, Meetings and camera: turning Meetings on (Droppy
+//  Settings, Vela, Meetings and camera: turning Meetings on (Droppy
 //  asks before macOS does), what the launcher shows, which calendars, how
 //  calls open, auto-join and the camera check, the notch card, and the
 //  camera's mirror. Every hotkey is on the Shortcuts page. A category page
-//  of Thunderstorm's droplet page (`ThunderstormSettingsPages`), so a
+//  of Vela's droplet page (`VelaSettingsPages`), so a
 //  native Form: a `Group` of sections.
 //
 
 import AppKit
 import SwiftUI
 
-struct ThunderstormMeetingsSettingsPage: View {
-    private typealias Prefs = ThunderstormMeetingsSettings
+struct VelaMeetingsSettingsPage: View {
+    private typealias Prefs = VelaMeetingsSettings
 
-    @AppStorage(ThunderstormMeetingsSettings.enabledKey) private var isEnabled = false
-    @AppStorage(ThunderstormMeetingsSettings.leadMinutesKey) private var leadMinutes = ThunderstormMeetingsSettings.defaultLeadMinutes
-    @AppStorage(ThunderstormMeetingsSettings.upcomingCountKey) private var upcomingCount = ThunderstormMeetingsSettings.defaultUpcomingCount
-    @AppStorage(ThunderstormMeetingsSettings.rangeKey) private var spanRaw = ThunderstormMeetingsSettings.Span.today.rawValue
-    @AppStorage(ThunderstormMeetingsSettings.onlyWithLinksKey) private var onlyWithLinks = false
-    @AppStorage(ThunderstormMeetingsSettings.nativeAppsKey) private var opensNativeApps = true
-    @AppStorage(ThunderstormMeetingsSettings.browserKey) private var browserID = ""
-    @AppStorage(ThunderstormMeetingsSettings.autoJoinKey) private var autoJoins = false
-    @AppStorage(ThunderstormMeetingsSettings.autoJoinAsksKey) private var autoJoinAsks = true
-    @AppStorage(ThunderstormMeetingsSettings.cameraCheckKey) private var checksCamera = false
-    @AppStorage(ThunderstormMeetingsSettings.notchKey) private var notchRaw = ThunderstormMeetingsSettings.NotchStyle.off.rawValue
-    @AppStorage(ThunderstormMeetingsSettings.cameraMirrorKey) private var cameraMirrors = true
+    @AppStorage(VelaMeetingsSettings.enabledKey) private var isEnabled = false
+    @AppStorage(VelaMeetingsSettings.leadMinutesKey) private var leadMinutes = VelaMeetingsSettings.defaultLeadMinutes
+    @AppStorage(VelaMeetingsSettings.upcomingCountKey) private var upcomingCount = VelaMeetingsSettings.defaultUpcomingCount
+    @AppStorage(VelaMeetingsSettings.rangeKey) private var spanRaw = VelaMeetingsSettings.Span.today.rawValue
+    @AppStorage(VelaMeetingsSettings.onlyWithLinksKey) private var onlyWithLinks = false
+    @AppStorage(VelaMeetingsSettings.nativeAppsKey) private var opensNativeApps = true
+    @AppStorage(VelaMeetingsSettings.browserKey) private var browserID = ""
+    @AppStorage(VelaMeetingsSettings.autoJoinKey) private var autoJoins = false
+    @AppStorage(VelaMeetingsSettings.autoJoinAsksKey) private var autoJoinAsks = true
+    @AppStorage(VelaMeetingsSettings.cameraCheckKey) private var checksCamera = false
+    @AppStorage(VelaMeetingsSettings.notchKey) private var notchRaw = VelaMeetingsSettings.NotchStyle.off.rawValue
+    @AppStorage(VelaMeetingsSettings.cameraMirrorKey) private var cameraMirrors = true
 
-    @ObservedObject private var meetings = ThunderstormMeetings.shared
-    @State private var browsers: [ThunderstormMeetingLinks.Browser] = []
-    @State private var excludedCalendars = ThunderstormMeetingsSettings.excludedCalendarIDs
+    @ObservedObject private var meetings = VelaMeetings.shared
+    @State private var browsers: [VelaMeetingLinks.Browser] = []
+    @State private var excludedCalendars = VelaMeetingsSettings.excludedCalendarIDs
     @State private var isAsking = false
 
     var body: some View {
@@ -42,7 +42,7 @@ struct ThunderstormMeetingsSettingsPage: View {
             meetingsSection
                 .onAppear {
                     // The list read last time, at once; `task` reads it again.
-                    if browsers.isEmpty { browsers = ThunderstormMeetingLinks.knownBrowsers }
+                    if browsers.isEmpty { browsers = VelaMeetingLinks.knownBrowsers }
                     excludedCalendars = Prefs.excludedCalendarIDs
                     if isEnabled { meetings.reload() }
                 }
@@ -50,7 +50,7 @@ struct ThunderstormMeetingsSettingsPage: View {
                 // list is read then, off the main thread, and kept.
                 .task(id: isEnabled) {
                     guard isEnabled else { return }
-                    let found = await ThunderstormMeetingLinks.refreshBrowsers()
+                    let found = await VelaMeetingLinks.refreshBrowsers()
                     if found != browsers { browsers = found }
                 }
             if isEnabled {
@@ -79,7 +79,7 @@ struct ThunderstormMeetingsSettingsPage: View {
                             guard !isAsking else { return }
                             isAsking = true
                             Task { @MainActor in
-                                await ThunderstormMeetingsAccess.turnOn()
+                                await VelaMeetingsAccess.turnOn()
                                 isAsking = false
                             }
                         } else {
@@ -88,9 +88,9 @@ struct ThunderstormMeetingsSettingsPage: View {
                     }
                 )
             )
-            .settingsSearchAnchor("droplet-thunderstorm-meetings")
+            .settingsSearchAnchor("droplet-vela-meetings")
 
-            if isEnabled, !ThunderstormMeetingsAccess.canRead {
+            if isEnabled, !VelaMeetingsAccess.canRead {
                 DropletControlRow(
                     title: String(localized: "Calendar access"),
                     subtitle: String(localized: "Vela can't read your calendars"),
@@ -98,15 +98,15 @@ struct ThunderstormMeetingsSettingsPage: View {
                     localizesInfoTip: false
                 ) {
                     Button(String(localized: "Open Settings")) {
-                        ThunderstormMeetingsAccess.openCalendarSettings()
+                        VelaMeetingsAccess.openCalendarSettings()
                     }
                 }
             }
 
             ShortcutsSettingsLinkRow(
-                sectionID: ThunderstormHotkeyCatalog.sectionID,
-                entryID: ThunderstormHotkeyCatalog.anchorID(
-                    forEntryID: ThunderstormEntryID.command(ThunderstormMeetingsFeature.joinNextCommandID)
+                sectionID: VelaHotkeyCatalog.sectionID,
+                entryID: VelaHotkeyCatalog.anchorID(
+                    forEntryID: VelaEntryID.command(VelaMeetingsFeature.joinNextCommandID)
                 ),
                 subtitle: String(localized: "Give Join Next Meeting and Open Camera a hotkey.")
             )
@@ -134,7 +134,7 @@ struct ThunderstormMeetingsSettingsPage: View {
                         SettingsPickerLabel(title: String(localized: "\(minutes) min"), localizesTitle: false)
                     }
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-meetings-join-card")
+                .settingsSearchAnchor("droplet-vela-meetings-join-card")
 
                 settingsUnifiedPickerRow(
                     title: String(localized: "Upcoming meetings"),
@@ -194,7 +194,7 @@ struct ThunderstormMeetingsSettingsPage: View {
                         // the card.
                         if calendar.id == meetings.calendars.first?.id {
                             calendarRow(calendar)
-                                .settingsSearchAnchor("droplet-thunderstorm-meetings-calendars")
+                                .settingsSearchAnchor("droplet-vela-meetings-calendars")
                         } else {
                             calendarRow(calendar)
                         }
@@ -204,7 +204,7 @@ struct ThunderstormMeetingsSettingsPage: View {
         }
     }
 
-    private func calendarRow(_ calendar: ThunderstormMeetingCalendar) -> some View {
+    private func calendarRow(_ calendar: VelaMeetingCalendar) -> some View {
         DropletToggleRow(
             title: calendar.title,
             icon: "circle.fill",
@@ -236,7 +236,7 @@ struct ThunderstormMeetingsSettingsPage: View {
                     localizesInfoTip: false,
                     isOn: $opensNativeApps
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-meetings-joining")
+                .settingsSearchAnchor("droplet-vela-meetings-joining")
 
                 settingsUnifiedPickerRow(
                     title: String(localized: "Browser"),
@@ -260,7 +260,7 @@ struct ThunderstormMeetingsSettingsPage: View {
                     localizesInfoTip: false,
                     isOn: $autoJoins
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-meetings-auto-join")
+                .settingsSearchAnchor("droplet-vela-meetings-auto-join")
 
                 DropletToggleRow(
                     title: String(localized: "Ask before joining"),
@@ -286,10 +286,10 @@ struct ThunderstormMeetingsSettingsPage: View {
                             // The camera is asked for now, while the person
                             // is here, not as a meeting starts.
                             Task { @MainActor in
-                                if await ThunderstormMeetingsAccess.requestCameraAccess() {
+                                if await VelaMeetingsAccess.requestCameraAccess() {
                                     checksCamera = true
                                 } else {
-                                    ThunderstormMeetingsAccess.openCameraSettings()
+                                    VelaMeetingsAccess.openCameraSettings()
                                 }
                             }
                         }
@@ -337,7 +337,7 @@ struct ThunderstormMeetingsSettingsPage: View {
                         SettingsPickerLabel(title: style.title, localizesTitle: false)
                     }
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-meetings-notch")
+                .settingsSearchAnchor("droplet-vela-meetings-notch")
             }
         }
     }
@@ -356,7 +356,7 @@ struct ThunderstormMeetingsSettingsPage: View {
                     localizesInfoTip: false,
                     isOn: $cameraMirrors
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-camera-mirror")
+                .settingsSearchAnchor("droplet-vela-camera-mirror")
             }
         }
     }

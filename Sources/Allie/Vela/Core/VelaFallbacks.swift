@@ -1,12 +1,12 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormFallbacks.swift
+//  VelaFallbacks.swift
 //  Droppy
 //
 //  Fallbacks: what the launcher offers to do with the typed text itself,
 //  at the end of every search. "Use “text” with Google", with DuckDuckGo,
 //  with any quicklink that takes an argument, and with whatever other
-//  features add (file search, the shell, AI). Settings, Thunderstorm,
+//  features add (file search, the shell, AI). Settings, Vela,
 //  Fallbacks and web lists every fallback whose feature is on, with a
 //  switch and an order each, and the one picked most for similar searches
 //  moves up on its own, learned on this Mac only.
@@ -16,22 +16,22 @@ import DroppyKit
 //  previewing a web search in the panel and opening it in the browser, with
 //  ⌘Return doing the other.
 //
-//  A feature adds its fallback once, from `ThunderstormBootstrap.run()`:
+//  A feature adds its fallback once, from `VelaBootstrap.run()`:
 //
-//      ThunderstormFallbacks.register(ThunderstormFallback(
+//      VelaFallbacks.register(VelaFallback(
 //          id: "files.search",
 //          name: { String(localized: "Search files") },
 //          symbolName: { "doc.text.magnifyingglass" },
 //          order: 20,
-//          isAvailable: { ThunderstormSearchSources.shared.isEnabled(.files) },
+//          isAvailable: { VelaSearchSources.shared.isEnabled(.files) },
 //          run: { text in
-//              ThunderstormWindowController.shared.push(SomeScreen(query: text))
+//              VelaWindowController.shared.push(SomeScreen(query: text))
 //          }
 //      ))
 //
 //  `run` is called with the launcher still open. A fallback that acts on
 //  another app closes it first
-//  (`ThunderstormWindowController.shared.dismissForExternalAction`); one
+//  (`VelaWindowController.shared.dismissForExternalAction`); one
 //  that stays in the launcher pushes its screen.
 //
 
@@ -44,13 +44,13 @@ import Foundation
 /// Keeps a fallback's switch outside the Fallbacks page's own store: a
 /// quicklink keeps it on itself ("Offer as a fallback search"), so the two
 /// places it can be set never disagree.
-struct ThunderstormFallbackSwitch {
+struct VelaFallbackSwitch {
     let get: @MainActor () -> Bool
     let set: @MainActor (Bool) -> Void
 }
 
 /// One thing the launcher can do with whatever was typed.
-struct ThunderstormFallback: Identifiable {
+struct VelaFallback: Identifiable {
     /// Stable across launches and renames: the switch, the order and what
     /// the launcher learned hang off it. Never contains "|".
     let id: String
@@ -71,7 +71,7 @@ struct ThunderstormFallback: Identifiable {
     /// → previews it, and Return follows the web row setting.
     let webURL: (@MainActor (String) -> URL?)?
     /// Where its switch lives when not on the Fallbacks page.
-    let storedSwitch: ThunderstormFallbackSwitch?
+    let storedSwitch: VelaFallbackSwitch?
     /// Runs it with the typed text, the launcher still open.
     let run: @MainActor @Sendable (String) -> Void
 
@@ -84,7 +84,7 @@ struct ThunderstormFallback: Identifiable {
         isAvailable: @escaping @MainActor () -> Bool = { true },
         detail: (@MainActor () -> String?)? = nil,
         webURL: (@MainActor (String) -> URL?)? = nil,
-        storedSwitch: ThunderstormFallbackSwitch? = nil,
+        storedSwitch: VelaFallbackSwitch? = nil,
         run: @escaping @MainActor @Sendable (String) -> Void
     ) {
         self.id = id
@@ -103,16 +103,16 @@ struct ThunderstormFallback: Identifiable {
 // MARK: - The registry
 
 @MainActor
-enum ThunderstormFallbacks {
+enum VelaFallbacks {
     /// Every fallback row's command id starts with this, then the
     /// fallback's id, "|" and the typed text, percent-encoded.
     static let commandPrefix = "fallback:"
 
-    private static var fixed: [ThunderstormFallback] = []
-    private static var sources: [(id: String, make: @MainActor () -> [ThunderstormFallback])] = []
+    private static var fixed: [VelaFallback] = []
+    private static var sources: [(id: String, make: @MainActor () -> [VelaFallback])] = []
 
     /// Adds one fallback. Registering the same id again replaces it.
-    static func register(_ fallback: ThunderstormFallback) {
+    static func register(_ fallback: VelaFallback) {
         fixed.removeAll { $0.id == fallback.id }
         fixed.append(fallback)
     }
@@ -120,24 +120,24 @@ enum ThunderstormFallbacks {
     /// Adds fallbacks that come and go (one per quicklink), asked for
     /// whenever the list is needed. Registering the same id again replaces
     /// the source.
-    static func registerSource(id: String, _ make: @escaping @MainActor () -> [ThunderstormFallback]) {
+    static func registerSource(id: String, _ make: @escaping @MainActor () -> [VelaFallback]) {
         sources.removeAll { $0.id == id }
         sources.append((id: id, make: make))
     }
 
     /// Every fallback, in the user's order, whether its feature is on or not.
-    static var all: [ThunderstormFallback] {
+    static var all: [VelaFallback] {
         // Settings can ask before the launcher ever opened.
-        ThunderstormBootstrap.run()
-        return ThunderstormFallbackSettings.shared.sorted(fixed + sources.flatMap { $0.make() })
+        VelaBootstrap.run()
+        return VelaFallbackSettings.shared.sorted(fixed + sources.flatMap { $0.make() })
     }
 
     /// The ones the Fallbacks page lists: those whose feature is on.
-    static var listed: [ThunderstormFallback] {
+    static var listed: [VelaFallback] {
         all.filter { $0.isAvailable() }
     }
 
-    static func fallback(withID id: String) -> ThunderstormFallback? {
+    static func fallback(withID id: String) -> VelaFallback? {
         if let fallback = fixed.first(where: { $0.id == id }) { return fallback }
         for source in sources {
             if let fallback = source.make().first(where: { $0.id == id }) { return fallback }
@@ -148,86 +148,86 @@ enum ThunderstormFallbacks {
     // MARK: Built-ins
 
     /// Google, DuckDuckGo and the quicklinks that take an argument, plus the
-    /// ⌘K actions of web rows. From `ThunderstormBootstrap.run()`.
+    /// ⌘K actions of web rows. From `VelaBootstrap.run()`.
     static func registerBuiltIns() {
-        register(ThunderstormFallback(
+        register(VelaFallback(
             id: "web.google",
             name: { "Google" },
             symbolName: { "globe" },
             order: 0,
-            // The row Thunderstorm always ended a search with, so on.
+            // The row Vela always ended a search with, so on.
             isOnByDefault: true,
-            isAvailable: { ThunderstormSearchSources.shared.isEnabled(.web) },
-            webURL: { ThunderstormWebIntentEngine.googleSearchURL(for: $0) },
+            isAvailable: { VelaSearchSources.shared.isEnabled(.web) },
+            webURL: { VelaWebIntentEngine.googleSearchURL(for: $0) },
             run: { text in
-                guard let url = ThunderstormWebIntentEngine.googleSearchURL(for: text) else { return }
-                ThunderstormFallbacks.openInBrowser(url)
+                guard let url = VelaWebIntentEngine.googleSearchURL(for: text) else { return }
+                VelaFallbacks.openInBrowser(url)
             }
         ))
 
-        register(ThunderstormFallback(
+        register(VelaFallback(
             id: "web.duckduckgo",
             name: { "DuckDuckGo" },
             symbolName: { "binoculars" },
             order: 10,
-            isAvailable: { ThunderstormSearchSources.shared.isEnabled(.web) },
-            webURL: { ThunderstormWebIntentEngine.duckDuckGoSearchURL(for: $0) },
+            isAvailable: { VelaSearchSources.shared.isEnabled(.web) },
+            webURL: { VelaWebIntentEngine.duckDuckGoSearchURL(for: $0) },
             run: { text in
-                guard let url = ThunderstormWebIntentEngine.duckDuckGoSearchURL(for: text) else { return }
-                ThunderstormFallbacks.openInBrowser(url)
+                guard let url = VelaWebIntentEngine.duckDuckGoSearchURL(for: text) else { return }
+                VelaFallbacks.openInBrowser(url)
             }
         ))
 
-        registerSource(id: "quicklinks") { ThunderstormFallbacks.quicklinkFallbacks() }
+        registerSource(id: "quicklinks") { VelaFallbacks.quicklinkFallbacks() }
 
-        ThunderstormRowActions.register(id: "fallbacksAndWeb.webRow", placement: .primary) { result, model in
-            ThunderstormFallbacks.webRowActions(for: result, model: model)
+        VelaRowActions.register(id: "fallbacksAndWeb.webRow", placement: .primary) { result, model in
+            VelaFallbacks.webRowActions(for: result, model: model)
         }
-        ThunderstormRowActions.register(id: "fallbacksAndWeb.settings", placement: .entry) { result, _ in
-            ThunderstormFallbacks.settingsActions(for: result)
+        VelaRowActions.register(id: "fallbacksAndWeb.settings", placement: .entry) { result, _ in
+            VelaFallbacks.settingsActions(for: result)
         }
     }
 
     /// One fallback per quicklink that takes an argument, read through the
     /// quicklinks' own store and the argument bar's requests, never their
     /// file. Its switch is the quicklink's own "fallback" flag.
-    private static func quicklinkFallbacks() -> [ThunderstormFallback] {
-        var fallbacks: [ThunderstormFallback] = []
-        for (index, quicklink) in ThunderstormQuicklinkStore.shared.quicklinks.enumerated() {
+    private static func quicklinkFallbacks() -> [VelaFallback] {
+        var fallbacks: [VelaFallback] = []
+        for (index, quicklink) in VelaQuicklinkStore.shared.quicklinks.enumerated() {
             let quicklinkID = quicklink.id
             let commandID = "quicklink:\(quicklinkID.uuidString)"
-            guard ThunderstormArguments.request(forCommandID: commandID) != nil else { continue }
-            fallbacks.append(ThunderstormFallback(
+            guard VelaArguments.request(forCommandID: commandID) != nil else { continue }
+            fallbacks.append(VelaFallback(
                 id: "quicklink.\(quicklinkID.uuidString)",
                 name: {
-                    guard let current = ThunderstormFallbacks.quicklink(quicklinkID) else { return "" }
+                    guard let current = VelaFallbacks.quicklink(quicklinkID) else { return "" }
                     return current.name.isEmpty ? current.link : current.name
                 },
                 symbolName: {
-                    ThunderstormArguments.request(forCommandID: commandID)?.symbolName ?? "magnifyingglass.circle"
+                    VelaArguments.request(forCommandID: commandID)?.symbolName ?? "magnifyingglass.circle"
                 },
                 order: 100 + index,
-                isAvailable: { ThunderstormSearchSources.shared.isEnabled(.library) },
-                detail: { ThunderstormFallbacks.quicklink(quicklinkID)?.link },
-                storedSwitch: ThunderstormFallbackSwitch(
-                    get: { ThunderstormFallbacks.quicklink(quicklinkID)?.isFallback ?? false },
+                isAvailable: { VelaSearchSources.shared.isEnabled(.library) },
+                detail: { VelaFallbacks.quicklink(quicklinkID)?.link },
+                storedSwitch: VelaFallbackSwitch(
+                    get: { VelaFallbacks.quicklink(quicklinkID)?.isFallback ?? false },
                     set: { isOn in
-                        guard var current = ThunderstormFallbacks.quicklink(quicklinkID),
+                        guard var current = VelaFallbacks.quicklink(quicklinkID),
                               current.isFallback != isOn else { return }
                         current.isFallback = isOn
-                        ThunderstormQuicklinkStore.shared.save(current)
+                        VelaQuicklinkStore.shared.save(current)
                     }
                 ),
                 run: { text in
-                    ThunderstormFallbacks.runArgumentRequest(commandID: commandID, text: text)
+                    VelaFallbacks.runArgumentRequest(commandID: commandID, text: text)
                 }
             ))
         }
         return fallbacks
     }
 
-    private static func quicklink(_ id: UUID) -> ThunderstormQuicklink? {
-        ThunderstormQuicklinkStore.shared.quicklinks.first { $0.id == id }
+    private static func quicklink(_ id: UUID) -> VelaQuicklink? {
+        VelaQuicklinkStore.shared.quicklinks.first { $0.id == id }
     }
 
     /// A library command that takes values, run with the typed text: the
@@ -235,7 +235,7 @@ enum ThunderstormFallbacks {
     /// default. One that needs more than that asks in the argument bar,
     /// with the text already in its first field.
     static func runArgumentRequest(commandID: String, text: String) {
-        guard let request = ThunderstormArguments.request(forCommandID: commandID) else { return }
+        guard let request = VelaArguments.request(forCommandID: commandID) else { return }
         let firstTextIndex = request.arguments.firstIndex { argument in
             if case .text = argument.kind { return true }
             return false
@@ -244,7 +244,7 @@ enum ThunderstormFallbacks {
             index != firstTextIndex && argument.isRequired && (argument.defaultValue ?? "").isEmpty
         }
         guard let firstTextIndex, !needsMore else {
-            ThunderstormWindowController.shared.presentArguments(request, prefill: text, standalone: false)
+            VelaWindowController.shared.presentArguments(request, prefill: text, standalone: false)
             return
         }
 
@@ -255,11 +255,11 @@ enum ThunderstormFallbacks {
             ordered.append(value)
             byID[argument.id] = value
         }
-        let values = ThunderstormArgumentValues(ordered: ordered, byID: byID)
+        let values = VelaArgumentValues(ordered: ordered, byID: byID)
         let perform = request.perform
         switch request.completion {
         case .closesPanel:
-            ThunderstormWindowController.shared.dismissForExternalAction { perform(values) }
+            VelaWindowController.shared.dismissForExternalAction { perform(values) }
         case .keepsPanelOpen:
             perform(values)
         }
@@ -269,10 +269,10 @@ enum ThunderstormFallbacks {
 
     /// The fallback rows for `text`: switched on, their feature on, in the
     /// user's order with the one picked most for similar searches first.
-    static func rows(for text: String) -> [ThunderstormSearchResult] {
+    static func rows(for text: String) -> [VelaSearchResult] {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
-        let settings = ThunderstormFallbackSettings.shared
+        let settings = VelaFallbackSettings.shared
         let offered = all.filter { settings.isOn($0) && $0.isAvailable() }
         guard !offered.isEmpty else { return [] }
         return learnedOrder(offered, for: trimmed).map { row(for: $0, text: trimmed) }
@@ -284,12 +284,12 @@ enum ThunderstormFallbacks {
     /// quicklink's own fallback row to its fallback, and a fallback whose
     /// page another row already opens is left out. Forty rows at most, as
     /// ever, the fallbacks always among them.
-    static func appending(to results: [ThunderstormSearchResult], query: String) -> [ThunderstormSearchResult] {
+    static func appending(to results: [VelaSearchResult], query: String) -> [VelaSearchResult] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return results }
 
         var primary = results
-        if let trailingID = ThunderstormWebIntentEngine.shared.genericTrailingSearchRowID(for: text) {
+        if let trailingID = VelaWebIntentEngine.shared.genericTrailingSearchRowID(for: text) {
             primary.removeAll { $0.id == trailingID }
         }
         // The quicklink list's own fallback rows ("quicklink:<id>|<text>"
@@ -315,15 +315,15 @@ enum ThunderstormFallbacks {
         return Array(primary.prefix(max(0, 40 - fallbackRows.count))) + fallbackRows
     }
 
-    static func row(for fallback: ThunderstormFallback, text: String) -> ThunderstormSearchResult {
+    static func row(for fallback: VelaFallback, text: String) -> VelaSearchResult {
         let name = fallback.name()
         let title = String(
             localized: "Use “\(text)” with \(name)",
-            comment: "Thunderstorm fallback row at the end of a search. The first placeholder is what the user typed, the second the fallback's name (Google, a quicklink, File search)."
+            comment: "Vela fallback row at the end of a search. The first placeholder is what the user typed, the second the fallback's name (Google, a quicklink, File search)."
         )
         let rowCommandID = Self.commandID(for: fallback.id, text: text)
         if let url = fallback.webURL?(text) {
-            return ThunderstormSearchResult(
+            return VelaSearchResult(
                 kind: .web,
                 title: title,
                 subtitle: "",
@@ -335,7 +335,7 @@ enum ThunderstormFallbacks {
                 symbolName: fallback.symbolName()
             )
         }
-        return ThunderstormSearchResult(
+        return VelaSearchResult(
             kind: .command,
             title: title,
             subtitle: "",
@@ -352,7 +352,7 @@ enum ThunderstormFallbacks {
     }
 
     /// The fallback and the text a fallback row stands for.
-    static func invocation(of result: ThunderstormSearchResult) -> (fallbackID: String, text: String)? {
+    static func invocation(of result: VelaSearchResult) -> (fallbackID: String, text: String)? {
         guard let commandID = result.commandID, commandID.hasPrefix(commandPrefix) else { return nil }
         let payload = commandID.dropFirst(commandPrefix.count)
         guard let bar = payload.firstIndex(of: "|") else { return nil }
@@ -364,13 +364,13 @@ enum ThunderstormFallbacks {
         text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? text
     }
 
-    private static func learnedOrder(_ fallbacks: [ThunderstormFallback], for text: String) -> [ThunderstormFallback] {
-        guard fallbacks.count > 1, ThunderstormFallbackSettings.shared.learnsFromPicks else { return fallbacks }
-        let scores = ThunderstormFallbackLearning.shared.scores(for: text)
+    private static func learnedOrder(_ fallbacks: [VelaFallback], for text: String) -> [VelaFallback] {
+        guard fallbacks.count > 1, VelaFallbackSettings.shared.learnsFromPicks else { return fallbacks }
+        let scores = VelaFallbackLearning.shared.scores(for: text)
         guard !scores.isEmpty else { return fallbacks }
-        func learned(_ fallback: ThunderstormFallback) -> Double {
+        func learned(_ fallback: VelaFallback) -> Double {
             let score = scores[fallback.id] ?? 0
-            return score >= ThunderstormFallbackLearning.threshold ? score : 0
+            return score >= VelaFallbackLearning.threshold ? score : 0
         }
         return fallbacks.enumerated().sorted { lhs, rhs in
             let left = learned(lhs.element)
@@ -383,15 +383,15 @@ enum ThunderstormFallbacks {
     // MARK: Opening
 
     /// Return, a click or ⌘1 to ⌘0 on a row, ahead of the launcher's own
-    /// handling (`ThunderstormSearchModel.open(result:teachesRanking:)`).
+    /// handling (`VelaSearchModel.open(result:teachesRanking:)`).
     /// True when the row was handled here:
     /// - a fallback row runs its fallback, and the pick is learned;
     /// - the Open in Browser row opens the browser and teaches nothing;
     /// - a web row opens the browser while Return is set to.
     /// Every other row, and a web row that previews, is the launcher's.
     static func open(
-        _ result: ThunderstormSearchResult,
-        in model: ThunderstormSearchModel,
+        _ result: VelaSearchResult,
+        in model: VelaSearchModel,
         teachesRanking: Bool
     ) -> Bool {
         if let picked = Self.invocation(of: result) {
@@ -399,7 +399,7 @@ enum ThunderstormFallbacks {
                 learnPick(picked.fallbackID, for: picked.text)
             }
             if result.kind == .web, let url = result.url {
-                switch ThunderstormWebSettings.returnAction {
+                switch VelaWebSettings.returnAction {
                 case .previewInPanel: model.previewWebResult(result)
                 case .openInBrowser: openInBrowser(url)
                 }
@@ -410,11 +410,11 @@ enum ThunderstormFallbacks {
         }
 
         guard result.kind == .web, let url = result.url else { return false }
-        if ThunderstormWebIntentEngine.isOpenInBrowserRow(result) {
+        if VelaWebIntentEngine.isOpenInBrowserRow(result) {
             openInBrowser(url)
             return true
         }
-        guard ThunderstormWebSettings.returnAction == .openInBrowser else { return false }
+        guard VelaWebSettings.returnAction == .openInBrowser else { return false }
         if teachesRanking {
             teach(result, model: model)
         }
@@ -424,36 +424,36 @@ enum ThunderstormFallbacks {
 
     /// Opens `url` in the default browser once the launcher is out of the way.
     static func openInBrowser(_ url: URL) {
-        ThunderstormWindowController.shared.dismissForExternalAction {
+        VelaWindowController.shared.dismissForExternalAction {
             DroppyWebLink.open(url)
         }
     }
 
     private static func learnPick(_ fallbackID: String, for text: String) {
-        guard ThunderstormFallbackSettings.shared.learnsFromPicks else { return }
-        ThunderstormFallbackLearning.shared.recordPick(fallbackID, for: text)
+        guard VelaFallbackSettings.shared.learnsFromPicks else { return }
+        VelaFallbackLearning.shared.recordPick(fallbackID, for: text)
     }
 
-    /// What the launcher learns from any pick (`ThunderstormUsageStore`).
-    private static func teach(_ result: ThunderstormSearchResult, model: ThunderstormSearchModel) {
+    /// What the launcher learns from any pick (`VelaUsageStore`).
+    private static func teach(_ result: VelaSearchResult, model: VelaSearchModel) {
         let query = model.query.trimmingCharacters(in: .whitespacesAndNewlines)
-        ThunderstormUsageStore.shared.recordSelection(for: result.id, query: query.isEmpty ? nil : query)
+        VelaUsageStore.shared.recordSelection(for: result.id, query: query.isEmpty ? nil : query)
     }
 
     // MARK: ⌘K
 
     /// A web row's other way to open (⌘Return), and its link to copy.
     private static func webRowActions(
-        for result: ThunderstormSearchResult,
-        model: ThunderstormSearchModel
-    ) -> [ThunderstormMenuItem] {
+        for result: VelaSearchResult,
+        model: VelaSearchModel
+    ) -> [VelaMenuItem] {
         guard result.kind == .web, let url = result.url else { return [] }
-        let otherWay = ThunderstormKeyChord(.returnKey, [.command])
-        let returnOpensBrowser = ThunderstormWebIntentEngine.isOpenInBrowserRow(result)
-            || ThunderstormWebSettings.returnAction == .openInBrowser
-        var items: [ThunderstormMenuItem] = []
+        let otherWay = VelaKeyChord(.returnKey, [.command])
+        let returnOpensBrowser = VelaWebIntentEngine.isOpenInBrowserRow(result)
+            || VelaWebSettings.returnAction == .openInBrowser
+        var items: [VelaMenuItem] = []
         if returnOpensBrowser {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "web.preview",
                 title: String(localized: "Preview in Panel"),
                 symbolName: "text.magnifyingglass",
@@ -464,28 +464,28 @@ enum ThunderstormFallbacks {
                 Task { @MainActor in model.previewWebResult(result) }
             })
         } else {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "web.openInBrowser",
                 title: String(localized: "Open in Browser"),
-                symbolName: ThunderstormWebIntentEngine.openInBrowserSymbol,
+                symbolName: VelaWebIntentEngine.openInBrowserSymbol,
                 chord: otherWay
             ) { [weak model] in
                 guard let model else { return }
                 // A pick like Return: the fallback learns it, a search
                 // teaches the ranking.
-                if let picked = ThunderstormFallbacks.invocation(of: result) {
-                    ThunderstormFallbacks.learnPick(picked.fallbackID, for: picked.text)
+                if let picked = VelaFallbacks.invocation(of: result) {
+                    VelaFallbacks.learnPick(picked.fallbackID, for: picked.text)
                 } else {
-                    ThunderstormFallbacks.teach(result, model: model)
+                    VelaFallbacks.teach(result, model: model)
                 }
-                ThunderstormFallbacks.openInBrowser(url)
+                VelaFallbacks.openInBrowser(url)
             })
         }
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "web.copyLink",
             title: String(localized: "Copy Link"),
             symbolName: "link",
-            chord: ThunderstormKeyChord("c", [.command, .option])
+            chord: VelaKeyChord("c", [.command, .option])
         ) {
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
@@ -496,34 +496,34 @@ enum ThunderstormFallbacks {
     }
 
     /// A fallback row's way to its settings: the Fallbacks and web page.
-    private static func settingsActions(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
+    private static func settingsActions(for result: VelaSearchResult) -> [VelaMenuItem] {
         guard invocation(of: result) != nil else { return [] }
-        return [ThunderstormMenuItem(
+        return [VelaMenuItem(
             id: "fallbacks.settings",
             title: String(localized: "Fallback Settings…"),
             symbolName: "slider.horizontal.3",
             startsSection: true
         ) {
-            ThunderstormWindowController.shared.close()
-            AppDelegate.openVelaSettingsPage(pageID: ThunderstormSettingsPages.fallbacks, title: "Fallbacks and web")
+            VelaWindowController.shared.close()
+            AppDelegate.openVelaSettingsPage(pageID: VelaSettingsPages.fallbacks, title: "Fallbacks and web")
         }]
     }
 }
 
 // MARK: - Web rows in the panel
 
-extension ThunderstormSearchModel {
+extension VelaSearchModel {
     /// → on a web row, and Return while web rows preview: the answer card
     /// for a search, or the site's summary for an address, in the panel.
     /// A look is not a pick, so it teaches nothing.
-    func previewWebResult(_ result: ThunderstormSearchResult) {
+    func previewWebResult(_ result: VelaSearchResult) {
         guard let url = result.url else { return }
         presentWebResult(
-            ThunderstormWebPresentation(
+            VelaWebPresentation(
                 id: result.id,
                 initialURL: url,
                 initialTitle: result.title,
-                query: ThunderstormWebIntentEngine.shared.googleSearchQuery(for: result)
+                query: VelaWebIntentEngine.shared.googleSearchQuery(for: result)
             )
         )
     }
@@ -533,13 +533,13 @@ extension ThunderstormSearchModel {
 
 /// The Fallbacks page's switches and order, and whether picks are learned.
 @MainActor
-final class ThunderstormFallbackSettings: ObservableObject {
-    static let shared = ThunderstormFallbackSettings()
+final class VelaFallbackSettings: ObservableObject {
+    static let shared = VelaFallbackSettings()
 
     private enum Key {
-        static let order = "thunderstormFallbackOrder"
-        static let switches = "thunderstormFallbackSwitches"
-        static let learns = "thunderstormFallbackLearnsFromPicks"
+        static let order = "velaFallbackOrder"
+        static let switches = "velaFallbackSwitches"
+        static let learns = "velaFallbackLearnsFromPicks"
     }
 
     /// Fallback ids in the order the user arranged them. Ids not here
@@ -559,12 +559,12 @@ final class ThunderstormFallbackSettings: ObservableObject {
         learnsFromPicks = defaults.object(forKey: Key.learns) as? Bool ?? true
     }
 
-    func isOn(_ fallback: ThunderstormFallback) -> Bool {
+    func isOn(_ fallback: VelaFallback) -> Bool {
         if let stored = fallback.storedSwitch { return stored.get() }
         return switches[fallback.id] ?? fallback.isOnByDefault
     }
 
-    func setOn(_ isOn: Bool, for fallback: ThunderstormFallback) {
+    func setOn(_ isOn: Bool, for fallback: VelaFallback) {
         if let stored = fallback.storedSwitch {
             stored.set(isOn)
             objectWillChange.send()
@@ -576,7 +576,7 @@ final class ThunderstormFallbackSettings: ObservableObject {
 
     /// `fallbacks` in the user's order: what he arranged first, then the
     /// rest by their own order.
-    func sorted(_ fallbacks: [ThunderstormFallback]) -> [ThunderstormFallback] {
+    func sorted(_ fallbacks: [VelaFallback]) -> [VelaFallback] {
         let position = Dictionary(
             order.enumerated().map { ($0.element, $0.offset) },
             uniquingKeysWith: { first, _ in first }
@@ -591,7 +591,7 @@ final class ThunderstormFallbackSettings: ObservableObject {
     }
 
     /// Adopts the stored order and switches again, after a backup import
-    /// wrote them (`ThunderstormLibraryBackup`).
+    /// wrote them (`VelaLibraryBackup`).
     func reloadFromDefaults() {
         let defaults = UserDefaults.standard
         order = defaults.stringArray(forKey: Key.order) ?? []
@@ -621,15 +621,15 @@ final class ThunderstormFallbackSettings: ObservableObject {
 /// same shape (a path, a question, a shell line, a sum, one word, a few
 /// words, a sentence).
 @MainActor
-final class ThunderstormFallbackLearning: ObservableObject {
-    static let shared = ThunderstormFallbackLearning()
+final class VelaFallbackLearning: ObservableObject {
+    static let shared = VelaFallbackLearning()
 
     private struct Record: Codable {
         var picks: [String: Int]
         var lastUsed: Date
     }
 
-    private static let key = "thunderstormFallbackPicks"
+    private static let key = "velaFallbackPicks"
     /// Kinds of search remembered at most; the longest unused go first.
     private static let capacity = 200
     /// What moves a fallback up: two picks after the same first word, or
@@ -685,7 +685,7 @@ final class ThunderstormFallbackLearning: ObservableObject {
         persist()
     }
 
-    /// The picks as stored, for a backup (`ThunderstormLibraryBackup`).
+    /// The picks as stored, for a backup (`VelaLibraryBackup`).
     func backupData() -> Data? {
         records.isEmpty ? nil : try? JSONEncoder().encode(records)
     }
@@ -718,7 +718,7 @@ final class ThunderstormFallbackLearning: ObservableObject {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
         var signatures: [(String, Double)] = []
-        let folded = ThunderstormStringUtilities.normalized(trimmed).lowercased()
+        let folded = VelaStringUtilities.normalized(trimmed).lowercased()
         if let first = folded.split(whereSeparator: { $0.isWhitespace }).first {
             signatures.append(("word:" + String(first.prefix(32)), 2))
         }

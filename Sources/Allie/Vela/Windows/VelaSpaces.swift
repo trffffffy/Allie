@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormSpaces.swift
+//  VelaSpaces.swift
 //  Droppy
 //
-//  Previous Space and Next Space, off until switched on in Thunderstorm's
+//  Previous Space and Next Space, off until switched on in Vela's
 //  Window management settings.
 //
 //  macOS has no public way to switch Spaces, and Droppy ships no private
@@ -26,7 +26,7 @@ import Carbon.HIToolbox
 import Foundation
 
 @MainActor
-enum ThunderstormSpaces {
+enum VelaSpaces {
     /// One of Mission Control's shortcuts, as System Settings holds it.
     struct Shortcut: Sendable, Equatable {
         let keyCode: CGKeyCode
@@ -54,7 +54,7 @@ enum ThunderstormSpaces {
         var table: [String: Any]?
         let domain = "com.apple.symbolichotkeys" as CFString
         // Another app's preferences domain: fenced, like every foreign read.
-        let completed = DroppyExceptionFence.guarding("ThunderstormSpaces.read") {
+        let completed = DroppyExceptionFence.guarding("VelaSpaces.read") {
             CFPreferencesAppSynchronize(domain)
             table = CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, domain) as? [String: Any]
         }
@@ -81,11 +81,11 @@ enum ThunderstormSpaces {
     }
 
     static func switchSpace(forward: Bool) {
-        guard ThunderstormWindowSettings.spacesEnabled else { return }
-        guard ThunderstormWindowAccess.isGranted() else { return }
+        guard VelaWindowSettings.spacesEnabled else { return }
+        guard VelaWindowAccess.isGranted() else { return }
         let missionControl = Self.shortcut(forward: forward)
         guard missionControl.isEnabled else {
-            ThunderstormStatus.failure(forward
+            VelaStatus.failure(forward
                 ? String(localized: "Turn on Move right a space in Keyboard Shortcuts, Mission Control.")
                 : String(localized: "Turn on Move left a space in Keyboard Shortcuts, Mission Control.")) {
                 openMissionControlShortcuts()
@@ -106,7 +106,7 @@ enum ThunderstormSpaces {
         guard let source = CGEventSource(stateID: .privateState),
               let down = CGEvent(keyboardEventSource: source, virtualKey: shortcut.keyCode, keyDown: true),
               let up = CGEvent(keyboardEventSource: source, virtualKey: shortcut.keyCode, keyDown: false) else {
-            ThunderstormStatus.failure(String(localized: "The Space could not be switched."))
+            VelaStatus.failure(String(localized: "The Space could not be switched."))
             return
         }
         source.localEventsSuppressionInterval = 0

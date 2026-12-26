@@ -1,6 +1,6 @@
 import AppKit
 import CoreAudio
-import DroppyKit
+import AllieKit
 import LocalAuthentication
 import SwiftUI
 
@@ -718,7 +718,8 @@ final class IslandPanelController {
             spec = content.spec(in: model.geometry, model: model)
         }
         let margin = IslandMetrics.hitSlop + 10
-        var neededWidth = spec.body.width + 2 * margin
+        let bubbleSideReserve = bubbleSidePadding(spec: spec, targetExpanded: targetExpanded)
+        var neededWidth = spec.body.width + 2 * max(margin, bubbleSideReserve)
         var neededHeight = spec.topInset + spec.body.height + 2 * margin
         if targetExpanded,
            !(model.expandedSurfaceMount?.descriptor.suppresses.contains(.floatingNavLane) ?? false) {
@@ -788,11 +789,39 @@ final class IslandPanelController {
                                 offsetX: settings.dockOffsetX, offsetY: settings.dockOffsetY)
     }
 
+    private func bubbleSidePadding(spec: NotchSpec, targetExpanded: Bool) -> CGFloat {
+        guard !targetExpanded, model.lockPhase == .unlocked else { return 0 }
+        let slots = model.liveActivitySlots
+        guard slots.left != nil || slots.right != nil else { return 0 }
+        let circleSize = min(spec.body.height, 34)
+        let spacing: CGFloat = 8
+        let maxShift = CGFloat(AppSettings.shared.liveActivitySettings.clampedSwipeShift)
+        let stretchBleed: CGFloat = 24
+        return spec.ear.width + spacing + circleSize + maxShift + stretchBleed
+    }
+
     /// Rect used for both the tracking area and collapse hit-testing: a plain rectangle around the
     /// body, the switcher pill and the gap between them, outset by the hit slop on all sides.
     private func expandedHitRect(body: CGRect, dock: CGRect) -> CGRect {
         let slop = IslandMetrics.hitSlop + (model.isExpanded ? 2 : 0)
         var rect = body.insetBy(dx: -slop, dy: -slop)
+        if !model.isExpanded && model.lockPhase == .unlocked {
+            let slots = model.liveActivitySlots
+            if slots.left != nil || slots.right != nil {
+                let spec = currentSpec()
+                let circleSize = min(spec.body.height, 34)
+                let spacing: CGFloat = 8
+                let extra = spec.ear.width + spacing + circleSize + 16
+                if slots.left != nil {
+                    rect = rect.union(CGRect(x: body.minX - extra, y: body.minY - 8,
+                                             width: extra, height: body.height + 16))
+                }
+                if slots.right != nil {
+                    rect = rect.union(CGRect(x: body.maxX, y: body.minY - 8,
+                                             width: extra, height: body.height + 16))
+                }
+            }
+        }
         if !dock.isEmpty {
             rect = rect.union(dock.insetBy(dx: -slop, dy: -slop))
             rect = rect.union(CGRect(x: min(rect.minX, dock.minX), y: min(rect.minY, dock.minY),
@@ -850,10 +879,12 @@ final class IslandPanelController {
         let scale = settings.dockScale
         let dx = settings.dockOffsetX
         let dy = settings.dockOffsetY
+        let slots = model.liveActivitySlots
         return [spec.body.width, spec.body.height, spec.panelSize.width,
                 dock.minX, dock.minY, dock.width, dock.height,
                 CGFloat(editing), CGFloat(expanded), CGFloat(scale), CGFloat(dx), CGFloat(dy),
-                model.panelSize.width, model.panelSize.height, timer.isActive ? 1 : 0]
+                model.panelSize.width, model.panelSize.height, timer.isActive ? 1 : 0,
+                slots.left != nil ? 1 : 0, slots.right != nil ? 1 : 0]
     }
 
     private func layoutDidChange() {

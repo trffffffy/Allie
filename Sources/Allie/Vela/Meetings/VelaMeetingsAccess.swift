@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMeetingsAccess.swift
+//  VelaMeetingsAccess.swift
 //  Droppy
 //
 //  Asking before reading anything, and joining.
@@ -20,7 +20,7 @@ import DroppyKit
 //  Nobody can answer a locked Mac or a dark display, so auto-join waits
 //  for the person to come back (within its grace after the start), and a
 //  question it asked goes away unanswered once that grace is over, the
-//  meeting has ended, or the Mac locks (`ThunderstormAutoJoinQuestion`). A
+//  meeting has ended, or the Mac locks (`VelaAutoJoinQuestion`). A
 //  meeting that has ended is never opened, whatever was answered.
 //
 
@@ -30,7 +30,7 @@ import EventKit
 import Foundation
 
 @MainActor
-enum ThunderstormMeetingsAccess {
+enum VelaMeetingsAccess {
     /// Whether anything can be read: the Mac's calendars, or Google
     /// Calendar connected in Droppy.
     static var canRead: Bool {
@@ -41,10 +41,10 @@ enum ThunderstormMeetingsAccess {
     /// Makes sure Meetings is on and can read, asking whatever has not been
     /// asked. True when it is ready.
     static func ensureOn() async -> Bool {
-        if ThunderstormMeetingsSettings.isEnabled {
+        if VelaMeetingsSettings.isEnabled {
             if canRead { return true }
             if await requestCalendarAccess() { return true }
-            ThunderstormStatus.failure(
+            VelaStatus.failure(
                 String(localized: "Vela can't read your calendars"),
                 openSettings: { openCalendarSettings() }
             )
@@ -67,14 +67,14 @@ enum ThunderstormMeetingsAccess {
         guard agreed else { return false }
         let granted = await requestCalendarAccess()
         guard granted || GoogleCalendarAuthManager.shared.isConnected else {
-            ThunderstormStatus.failure(
+            VelaStatus.failure(
                 String(localized: "Vela can't read your calendars"),
                 openSettings: { openCalendarSettings() }
             )
             return false
         }
-        ThunderstormMeetingsSettings.isEnabled = true
-        ThunderstormMeetings.shared.reload()
+        VelaMeetingsSettings.isEnabled = true
+        VelaMeetings.shared.reload()
         return true
     }
 
@@ -141,21 +141,21 @@ enum ThunderstormMeetingsAccess {
 }
 
 @MainActor
-enum ThunderstormMeetingJoiner {
+enum VelaMeetingJoiner {
     /// "Join Next Meeting": the meeting whose card is up, else the next one.
     static func joinNext() async {
-        guard await ThunderstormMeetingsAccess.ensureOn() else { return }
-        var meeting = ThunderstormMeetings.shared.nextToJoin()
+        guard await VelaMeetingsAccess.ensureOn() else { return }
+        var meeting = VelaMeetings.shared.nextToJoin()
         if meeting == nil {
             // Just turned on: the first read may still be on its way.
             try? await Task.sleep(for: .milliseconds(700))
-            meeting = ThunderstormMeetings.shared.nextToJoin()
+            meeting = VelaMeetings.shared.nextToJoin()
         }
         guard let meeting else {
-            ThunderstormStatus.neutral(String(localized: "No meetings coming up"))
+            VelaStatus.neutral(String(localized: "No meetings coming up"))
             return
         }
-        ThunderstormMeetingLinks.join(meeting)
+        VelaMeetingLinks.join(meeting)
     }
 
     /// Whether nobody can be at the Mac to answer: the session is locked,
@@ -166,18 +166,18 @@ enum ThunderstormMeetingJoiner {
     }
 
     /// Auto-join, as `meeting` starts.
-    static func autoJoin(_ meeting: ThunderstormMeeting) async {
-        guard ThunderstormAutoJoinQuestion.canStillAsk(meeting) else { return }
+    static func autoJoin(_ meeting: VelaMeeting) async {
+        guard VelaAutoJoinQuestion.canStillAsk(meeting) else { return }
         // The camera check replaces the question: the preview is where the
         // person decides.
-        if ThunderstormMeetingsSettings.checksCamera,
+        if VelaMeetingsSettings.checksCamera,
            AVCaptureDevice.authorizationStatus(for: .video) == .authorized {
-            if await ThunderstormCameraCheck.ask(before: meeting) {
+            if await VelaCameraCheck.ask(before: meeting) {
                 joinIfNotOver(meeting)
             }
             return
         }
-        if ThunderstormMeetingsSettings.autoJoinAsks {
+        if VelaMeetingsSettings.autoJoinAsks {
             let alert = NSAlert()
             alert.alertStyle = .informational
             alert.messageText = String(localized: "\(meeting.title) is starting")
@@ -186,7 +186,7 @@ enum ThunderstormMeetingJoiner {
             alert.droppySymbol = "video.fill"
             alert.addButton(withTitle: String(localized: "Join Meeting"))
             alert.addButton(withTitle: String(localized: "Not now"))
-            let response = await ThunderstormAutoJoinQuestion.ask(alert, for: meeting)
+            let response = await VelaAutoJoinQuestion.ask(alert, for: meeting)
             guard response == .alertFirstButtonReturn else { return }
         }
         joinIfNotOver(meeting)
@@ -194,9 +194,9 @@ enum ThunderstormMeetingJoiner {
 
     /// Opens the meeting unless it has ended meanwhile: a question answered
     /// at the last moment never opens a call that is over.
-    private static func joinIfNotOver(_ meeting: ThunderstormMeeting) {
+    private static func joinIfNotOver(_ meeting: VelaMeeting) {
         guard Date() < meeting.end, !isUnattended else { return }
-        ThunderstormMeetingLinks.join(meeting)
+        VelaMeetingLinks.join(meeting)
     }
 }
 
@@ -208,27 +208,27 @@ enum ThunderstormMeetingJoiner {
 /// sleep. The camera check's camera stops with it, so its light never stays
 /// on over an empty desk, and no stale question waits on the next unlock.
 @MainActor
-enum ThunderstormAutoJoinQuestion {
+enum VelaAutoJoinQuestion {
     /// The questions up now.
     private static var asking: [NSAlert] = []
     /// Lock and display sleep, followed only while a question is up.
     private static var observers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
 
     /// When a question about `meeting` is taken back.
-    static func deadline(for meeting: ThunderstormMeeting) -> Date {
-        min(meeting.start.addingTimeInterval(ThunderstormMeetings.autoJoinGrace), meeting.end)
+    static func deadline(for meeting: VelaMeeting) -> Date {
+        min(meeting.start.addingTimeInterval(VelaMeetings.autoJoinGrace), meeting.end)
     }
 
     /// Whether `meeting` can still be asked about.
-    static func canStillAsk(_ meeting: ThunderstormMeeting) -> Bool {
-        Date() < deadline(for: meeting) && !ThunderstormMeetingJoiner.isUnattended
+    static func canStillAsk(_ meeting: VelaMeeting) -> Bool {
+        Date() < deadline(for: meeting) && !VelaMeetingJoiner.isUnattended
     }
 
     /// Asks `alert` with the safe answer on Return and Escape, and takes it
     /// back at `deadline(for:)`, on lock or on display sleep.
-    static func ask(_ alert: NSAlert, for meeting: ThunderstormMeeting) async -> NSApplication.ModalResponse {
+    static func ask(_ alert: NSAlert, for meeting: VelaMeeting) async -> NSApplication.ModalResponse {
         let delay = deadline(for: meeting).timeIntervalSinceNow
-        guard delay > 0, !ThunderstormMeetingJoiner.isUnattended else { return .cancel }
+        guard delay > 0, !VelaMeetingJoiner.isUnattended else { return .cancel }
         asking.append(alert)
         startWatching()
         let timeout = Task { @MainActor in
@@ -255,7 +255,7 @@ enum ThunderstormAutoJoinQuestion {
         for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
             let token = workspace.addObserver(forName: name, object: nil, queue: .main) { _ in
                 withMainThreadIsolation {
-                    ThunderstormAutoJoinQuestion.withdrawAll()
+                    VelaAutoJoinQuestion.withdrawAll()
                 }
             }
             observers.append((workspace, token))
@@ -267,7 +267,7 @@ enum ThunderstormAutoJoinQuestion {
             queue: .main
         ) { _ in
             withMainThreadIsolation {
-                ThunderstormAutoJoinQuestion.withdrawAll()
+                VelaAutoJoinQuestion.withdrawAll()
             }
         }
         observers.append((distributed, token))

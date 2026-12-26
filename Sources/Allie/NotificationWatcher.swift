@@ -1,6 +1,6 @@
 import AppKit
 import ApplicationServices
-import DroppyKit
+import AllieKit
 import Observation
 
 /// A notification as the notch shows it, read from Notification Center's banner.

@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormFavoritesStrip.swift
+//  VelaFavoritesStrip.swift
 //  Droppy
 //
 //  The compact bar's favourites: up to five of them as icons at the trailing
@@ -12,36 +12,36 @@ import AppKit
 import SwiftUI
 
 @MainActor
-enum ThunderstormFavoritesStripLoader {
+enum VelaFavoritesStripLoader {
     /// How many favourites the bar shows before the overflow button.
     static let visibleCount = 5
 
     /// Every favourite that can be shown, in pinned order, each as the row
-    /// search finds it as (`ThunderstormEntryResolver`).
-    static func load() -> [ThunderstormSearchResult] {
-        ThunderstormFavoritesStore.shared.keys.compactMap { ThunderstormEntryResolver.row(for: $0) }
+    /// search finds it as (`VelaEntryResolver`).
+    static func load() -> [VelaSearchResult] {
+        VelaFavoritesStore.shared.keys.compactMap { VelaEntryResolver.row(for: $0) }
     }
 }
 
 /// The icons themselves.
-struct ThunderstormFavoritesStrip: View {
-    let favorites: [ThunderstormSearchResult]
+struct VelaFavoritesStrip: View {
+    let favorites: [VelaSearchResult]
     let isOverflowOpen: Bool
-    let onOpen: (ThunderstormSearchResult) -> Void
+    let onOpen: (VelaSearchResult) -> Void
     let onOverflow: () -> Void
 
     var body: some View {
-        HStack(spacing: ThunderstormStyle.Gap.tight) {
-            ForEach(Array(favorites.prefix(ThunderstormFavoritesStripLoader.visibleCount).enumerated()), id: \.element.id) { index, favorite in
-                ThunderstormFavoriteStripButton(result: favorite, slot: index) {
+        HStack(spacing: VelaStyle.Gap.tight) {
+            ForEach(Array(favorites.prefix(VelaFavoritesStripLoader.visibleCount).enumerated()), id: \.element.id) { index, favorite in
+                VelaFavoriteStripButton(result: favorite, slot: index) {
                     onOpen(favorite)
                 }
             }
-            if favorites.count > ThunderstormFavoritesStripLoader.visibleCount {
-                ThunderstormStripIconButton(isSelected: isOverflowOpen, help: String(localized: "More favorites"), action: onOverflow) {
+            if favorites.count > VelaFavoritesStripLoader.visibleCount {
+                VelaStripIconButton(isSelected: isOverflowOpen, help: String(localized: "More favorites"), action: onOverflow) {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: ThunderstormStyle.scaled(12), weight: .semibold))
-                        .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                        .font(.system(size: VelaStyle.scaled(12), weight: .semibold))
+                        .foregroundStyle(VelaStyle.Ink.secondary)
                 }
             }
         }
@@ -49,39 +49,39 @@ struct ThunderstormFavoritesStrip: View {
     }
 }
 
-private struct ThunderstormFavoriteStripButton: View {
-    let result: ThunderstormSearchResult
+private struct VelaFavoriteStripButton: View {
+    let result: VelaSearchResult
     let slot: Int
     let action: () -> Void
 
     /// ⌘ alone: the whole pointer state also publishes every hover arming
     /// and disarming, which these buttons never draw.
-    @ObservedObject private var command = ThunderstormPointerState.shared.command
+    @ObservedObject private var command = VelaPointerState.shared.command
     @State private var loadedIcon: NSImage?
     /// A script icon's dark variant follows the launcher's appearance.
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        ThunderstormStripIconButton(isSelected: false, help: result.title, action: action) {
+        VelaStripIconButton(isSelected: false, help: result.title, action: action) {
             ZStack {
                 Image(nsImage: icon)
                     .resizable()
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
-                    .frame(width: ThunderstormStyle.Metric.stripIcon, height: ThunderstormStyle.Metric.stripIcon)
+                    .frame(width: VelaStyle.Metric.stripIcon, height: VelaStyle.Metric.stripIcon)
                     .opacity(command.isHeld ? 0.35 : 1)
                 if command.isHeld {
                     Text(verbatim: String(slot + 1))
-                        .font(.system(size: ThunderstormStyle.scaled(12), weight: .bold))
+                        .font(.system(size: VelaStyle.scaled(12), weight: .bold))
                         .monospacedDigit()
-                        .foregroundStyle(ThunderstormStyle.Ink.primary)
+                        .foregroundStyle(VelaStyle.Ink.primary)
                 }
             }
         }
         .task(id: result.id + (colorScheme == .dark ? "|dark" : "|light")) {
             if loadedIcon != nil { loadedIcon = nil }
-            guard ThunderstormIconProvider.shared.iconIfAvailable(for: result) == nil,
-                  let image = try? await ThunderstormIconProvider.shared.loadIcon(for: result),
+            guard VelaIconProvider.shared.iconIfAvailable(for: result) == nil,
+                  let image = try? await VelaIconProvider.shared.loadIcon(for: result),
                   !Task.isCancelled else { return }
             loadedIcon = image
         }
@@ -90,13 +90,13 @@ private struct ThunderstormFavoriteStripButton: View {
 
     private var icon: NSImage {
         loadedIcon
-            ?? ThunderstormIconProvider.shared.iconIfAvailable(for: result)
-            ?? ThunderstormIconProvider.shared.placeholderIcon(for: result)
+            ?? VelaIconProvider.shared.iconIfAvailable(for: result)
+            ?? VelaIconProvider.shared.placeholderIcon(for: result)
     }
 }
 
 /// A square button in the bar with the rows' hover fill.
-private struct ThunderstormStripIconButton<Label: View>: View {
+private struct VelaStripIconButton<Label: View>: View {
     let isSelected: Bool
     let help: String
     let action: () -> Void
@@ -107,11 +107,11 @@ private struct ThunderstormStripIconButton<Label: View>: View {
     var body: some View {
         Button(action: action) {
             label()
-                .frame(width: ThunderstormStyle.Metric.stripIcon + ThunderstormStyle.Gap.snug * 2,
-                       height: ThunderstormStyle.Metric.stripIcon + ThunderstormStyle.Gap.snug * 2)
+                .frame(width: VelaStyle.Metric.stripIcon + VelaStyle.Gap.snug * 2,
+                       height: VelaStyle.Metric.stripIcon + VelaStyle.Gap.snug * 2)
                 .background(
-                    RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.footerButton, style: .continuous)
-                        .fill(isSelected ? ThunderstormStyle.Ink.selectedRow : hovered ? ThunderstormStyle.Ink.hoveredRow : Color.clear)
+                    RoundedRectangle(cornerRadius: VelaStyle.Corner.footerButton, style: .continuous)
+                        .fill(isSelected ? VelaStyle.Ink.selectedRow : hovered ? VelaStyle.Ink.hoveredRow : Color.clear)
                 )
                 .contentShape(Rectangle())
         }

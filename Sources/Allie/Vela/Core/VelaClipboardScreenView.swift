@@ -1,11 +1,11 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormClipboardScreenView.swift
+//  VelaClipboardScreenView.swift
 //  Droppy
 //
 //  The Clipboard screen's body: the type filters across the top, the list on
 //  the left, the highlighted entry on the right. The screen
-//  (`ThunderstormClipboardScreen`) holds the state; this only draws it.
+//  (`VelaClipboardScreen`) holds the state; this only draws it.
 //  Hover lives on each row, so moving the pointer repaints the rows it
 //  crosses and nothing else.
 //
@@ -13,15 +13,15 @@ import DroppyKit
 import AppKit
 import SwiftUI
 
-struct ThunderstormClipboardScreenView: View {
-    @ObservedObject var screen: ThunderstormClipboardScreen
-    @ObservedObject private var textIndex = ThunderstormClipboardTextIndex.shared
+struct VelaClipboardScreenView: View {
+    @ObservedObject var screen: VelaClipboardScreen
+    @ObservedObject private var textIndex = VelaClipboardTextIndex.shared
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         VStack(spacing: 0) {
-            ThunderstormClipboardFilterBar(screen: screen)
+            VelaClipboardFilterBar(screen: screen)
             content
         }
     }
@@ -30,10 +30,10 @@ struct ThunderstormClipboardScreenView: View {
     private var content: some View {
         let listing = screen.listing
         if !screen.hasLoaded {
-            ThunderstormEmptyResults(text: "", isSearching: true)
+            VelaEmptyResults(text: "", isSearching: true)
                 .padding(.bottom, Style.Metric.footerHeight)
         } else if listing.rows.isEmpty {
-            ThunderstormEmptyResults(text: emptyText(for: listing), symbolName: "doc.on.clipboard")
+            VelaEmptyResults(text: emptyText(for: listing), symbolName: "doc.on.clipboard")
                 .padding(.bottom, Style.Metric.footerHeight)
         } else {
             HStack(spacing: 0) {
@@ -51,7 +51,7 @@ struct ThunderstormClipboardScreenView: View {
         }
     }
 
-    private func emptyText(for listing: ThunderstormClipboardListing) -> String {
+    private func emptyText(for listing: VelaClipboardListing) -> String {
         if !ClipboardManager.isFeatureEnabled {
             return String(localized: "Clipboard history is off. Turn it on in Settings, Clipboard.")
         }
@@ -69,7 +69,7 @@ struct ThunderstormClipboardScreenView: View {
 
     // MARK: - List
 
-    private func list(_ listing: ThunderstormClipboardListing) -> some View {
+    private func list(_ listing: VelaClipboardListing) -> some View {
         let pinnedSlots = Dictionary(
             listing.pinnedRows.prefix(10).enumerated().map { ($0.element.item.id, $0.offset) },
             uniquingKeysWith: { first, _ in first }
@@ -79,7 +79,7 @@ struct ThunderstormClipboardScreenView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(listing.sections.enumerated()), id: \.element.id) { offset, section in
-                        ThunderstormSectionHeader(title: section.title, isFirst: offset == 0)
+                        VelaSectionHeader(title: section.title, isFirst: offset == 0)
                         ForEach(section.matches) { match in
                             row(match, pinnedSlot: section.kind == .pinned ? pinnedSlots[match.item.id] : nil, selection: selection)
                                 .id(match.item.id)
@@ -104,13 +104,13 @@ struct ThunderstormClipboardScreenView: View {
 
     @ViewBuilder
     private func row(
-        _ match: ThunderstormClipboardMatch,
+        _ match: VelaClipboardMatch,
         pinnedSlot: Int?,
         selection: [ClipboardItem]
     ) -> some View {
         let id = match.item.id
         let isSelected = screen.isSelected(id)
-        let base = ThunderstormClipboardRow(
+        let base = VelaClipboardRow(
             match: match,
             isSelected: isSelected,
             isHighlighted: id == screen.selectedID,
@@ -127,7 +127,7 @@ struct ThunderstormClipboardScreenView: View {
         .contextMenu {
             // The entry's actions are built when the menu draws, not on every
             // redraw of the list.
-            ThunderstormClipboardContextMenu(screen: screen, item: match.item)
+            VelaClipboardContextMenu(screen: screen, item: match.item)
         }
 
         if selection.count > 1, isSelected {
@@ -136,7 +136,7 @@ struct ThunderstormClipboardScreenView: View {
             // once a drag starts.
             base.overlay {
                 MultiFileDragOverlay(
-                    writersProvider: { ThunderstormClipboardService.dragWriters(for: selection) },
+                    writersProvider: { VelaClipboardService.dragWriters(for: selection) },
                     onClick: { clickCount, modifiers in
                         if clickCount >= 2 {
                             screen.performReturn(on: id)
@@ -146,7 +146,7 @@ struct ThunderstormClipboardScreenView: View {
                     }
                 )
             }
-        } else if !match.item.isConcealed, ThunderstormClipboardService.canDrag(match.item) {
+        } else if !match.item.isConcealed, VelaClipboardService.canDrag(match.item) {
             // A password manager's entry never leaves as a file.
             base.onDrag {
                 screen.click(id, modifiers: [])
@@ -154,7 +154,7 @@ struct ThunderstormClipboardScreenView: View {
                 // drop, so Droppy's own drag watcher is told up front (the
                 // shelf and basket open for it).
                 DragMonitor.shared.forceSetDragging(true, location: NSEvent.mouseLocation)
-                guard let provider = ThunderstormClipboardService.dragItemProvider(for: match.item) else {
+                guard let provider = VelaClipboardService.dragItemProvider(for: match.item) else {
                     DragMonitor.shared.forceSetDragging(false, location: NSEvent.mouseLocation)
                     return NSItemProvider()
                 }
@@ -171,9 +171,9 @@ struct ThunderstormClipboardScreenView: View {
     private var preview: some View {
         let items = screen.selectedItems
         if items.count > 1 {
-            ThunderstormClipboardSelectionSummary(items: items)
+            VelaClipboardSelectionSummary(items: items)
         } else if let match = screen.selectedMatch {
-            ThunderstormClipboardPreview(
+            VelaClipboardPreview(
                 item: match.item,
                 title: match.title,
                 kind: match.kind,
@@ -188,11 +188,11 @@ struct ThunderstormClipboardScreenView: View {
 
 /// All, each type, and each of Droppy's tags, as one row of chips. ⌘P and
 /// ⇧⌘P step through them; a click picks one.
-private struct ThunderstormClipboardFilterBar: View {
-    @ObservedObject var screen: ThunderstormClipboardScreen
+private struct VelaClipboardFilterBar: View {
+    @ObservedObject var screen: VelaClipboardScreen
     @ObservedObject private var manager = ClipboardManager.shared
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         let active = screen.activeFilter
@@ -207,7 +207,7 @@ private struct ThunderstormClipboardFilterBar: View {
             }
             .scrollIndicators(.hidden)
 
-            ThunderstormKeyCaps(caps: ["⌘", "P"])
+            VelaKeyCaps(caps: ["⌘", "P"])
                 .padding(.trailing, Style.Gap.loose)
                 .help(String(localized: "Next Filter"))
         }
@@ -215,7 +215,7 @@ private struct ThunderstormClipboardFilterBar: View {
         .padding(.bottom, Style.Gap.tight)
     }
 
-    private func chip(for filter: ThunderstormClipboardScreen.Filter, isActive: Bool) -> some View {
+    private func chip(for filter: VelaClipboardScreen.Filter, isActive: Bool) -> some View {
         Button {
             screen.apply(filter)
         } label: {
@@ -247,7 +247,7 @@ private struct ThunderstormClipboardFilterBar: View {
         .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
-    private func title(of filter: ThunderstormClipboardScreen.Filter) -> String {
+    private func title(of filter: VelaClipboardScreen.Filter) -> String {
         switch filter {
         case .all: return String(localized: "All")
         case .kind(let kind): return kind.title
@@ -259,8 +259,8 @@ private struct ThunderstormClipboardFilterBar: View {
 // MARK: - Context menu
 
 /// The ⌘K actions for one entry, as the native menu a right click opens.
-private struct ThunderstormClipboardContextMenu: View {
-    let screen: ThunderstormClipboardScreen
+private struct VelaClipboardContextMenu: View {
+    let screen: VelaClipboardScreen
     let item: ClipboardItem
 
     var body: some View {
@@ -287,10 +287,10 @@ private struct ThunderstormClipboardContextMenu: View {
 
 /// The right-hand pane while several entries are selected: how many, and
 /// their names.
-private struct ThunderstormClipboardSelectionSummary: View {
+private struct VelaClipboardSelectionSummary: View {
     let items: [ClipboardItem]
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         VStack(alignment: .leading, spacing: Style.Gap.loose) {
@@ -304,13 +304,13 @@ private struct ThunderstormClipboardSelectionSummary: View {
             }
             VStack(alignment: .leading, spacing: Style.Gap.snug) {
                 ForEach(items.prefix(12), id: \.id) { item in
-                    Text(verbatim: ThunderstormClipboardSearch.title(for: item))
+                    Text(verbatim: VelaClipboardSearch.title(for: item))
                         .font(Style.Fonts.listAccessory)
                         .foregroundStyle(Style.Ink.secondary)
                         .lineLimit(1)
                 }
                 if items.count > 12 {
-                    Text(verbatim: String(localized: "thunderstorm.clipboard.more-item-count", defaultValue: "and \(items.count - 12) more"))
+                    Text(verbatim: String(localized: "vela.clipboard.more-item-count", defaultValue: "and \(items.count - 12) more"))
                         .font(Style.Fonts.listAccessory)
                         .foregroundStyle(Style.Ink.tertiary)
                 }

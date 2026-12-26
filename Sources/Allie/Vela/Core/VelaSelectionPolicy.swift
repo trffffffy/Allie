@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
-/// Which row Thunderstorm highlights after a wave of results lands.
+/// Which row Vela highlights after a wave of results lands.
 ///
-/// Thunderstorm's search is progressive on purpose: in-memory catalogs
+/// Vela's search is progressive on purpose: in-memory catalogs
 /// (commands, integrations, apps) paint first, the RAM path index lands next,
 /// utility intents and Spotlight fill in last. Every stage replaces the whole
 /// list, re-sorted by score, so a later wave can insert better matches *above*
@@ -23,8 +23,8 @@ import Foundation
 /// commits is a worse bug than the one this policy fixes.
 ///
 /// Pure and dependency free so it can be compiled and run as a behavioural
-/// oracle: see `scripts/tests/ThunderstormSelectionPolicyTests.swift`.
-enum ThunderstormSelectionPolicy {
+/// oracle: see `scripts/tests/VelaSelectionPolicyTests.swift`.
+enum VelaSelectionPolicy {
     /// Who last moved the highlight for the query that is currently typed.
     enum SelectionOwner: Equatable {
         /// Nobody has touched it since the query changed, so the selection

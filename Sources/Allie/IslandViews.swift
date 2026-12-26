@@ -1,5 +1,5 @@
 import AppKit
-import DroppyKit
+import AllieKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -7,16 +7,14 @@ import UniformTypeIdentifiers
 /// shelf) in wings beside the notch; open, it shows one section (Now Playing or Shelf).
 enum NotchContent: Equatable {
     case idle, music, shelf, lock, drop, open, hud, touchID, notification, notificationReply, status, battery, deviceBanner, voiceMemo,
-         device, drive, event, timer, agent, agentAlert, lockMusic, extensionActivity
+         device, drive, event, timer, agent, agentAlert, lockMusic, extensionActivity, liveActivity
 
     /// Closed, the most time-sensitive thing wins: a battery alert, a timer that just finished, an
     /// event about to start, a running timer, then music, then the shelf.
     @MainActor static func resolve(model: IslandModel, media: MediaController, shelf: ShelfStore, timer: NotchTimer) -> NotchContent {
         if model.lockPhase != .unlocked {
-            // Music keeps its controls on the lock screen, until a finger is on the sensor.
-            let music = AppSettings.shared.lockScreenMusic && model.lockPhase == .locked && media.hasMedia
-                && (media.isPlaying || model.lockMusicKept)
-            return music && (model.lockFinger ?? .resting) == .resting ? .lockMusic : .lock
+            // Top lock indicator is always a pure black Dynamic Island padlock — never the wide music bar.
+            return .lock
         }
         if model.isDropping { return .drop }
         if model.touchID != nil { return .touchID }
@@ -39,6 +37,19 @@ enum NotchContent: Equatable {
     }
 
     @MainActor static func closed(model: IslandModel, media: MediaController, shelf: ShelfStore, timer: NotchTimer) -> NotchContent {
+        if let main = model.liveActivitySlots.main {
+            switch main.id {
+            case BuiltInActivityID.voiceMemo: return .voiceMemo
+            case BuiltInActivityID.timer: return .timer
+            case BuiltInActivityID.agent: return .agent
+            case BuiltInActivityID.music: return .music
+            case BuiltInActivityID.ext:
+                if model.extensionLiveActivity != nil { return .extensionActivity }
+                return .liveActivity
+            default:
+                return .liveActivity
+            }
+        }
         let settings = AppSettings.shared
         if VoiceMemoStore.shared.isRecording { return .voiceMemo }
         if timer.isActive { return .timer }
@@ -52,8 +63,8 @@ enum NotchContent: Equatable {
               featureContentHeight: CGFloat = Metrics.featureSectionHeight) -> NotchSpec {
         switch self {
         case .idle: geometry.idle
-        case .music, .shelf, .lock, .device, .extensionActivity: geometry.compact
-        case .battery, .timer, .status, .agent, .agentAlert, .hud: geometry.alert
+        case .music, .timer, .shelf, .lock, .device, .extensionActivity, .liveActivity: geometry.compact
+        case .battery, .status, .agent, .agentAlert, .hud: geometry.alert
         case .deviceBanner, .drive: geometry.banner
         case .voiceMemo: geometry.banner
         case .notification: geometry.notificationBanner
@@ -106,9 +117,10 @@ struct IslandRootView: View {
     let calendar: CalendarMonitor
     let timer: NotchTimer
 
-    @State private var bubbleExtraWidth: CGFloat = 0
-    @State private var bubbleShiftX: CGFloat = 0
-    @State private var bubblePressScale: CGFloat = 1.0
+    @State private var rightBubbleExtraWidth: CGFloat = 0
+    @State private var rightBubbleShiftX: CGFloat = 0
+    @State private var leftBubbleExtraWidth: CGFloat = 0
+    @State private var leftBubbleShiftX: CGFloat = 0
 
     private static func spec(for content: NotchContent, model: IslandModel, lift: CGFloat) -> NotchSpec {
         var spec = content.spec(in: model.geometry, model: model)
@@ -157,6 +169,12 @@ struct IslandRootView: View {
             case .extensionActivity:
                 if let activity = model.extensionLiveActivity {
                     ExtensionLiveActivityCompact(activity: activity)
+                        .frame(width: spec.body.width, height: spec.body.height)
+                        .transition(.notchContent(in: Motion.compactIn))
+                }
+            case .liveActivity:
+                if let activity = model.primaryLiveActivity {
+                    LiveActivityCompact(activity: activity)
                         .frame(width: spec.body.width, height: spec.body.height)
                         .transition(.notchContent(in: Motion.compactIn))
                 }
@@ -254,37 +272,90 @@ struct IslandRootView: View {
         }
         .clipShape(shape)
         .background(alignment: .trailing) {
-            if !model.isExpanded, let secondary = model.minimalLiveActivities.first {
+            let slots = model.liveActivitySlots
+            let showBubbles = !model.isExpanded && model.lockPhase == .unlocked
+            if showBubbles, let rightActivity = slots.right {
                 let circleSize = min(spec.body.height, 34)
                 let spacing: CGFloat = 8
                 LiveActivityMinimalBubbleView(
-                    activity: secondary,
+                    activity: rightActivity,
                     baseSize: circleSize,
-                    onFocus: { model.focusLiveActivity(secondary.id) },
-                    onMotionChanged: { extraW, shiftX, scale in
-                        bubbleExtraWidth = extraW
-                        bubbleShiftX = shiftX
-                        bubblePressScale = scale
+                    side: .trailing,
+                    onFocus: {
+                        withAnimation(reduced ? nil : Motion.compact) {
+                            model.focusLiveActivity(rightActivity.id)
+                        }
+                    },
+                    onMotionChanged: { extraW, shiftX, _ in
+                        rightBubbleExtraWidth = extraW
+                        rightBubbleShiftX = shiftX
                         model.bubbleDragOffset = shiftX
                         let gap = spacing + shiftX - extraW * 0.5
                         model.bubbleMergeProgress = Double(max(0, min(1, (10 - gap) / 10)))
                     }
                 )
+                .id(rightActivity.id)
                 .offset(x: circleSize + spacing)
-                .transition(.scale.combined(with: .opacity).animation(reduced ? nil : Motion.compact))
+                .transition(.scale(scale: 0.4).combined(with: .opacity).animation(reduced ? nil : Motion.compact))
+            }
+        }
+        .background(alignment: .leading) {
+            let slots = model.liveActivitySlots
+            let showBubbles = !model.isExpanded && model.lockPhase == .unlocked
+            if showBubbles, let leftActivity = slots.left {
+                let circleSize = min(spec.body.height, 34)
+                let spacing: CGFloat = 8
+                LiveActivityMinimalBubbleView(
+                    activity: leftActivity,
+                    baseSize: circleSize,
+                    side: .leading,
+                    onFocus: {
+                        withAnimation(reduced ? nil : Motion.compact) {
+                            model.focusLiveActivity(leftActivity.id)
+                        }
+                    },
+                    onMotionChanged: { extraW, shiftX, _ in
+                        leftBubbleExtraWidth = extraW
+                        leftBubbleShiftX = shiftX
+                    }
+                )
+                .id(leftActivity.id)
+                .offset(x: -(circleSize + spacing))
+                .transition(.scale(scale: 0.4).combined(with: .opacity).animation(reduced ? nil : Motion.compact))
             }
         }
         .background(alignment: .topLeading) {
-            if !model.isExpanded, model.minimalLiveActivities.first != nil {
-                LiveActivityMetaballBridge(
-                    mainSize: CGSize(width: spec.body.width + 2 * spec.ear.width, height: spec.body.height),
-                    mainShape: shape,
-                    circleSize: min(spec.body.height, 34),
-                    extraWidth: bubbleExtraWidth,
-                    shiftX: bubbleShiftX,
-                    spacing: 8
-                )
+            let slots = model.liveActivitySlots
+            let showBubbles = !model.isExpanded && model.lockPhase == .unlocked
+            let mainSize = CGSize(width: spec.body.width + 2 * spec.ear.width, height: spec.body.height)
+            let circleSize = min(spec.body.height, 34)
+            ZStack(alignment: .topLeading) {
+                if showBubbles, slots.right != nil {
+                    LiveActivityMetaballBridge(
+                        mainSize: mainSize,
+                        mainShape: shape,
+                        circleSize: circleSize,
+                        extraWidth: rightBubbleExtraWidth,
+                        shiftX: rightBubbleShiftX,
+                        spacing: 8,
+                        side: .trailing
+                    )
+                }
+                if showBubbles, slots.left != nil {
+                    LiveActivityMetaballBridge(
+                        mainSize: mainSize,
+                        mainShape: shape,
+                        circleSize: circleSize,
+                        extraWidth: leftBubbleExtraWidth,
+                        shiftX: leftBubbleShiftX,
+                        spacing: 8,
+                        side: .leading
+                    )
+                }
             }
+        }
+        .onChange(of: model.liveActivitySlots) { _, next in
+            model.commitBubbleSlots(next)
         }
         .shadow(color: .black.opacity(model.isExpanded && GlassEnvironmentObserver.shared.effectiveStyle(for: AppSettings.shared.glassAppearance.dynamicGlass.materialStyle) != .black ? 0.15 : 0.38),
                 radius: model.isExpanded ? 14 : 6, y: model.isExpanded ? 5 : 2)
@@ -1196,27 +1267,45 @@ private struct LockCompact: View {
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .padding(.leading, geometry.compactInset + 3)
+                Spacer(minLength: 0)
+                lockGlyph
+                    .padding(.trailing, geometry.compactInset + 4)
             } else if let finger {
                 LockFingerprint(finger: finger)
                     .modifier(Shake(trigger: misses))
                     .padding(.leading, geometry.compactInset + 3)
                     .transition(.opacity)
+                Spacer(minLength: 0)
+                lockGlyph
+                    .padding(.trailing, geometry.compactInset + 4)
+            } else if geometry.hasHardwareNotch {
+                // On notched Macs keep the padlock beside the camera cutout, never behind it.
+                Spacer(minLength: 0)
+                lockGlyph
+                    .padding(.trailing, geometry.compactInset + 4)
+            } else {
+                // On non-notched Macs render a clean centered black pill with the padlock.
+                Spacer(minLength: 0)
+                lockGlyph
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
-            Image(systemName: open ? "lock.open.fill" : "lock.fill")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
-                .contentTransition(.symbolEffect(.replace.magic(fallback: .replace)))
-                .frame(width: Metrics.lockIconBox, alignment: .leading)
-                .padding(.trailing, geometry.compactInset + 4)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var lockGlyph: some View {
+        Image(systemName: open ? "lock.open.fill" : "lock.fill")
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(.white)
+            .contentTransition(.symbolEffect(.replace.magic(fallback: .replace)))
+            .frame(width: Metrics.lockIconBox, alignment: .center)
     }
 }
 
 /// The lock screen's small fingerprint.
 private struct LockFingerprint: View {
     let finger: LockFinger
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let pink = LinearGradient(colors: [Color(red: 1, green: 0.42, blue: 0.47), Color(red: 1, green: 0.22, blue: 0.36)],
                                              startPoint: .top, endPoint: .bottom)
@@ -1226,7 +1315,7 @@ private struct LockFingerprint: View {
         ZStack {
             let glyph = Image(systemName: "touchid").font(.system(size: 15, weight: .regular))
             glyph.foregroundStyle(Self.pink).opacity(finger == .resting ? 0.45 : 0.35)
-            if finger == .reading {
+            if finger == .reading && !reduceMotion {
                 // A band of light rising through it while it reads.
                 TimelineView(.animation) { context in
                     let cycle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9
@@ -3106,6 +3195,7 @@ struct PlayerSection: View {
                 .position(x: width / 2, y: Metrics.scrubberCenterY)
                 .disabled(!media.hasMedia)
                 .opacity(media.hasMedia ? 1 : 0.35)
+                .zIndex(2)
 
             controls
         }

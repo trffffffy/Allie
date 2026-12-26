@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionRuntime.swift
+//  VelaExtensionRuntime.swift
 //  Droppy
 //
 //  What extensions run on, installed only when someone turns extensions on:
@@ -11,11 +11,11 @@ import DroppyKit
 //  - React and its reconciler, the only packages extensions leave for the
 //    host to provide, fetched from the npm registry and checked against the
 //    registry's SHA-512 integrity values.
-//  - The host script (`ThunderstormExtensionHostScript`) and the utilities
-//    an extension may expect next to it (`ThunderstormExtensionUtilsScript`,
+//  - The host script (`VelaExtensionHostScript`) and the utilities
+//    an extension may expect next to it (`VelaExtensionUtilsScript`,
 //    used only when its bundle does not bring its own).
 //
-//  Everything lives under `~/Library/Application Support/Droppy/Thunderstorm/
+//  Everything lives under `~/Library/Application Support/Droppy/Vela/
 //  Extensions/Runtime`, and Remove takes all of it away again.
 //
 
@@ -25,8 +25,8 @@ import Foundation
 import OSLog
 
 @MainActor
-final class ThunderstormExtensionRuntime: ObservableObject {
-    static let shared = ThunderstormExtensionRuntime()
+final class VelaExtensionRuntime: ObservableObject {
+    static let shared = VelaExtensionRuntime()
 
     enum State: Equatable {
         case notInstalled
@@ -43,7 +43,7 @@ final class ThunderstormExtensionRuntime: ObservableObject {
     /// "22.3.0", once known.
     @Published private(set) var nodeVersion: String?
 
-    private let log = Logger(subsystem: "app.getdroppy.Droppy", category: "thunderstorm-extensions")
+    private let log = Logger(subsystem: "app.getdroppy.Droppy", category: "vela-extensions")
 
     /// React 18 is what extensions are built against; the reconciler and
     /// scheduler are the versions that ship with it.
@@ -62,7 +62,7 @@ final class ThunderstormExtensionRuntime: ObservableObject {
     // MARK: - Paths
 
     nonisolated static var baseDirectory: URL {
-        ThunderstormLibrary.storageDirectory.appendingPathComponent("Extensions", isDirectory: true)
+        VelaLibrary.storageDirectory.appendingPathComponent("Extensions", isDirectory: true)
     }
 
     nonisolated static var runtimeDirectory: URL {
@@ -163,8 +163,8 @@ final class ThunderstormExtensionRuntime: ObservableObject {
     private func writeHostScriptIfNeeded() throws {
         try FileManager.default.createDirectory(at: Self.runtimeDirectory, withIntermediateDirectories: true)
         for (source, url) in [
-            (ThunderstormExtensionHostScript.source, Self.hostScriptURL),
-            (ThunderstormExtensionUtilsScript.source, Self.utilsScriptURL),
+            (VelaExtensionHostScript.source, Self.hostScriptURL),
+            (VelaExtensionUtilsScript.source, Self.utilsScriptURL),
         ] {
             let data = Data(source.utf8)
             if let existing = try? Data(contentsOf: url), existing == data { continue }
@@ -188,7 +188,7 @@ final class ThunderstormExtensionRuntime: ObservableObject {
                 nodePath: node.url.path,
                 nodeVersion: node.version,
                 downloaded: node.downloaded,
-                hostScriptVersion: ThunderstormExtensionHostScript.version
+                hostScriptVersion: VelaExtensionHostScript.version
             )
             try writeHostScriptIfNeeded()
             try saveMarker(marker)

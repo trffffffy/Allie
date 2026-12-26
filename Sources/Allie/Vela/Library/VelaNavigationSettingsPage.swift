@@ -1,26 +1,26 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormNavigationSettingsPage.swift
+//  VelaNavigationSettingsPage.swift
 //  Droppy
 //
-//  Settings, Thunderstorm, Window switcher and menus: the window
+//  Settings, Vela, Window switcher and menus: the window
 //  switcher's hotkey (recorded on the Shortcuts page, like every other),
 //  whether menu bar search reads the Apple menu, and the apps it leaves
-//  alone. A category page of Thunderstorm's droplet page
-//  (`ThunderstormSettingsPages`), so a native Form: a `Group` of sections.
+//  alone. A category page of Vela's droplet page
+//  (`VelaSettingsPages`), so a native Form: a `Group` of sections.
 //
 
 import SwiftUI
 
-struct ThunderstormNavigationSettingsPage: View {
-    static let windowSwitcherAnchor = "droplet-thunderstorm-window-switcher"
-    static let appleMenuAnchor = "droplet-thunderstorm-menu-apple"
-    static let leftOutAppsAnchor = "droplet-thunderstorm-menu-apps"
+struct VelaNavigationSettingsPage: View {
+    static let windowSwitcherAnchor = "droplet-vela-window-switcher"
+    static let appleMenuAnchor = "droplet-vela-menu-apple"
+    static let leftOutAppsAnchor = "droplet-vela-menu-apps"
 
-    @AppStorage(ThunderstormNavigationSettings.includesAppleMenuKey)
+    @AppStorage(VelaNavigationSettings.includesAppleMenuKey)
     private var includesAppleMenu = false
 
-    @ObservedObject private var exclusions = ThunderstormMenuSearchExclusions.shared
+    @ObservedObject private var exclusions = VelaMenuSearchExclusions.shared
 
     var body: some View {
         Group {
@@ -41,9 +41,9 @@ struct ThunderstormNavigationSettingsPage: View {
         } content: {
             DropletSettingsCard {
                 ShortcutsSettingsLinkRow(
-                    sectionID: ThunderstormHotkeyCatalog.sectionID,
-                    entryID: ThunderstormHotkeyCatalog.anchorID(
-                        forEntryID: ThunderstormEntryID.command(ThunderstormWindowSwitcherProvider.switcherCommandID)
+                    sectionID: VelaHotkeyCatalog.sectionID,
+                    entryID: VelaHotkeyCatalog.anchorID(
+                        forEntryID: VelaEntryID.command(VelaWindowSwitcherProvider.switcherCommandID)
                     )
                 )
                 .settingsSearchAnchor(Self.windowSwitcherAnchor)
@@ -102,7 +102,7 @@ struct ThunderstormNavigationSettingsPage: View {
         } footer: {
             settingsFooterButtonBar {
                 Button(String(localized: "Add app…")) {
-                    if let bundleID = ThunderstormQuicklinkApps.chooseApp(inLauncher: false) {
+                    if let bundleID = VelaQuicklinkApps.chooseApp(inLauncher: false) {
                         exclusions.add(bundleID)
                     }
                 }
@@ -115,7 +115,7 @@ struct ThunderstormNavigationSettingsPage: View {
 
     private func appRow(_ bundleID: String) -> some View {
         DropletControlRow(
-            title: ThunderstormQuicklinkApps.name(for: bundleID),
+            title: VelaQuicklinkApps.name(for: bundleID),
             localizesTitle: false
         ) {
             Button(String(localized: "Remove")) {

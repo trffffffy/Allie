@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIComposer.swift
+//  VelaAIComposer.swift
 //  Droppy
 //
 //  A chat's composer, the same view in the chat window and in the launcher,
@@ -15,7 +15,7 @@ import DroppyKit
 //  menu circle's, at the circle's height while it holds one line.
 //
 //  Typing reaches the field alone. The pill reads what it shows from a
-//  small snapshot (`ThunderstormAIComposerState`) that changes only when
+//  small snapshot (`VelaAIComposerState`) that changes only when
 //  something it draws does, so a streamed reply never redraws it.
 //
 
@@ -26,7 +26,7 @@ import SwiftUI
 /// What the composer draws, taken from its chat whenever the chat, the
 /// models or the tools change, and published only when it differs.
 @MainActor
-final class ThunderstormAIComposerState: ObservableObject {
+final class VelaAIComposerState: ObservableObject {
     struct Snapshot: Equatable {
         var isReady = false
         var isResponding = false
@@ -35,37 +35,37 @@ final class ThunderstormAIComposerState: ObservableObject {
         /// being written.
         var hasTranscript = false
         var title = ""
-        var attachments: [ThunderstormAIAttachment] = []
+        var attachments: [VelaAIAttachment] = []
         var isAttaching = false
         var queued: String?
         var modelID: String?
         var modelName: String?
-        var model: ThunderstormAIModel?
+        var model: VelaAIModel?
         var fastMode = false
         var modelFullName: String?
         var modelIsLocal = false
-        var efforts: [ThunderstormAIReasoningEffort] = []
-        var effort: ThunderstormAIReasoningEffort = .automatic
+        var efforts: [VelaAIReasoningEffort] = []
+        var effort: VelaAIReasoningEffort = .automatic
         var canSearchWeb = false
         var usesWebSearch = false
         var isStartingTools = false
     }
 
     @Published private(set) var snapshot = Snapshot()
-    private weak var session: ThunderstormAIChatSession?
+    private weak var session: VelaAIChatSession?
     private var observers: Set<AnyCancellable> = []
     private var refreshScheduled = false
 
-    init(session: ThunderstormAIChatSession) {
+    init(session: VelaAIChatSession) {
         self.session = session
         snapshot = Self.snapshot(of: session)
         let changes: [AnyPublisher<Void, Never>] = [
             session.objectWillChange.eraseToAnyPublisher(),
             session.draft.$queued.map { _ in () }.eraseToAnyPublisher(),
-            ThunderstormAIModelCatalog.shared.objectWillChange.eraseToAnyPublisher(),
-            ThunderstormAISettings.shared.objectWillChange.eraseToAnyPublisher(),
-            ThunderstormAICommandLineTools.shared.objectWillChange.eraseToAnyPublisher(),
-            ThunderstormMCPManager.shared.objectWillChange.eraseToAnyPublisher(),
+            VelaAIModelCatalog.shared.objectWillChange.eraseToAnyPublisher(),
+            VelaAISettings.shared.objectWillChange.eraseToAnyPublisher(),
+            VelaAICommandLineTools.shared.objectWillChange.eraseToAnyPublisher(),
+            VelaMCPManager.shared.objectWillChange.eraseToAnyPublisher(),
         ]
         Publishers.MergeMany(changes)
             .sink { [weak self] _ in self?.scheduleRefresh() }
@@ -88,10 +88,10 @@ final class ThunderstormAIComposerState: ObservableObject {
         }
     }
 
-    private static func snapshot(of session: ThunderstormAIChatSession) -> Snapshot {
+    private static func snapshot(of session: VelaAIChatSession) -> Snapshot {
         let model = session.model
         var snapshot = Snapshot()
-        snapshot.isReady = ThunderstormAI.isEnabled && model != nil
+        snapshot.isReady = VelaAI.isEnabled && model != nil
         snapshot.isResponding = session.isResponding
         snapshot.isNewChat = session.conversation.isEmpty
         snapshot.hasTranscript = !session.conversation.messages.isEmpty || session.live != nil
@@ -109,7 +109,7 @@ final class ThunderstormAIComposerState: ObservableObject {
         snapshot.effort = session.reasoningEffort
         snapshot.canSearchWeb = session.canSearchWeb
         snapshot.usesWebSearch = session.conversation.usesWebSearch
-        snapshot.isStartingTools = (model?.capabilities.contains(.tools) ?? false) && ThunderstormMCPManager.shared.isStartingTools
+        snapshot.isStartingTools = (model?.capabilities.contains(.tools) ?? false) && VelaMCPManager.shared.isStartingTools
         return snapshot
     }
 }
@@ -117,7 +117,7 @@ final class ThunderstormAIComposerState: ObservableObject {
 /// Equatable on its chat and its place: the closures it is handed do the
 /// same thing for the same chat, so a parent that redraws (a window title,
 /// a toolbar) never redraws the pill. Its own state still redraws it.
-struct ThunderstormAIComposer: View, Equatable {
+struct VelaAIComposer: View, Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.session === rhs.session && lhs.placement == rhs.placement && lhs.modelPopover === rhs.modelPopover
     }
@@ -140,29 +140,29 @@ struct ThunderstormAIComposer: View, Equatable {
         var refuse: @MainActor (String) -> Void
     }
 
-    let session: ThunderstormAIChatSession
+    let session: VelaAIChatSession
     let placement: Placement
     let actions: Actions
     /// The model popover when something besides the chip opens and closes
     /// it (the launcher's ⌘P and Escape); nil keeps one of the composer's own.
-    var modelPopover: ThunderstormAIModelPopover?
+    var modelPopover: VelaAIModelPopover?
     /// Takes the keyboard back whenever this fires (the launcher opened
     /// again, a screen above it went).
     var focusRequests: AnyPublisher<Void, Never>?
     var onFocusChange: ((Bool) -> Void)?
 
-    @StateObject private var state: ThunderstormAIComposerState
-    @StateObject private var ownModelPopover = ThunderstormAIModelPopover()
+    @StateObject private var state: VelaAIComposerState
+    @StateObject private var ownModelPopover = VelaAIModelPopover()
     @FocusState private var isFocused: Bool
     @State private var showsAttachMenu = false
     @State private var naturalModelWidth: CGFloat?
     @State private var lockedModelWidth: CGFloat?
 
     init(
-        session: ThunderstormAIChatSession,
+        session: VelaAIChatSession,
         placement: Placement,
         actions: Actions,
-        modelPopover: ThunderstormAIModelPopover? = nil,
+        modelPopover: VelaAIModelPopover? = nil,
         focusRequests: AnyPublisher<Void, Never>? = nil,
         onFocusChange: ((Bool) -> Void)? = nil
     ) {
@@ -172,18 +172,18 @@ struct ThunderstormAIComposer: View, Equatable {
         self.modelPopover = modelPopover
         self.focusRequests = focusRequests
         self.onFocusChange = onFocusChange
-        _state = StateObject(wrappedValue: ThunderstormAIComposerState(session: session))
+        _state = StateObject(wrappedValue: VelaAIComposerState(session: session))
     }
 
     private var fontSize: CGFloat {
-        placement == .window ? 14 : ThunderstormStyle.scaled(13)
+        placement == .window ? 14 : VelaStyle.scaled(13)
     }
 
     /// A length at the composer's size: in the launcher it follows the
-    /// launcher's size (Settings, Thunderstorm, General), in the
+    /// launcher's size (Settings, Vela, General), in the
     /// window it stays as Droppy Code draws it.
     private func metric(_ value: CGFloat) -> CGFloat {
-        placement == .window ? value : ThunderstormStyle.scaled(value)
+        placement == .window ? value : VelaStyle.scaled(value)
     }
 
     private var sendDiameter: CGFloat { metric(28) }
@@ -195,17 +195,17 @@ struct ThunderstormAIComposer: View, Equatable {
         case .window:
             return EdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 8)
         case .launcher:
-            let ring = (ThunderstormStyle.Metric.footerCircle - sendDiameter) / 2
+            let ring = (VelaStyle.Metric.footerCircle - sendDiameter) / 2
             return EdgeInsets(top: ring, leading: metric(14), bottom: ring, trailing: ring)
         }
     }
 
     /// A capsule while it holds one line; taller, its ends keep that radius.
     private var cornerRadius: CGFloat {
-        placement == .window ? 22 : ThunderstormStyle.Metric.footerCircle / 2
+        placement == .window ? 22 : VelaStyle.Metric.footerCircle / 2
     }
 
-    private var hint: ThunderstormAIModelSwitchHint {
+    private var hint: VelaAIModelSwitchHint {
         placement == .window ? .chatWindow : .launcher
     }
 
@@ -221,21 +221,21 @@ struct ThunderstormAIComposer: View, Equatable {
                 }
                 if !snapshot.attachments.isEmpty || snapshot.isAttaching {
                     HStack(spacing: 6) {
-                        ThunderstormAIAttachmentStrip(attachments: snapshot.attachments, fontSize: fontSize - 1) { id in
+                        VelaAIAttachmentStrip(attachments: snapshot.attachments, fontSize: fontSize - 1) { id in
                             session.removeAttachment(id)
                         }
                         if snapshot.isAttaching { ProgressView().controlSize(.small) }
                     }
                     .padding(.bottom, 8)
                 }
-                ThunderstormAIComposerField(
+                VelaAIComposerField(
                     draft: session.draft,
                     placeholder: placeholder(snapshot),
                     fontSize: fontSize,
                     minHeight: metric(20),
                     // The launcher's own ink and caret, as its search field
                     // had; the window keeps the system's.
-                    ink: placement == .launcher ? ThunderstormStyle.Ink.primary : nil,
+                    ink: placement == .launcher ? VelaStyle.Ink.primary : nil,
                     isFocused: $isFocused,
                     onSubmit: submit,
                     onDeleteWhenEmpty: { session.removeLastAttachment() }
@@ -247,15 +247,15 @@ struct ThunderstormAIComposer: View, Equatable {
             controls(snapshot)
         }
         .padding(insets)
-        .modifier(ThunderstormAIComposerSurface(placement: placement, cornerRadius: cornerRadius))
+        .modifier(VelaAIComposerSurface(placement: placement, cornerRadius: cornerRadius))
         // The surface that shows the composer starts the chat's tools
-        // (`ThunderstormMCPManager.warmUpSoon`), once it has finished opening.
+        // (`VelaMCPManager.warmUpSoon`), once it has finished opening.
         .onAppear { requestFocus() }
         .onReceive(focusRequests ?? Empty().eraseToAnyPublisher()) { _ in requestFocus() }
         .onChange(of: isFocused) { _, focused in onFocusChange?(focused) }
     }
 
-    private func placeholder(_ snapshot: ThunderstormAIComposerState.Snapshot) -> String {
+    private func placeholder(_ snapshot: VelaAIComposerState.Snapshot) -> String {
         if !snapshot.isReady { return String(localized: "Add a model in Settings to chat") }
         if snapshot.isResponding { return String(localized: "Return stops the reply") }
         return snapshot.isNewChat ? String(localized: "Ask anything…") : String(localized: "Ask a follow-up…")
@@ -304,14 +304,14 @@ struct ThunderstormAIComposer: View, Equatable {
             }
             .foregroundStyle(.secondary)
         }
-        .buttonStyle(ThunderstormAIComposerChipStyle())
+        .buttonStyle(VelaAIComposerChipStyle())
         .focusable(false)
         .help(String(localized: "Edit it before it sends"))
     }
 
     // MARK: Controls
 
-    private func controls(_ snapshot: ThunderstormAIComposerState.Snapshot) -> some View {
+    private func controls(_ snapshot: VelaAIComposerState.Snapshot) -> some View {
         HStack(spacing: 2) {
             attachControl
             if placement == .launcher, snapshot.canSearchWeb, let toggle = actions.toggleWebSearch {
@@ -319,7 +319,7 @@ struct ThunderstormAIComposer: View, Equatable {
                     Image(systemName: "globe")
                         .font(.system(size: fontSize - 2, weight: .semibold))
                 }
-                .buttonStyle(ThunderstormAIComposerChipStyle(isActive: snapshot.usesWebSearch))
+                .buttonStyle(VelaAIComposerChipStyle(isActive: snapshot.usesWebSearch))
                 .focusable(false)
                 .help(snapshot.usesWebSearch ? String(localized: "Stop Searching the Web") : String(localized: "Search the Web"))
                 .accessibilityLabel(Text(verbatim: snapshot.usesWebSearch ? String(localized: "Stop Searching the Web") : String(localized: "Search the Web")))
@@ -332,7 +332,7 @@ struct ThunderstormAIComposer: View, Equatable {
                     .accessibilityLabel(Text(verbatim: String(localized: "Starting tools…")))
             }
             modelChip(snapshot)
-            ThunderstormAIComposerSendButton(
+            VelaAIComposerSendButton(
                 draft: session.draft,
                 isResponding: snapshot.isResponding,
                 hasAttachments: !snapshot.attachments.isEmpty,
@@ -356,7 +356,7 @@ struct ThunderstormAIComposer: View, Equatable {
                 Image(systemName: "paperclip")
                     .font(.system(size: fontSize - 2, weight: .semibold))
             }
-            .buttonStyle(ThunderstormAIComposerChipStyle(isActive: showsAttachMenu))
+            .buttonStyle(VelaAIComposerChipStyle(isActive: showsAttachMenu))
             .focusable(false)
             .help(String(localized: "Attach"))
             .accessibilityLabel(Text(verbatim: String(localized: "Attach")))
@@ -370,7 +370,7 @@ struct ThunderstormAIComposer: View, Equatable {
                 .frame(minWidth: 240)
             }
         case .launcher:
-            ThunderstormAIComposerAttachMenu(fontSize: fontSize, actions: actions)
+            VelaAIComposerAttachMenu(fontSize: fontSize, actions: actions)
         }
     }
 
@@ -386,16 +386,16 @@ struct ThunderstormAIComposer: View, Equatable {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(ThunderstormAIComposerRowStyle(isSelected: false))
+        .buttonStyle(VelaAIComposerRowStyle(isSelected: false))
     }
 
     @ViewBuilder
-    private func modelChip(_ snapshot: ThunderstormAIComposerState.Snapshot) -> some View {
+    private func modelChip(_ snapshot: VelaAIComposerState.Snapshot) -> some View {
         let modelName = snapshot.modelName ?? String(localized: "No model")
         let effortTitle: String? = !snapshot.efforts.isEmpty && snapshot.effort != .automatic ? snapshot.effort.title : nil
         let label = HStack(spacing: 5) {
             if let model = snapshot.model {
-                ThunderstormAIModelIcon(model: model, size: fontSize)
+                VelaAIModelIcon(model: model, size: fontSize)
             }
             if snapshot.fastMode {
                 Image(systemName: "bolt.fill")
@@ -430,13 +430,13 @@ struct ThunderstormAIComposer: View, Equatable {
         // popover, as Droppy Code's composer opens them, in the launcher too:
         // the popover's window is a child of the launcher's panel, so a click
         // in it never reads as a click outside the launcher.
-        ThunderstormAIModelPopoverReader(popover: modelPopover ?? ownModelPopover) { popover in
+        VelaAIModelPopoverReader(popover: modelPopover ?? ownModelPopover) { popover in
             Button {
                 popover.toggle(for: session)
             } label: {
                 label
             }
-            .buttonStyle(ThunderstormAIComposerChipStyle(isActive: popover.isPresented))
+            .buttonStyle(VelaAIComposerChipStyle(isActive: popover.isPresented))
             .focusable(false)
             .help(help)
             .accessibilityLabel(Text(verbatim: String(localized: "Model")))
@@ -444,7 +444,7 @@ struct ThunderstormAIComposer: View, Equatable {
             .accessibilityHint(Text(verbatim: help))
             .popover(isPresented: popover.binding(for: session), arrowEdge: .bottom) {
                 if let picker = popover.picker {
-                    ThunderstormAIModelPanel(picker: picker)
+                    VelaAIModelPanel(picker: picker)
                         .droppySurfaceRole(.floating)
                 }
             }
@@ -459,9 +459,9 @@ struct ThunderstormAIComposer: View, Equatable {
 
 /// Redraws the model chip, and only the chip, as its popover opens and
 /// closes, whoever opened or closed it.
-private struct ThunderstormAIModelPopoverReader<Content: View>: View {
-    @ObservedObject var popover: ThunderstormAIModelPopover
-    @ViewBuilder let content: (ThunderstormAIModelPopover) -> Content
+private struct VelaAIModelPopoverReader<Content: View>: View {
+    @ObservedObject var popover: VelaAIModelPopover
+    @ViewBuilder let content: (VelaAIModelPopover) -> Content
 
     var body: some View {
         content(popover)
@@ -474,9 +474,9 @@ private struct ThunderstormAIModelPopoverReader<Content: View>: View {
 /// launcher's non-activating panel where a popover's own window would not.
 /// A menu's label takes no button style, so it draws the chips' padding and
 /// hover wash itself and matches the chips beside it.
-private struct ThunderstormAIComposerAttachMenu: View {
+private struct VelaAIComposerAttachMenu: View {
     let fontSize: CGFloat
-    let actions: ThunderstormAIComposer.Actions
+    let actions: VelaAIComposer.Actions
 
     @State private var isHovering = false
 
@@ -507,8 +507,8 @@ private struct ThunderstormAIComposerAttachMenu: View {
 
 /// The text itself. The only part of the composer that reads the draft, so
 /// a keystroke redraws the field and nothing around it.
-private struct ThunderstormAIComposerField: View {
-    @ObservedObject var draft: ThunderstormAIChatDraft
+private struct VelaAIComposerField: View {
+    @ObservedObject var draft: VelaAIChatDraft
     let placeholder: String
     let fontSize: CGFloat
     let minHeight: CGFloat
@@ -541,8 +541,8 @@ private struct ThunderstormAIComposerField: View {
 /// follow-up typed meanwhile waits through Return (`submitDraft`), so the
 /// reply is always one click from stopping. It watches only whether
 /// something is typed, never the text.
-private struct ThunderstormAIComposerSendButton: View {
-    let draft: ThunderstormAIChatDraft
+private struct VelaAIComposerSendButton: View {
+    let draft: VelaAIChatDraft
     let isResponding: Bool
     let hasAttachments: Bool
     let isAttaching: Bool
@@ -579,15 +579,15 @@ private struct ThunderstormAIComposerSendButton: View {
 // MARK: - Chrome
 
 /// The pill: Liquid Glass in the window; in the launcher the frosted glass
-/// of the footer's controls (`thunderstormFrostedGlass`, the menu circle's),
+/// of the footer's controls (`velaFrostedGlass`, the menu circle's),
 /// drawn behind the content so its clear tint never reaches the send
 /// button's.
 ///
 /// In the window the transcript scrolls under the pill, so the glass sits on
 /// a legible base, as Droppy Code's composer does: what scrolls past never
 /// shows through what is being typed. No outline.
-private struct ThunderstormAIComposerSurface: ViewModifier {
-    let placement: ThunderstormAIComposer.Placement
+private struct VelaAIComposerSurface: ViewModifier {
+    let placement: VelaAIComposer.Placement
     let cornerRadius: CGFloat
 
     func body(content: Content) -> some View {
@@ -595,7 +595,7 @@ private struct ThunderstormAIComposerSurface: ViewModifier {
         switch placement {
         case .launcher:
             content.background {
-                Color.clear.thunderstormFrostedGlass(in: shape)
+                Color.clear.velaFrostedGlass(in: shape)
             }
         case .window:
             if #available(macOS 26.0, *) {
@@ -621,7 +621,7 @@ private struct ThunderstormAIComposerSurface: ViewModifier {
 
 /// A compact, borderless control inside the pill, where another layer of
 /// glass would muddy it: a flat wash under the pointer, the tint when on.
-private struct ThunderstormAIComposerChipStyle: ButtonStyle {
+private struct VelaAIComposerChipStyle: ButtonStyle {
     var isActive = false
 
     func makeBody(configuration: Configuration) -> some View {
@@ -654,7 +654,7 @@ private struct ThunderstormAIComposerChipStyle: ButtonStyle {
 }
 
 /// A row of a composer popover: full width, a wash under the pointer.
-private struct ThunderstormAIComposerRowStyle: ButtonStyle {
+private struct VelaAIComposerRowStyle: ButtonStyle {
     let isSelected: Bool
 
     func makeBody(configuration: Configuration) -> some View {

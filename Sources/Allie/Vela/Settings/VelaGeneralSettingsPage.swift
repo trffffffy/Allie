@@ -1,39 +1,39 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormGeneralSettingsPage.swift
+//  VelaGeneralSettingsPage.swift
 //  Droppy
 //
-//  Settings, Thunderstorm, General: how the launcher looks, where it opens,
-//  and how its keys and clicks behave. A category page of Thunderstorm's
-//  droplet page (`ThunderstormSettingsPages`), so always a native Form: a
+//  Settings, Vela, General: how the launcher looks, where it opens,
+//  and how its keys and clicks behave. A category page of Vela's
+//  droplet page (`VelaSettingsPages`), so always a native Form: a
 //  `Group` of sections.
 //
 
 import SwiftUI
 
-struct ThunderstormGeneralSettingsPage: View {
-    @AppStorage(ThunderstormPaletteSettings.launcherSizeKey)
-    private var launcherSizeRaw = ThunderstormPaletteSettings.LauncherSize.regular.rawValue
-    @AppStorage(ThunderstormPaletteSettings.velaLookKey)
-    private var velaLookRaw = ThunderstormPaletteSettings.VelaLook.spotlight.rawValue
-    @AppStorage(ThunderstormPaletteSettings.transparencyKey)
-    private var transparency = ThunderstormPaletteSettings.defaultTransparency
-    @AppStorage(ThunderstormPaletteSettings.appearanceKey)
-    private var appearanceRaw = ThunderstormPaletteSettings.Appearance.system.rawValue
-    @AppStorage(ThunderstormPaletteSettings.openOnKey)
-    private var openOnRaw = ThunderstormPaletteSettings.OpenOn.pointerScreen.rawValue
-    @AppStorage(ThunderstormPaletteSettings.favoritesStripKey)
+struct VelaGeneralSettingsPage: View {
+    @AppStorage(VelaPaletteSettings.launcherSizeKey)
+    private var launcherSizeRaw = VelaPaletteSettings.LauncherSize.regular.rawValue
+    @AppStorage(VelaPaletteSettings.velaLookKey)
+    private var velaLookRaw = VelaPaletteSettings.VelaLook.spotlight.rawValue
+    @AppStorage(VelaPaletteSettings.transparencyKey)
+    private var transparency = VelaPaletteSettings.defaultTransparency
+    @AppStorage(VelaPaletteSettings.appearanceKey)
+    private var appearanceRaw = VelaPaletteSettings.Appearance.system.rawValue
+    @AppStorage(VelaPaletteSettings.openOnKey)
+    private var openOnRaw = VelaPaletteSettings.OpenOn.pointerScreen.rawValue
+    @AppStorage(VelaPaletteSettings.favoritesStripKey)
     private var showsFavoritesStrip = true
-    @AppStorage(ThunderstormPaletteSettings.escapeKey)
-    private var escapeRaw = ThunderstormPaletteSettings.EscapeBehavior.goBack.rawValue
-    @AppStorage(ThunderstormPaletteSettings.returnToRootKey)
+    @AppStorage(VelaPaletteSettings.escapeKey)
+    private var escapeRaw = VelaPaletteSettings.EscapeBehavior.goBack.rawValue
+    @AppStorage(VelaPaletteSettings.returnToRootKey)
     private var returnToRootDelay = 0
-    @AppStorage(ThunderstormPaletteSettings.inputSourceKey)
+    @AppStorage(VelaPaletteSettings.inputSourceKey)
     private var inputSourceID = ""
-    @AppStorage(ThunderstormPaletteSettings.openWithKey)
-    private var openWithRaw = ThunderstormPaletteSettings.OpenWith.singleClick.rawValue
+    @AppStorage(VelaPaletteSettings.openWithKey)
+    private var openWithRaw = VelaPaletteSettings.OpenWith.singleClick.rawValue
 
-    @State private var inputSources: [ThunderstormInputSourceSwitcher.Source] = []
+    @State private var inputSources: [VelaInputSourceSwitcher.Source] = []
 
     var body: some View {
         Group {
@@ -51,7 +51,7 @@ struct ThunderstormGeneralSettingsPage: View {
                 settingsUnifiedPickerRow(
                     title: String(localized: "Vela look"),
                     subtitle: String(localized: "Choose the classic floating Spotlight layout or the top Island layout."),
-                    options: ThunderstormPaletteSettings.VelaLook.allCases,
+                    options: VelaPaletteSettings.VelaLook.allCases,
                     localizesTitle: false,
                     localizesInfoTip: false,
                     localizesAccessibilityText: false,
@@ -67,18 +67,18 @@ struct ThunderstormGeneralSettingsPage: View {
                 settingsUnifiedPickerRow(
                     title: String(localized: "Launcher size"),
                     subtitle: String(localized: "How big the launcher's text and rows are."),
-                    options: ThunderstormPaletteSettings.LauncherSize.allCases,
+                    options: VelaPaletteSettings.LauncherSize.allCases,
                     localizesTitle: false,
                     localizesInfoTip: false,
                     localizesAccessibilityText: false,
                     groupPosition: .middle,
-                    isSelected: { $0 == (ThunderstormPaletteSettings.LauncherSize(storedValue: launcherSizeRaw) ?? .regular) },
+                    isSelected: { $0 == (VelaPaletteSettings.LauncherSize(storedValue: launcherSizeRaw) ?? .regular) },
                     action: { launcherSizeRaw = $0.rawValue },
                     content: { size, _, _ in
                         SettingsPickerLabel(title: size.title, localizesTitle: false)
                     }
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-interface-size")
+                .settingsSearchAnchor("droplet-vela-interface-size")
 
                 DropletSliderRow(
                     title: String(localized: "Background clarity"),
@@ -95,12 +95,12 @@ struct ThunderstormGeneralSettingsPage: View {
                     maximumLabel: String(localized: "Clear"),
                     showsValue: false
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-transparency")
+                .settingsSearchAnchor("droplet-vela-transparency")
 
                 settingsUnifiedPickerRow(
                     title: String(localized: "Appearance"),
                     subtitle: String(localized: "Light or dark for the launcher only."),
-                    options: ThunderstormPaletteSettings.Appearance.allCases,
+                    options: VelaPaletteSettings.Appearance.allCases,
                     localizesTitle: false,
                     localizesInfoTip: false,
                     localizesAccessibilityText: false,
@@ -111,7 +111,7 @@ struct ThunderstormGeneralSettingsPage: View {
                         SettingsPickerLabel(title: appearance.title, localizesTitle: false)
                     }
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-appearance")
+                .settingsSearchAnchor("droplet-vela-appearance")
             }
             .settingsSectionOwnsCard()
         } header: {
@@ -119,16 +119,16 @@ struct ThunderstormGeneralSettingsPage: View {
         } footer: {
             settingsFooterButtonBar {
                 Button(String(localized: "Reset transparency")) {
-                    transparency = ThunderstormPaletteSettings.defaultTransparency
+                    transparency = VelaPaletteSettings.defaultTransparency
                 }
                 .disabled(transparency.isFinite
-                    && abs(Self.normalizedTransparency(transparency) - ThunderstormPaletteSettings.defaultTransparency) < 0.001)
+                    && abs(Self.normalizedTransparency(transparency) - VelaPaletteSettings.defaultTransparency) < 0.001)
             }
         }
     }
 
     private static func normalizedTransparency(_ value: Double) -> Double {
-        guard value.isFinite else { return ThunderstormPaletteSettings.defaultTransparency }
+        guard value.isFinite else { return VelaPaletteSettings.defaultTransparency }
         return min(max(value, 0), 1)
     }
 
@@ -142,7 +142,7 @@ struct ThunderstormGeneralSettingsPage: View {
                 settingsUnifiedPickerRow(
                     title: String(localized: "Open on"),
                     subtitle: String(localized: "The display the launcher opens on."),
-                    options: ThunderstormPaletteSettings.OpenOn.allCases,
+                    options: VelaPaletteSettings.OpenOn.allCases,
                     localizesTitle: false,
                     localizesInfoTip: false,
                     localizesAccessibilityText: false,
@@ -153,7 +153,7 @@ struct ThunderstormGeneralSettingsPage: View {
                         SettingsPickerLabel(title: option.title, localizesTitle: false)
                     }
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-open-on")
+                .settingsSearchAnchor("droplet-vela-open-on")
 
                 DropletToggleRow(
                     title: String(localized: "Favorites in the compact bar"),
@@ -162,7 +162,7 @@ struct ThunderstormGeneralSettingsPage: View {
                     localizesInfoTip: false,
                     isOn: $showsFavoritesStrip
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-favorites-strip")
+                .settingsSearchAnchor("droplet-vela-favorites-strip")
             }
         }
     }
@@ -177,7 +177,7 @@ struct ThunderstormGeneralSettingsPage: View {
                 settingsUnifiedPickerRow(
                     title: String(localized: "Escape key"),
                     subtitle: String(localized: "What Escape does in the launcher."),
-                    options: ThunderstormPaletteSettings.EscapeBehavior.allCases,
+                    options: VelaPaletteSettings.EscapeBehavior.allCases,
                     localizesTitle: false,
                     localizesInfoTip: false,
                     localizesAccessibilityText: false,
@@ -188,12 +188,12 @@ struct ThunderstormGeneralSettingsPage: View {
                         SettingsPickerLabel(title: option.title, localizesTitle: false)
                     }
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-escape-key")
+                .settingsSearchAnchor("droplet-vela-escape-key")
 
                 settingsUnifiedPickerRow(
                     title: String(localized: "Return to root search"),
                     subtitle: String(localized: "How long the launcher keeps its place after closing."),
-                    options: ThunderstormPaletteSettings.returnToRootChoices,
+                    options: VelaPaletteSettings.returnToRootChoices,
                     localizesTitle: false,
                     localizesInfoTip: false,
                     localizesAccessibilityText: false,
@@ -201,10 +201,10 @@ struct ThunderstormGeneralSettingsPage: View {
                     isSelected: { $0 == returnToRootDelay },
                     action: { returnToRootDelay = $0 },
                     content: { seconds, _, _ in
-                        SettingsPickerLabel(title: ThunderstormPaletteSettings.returnToRootTitle(seconds), localizesTitle: false)
+                        SettingsPickerLabel(title: VelaPaletteSettings.returnToRootTitle(seconds), localizesTitle: false)
                     }
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-return-to-root")
+                .settingsSearchAnchor("droplet-vela-return-to-root")
 
                 settingsUnifiedPickerRow(
                     title: String(localized: "Keyboard while searching"),
@@ -220,15 +220,15 @@ struct ThunderstormGeneralSettingsPage: View {
                         SettingsPickerLabel(title: inputSourceTitle(id), localizesTitle: false)
                     }
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-keyboard-while-searching")
+                .settingsSearchAnchor("droplet-vela-keyboard-while-searching")
                 .onAppear {
-                    inputSources = ThunderstormInputSourceSwitcher.availableSources()
+                    inputSources = VelaInputSourceSwitcher.availableSources()
                 }
 
                 settingsUnifiedPickerRow(
                     title: String(localized: "Open with"),
                     subtitle: String(localized: "What opens a row in the list."),
-                    options: ThunderstormPaletteSettings.OpenWith.allCases,
+                    options: VelaPaletteSettings.OpenWith.allCases,
                     localizesTitle: false,
                     localizesInfoTip: false,
                     localizesAccessibilityText: false,
@@ -239,7 +239,7 @@ struct ThunderstormGeneralSettingsPage: View {
                         SettingsPickerLabel(title: option.title, localizesTitle: false)
                     }
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-open-with")
+                .settingsSearchAnchor("droplet-vela-open-with")
             }
         }
     }

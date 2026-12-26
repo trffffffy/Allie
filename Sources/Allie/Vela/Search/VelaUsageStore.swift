@@ -1,7 +1,7 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
-struct ThunderstormUsageRecord: Codable, Equatable {
+struct VelaUsageRecord: Codable, Equatable {
     var launches: Int
     var lastOpenedAt: Date
     /// Launches per four hours of the day, from midnight: what the empty
@@ -11,8 +11,8 @@ struct ThunderstormUsageRecord: Codable, Equatable {
 }
 
 @MainActor
-final class ThunderstormUsageStore {
-    static let shared = ThunderstormUsageStore()
+final class VelaUsageStore {
+    static let shared = VelaUsageStore()
     private static let maximumRecordCount = 1200
     private static let staleRecordCutoff: TimeInterval = 60 * 60 * 24 * 180
 
@@ -43,11 +43,11 @@ final class ThunderstormUsageStore {
     /// This has to stay below the smallest gap between two adjacent relevance
     /// tiers in either scorer, so a boost can reorder results *within* a tier
     /// but never lift one across a tier boundary. The tightest gap is in
-    /// `ThunderstormSearchService.matchScore`, between a title-contains match
-    /// (520) and a word-prefix match (1380): 860. `ThunderstormPathIndex` is
+    /// `VelaSearchService.matchScore`, between a title-contains match
+    /// (520) and a word-prefix match (1380): 860. `VelaPathIndex` is
     /// scaled roughly twice as coarse (900 vs 2500), so it is not the binding
     /// constraint. 600 < 860 holds with room to spare, and is mutation-proven in
-    /// `scripts/tests/ThunderstormUsageKeyAgreementTests.swift`.
+    /// `scripts/tests/VelaUsageKeyAgreementTests.swift`.
     nonisolated static let maximumBoost: Double = 600
 
     /// Floor on how often the store re-checks whether its boosted paths still
@@ -56,13 +56,13 @@ final class ThunderstormUsageStore {
     private static let missingPathSweepInterval: TimeInterval = 60
 
     private let defaults = UserDefaults.standard
-    private var records: [String: ThunderstormUsageRecord] = [:] {
+    private var records: [String: VelaUsageRecord] = [:] {
         didSet { cachedFileBoosts = nil }
     }
 
     /// What was opened after typing what: normalized query -> result id ->
     /// how often and when. See `queryPickBoosts(for:)`.
-    private var queryPicks: [String: [String: ThunderstormQueryPick]] = [:]
+    private var queryPicks: [String: [String: VelaQueryPick]] = [:]
     private static let maximumQueryPickQueries = 400
     private static let maximumPicksPerQuery = 6
     private static let maximumQueryPickLength = 64
@@ -87,7 +87,7 @@ final class ThunderstormUsageStore {
     /// the recency curve to matter. `records` and `missingIdentifiers` drop it
     /// on write; the window below covers the decay, and it is far shorter than
     /// any interval over which that curve can reorder two rows.
-    private var cachedFileBoosts: ThunderstormPathBoosts?
+    private var cachedFileBoosts: VelaPathBoosts?
     private var cachedFileBoostsAt: Date = .distantPast
     private static let fileBoostsCacheWindow: TimeInterval = 2
 
@@ -109,12 +109,12 @@ final class ThunderstormUsageStore {
     /// access, which is the only point staleness can have accumulated, and a
     /// single selection cannot cross the 1200 cap between launches.
     func recordSelection(for identifier: String, query: String? = nil) {
-        let current = records[identifier] ?? ThunderstormUsageRecord(launches: 0, lastOpenedAt: .distantPast)
+        let current = records[identifier] ?? VelaUsageRecord(launches: 0, lastOpenedAt: .distantPast)
         let now = Date()
         var buckets = current.hourBuckets ?? Array(repeating: 0, count: Self.hourBucketCount)
         if buckets.count != Self.hourBucketCount { buckets = Array(repeating: 0, count: Self.hourBucketCount) }
         buckets[Self.hourBucket(for: now)] += 1
-        records[identifier] = ThunderstormUsageRecord(
+        records[identifier] = VelaUsageRecord(
             launches: current.launches + 1,
             lastOpenedAt: now,
             hourBuckets: buckets
@@ -127,12 +127,12 @@ final class ThunderstormUsageStore {
 
     /// Remembers that `query` was answered with `identifier`.
     private func recordQueryPick(identifier: String, query: String) {
-        let normalizedQuery = String(ThunderstormStringUtilities.normalized(query).prefix(Self.maximumQueryPickLength))
+        let normalizedQuery = String(VelaStringUtilities.normalized(query).prefix(Self.maximumQueryPickLength))
         guard !normalizedQuery.isEmpty else { return }
         let now = Date()
         var picks = queryPicks[normalizedQuery] ?? [:]
         let current = picks[identifier]
-        picks[identifier] = ThunderstormQueryPick(count: (current?.count ?? 0) + 1, lastPickedAt: now)
+        picks[identifier] = VelaQueryPick(count: (current?.count ?? 0) + 1, lastPickedAt: now)
         if picks.count > Self.maximumPicksPerQuery {
             let kept = picks.sorted { $0.value.lastPickedAt > $1.value.lastPickedAt }.prefix(Self.maximumPicksPerQuery)
             picks = Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
@@ -216,16 +216,16 @@ final class ThunderstormUsageStore {
     // MARK: - Backup
 
     /// Everything the launcher learned, as stored, for a backup
-    /// (`ThunderstormLibraryBackup`).
-    func learnedRankingForBackup() -> (records: [String: ThunderstormUsageRecord], picks: [String: [String: ThunderstormQueryPick]]) {
+    /// (`VelaLibraryBackup`).
+    func learnedRankingForBackup() -> (records: [String: VelaUsageRecord], picks: [String: [String: VelaQueryPick]]) {
         (records, queryPicks)
     }
 
     /// A backup's learned ranking in place of this Mac's: it is replaced on
     /// import, never merged. Pruned as a load is.
     func replaceLearnedRanking(
-        records newRecords: [String: ThunderstormUsageRecord],
-        picks newPicks: [String: [String: ThunderstormQueryPick]]
+        records newRecords: [String: VelaUsageRecord],
+        picks newPicks: [String: [String: VelaQueryPick]]
     ) {
         records = newRecords
         queryPicks = newPicks
@@ -276,7 +276,7 @@ final class ThunderstormUsageStore {
 
     private func persistQueryPicks() {
         guard let data = try? JSONEncoder().encode(queryPicks) else { return }
-        defaults.set(data, forKey: AppPreferenceKey.thunderstormQueryPicks)
+        defaults.set(data, forKey: AppPreferenceKey.velaQueryPicks)
     }
 
     /// Every non-zero boost that belongs to a file, folder or app bundle,
@@ -287,12 +287,12 @@ final class ThunderstormUsageStore {
     /// keys back onto paths. It deliberately does not vend the raw
     /// identifier-keyed dictionary: handing `[String: Double]` to a scorer that
     /// indexes it by `entry.path` is exactly how the boost came to miss on every
-    /// file result, and `ThunderstormPathBoosts` makes that a compile error.
+    /// file result, and `VelaPathBoosts` makes that a compile error.
     ///
     /// Non-file records (commands, settings rows, integrations, utilities, web
     /// destinations) are absent by construction — they have no path to score
     /// against and are looked up individually through `boost(for:)`.
-    func fileBoosts() -> ThunderstormPathBoosts {
+    func fileBoosts() -> VelaPathBoosts {
         let now = Date()
         if let cachedFileBoosts,
            now.timeIntervalSince(cachedFileBoostsAt) < Self.fileBoostsCacheWindow {
@@ -311,10 +311,10 @@ final class ThunderstormUsageStore {
     /// The projection itself, pure so an oracle can drive it end to end into the
     /// real ranker rather than reconstructing it and drifting.
     nonisolated static func fileBoosts(
-        from records: [String: ThunderstormUsageRecord],
+        from records: [String: VelaUsageRecord],
         now: Date,
         missingIdentifiers: Set<String>
-    ) -> ThunderstormPathBoosts {
+    ) -> VelaPathBoosts {
         var result: [String: Double] = [:]
         result.reserveCapacity(records.count)
         for (identifier, record) in records {
@@ -328,7 +328,7 @@ final class ThunderstormUsageStore {
                 result[path] = value
             }
         }
-        return ThunderstormPathBoosts(pathValues: result)
+        return VelaPathBoosts(pathValues: result)
     }
 
     func boost(for identifier: String) -> Double {
@@ -363,7 +363,7 @@ final class ThunderstormUsageStore {
     /// perfectly good place to open or drop something into, and demoting
     /// folders for being empty would bury real destinations for no reason.
     nonisolated static func boost(
-        for record: ThunderstormUsageRecord,
+        for record: VelaUsageRecord,
         now: Date,
         isMissing: Bool
     ) -> Double {
@@ -462,12 +462,12 @@ final class ThunderstormUsageStore {
     }
 
     private func load() {
-        if let data = defaults.data(forKey: AppPreferenceKey.thunderstormQueryPicks),
-           let decoded = try? JSONDecoder().decode([String: [String: ThunderstormQueryPick]].self, from: data) {
+        if let data = defaults.data(forKey: AppPreferenceKey.velaQueryPicks),
+           let decoded = try? JSONDecoder().decode([String: [String: VelaQueryPick]].self, from: data) {
             queryPicks = decoded
         }
-        guard let data = defaults.data(forKey: AppPreferenceKey.thunderstormUsageRecords),
-              let decoded = try? JSONDecoder().decode([String: ThunderstormUsageRecord].self, from: data) else {
+        guard let data = defaults.data(forKey: AppPreferenceKey.velaUsageRecords),
+              let decoded = try? JSONDecoder().decode([String: VelaUsageRecord].self, from: data) else {
             records = [:]
             return
         }
@@ -481,7 +481,7 @@ final class ThunderstormUsageStore {
 
     private func persist() {
         guard let data = try? JSONEncoder().encode(records) else { return }
-        defaults.set(data, forKey: AppPreferenceKey.thunderstormUsageRecords)
+        defaults.set(data, forKey: AppPreferenceKey.velaUsageRecords)
     }
 
     /// Records whose path no longer exists are deliberately not deleted here.
@@ -516,7 +516,7 @@ final class ThunderstormUsageStore {
 }
 
 /// One query's answer: how often it was opened after that query, and when last.
-struct ThunderstormQueryPick: Codable, Equatable {
+struct VelaQueryPick: Codable, Equatable {
     let count: Int
     let lastPickedAt: Date
 }

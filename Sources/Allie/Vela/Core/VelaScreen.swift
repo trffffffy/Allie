@@ -1,12 +1,12 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormScreen.swift
+//  VelaScreen.swift
 //  Droppy
 //
 //  The launcher's screen stack, as packages see it. A package that needs a
 //  screen of its own (the clipboard, file search, an AI chat, a browser of
-//  quicklinks) subclasses `ThunderstormScreen`, registers it under an id, and
-//  pushes it; it never edits ThunderstormView. The launcher draws the
+//  quicklinks) subclasses `VelaScreen`, registers it under an id, and
+//  pushes it; it never edits VelaView. The launcher draws the
 //  screen's body under its own header and footer, gives it the search field,
 //  its ⌘K actions and its keys, and keeps Escape, Delete, ⌘Esc, the back
 //  button and the stack's memory the same on every screen:
@@ -34,8 +34,8 @@ import SwiftUI
 /// placeholder, query, primary action, whether there are actions, the
 /// height), so the body must observe the screen itself.
 @MainActor
-class ThunderstormScreen: ObservableObject, Identifiable {
-    /// The id it is registered under (`ThunderstormScreens.register`), which
+class VelaScreen: ObservableObject, Identifiable {
+    /// The id it is registered under (`VelaScreens.register`), which
     /// is also what a hotkey or a deeplink opens it by.
     let id: String
     /// What the header names it, beside the back button.
@@ -52,7 +52,7 @@ class ThunderstormScreen: ObservableObject, Identifiable {
         }
     }
 
-    /// Set by the stack when a Tab mode opened this screen (`ThunderstormTabModes`).
+    /// Set by the stack when a Tab mode opened this screen (`VelaTabModes`).
     var tabModeID: String?
 
     init(id: String, title: String, symbolName: String, searchPlaceholder: String? = nil) {
@@ -93,11 +93,11 @@ class ThunderstormScreen: ObservableObject, Identifiable {
     func handleKey(_ event: NSEvent) -> Bool { false }
 
     /// What Return and the footer's primary button do.
-    var primaryAction: ThunderstormMenuItem? { nil }
+    var primaryAction: VelaMenuItem? { nil }
 
     /// The ⌘K menu: every action, each with its chord if it has one. The
     /// launcher runs a chord straight from the list.
-    var actions: [ThunderstormMenuItem] { [] }
+    var actions: [VelaMenuItem] { [] }
 
     /// The ⌘K menu's title (the highlighted row's name).
     var actionsTitle: String? { nil }
@@ -120,14 +120,14 @@ class ThunderstormScreen: ObservableObject, Identifiable {
 
 /// Screens by id, so a hotkey, a deeplink or a Tab mode can open one.
 @MainActor
-enum ThunderstormScreens {
-    private static var factories: [String: @MainActor () -> ThunderstormScreen] = [:]
+enum VelaScreens {
+    private static var factories: [String: @MainActor () -> VelaScreen] = [:]
 
-    static func register(id: String, make: @escaping @MainActor () -> ThunderstormScreen) {
+    static func register(id: String, make: @escaping @MainActor () -> VelaScreen) {
         factories[id] = make
     }
 
-    static func make(id: String) -> ThunderstormScreen? {
+    static func make(id: String) -> VelaScreen? {
         factories[id]?()
     }
 
@@ -140,7 +140,7 @@ enum ThunderstormScreens {
 /// order (an AI chat, the clipboard…), then back to root. ⇧Tab goes the
 /// other way. With text typed in root search, Tab hands it to the first
 /// enabled mode that takes typed text (a new AI chat).
-struct ThunderstormTabMode {
+struct VelaTabMode {
     /// The screen it opens, by its registry id.
     let id: String
     /// Smaller first. AI chat is 10, the clipboard 20.
@@ -149,20 +149,20 @@ struct ThunderstormTabMode {
     let acceptsTypedText: Bool
     let isEnabled: @MainActor () -> Bool
     /// The screen, given the text typed in root search when it takes it.
-    let make: @MainActor (_ typedText: String?) -> ThunderstormScreen
+    let make: @MainActor (_ typedText: String?) -> VelaScreen
 }
 
 @MainActor
-enum ThunderstormTabModes {
-    private(set) static var all: [ThunderstormTabMode] = []
+enum VelaTabModes {
+    private(set) static var all: [VelaTabMode] = []
 
-    static func register(_ mode: ThunderstormTabMode) {
+    static func register(_ mode: VelaTabMode) {
         all.removeAll { $0.id == mode.id }
         all.append(mode)
         all.sort { $0.order < $1.order }
     }
 
-    static var enabled: [ThunderstormTabMode] {
+    static var enabled: [VelaTabMode] {
         all.filter { $0.isEnabled() }
     }
 }

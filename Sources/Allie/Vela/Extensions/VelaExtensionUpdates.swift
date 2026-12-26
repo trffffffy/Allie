@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionUpdates.swift
+//  VelaExtensionUpdates.swift
 //  Droppy
 //
 //  Updates for extensions installed from the store: a check against the
@@ -17,29 +17,29 @@ import Foundation
 import OSLog
 
 @MainActor
-final class ThunderstormExtensionUpdates: ObservableObject {
-    static let shared = ThunderstormExtensionUpdates()
+final class VelaExtensionUpdates: ObservableObject {
+    static let shared = VelaExtensionUpdates()
 
     /// The newer listing of each installed extension that has one, by
     /// installed id.
-    @Published private(set) var available: [String: ThunderstormStoreListing] = [:]
+    @Published private(set) var available: [String: VelaStoreListing] = [:]
     @Published private(set) var isChecking = false
     @Published private(set) var updating: Set<String> = []
     @Published private(set) var lastChecked: Date?
 
     private var timer: Timer?
     private var changelogs: [String: String] = [:]
-    private let log = Logger(subsystem: "app.getdroppy.Droppy", category: "thunderstorm-extensions")
+    private let log = Logger(subsystem: "app.getdroppy.Droppy", category: "vela-extensions")
 
     private init() {}
 
-    /// From `ThunderstormBootstrap`: a first check a minute after launch,
+    /// From `VelaBootstrap`: a first check a minute after launch,
     /// then every six hours.
     func start() {
         guard timer == nil else { return }
         let timer = Timer(timeInterval: 6 * 3600, repeats: true) { _ in
             Task { @MainActor in
-                await ThunderstormExtensionUpdates.shared.checkAndApply()
+                await VelaExtensionUpdates.shared.checkAndApply()
             }
         }
         timer.tolerance = 600
@@ -47,18 +47,18 @@ final class ThunderstormExtensionUpdates: ObservableObject {
         self.timer = timer
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 60_000_000_000)
-            await ThunderstormExtensionUpdates.shared.checkAndApply()
+            await VelaExtensionUpdates.shared.checkAndApply()
         }
     }
 
     private func checkAndApply() async {
-        // Nothing asks the store, let alone installs, while Thunderstorm is
+        // Nothing asks the store, let alone installs, while Vela is
         // off or Droppy unlicensed (`isOn` reads both): the timer outlives them.
-        guard ThunderstormWindowController.isOn,
-              ThunderstormExtensionConfiguration.shared.isEnabled,
-              !ThunderstormExtensionStore.shared.installed.isEmpty else { return }
+        guard VelaWindowController.isOn,
+              VelaExtensionConfiguration.shared.isEnabled,
+              !VelaExtensionStore.shared.installed.isEmpty else { return }
         await check()
-        if ThunderstormExtensionConfiguration.shared.updatesAutomatically {
+        if VelaExtensionConfiguration.shared.updatesAutomatically {
             await updateAll()
         }
     }
@@ -71,10 +71,10 @@ final class ThunderstormExtensionUpdates: ObservableObject {
             isChecking = false
             lastChecked = Date()
         }
-        var found: [String: ThunderstormStoreListing] = [:]
-        for installedExtension in ThunderstormExtensionStore.shared.installed where !installedExtension.isDevelopment {
+        var found: [String: VelaStoreListing] = [:]
+        for installedExtension in VelaExtensionStore.shared.installed where !installedExtension.isDevelopment {
             guard let installedListing = installedExtension.listing,
-                  let current = try? await ThunderstormExtensionStore.shared.currentListing(for: installedListing),
+                  let current = try? await VelaExtensionStore.shared.currentListing(for: installedListing),
                   installedListing.isOlder(than: current) else { continue }
             found[installedExtension.id] = current
         }
@@ -82,7 +82,7 @@ final class ThunderstormExtensionUpdates: ObservableObject {
     }
 
     /// What changed, from the extension's changelog: the newest entries.
-    func changelog(for listing: ThunderstormStoreListing) async -> String? {
+    func changelog(for listing: VelaStoreListing) async -> String? {
         if let cached = changelogs[listing.id] { return cached }
         guard let url = listing.changelogURL,
               let fetched = try? await URLSession.shared.data(from: url),
@@ -103,19 +103,19 @@ final class ThunderstormExtensionUpdates: ObservableObject {
         return summary
     }
 
-    func update(_ installedExtension: ThunderstormInstalledExtension) async {
+    func update(_ installedExtension: VelaInstalledExtension) async {
         guard let listing = available[installedExtension.id], !updating.contains(installedExtension.id) else { return }
         updating.insert(installedExtension.id)
         defer { updating.remove(installedExtension.id) }
-        await ThunderstormExtensionStore.shared.install(listing)
-        if ThunderstormExtensionStore.shared.lastError == nil {
+        await VelaExtensionStore.shared.install(listing)
+        if VelaExtensionStore.shared.lastError == nil {
             available[installedExtension.id] = nil
             log.notice("Updated extension \(installedExtension.id, privacy: .public)")
         }
     }
 
     func updateAll() async {
-        for installedExtension in ThunderstormExtensionStore.shared.installed where available[installedExtension.id] != nil {
+        for installedExtension in VelaExtensionStore.shared.installed where available[installedExtension.id] != nil {
             await update(installedExtension)
         }
     }

@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormSystemToggles.swift
+//  VelaSystemToggles.swift
 //  Droppy
 //
 //  The Mac's switches the launcher flips itself: Stage Manager, Bluetooth,
@@ -23,7 +23,7 @@ import CoreWLAN
 import Foundation
 
 @MainActor
-enum ThunderstormSystemToggles {
+enum VelaSystemToggles {
     // MARK: - Stage Manager
 
     /// Stage Manager on or off, the setting Control Center's switch writes.
@@ -33,10 +33,10 @@ enum ThunderstormSystemToggles {
         let isOn = !boolPreference(key, domain: domain, default: false)
         CFPreferencesSetAppValue(key, NSNumber(value: isOn), domain)
         guard CFPreferencesAppSynchronize(domain) else {
-            ThunderstormStatus.failure(String(localized: "Stage Manager could not be changed."))
+            VelaStatus.failure(String(localized: "Stage Manager could not be changed."))
             return
         }
-        ThunderstormStatus.success(isOn ? String(localized: "Stage Manager on") : String(localized: "Stage Manager off"))
+        VelaStatus.success(isOn ? String(localized: "Stage Manager on") : String(localized: "Stage Manager off"))
     }
 
     private static func boolPreference(_ key: CFString, domain: CFString, default defaultValue: Bool) -> Bool {
@@ -82,11 +82,11 @@ enum ThunderstormSystemToggles {
             withMainThreadIsolation {
                 let authorization = CBManager.authorization
                 guard authorization != .notDetermined else { return }
-                ThunderstormSystemToggles.stopWaitingForBluetoothAccess()
+                VelaSystemToggles.stopWaitingForBluetoothAccess()
                 if authorization == .allowedAlways {
-                    ThunderstormSystemToggles.switchBluetooth()
+                    VelaSystemToggles.switchBluetooth()
                 } else {
-                    ThunderstormSystemToggles.bluetoothAccessMissing()
+                    VelaSystemToggles.bluetoothAccessMissing()
                 }
             }
         }
@@ -106,8 +106,8 @@ enum ThunderstormSystemToggles {
     }
 
     private static func bluetoothAccessMissing() {
-        ThunderstormStatus.failure(String(localized: "Allie needs Bluetooth access.")) {
-            ThunderstormSystemActions.openPrivacySettings("Privacy_Bluetooth")
+        VelaStatus.failure(String(localized: "Allie needs Bluetooth access.")) {
+            VelaSystemActions.openPrivacySettings("Privacy_Bluetooth")
         }
     }
 
@@ -128,7 +128,7 @@ enum ThunderstormSystemToggles {
                 try? await Task.sleep(for: .milliseconds(400))
                 guard let state = BluetoothPower.load()?.get() else { break }
                 if (state != 0) == turnsOn {
-                    ThunderstormStatus.success(turnsOn ? String(localized: "Bluetooth on") : String(localized: "Bluetooth off"))
+                    VelaStatus.success(turnsOn ? String(localized: "Bluetooth on") : String(localized: "Bluetooth off"))
                     return
                 }
             }
@@ -139,7 +139,7 @@ enum ThunderstormSystemToggles {
     /// The switch is not reachable, or did not move: Bluetooth settings
     /// instead, where the user can flip it.
     private static func bluetoothCannotSwitch() {
-        ThunderstormStatus.failure(String(localized: "Bluetooth can't be switched from here.")) {
+        VelaStatus.failure(String(localized: "Bluetooth can't be switched from here.")) {
             if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") {
                 NSWorkspace.shared.open(url)
             }
@@ -175,15 +175,15 @@ enum ThunderstormSystemToggles {
 
     static func toggleWiFi() {
         guard let interface = CWWiFiClient.shared().interface() else {
-            ThunderstormStatus.failure(String(localized: "This Mac has no Wi-Fi."))
+            VelaStatus.failure(String(localized: "This Mac has no Wi-Fi."))
             return
         }
         let turnsOn = !interface.powerOn()
         do {
             try interface.setPower(turnsOn)
-            ThunderstormStatus.success(turnsOn ? String(localized: "Wi-Fi on") : String(localized: "Wi-Fi off"))
+            VelaStatus.success(turnsOn ? String(localized: "Wi-Fi on") : String(localized: "Wi-Fi off"))
         } catch {
-            ThunderstormStatus.failure(String(localized: "Wi-Fi could not be switched."))
+            VelaStatus.failure(String(localized: "Wi-Fi could not be switched."))
         }
     }
 
@@ -198,7 +198,7 @@ enum ThunderstormSystemToggles {
         if AudioControlManager.isDropletEnabled {
             let microphones = MicrophoneMuteManager.shared
             microphones.toggle()
-            ThunderstormStatus.show(ThunderstormStatusMessage(
+            VelaStatus.show(VelaStatusMessage(
                 kind: .success,
                 title: microphones.isMuted ? String(localized: "Microphones muted") : String(localized: "Microphones on"),
                 customSymbolName: microphones.isMuted ? "mic.slash.fill" : "mic.fill"
@@ -206,14 +206,14 @@ enum ThunderstormSystemToggles {
             return
         }
         guard let device = MicrophoneInput.defaultDevice() else {
-            ThunderstormStatus.failure(String(localized: "No microphone is connected."))
+            VelaStatus.failure(String(localized: "No microphone is connected."))
             return
         }
         guard let isMuted = MicrophoneInput.toggle(device) else {
-            ThunderstormStatus.failure(String(localized: "This microphone can't be muted from here."))
+            VelaStatus.failure(String(localized: "This microphone can't be muted from here."))
             return
         }
-        ThunderstormStatus.show(ThunderstormStatusMessage(
+        VelaStatus.show(VelaStatusMessage(
             kind: .success,
             title: isMuted ? String(localized: "Microphone muted") : String(localized: "Microphone on"),
             customSymbolName: isMuted ? "mic.slash.fill" : "mic.fill"
@@ -223,7 +223,7 @@ enum ThunderstormSystemToggles {
     private nonisolated enum MicrophoneInput {
         /// Where the level before a volume-only mute is kept, so a relaunch
         /// in between still brings it back.
-        static let levelBeforeMuteKey = "thunderstormMicrophoneLevelBeforeMute"
+        static let levelBeforeMuteKey = "velaMicrophoneLevelBeforeMute"
 
         static func defaultDevice() -> AudioObjectID? {
             var device = AudioObjectID(kAudioObjectUnknown)
@@ -293,7 +293,7 @@ enum ThunderstormSystemToggles {
         guard AXIsProcessTrusted() else {
             let asked = PermissionManager.shared.requestAccessibility(context: .userInitiated)
             if !asked {
-                ThunderstormStatus.failure(String(localized: "Allie needs Accessibility to dismiss notifications.")) {
+                VelaStatus.failure(String(localized: "Allie needs Accessibility to dismiss notifications.")) {
                     PermissionManager.shared.openAccessibilitySettings()
                 }
             }
@@ -302,16 +302,16 @@ enum ThunderstormSystemToggles {
         guard let host = NSRunningApplication.runningApplications(
             withBundleIdentifier: NotificationDismissal.hostBundleIdentifier
         ).first else {
-            ThunderstormStatus.neutral(String(localized: "No notifications on screen"))
+            VelaStatus.neutral(String(localized: "No notifications on screen"))
             return
         }
         let hostPID = host.processIdentifier
         Task { @MainActor in
             let dismissed = await NotificationDismissal.dismissAll(hostPID: hostPID)
             if dismissed > 0 {
-                ThunderstormStatus.success(String(localized: "Notifications dismissed"))
+                VelaStatus.success(String(localized: "Notifications dismissed"))
             } else {
-                ThunderstormStatus.neutral(String(localized: "No notifications on screen"))
+                VelaStatus.neutral(String(localized: "No notifications on screen"))
             }
         }
     }
@@ -319,7 +319,7 @@ enum ThunderstormSystemToggles {
     /// Walks Notification Center's interface for cards that offer Close or
     /// Clear All, and uses them. Every step is a message to another process
     /// that can wait half a second, so each pass runs on navigation's own
-    /// queue (`ThunderstormNavigationWork`), never on the main thread or the
+    /// queue (`VelaNavigationWork`), never on the main thread or the
     /// cooperative pool, and the pause between passes is a task sleep that
     /// holds no thread.
     private nonisolated enum NotificationDismissal {
@@ -353,13 +353,13 @@ enum ThunderstormSystemToggles {
         /// Closing a stack can show the next one: a few passes, with a
         /// moment between them for Notification Center to redraw.
         static func dismissAll(hostPID: pid_t) async -> Int {
-            let names = await ThunderstormNavigationWork.run { actionNames() }
+            let names = await VelaNavigationWork.run { actionNames() }
             var dismissed = 0
             for pass in 0..<4 {
                 if pass > 0 {
                     try? await Task.sleep(for: .milliseconds(200))
                 }
-                let result = await ThunderstormNavigationWork.run { dismissPass(hostPID: hostPID, names: names) }
+                let result = await VelaNavigationWork.run { dismissPass(hostPID: hostPID, names: names) }
                 dismissed += result.dismissed
                 guard result.found > 0 else { break }
             }

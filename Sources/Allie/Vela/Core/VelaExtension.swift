@@ -1,15 +1,15 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtension.swift
+//  VelaExtension.swift
 //  Droppy
 //
-//  Self-contained definition for Thunderstorm extension
+//  Self-contained definition for Vela extension
 //
 
 import SwiftUI
 
-struct ThunderstormExtension: ExtensionDefinition {
-    static let id = "thunderstorm"
+struct VelaExtension: ExtensionDefinition {
+    static let id = "vela"
     static let title = "Vela"
     static let subtitle = String(localized: "A full Spotlight replacement")
     static let category: ExtensionGroup = .productivity
@@ -28,7 +28,7 @@ struct ThunderstormExtension: ExtensionDefinition {
     ]
 
     static var iconURL: URL? {
-        BundledExtensionMedia.url(named: "thunderstorm.png")
+        BundledExtensionMedia.url(named: "vela.png")
     }
 
     static let iconPlaceholder = "sparkle.magnifyingglass"
@@ -36,7 +36,7 @@ struct ThunderstormExtension: ExtensionDefinition {
 
     static func cleanup() {
         Task { @MainActor in
-            ThunderstormWindowController.shared.stopEverything()
+            VelaWindowController.shared.stopEverything()
         }
     }
 }

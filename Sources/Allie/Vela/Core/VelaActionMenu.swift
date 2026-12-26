@@ -1,19 +1,19 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormActionMenu.swift
+//  VelaActionMenu.swift
 //  Droppy
 //
 //  The launcher's own menus: ⌘K (or a right click) on a row, and the footer
 //  circle's menu. They are drawn inside the panel rather than as NSMenus so
 //  the keyboard stays in the search field: the arrows move `state`, Return
-//  activates, Escape closes, and ThunderstormView owns all of that. This view
+//  activates, Escape closes, and VelaView owns all of that. This view
 //  only draws the list and reports pointer choices.
 //
 
 import Combine
 import SwiftUI
 
-struct ThunderstormMenuItem: Identifiable {
+struct VelaMenuItem: Identifiable {
     let id: String
     let title: String
     let symbolName: String
@@ -21,10 +21,10 @@ struct ThunderstormMenuItem: Identifiable {
     let beginsGroup: Bool
     /// The action's keyboard shortcut. The menu shows it on the right, and
     /// the launcher runs the action with it straight from the list while the
-    /// row is highlighted (`ThunderstormView.runActionChord`). A row that
+    /// row is highlighted (`VelaView.runActionChord`). A row that
     /// declares none takes its id's standard one
-    /// (`ThunderstormActionShortcuts`), if there is one.
-    let chord: ThunderstormKeyChord?
+    /// (`VelaActionShortcuts`), if there is one.
+    let chord: VelaKeyChord?
     /// Key caps shown at the trailing edge, e.g. ["⌘", "↵"].
     let shortcut: [String]?
     let isDestructive: Bool
@@ -39,14 +39,14 @@ struct ThunderstormMenuItem: Identifiable {
         symbolName: String,
         startsSection: Bool = false,
         shortcut: [String]? = nil,
-        chord: ThunderstormKeyChord? = nil,
+        chord: VelaKeyChord? = nil,
         isDestructive: Bool = false,
         isEnabled: Bool = true,
         action: @escaping @MainActor () -> Void
     ) {
         let resolved = chord
-            ?? shortcut.flatMap { ThunderstormKeyChord(caps: $0) }
-            ?? ThunderstormActionShortcuts.standardChord(forActionID: id)
+            ?? shortcut.flatMap { VelaKeyChord(caps: $0) }
+            ?? VelaActionShortcuts.standardChord(forActionID: id)
         self.id = id
         self.title = title
         self.symbolName = symbolName
@@ -58,7 +58,7 @@ struct ThunderstormMenuItem: Identifiable {
         self.action = action
     }
 
-    private init(copying item: ThunderstormMenuItem, beginsGroup: Bool, action: @escaping @MainActor () -> Void) {
+    private init(copying item: VelaMenuItem, beginsGroup: Bool, action: @escaping @MainActor () -> Void) {
         id = item.id
         title = item.title
         symbolName = item.symbolName
@@ -72,22 +72,22 @@ struct ThunderstormMenuItem: Identifiable {
 
     /// The same row doing something else (the launcher routes "Open"
     /// through its own path, which asks for arguments first).
-    func replacingAction(_ action: @escaping @MainActor () -> Void) -> ThunderstormMenuItem {
-        ThunderstormMenuItem(copying: self, beginsGroup: beginsGroup, action: action)
+    func replacingAction(_ action: @escaping @MainActor () -> Void) -> VelaMenuItem {
+        VelaMenuItem(copying: self, beginsGroup: beginsGroup, action: action)
     }
 
-    fileprivate func startingSection(_ starts: Bool) -> ThunderstormMenuItem {
-        ThunderstormMenuItem(copying: self, beginsGroup: starts, action: action)
+    fileprivate func startingSection(_ starts: Bool) -> VelaMenuItem {
+        VelaMenuItem(copying: self, beginsGroup: starts, action: action)
     }
 }
 
 /// The searchable menu's filter: the rows whose title holds what is typed,
 /// in their order, each group still divided from the one before it.
-enum ThunderstormMenuFilter {
-    static func apply(_ items: [ThunderstormMenuItem], query: String) -> [ThunderstormMenuItem] {
+enum VelaMenuFilter {
+    static func apply(_ items: [VelaMenuItem], query: String) -> [VelaMenuItem] {
         let needle = query.trimmingCharacters(in: .whitespaces)
         guard !needle.isEmpty else { return items }
-        var filtered: [ThunderstormMenuItem] = []
+        var filtered: [VelaMenuItem] = []
         var groupStartedSinceLastKept = false
         for (index, item) in items.enumerated() {
             if item.beginsGroup, index > 0 { groupStartedSinceLastKept = true }
@@ -99,13 +99,13 @@ enum ThunderstormMenuFilter {
     }
 
     /// The first row that can run, or 0.
-    static func firstEnabledIndex(in items: [ThunderstormMenuItem]) -> Int {
+    static func firstEnabledIndex(in items: [VelaMenuItem]) -> Int {
         items.firstIndex(where: \.isEnabled) ?? 0
     }
 }
 
 /// Which corner of the panel a menu hangs from; it grows up and inward.
-enum ThunderstormMenuAttachment {
+enum VelaMenuAttachment {
     case bottomLeading
     case bottomTrailing
     /// Under the search bar's trailing end: a command's search dropdown.
@@ -123,7 +123,7 @@ enum ThunderstormMenuAttachment {
 /// Shared between the view (arrows, Return) and the menu (pointer, typing),
 /// and reset whenever a menu opens.
 @MainActor
-final class ThunderstormMenuState: ObservableObject {
+final class VelaMenuState: ObservableObject {
     @Published private(set) var selection = 0
     /// What the searchable menu's field holds. `selection` indexes the rows
     /// it leaves.
@@ -150,26 +150,26 @@ final class ThunderstormMenuState: ObservableObject {
     }
 }
 
-struct ThunderstormActionMenu: View {
+struct VelaActionMenu: View {
     var header: String? = nil
-    let items: [ThunderstormMenuItem]
-    @ObservedObject var state: ThunderstormMenuState
-    let attachment: ThunderstormMenuAttachment
-    var width: CGFloat = ThunderstormStyle.Metric.actionsMenuWidth
+    let items: [VelaMenuItem]
+    @ObservedObject var state: VelaMenuState
+    let attachment: VelaMenuAttachment
+    var width: CGFloat = VelaStyle.Metric.actionsMenuWidth
     /// Opens with a filter field holding the keyboard: typing narrows the
     /// rows by title, the arrows and Return still drive the list, and Escape
-    /// closes the menu alone (ThunderstormView's key monitor).
+    /// closes the menu alone (VelaView's key monitor).
     var isSearchable = false
     let onActivate: (Int) -> Void
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     private static var listPadding: CGFloat { Style.Gap.tight }
     private static var dividerSpace: CGFloat { Style.Metric.hairline + Style.Gap.tight * 2 }
 
     /// The rows on screen: every row, or the ones the filter leaves.
-    private var visibleItems: [ThunderstormMenuItem] {
-        isSearchable ? ThunderstormMenuFilter.apply(items, query: state.filter) : items
+    private var visibleItems: [VelaMenuItem] {
+        isSearchable ? VelaMenuFilter.apply(items, query: state.filter) : items
     }
 
     var body: some View {
@@ -213,7 +213,7 @@ struct ThunderstormActionMenu: View {
                                     .padding(.vertical, Style.Gap.tight)
                                     .padding(.horizontal, Style.Gap.standard)
                             }
-                            ThunderstormMenuEntry(
+                            VelaMenuEntry(
                                 item: item,
                                 selected: state.selection == index,
                                 onHighlight: { state.select(index, byPointer: true) },
@@ -232,7 +232,7 @@ struct ThunderstormActionMenu: View {
             }
         }
         .frame(width: width)
-        .thunderstormMenuSurface(in: RoundedRectangle(cornerRadius: Style.Corner.menu, style: .continuous))
+        .velaMenuSurface(in: RoundedRectangle(cornerRadius: Style.Corner.menu, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: header ?? ""))
     }
@@ -241,7 +241,7 @@ struct ThunderstormActionMenu: View {
     /// own glass, where a menu's search sits on macOS: the system's search
     /// field, with its own magnifier, clear button and focus ring.
     private var filterField: some View {
-        ThunderstormInlineField(
+        VelaInlineField(
             text: $state.filter,
             placeholder: String(localized: "Search actions…"),
             role: .menuFilter,
@@ -253,7 +253,7 @@ struct ThunderstormActionMenu: View {
     }
 
     /// The list's natural height, up to the scrolling limit.
-    private func listHeight(for items: [ThunderstormMenuItem]) -> CGFloat {
+    private func listHeight(for items: [VelaMenuItem]) -> CGFloat {
         guard !items.isEmpty else { return 0 }
         let rows = CGFloat(items.count) * Style.Metric.menuItemHeight
         let gaps = CGFloat(max(items.count - 1, 0)) * Style.Metric.menuItemGap
@@ -263,15 +263,15 @@ struct ThunderstormActionMenu: View {
     }
 }
 
-private struct ThunderstormMenuEntry: View {
-    let item: ThunderstormMenuItem
+private struct VelaMenuEntry: View {
+    let item: VelaMenuItem
     let selected: Bool
     let onHighlight: () -> Void
     let onActivate: () -> Void
 
     @State private var hovered = false
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         HStack(spacing: Style.Gap.standard) {
@@ -295,7 +295,7 @@ private struct ThunderstormMenuEntry: View {
             Spacer(minLength: Style.Gap.standard)
 
             if let shortcut = item.shortcut, !shortcut.isEmpty {
-                ThunderstormKeyCaps(caps: shortcut)
+                VelaKeyCaps(caps: shortcut)
             }
         }
         .padding(.horizontal, Style.Gap.standard)
@@ -306,7 +306,7 @@ private struct ThunderstormMenuEntry: View {
         )
         .opacity(item.isEnabled ? 1 : 0.4)
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
         .onChange(of: hovered) { _, isHovered in
             if isHovered, item.isEnabled { onHighlight() }
         }

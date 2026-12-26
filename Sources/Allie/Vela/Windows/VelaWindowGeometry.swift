@@ -1,16 +1,16 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormWindowGeometry.swift
+//  VelaWindowGeometry.swift
 //  Droppy
 //
-//  The measuring half of Thunderstorm's window management: displays as the
+//  The measuring half of Vela's window management: displays as the
 //  window engine sees them, regions as fractions of a display, gaps, and
 //  the queue every multi-window job runs its Accessibility calls on.
 //
 //  Frames here are in Accessibility's coordinates, the ones the window
 //  engine (`WindowSnapEngine`) reads and writes: from the top left of the
 //  main display, y down. Displays are measured on the main thread
-//  (`ThunderstormDisplays.current()`) and handed to work off it as values.
+//  (`VelaDisplays.current()`) and handed to work off it as values.
 //
 
 import AppKit
@@ -21,13 +21,13 @@ import Foundation
 
 /// A rectangle in fractions of a display's usable area: x and y from its
 /// top left, width and height of the whole.
-struct ThunderstormUnitRect: Codable, Hashable, Sendable {
+struct VelaUnitRect: Codable, Hashable, Sendable {
     var x: Double
     var y: Double
     var width: Double
     var height: Double
 
-    static let full = ThunderstormUnitRect(x: 0, y: 0, width: 1, height: 1)
+    static let full = VelaUnitRect(x: 0, y: 0, width: 1, height: 1)
 
     init(x: Double, y: Double, width: Double, height: Double) {
         self.x = x
@@ -61,7 +61,7 @@ struct ThunderstormUnitRect: Codable, Hashable, Sendable {
 // MARK: - Displays
 
 /// One display, measured on the main thread.
-struct ThunderstormDisplay: Sendable, Identifiable {
+struct VelaDisplay: Sendable, Identifiable {
     /// The display's lasting identity (its UUID), which survives
     /// reconnecting and rearranging.
     let id: String
@@ -77,14 +77,14 @@ struct ThunderstormDisplay: Sendable, Identifiable {
 }
 
 @MainActor
-enum ThunderstormDisplays {
+enum VelaDisplays {
     /// Every display, left to right and then top to bottom.
-    static func current() -> [ThunderstormDisplay] {
+    static func current() -> [VelaDisplay] {
         let screens = NSScreen.screens
         guard let main = screens.first else { return [] }
         let primaryHeight = main.frame.maxY
-        let stripInset = ThunderstormStageManager.stripInset()
-        var displays: [ThunderstormDisplay] = []
+        let stripInset = VelaStageManager.stripInset()
+        var displays: [VelaDisplay] = []
         for (index, screen) in screens.enumerated() {
             let frame = axRect(screen.frame, primaryHeight: primaryHeight)
             var visible = axRect(screen.windowSnapVisibleFrame, primaryHeight: primaryHeight)
@@ -95,7 +95,7 @@ enum ThunderstormDisplays {
                     visible = CGRect(x: visible.minX, y: visible.minY, width: visible.width - stripInset.width, height: visible.height)
                 }
             }
-            displays.append(ThunderstormDisplay(
+            displays.append(VelaDisplay(
                 id: identifier(of: screen) ?? "display-\(index)",
                 name: screen.localizedName,
                 frame: frame,
@@ -120,7 +120,7 @@ enum ThunderstormDisplays {
     }
 
     /// The display the pointer is on.
-    static func underPointer(in displays: [ThunderstormDisplay]) -> ThunderstormDisplay? {
+    static func underPointer(in displays: [VelaDisplay]) -> VelaDisplay? {
         let primaryHeight = NSScreen.screens.first?.frame.maxY ?? 0
         let location = NSEvent.mouseLocation
         let point = CGPoint(x: location.x, y: primaryHeight - location.y)
@@ -138,7 +138,7 @@ enum ThunderstormDisplays {
 /// macOS reports no frame for it, so its side and a measured width stand
 /// in: the side opposite the Dock when the Dock is on the left, the left
 /// otherwise.
-enum ThunderstormStageManager {
+enum VelaStageManager {
     /// The strip's thumbnails and their margin, in points.
     static let stripWidth: CGFloat = 190
 
@@ -149,7 +149,7 @@ enum ThunderstormStageManager {
         var stripHidden = false
         var dockOnLeft = false
         // Other apps' preferences domains: fenced like every foreign read.
-        _ = DroppyExceptionFence.guarding("ThunderstormStageManager.read") {
+        _ = DroppyExceptionFence.guarding("VelaStageManager.read") {
             let windowManager = "com.apple.WindowManager" as CFString
             CFPreferencesAppSynchronize(windowManager)
             enabled = (CFPreferencesCopyAppValue("GloballyEnabled" as CFString, windowManager) as? Bool) ?? false
@@ -164,10 +164,10 @@ enum ThunderstormStageManager {
 
 // MARK: - Geometry
 
-enum ThunderstormWindowGeometry {
+enum VelaWindowGeometry {
     /// The display that holds most of `frame`, or the nearest one.
-    static func display(containing frame: CGRect, in displays: [ThunderstormDisplay]) -> ThunderstormDisplay? {
-        var best: ThunderstormDisplay?
+    static func display(containing frame: CGRect, in displays: [VelaDisplay]) -> VelaDisplay? {
+        var best: VelaDisplay?
         var bestArea: CGFloat = 0
         for display in displays {
             let overlap = display.frame.intersection(frame)
@@ -217,8 +217,8 @@ enum ThunderstormWindowGeometry {
 
     /// `frame` carried from one display to another: the same place and
     /// share of the usable area, no bigger than the new display allows.
-    static func carried(_ frame: CGRect, from source: ThunderstormDisplay, to target: ThunderstormDisplay) -> CGRect {
-        let unit = ThunderstormUnitRect(frame, in: source.visibleFrame)
+    static func carried(_ frame: CGRect, from source: VelaDisplay, to target: VelaDisplay) -> CGRect {
+        let unit = VelaUnitRect(frame, in: source.visibleFrame)
         let scaled = unit.rect(in: target.visibleFrame)
         // A window that fitted keeps its size where it still fits.
         let width = frame.width <= target.visibleFrame.width ? frame.width : scaled.width
@@ -231,7 +231,7 @@ enum ThunderstormWindowGeometry {
     /// `display` with a sliver showing, at the first corner no other display
     /// touches. macOS keeps a sliver of every window on screen, so the
     /// window stays reachable and nothing about it changes.
-    static func hidingOrigin(for size: CGSize, on display: ThunderstormDisplay, among displays: [ThunderstormDisplay]) -> CGPoint {
+    static func hidingOrigin(for size: CGSize, on display: VelaDisplay, among displays: [VelaDisplay]) -> CGPoint {
         let sliver: CGFloat = 1
         let frame = display.frame
         let candidates = [
@@ -266,8 +266,8 @@ enum ThunderstormWindowGeometry {
 /// calls on: one at a time, never on the main thread, never on the
 /// cooperative pool (each call can wait on another app for a quarter
 /// second).
-enum ThunderstormWindowWork {
-    private static let queue = DispatchQueue(label: "app.getdroppy.thunderstorm.windows", qos: .userInitiated)
+enum VelaWindowWork {
+    private static let queue = DispatchQueue(label: "app.getdroppy.vela.windows", qos: .userInitiated)
 
     @discardableResult
     static func run<T: Sendable>(_ body: @escaping @Sendable () -> T) async -> T {

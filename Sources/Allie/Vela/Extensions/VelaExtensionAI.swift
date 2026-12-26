@@ -1,32 +1,32 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionAI.swift
+//  VelaExtensionAI.swift
 //  Droppy
 //
 //  AI for extensions: `AI.ask` from the API and the `useAI` hook from the
-//  utilities, answered by Thunderstorm's own AI (`ThunderstormAI`) with the
+//  utilities, answered by Vela's own AI (`VelaAI`) with the
 //  providers and models the user set up there. There is no second provider
 //  layer here: this file only decides whether an extension may ask, and
-//  turns its question into one `ThunderstormAI.stream` request.
+//  turns its question into one `VelaAI.stream` request.
 //
-//  - Thunderstorm AI is off: every question fails, and the host script's
+//  - Vela AI is off: every question fails, and the host script's
 //    `environment.canAccess(AI)` is false.
 //  - Each extension asks once. The first question shows a glass dialog naming
 //    the extension; the answer (allow or not) is kept per extension in a
 //    setting (`consentKeyPrefix`), listed on the extension's page in
 //    Settings with Remove, and removed when the extension is uninstalled.
-//    The key starts with "thunderstormExtension" and says "consent", so a
-//    backup never carries it (`ThunderstormLibraryBackup.isNeverBackedUp`).
+//    The key starts with "velaExtension" and says "consent", so a
+//    backup never carries it (`VelaLibraryBackup.isNeverBackedUp`).
 //  - A command in the background never asks: it may use AI only when its
 //    extension was allowed before.
 //  - Model names as extensions give them ("openai-gpt-4o",
 //    "Anthropic_Claude_Sonnet") go to the nearest model the user enabled
-//    (`ThunderstormAI.model(forExternalName:)`); none uses the default
+//    (`VelaAI.model(forExternalName:)`); none uses the default
 //    model. Creativity becomes a temperature
-//    (`ThunderstormAIOptions.temperature(forCreativity:)`); none leaves the
+//    (`VelaAIOptions.temperature(forCreativity:)`); none leaves the
 //    provider's own.
 //
-//  The session (`ThunderstormExtensionSession`) runs the request: the host
+//  The session (`VelaExtensionSession`) runs the request: the host
 //  script sends `req` "ai.ask", each piece of the answer goes back as a
 //  `chunk` line with the request's id, and the whole answer as its `res`.
 //  The command's AbortSignal sends `cancel`, which stops the request.
@@ -36,17 +36,17 @@ import AppKit
 import Foundation
 
 @MainActor
-enum ThunderstormExtensionAI {
+enum VelaExtensionAI {
     enum Decision: Equatable {
         case allowed
         case denied
     }
 
     /// One setting per extension: true allowed, false not, missing unasked.
-    nonisolated static let consentKeyPrefix = "thunderstormExtensionAIConsent."
+    nonisolated static let consentKeyPrefix = "velaExtensionAIConsent."
 
     /// Posted when an extension's answer changes; its page follows it.
-    nonisolated static let didChange = Notification.Name("ThunderstormExtensionAI.didChange")
+    nonisolated static let didChange = Notification.Name("VelaExtensionAI.didChange")
 
     /// Above the launcher, as an extension's own questions are.
     private static let alertLevel = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
@@ -84,13 +84,13 @@ enum ThunderstormExtensionAI {
         case .denied: answer = false
         case nil: answer = NSNull()
         }
-        return ["enabled": ThunderstormAI.isEnabled, "decision": answer]
+        return ["enabled": VelaAI.isEnabled, "decision": answer]
     }
 
     // MARK: - Asking once
 
     private struct PendingQuestion {
-        let installedExtension: ThunderstormInstalledExtension
+        let installedExtension: VelaInstalledExtension
         let window: NSWindow?
     }
 
@@ -105,7 +105,7 @@ enum ThunderstormExtensionAI {
     /// The extension's answer, asking for it the first time in a glass
     /// dialog over `window` (the launcher, when the command is on it).
     static func requestAccess(
-        for installedExtension: ThunderstormInstalledExtension,
+        for installedExtension: VelaInstalledExtension,
         over window: NSWindow?,
         completion: @escaping @MainActor (Bool) -> Void
     ) {
@@ -169,40 +169,40 @@ enum ThunderstormExtensionAI {
     // MARK: - The question
 
     struct Question {
-        let messages: [ThunderstormAIMessage]
+        let messages: [VelaAIMessage]
         /// Nil uses the default model.
-        let model: ThunderstormAIModel?
-        let options: ThunderstormAIOptions
+        let model: VelaAIModel?
+        let options: VelaAIOptions
     }
 
     /// An "ai.ask" request's question: `{ prompt, model, creativity }`, the
     /// model as the extension named it (an `AI.Model` value, or the id of
     /// `{ id }`), creativity as a level or a number from 0 to 2.
-    static func question(from params: ThunderstormJSON) -> Question {
+    static func question(from params: VelaJSON) -> Question {
         let prompt = params["prompt"]?.string ?? ""
-        let model: ThunderstormAIModel?
+        let model: VelaAIModel?
         if let name = params["model"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
-            model = ThunderstormAI.model(forExternalName: name)
+            model = VelaAI.model(forExternalName: name)
         } else {
-            model = ThunderstormAI.defaultModel
+            model = VelaAI.defaultModel
         }
         // The extension's prompt is the whole question: the user's own
         // instructions for chat ("answer in Dutch") would change what the
         // extension gets back, so none are added.
-        var options = ThunderstormAIOptions(systemPrompt: "", reasoningEffort: ThunderstormAI.defaultReasoningEffort)
+        var options = VelaAIOptions(systemPrompt: "", reasoningEffort: VelaAI.defaultReasoningEffort)
         if let creativity = params["creativity"]?.string {
-            options.temperature = ThunderstormAIOptions.temperature(forCreativity: creativity)
+            options.temperature = VelaAIOptions.temperature(forCreativity: creativity)
         }
         return Question(messages: [.user(prompt)], model: model, options: options)
     }
 
     // MARK: - Why a question was refused
 
-    static func notAllowedMessage(_ installedExtension: ThunderstormInstalledExtension) -> String {
+    static func notAllowedMessage(_ installedExtension: VelaInstalledExtension) -> String {
         String(localized: "\(installedExtension.title) is not allowed to use AI. Change this on its page in Settings, Vela, Extensions.")
     }
 
-    static func needsAnswerMessage(_ installedExtension: ThunderstormInstalledExtension) -> String {
+    static func needsAnswerMessage(_ installedExtension: VelaInstalledExtension) -> String {
         String(localized: "\(installedExtension.title) can use AI once you allow it. Run it from Vela first.")
     }
 }

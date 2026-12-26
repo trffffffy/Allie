@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIKeychain.swift
+//  VelaAIKeychain.swift
 //  Droppy
 //
 //  The only place AI secrets live: providers' API keys, MCP servers' header
@@ -13,11 +13,11 @@ import DroppyKit
 import Foundation
 import Security
 
-struct ThunderstormAIKeychain: Sendable {
+struct VelaAIKeychain: Sendable {
     /// Providers' API keys, by provider id.
-    static let providerKeys = ThunderstormAIKeychain(service: "app.getdroppy.Droppy.Thunderstorm.AI")
+    static let providerKeys = VelaAIKeychain(service: "app.getdroppy.Droppy.Vela.AI")
     /// MCP servers' secrets, by "<server id>|<kind>|<name>".
-    static let mcpSecrets = ThunderstormAIKeychain(service: "app.getdroppy.Droppy.Thunderstorm.MCP")
+    static let mcpSecrets = VelaAIKeychain(service: "app.getdroppy.Droppy.Vela.MCP")
 
     let service: String
 

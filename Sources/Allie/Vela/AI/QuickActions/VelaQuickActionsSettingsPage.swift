@@ -1,10 +1,10 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormQuickActionsSettingsPage.swift
+//  VelaQuickActionsSettingsPage.swift
 //  Droppy
 //
-//  Settings, Thunderstorm, AI quick actions: a category page of
-//  Thunderstorm's droplet page (`ThunderstormSettingsPages`), so a native
+//  Settings, Vela, AI quick actions: a category page of
+//  Vela's droplet page (`VelaSettingsPages`), so a native
 //  Form of sections. While AI is off it offers AI's own switch and nothing
 //  else; once AI is on: the model quick actions use, the built-in actions
 //  (each on a page of its own: what its result does, its model and
@@ -19,26 +19,26 @@ import DroppyKit
 import AppKit
 import SwiftUI
 
-struct ThunderstormQuickActionsSettingsPage: View {
+struct VelaQuickActionsSettingsPage: View {
     nonisolated static let categoryID = "aiQuickActions"
     nonisolated static let builtInPagePrefix = "aiQuickAction.builtIn:"
     nonisolated static let customPagePrefix = "aiQuickAction:"
 
     // Settings search anchors (literal on their rows, as settings search
-    // reads them): "droplet-thunderstorm-ai-quick-actions",
-    // "droplet-thunderstorm-ai-custom-actions",
-    // "droplet-thunderstorm-ai-translation".
+    // reads them): "droplet-vela-ai-quick-actions",
+    // "droplet-vela-ai-custom-actions",
+    // "droplet-vela-ai-translation".
 
-    /// The page for a Thunderstorm page id this file owns.
+    /// The page for a Vela page id this file owns.
     @MainActor
     static func page(id: String) -> AnyView? {
-        if id == categoryID { return AnyView(ThunderstormQuickActionsSettingsPage()) }
+        if id == categoryID { return AnyView(VelaQuickActionsSettingsPage()) }
         if id.hasPrefix(builtInPagePrefix),
-           let builtIn = ThunderstormQuickActionBuiltIn(rawValue: String(id.dropFirst(builtInPagePrefix.count))) {
-            return AnyView(ThunderstormBuiltInQuickActionPage(builtIn: builtIn))
+           let builtIn = VelaQuickActionBuiltIn(rawValue: String(id.dropFirst(builtInPagePrefix.count))) {
+            return AnyView(VelaBuiltInQuickActionPage(builtIn: builtIn))
         }
         if id.hasPrefix(customPagePrefix), let uuid = UUID(uuidString: String(id.dropFirst(customPagePrefix.count))) {
-            return AnyView(ThunderstormCustomQuickActionPage(id: uuid))
+            return AnyView(VelaCustomQuickActionPage(id: uuid))
         }
         return nil
     }
@@ -46,16 +46,16 @@ struct ThunderstormQuickActionsSettingsPage: View {
     /// Opens this page in Settings, closing the launcher first.
     @MainActor
     static func open() {
-        if ThunderstormWindowController.shared.isVisible {
-            ThunderstormWindowController.shared.close()
+        if VelaWindowController.shared.isVisible {
+            VelaWindowController.shared.close()
         }
         AppDelegate.openVelaSettingsPage(pageID: categoryID, title: String(localized: "AI quick actions"))
     }
 
-    @ObservedObject private var ai = ThunderstormAISettings.shared
-    @ObservedObject private var store = ThunderstormQuickActionStore.shared
-    @ObservedObject private var translation = ThunderstormTranslationSettings.shared
-    @State private var languages: [Locale.Language] = ThunderstormTranslation.commonIdentifiers.map { Locale.Language(identifier: $0) }
+    @ObservedObject private var ai = VelaAISettings.shared
+    @ObservedObject private var store = VelaQuickActionStore.shared
+    @ObservedObject private var translation = VelaTranslationSettings.shared
+    @State private var languages: [Locale.Language] = VelaTranslation.commonIdentifiers.map { Locale.Language(identifier: $0) }
 
     var body: some View {
         Group {
@@ -74,7 +74,7 @@ struct ThunderstormQuickActionsSettingsPage: View {
                         localizesInfoTip: false,
                         isOn: Binding(get: { ai.isEnabled }, set: { ai.requestEnabled($0) })
                     )
-                    .settingsSearchAnchor("droplet-thunderstorm-ai-quick-actions-turn-on")
+                    .settingsSearchAnchor("droplet-vela-ai-quick-actions-turn-on")
                 }
             }
         }
@@ -87,14 +87,14 @@ struct ThunderstormQuickActionsSettingsPage: View {
             settingsSectionHeader("Model")
         } content: {
             DropletSettingsCard {
-                ThunderstormAIModelPickerRow(
+                VelaAIModelPickerRow(
                     title: String(localized: "Model for quick actions"),
                     subtitle: String(localized: "Used unless an action names its own."),
                     automaticTitle: String(localized: "Same as default"),
                     selection: $store.quickActionsModelKey,
                     groupPosition: .only
                 )
-                .settingsSearchAnchor("droplet-thunderstorm-ai-quick-actions")
+                .settingsSearchAnchor("droplet-vela-ai-quick-actions")
             }
         }
     }
@@ -103,7 +103,7 @@ struct ThunderstormQuickActionsSettingsPage: View {
 
     private var builtInSection: some View {
         Section {
-            ForEach(ThunderstormQuickActionBuiltIn.allCases, id: \.self) { builtIn in
+            ForEach(VelaQuickActionBuiltIn.allCases, id: \.self) { builtIn in
                 DropletPageRow(
                     title: builtIn.settingsTitle,
                     subtitle: Self.builtInSubtitle(builtIn, store: store),
@@ -121,9 +121,9 @@ struct ThunderstormQuickActionsSettingsPage: View {
     }
 
     @MainActor
-    static func builtInSubtitle(_ builtIn: ThunderstormQuickActionBuiltIn, store: ThunderstormQuickActionStore) -> String {
+    static func builtInSubtitle(_ builtIn: VelaQuickActionBuiltIn, store: VelaQuickActionStore) -> String {
         if builtIn == .translate {
-            return ThunderstormTranslation.hasOnDeviceTranslation
+            return VelaTranslation.hasOnDeviceTranslation
                 ? String(localized: "On this Mac first, with a preview.")
                 : String(localized: "With your model, with a preview.")
         }
@@ -134,7 +134,7 @@ struct ThunderstormQuickActionsSettingsPage: View {
     @MainActor
     static func modelName(_ key: String) -> String? {
         guard !key.isEmpty else { return nil }
-        return ThunderstormAI.model(forKey: key)?.name ?? String(localized: "Unavailable")
+        return VelaAI.model(forKey: key)?.name ?? String(localized: "Unavailable")
     }
 
     // MARK: Your actions
@@ -159,14 +159,14 @@ struct ThunderstormQuickActionsSettingsPage: View {
                 settingsSectionHeader("Your actions")
                 settingsSectionNote("Your own instructions for the text you select.")
             }
-            .settingsSearchAnchor("droplet-thunderstorm-ai-custom-actions")
+            .settingsSearchAnchor("droplet-vela-ai-custom-actions")
         } footer: {
             settingsFooterButtonBar {
                 Button(String(localized: "Add action…")) {
-                    let action = ThunderstormCustomQuickAction()
+                    let action = VelaCustomQuickAction()
                     store.save(action)
                     BuiltInDropletSettingsPages.open(
-                        .thunderstorm,
+                        .vela,
                         page: Self.customPagePrefix + action.id.uuidString,
                         title: String(localized: "New action")
                     )
@@ -180,21 +180,21 @@ struct ThunderstormQuickActionsSettingsPage: View {
     private var translationSection: some View {
         Section {
             Picker(selection: $translation.targetIdentifier) {
-                Text(verbatim: String(localized: "This Mac's language (\(ThunderstormTranslation.displayName(ThunderstormTranslation.macLanguage)))"))
+                Text(verbatim: String(localized: "This Mac's language (\(VelaTranslation.displayName(VelaTranslation.macLanguage)))"))
                     .tag("")
                 Divider()
                 ForEach(Self.options(languages, including: translation.targetIdentifier), id: \.minimalIdentifier) { language in
-                    Text(verbatim: ThunderstormTranslation.displayName(language)).tag(language.minimalIdentifier)
+                    Text(verbatim: VelaTranslation.displayName(language)).tag(language.minimalIdentifier)
                 }
             } label: {
                 Text("Translate into")
             }
-            .settingsSearchAnchor("droplet-thunderstorm-ai-translation")
+            .settingsSearchAnchor("droplet-vela-ai-translation")
             Picker(selection: $translation.secondLanguageIdentifier) {
                 Text("Automatic").tag("")
                 Divider()
                 ForEach(Self.options(languages, including: translation.secondLanguageIdentifier), id: \.minimalIdentifier) { language in
-                    Text(verbatim: ThunderstormTranslation.displayName(language)).tag(language.minimalIdentifier)
+                    Text(verbatim: VelaTranslation.displayName(language)).tag(language.minimalIdentifier)
                 }
             } label: {
                 Text("Text already in that language")
@@ -203,7 +203,7 @@ struct ThunderstormQuickActionsSettingsPage: View {
         } header: {
             VStack(alignment: .leading, spacing: 2) {
                 settingsSectionHeader("Translation")
-                if ThunderstormTranslation.hasOnDeviceTranslation {
+                if VelaTranslation.hasOnDeviceTranslation {
                     settingsSectionNote("Translated on this Mac; your model helps with other languages.")
                 } else {
                     settingsSectionNote("Translated by your model; macOS 15 translates on this Mac.")
@@ -212,12 +212,12 @@ struct ThunderstormQuickActionsSettingsPage: View {
         } footer: {
             settingsFooterButtonBar {
                 Button(String(localized: "Open translator")) {
-                    ThunderstormTranslatorScreen.open()
+                    VelaTranslatorScreen.open()
                 }
             }
         }
         .task {
-            languages = await ThunderstormTranslation.languages()
+            languages = await VelaTranslation.languages()
         }
     }
 
@@ -233,9 +233,9 @@ struct ThunderstormQuickActionsSettingsPage: View {
     private var shortcutsSection: some View {
         DropletSettingsCard {
             ShortcutsSettingsLinkRow(
-                sectionID: ThunderstormHotkeyCatalog.sectionID,
-                entryID: ThunderstormHotkeyCatalog.anchorID(
-                    forEntryID: ThunderstormEntryID.command(ThunderstormQuickActionBuiltIn.fixGrammar.commandID)
+                sectionID: VelaHotkeyCatalog.sectionID,
+                entryID: VelaHotkeyCatalog.anchorID(
+                    forEntryID: VelaEntryID.command(VelaQuickActionBuiltIn.fixGrammar.commandID)
                 ),
                 subtitle: String(localized: "Give any quick action a hotkey of its own.")
             )
@@ -245,16 +245,16 @@ struct ThunderstormQuickActionsSettingsPage: View {
 
 // MARK: - A built-in action
 
-struct ThunderstormBuiltInQuickActionPage: View {
-    let builtIn: ThunderstormQuickActionBuiltIn
-    @ObservedObject private var store = ThunderstormQuickActionStore.shared
+struct VelaBuiltInQuickActionPage: View {
+    let builtIn: VelaQuickActionBuiltIn
+    @ObservedObject private var store = VelaQuickActionStore.shared
 
     var body: some View {
         Group {
             if builtIn.choosesOutput {
                 Section {
                     Picker(selection: outputBinding) {
-                        ForEach(ThunderstormQuickActionOutput.allCases, id: \.self) { output in
+                        ForEach(VelaQuickActionOutput.allCases, id: \.self) { output in
                             Text(verbatim: output.settingsTitle).tag(output)
                         }
                     } label: {
@@ -264,7 +264,7 @@ struct ThunderstormBuiltInQuickActionPage: View {
                 }
             }
             Section {
-                ThunderstormAIModelPickerRow(
+                VelaAIModelPickerRow(
                     title: builtIn == .translate ? String(localized: "Model for other languages") : String(localized: "Model"),
                     subtitle: builtIn == .translate
                         ? String(localized: "For what this Mac cannot translate.")
@@ -273,39 +273,39 @@ struct ThunderstormBuiltInQuickActionPage: View {
                     selection: preferenceBinding(\.modelKey),
                     groupPosition: .top
                 )
-                ThunderstormQuickActionEffortPicker(selection: preferenceBinding(\.reasoningEffort))
+                VelaQuickActionEffortPicker(selection: preferenceBinding(\.reasoningEffort))
             }
             Section {
-                ThunderstormQuickActionAliasRow(
-                    entryID: ThunderstormEntryID.command(builtIn.commandID),
+                VelaQuickActionAliasRow(
+                    entryID: VelaEntryID.command(builtIn.commandID),
                     title: builtIn.title,
                     example: Self.aliasExample(builtIn),
                     isAlive: { true }
                 )
                 ShortcutsSettingsLinkRow(
-                    sectionID: ThunderstormHotkeyCatalog.sectionID,
-                    entryID: ThunderstormHotkeyCatalog.anchorID(forEntryID: ThunderstormEntryID.command(builtIn.commandID)),
+                    sectionID: VelaHotkeyCatalog.sectionID,
+                    entryID: VelaHotkeyCatalog.anchorID(forEntryID: VelaEntryID.command(builtIn.commandID)),
                     subtitle: String(localized: "Give this action a hotkey of its own.")
                 )
             }
         }
     }
 
-    private var outputBinding: Binding<ThunderstormQuickActionOutput> {
+    private var outputBinding: Binding<VelaQuickActionOutput> {
         Binding(
             get: { store.output(for: builtIn) },
             set: { output in store.updatePreferences(for: builtIn) { $0.output = output } }
         )
     }
 
-    private func preferenceBinding<Value>(_ keyPath: WritableKeyPath<ThunderstormQuickActionPreferences, Value>) -> Binding<Value> {
+    private func preferenceBinding<Value>(_ keyPath: WritableKeyPath<VelaQuickActionPreferences, Value>) -> Binding<Value> {
         Binding(
             get: { store.preferences(for: builtIn)[keyPath: keyPath] },
             set: { value in store.updatePreferences(for: builtIn) { $0[keyPath: keyPath] = value } }
         )
     }
 
-    private static func aliasExample(_ builtIn: ThunderstormQuickActionBuiltIn) -> String {
+    private static func aliasExample(_ builtIn: VelaQuickActionBuiltIn) -> String {
         switch builtIn {
         case .fixGrammar: return "fg"
         case .rewrite: return "rw"
@@ -317,9 +317,9 @@ struct ThunderstormBuiltInQuickActionPage: View {
 
 // MARK: - One of your actions
 
-struct ThunderstormCustomQuickActionPage: View {
+struct VelaCustomQuickActionPage: View {
     let id: UUID
-    @ObservedObject private var store = ThunderstormQuickActionStore.shared
+    @ObservedObject private var store = VelaQuickActionStore.shared
 
     var body: some View {
         if let action = store.action(id: id) {
@@ -355,7 +355,7 @@ struct ThunderstormCustomQuickActionPage: View {
             }
             Section {
                 Picker(selection: field(\.output, in: action)) {
-                    ForEach(ThunderstormQuickActionOutput.allCases, id: \.self) { output in
+                    ForEach(VelaQuickActionOutput.allCases, id: \.self) { output in
                         Text(verbatim: output.settingsTitle).tag(output)
                     }
                 } label: {
@@ -370,31 +370,31 @@ struct ThunderstormCustomQuickActionPage: View {
                 }
             }
             Section {
-                ThunderstormAIModelPickerRow(
+                VelaAIModelPickerRow(
                     title: String(localized: "Model"),
                     subtitle: String(localized: "Falls back to the model for quick actions."),
                     automaticTitle: String(localized: "Same as quick actions"),
                     selection: field(\.modelKey, in: action),
                     groupPosition: .top
                 )
-                ThunderstormQuickActionEffortPicker(selection: field(\.reasoningEffort, in: action))
+                VelaQuickActionEffortPicker(selection: field(\.reasoningEffort, in: action))
             }
             Section {
-                ThunderstormQuickActionAliasRow(
+                VelaQuickActionAliasRow(
                     entryID: action.entryID,
                     title: action.displayName,
                     example: "ft",
                     isAlive: { store.action(id: id) != nil }
                 )
                 ShortcutsSettingsLinkRow(
-                    sectionID: ThunderstormHotkeyCatalog.sectionID,
-                    entryID: ThunderstormHotkeyCatalog.anchorID(forEntryID: action.entryID),
+                    sectionID: VelaHotkeyCatalog.sectionID,
+                    entryID: VelaHotkeyCatalog.anchorID(forEntryID: action.entryID),
                     subtitle: String(localized: "Give this action a hotkey of its own.")
                 )
             }
             Section {
             } footer: {
-                ThunderstormFooterButton(title: String(localized: "Delete action"), role: .destructive) {
+                VelaFooterButton(title: String(localized: "Delete action"), role: .destructive) {
                     confirmDelete(action)
                 }
             }
@@ -417,7 +417,7 @@ struct ThunderstormCustomQuickActionPage: View {
     /// A binding that outlives its action: Delete removes it while the
     /// page's fields are still mounted, and SwiftUI reads every binding once
     /// more on the way out, so the getter falls back to the last copy drawn.
-    private func field<Value>(_ keyPath: WritableKeyPath<ThunderstormCustomQuickAction, Value>, in drawn: ThunderstormCustomQuickAction) -> Binding<Value> {
+    private func field<Value>(_ keyPath: WritableKeyPath<VelaCustomQuickAction, Value>, in drawn: VelaCustomQuickAction) -> Binding<Value> {
         Binding(
             get: { (store.action(id: id) ?? drawn)[keyPath: keyPath] },
             set: { value in
@@ -433,7 +433,7 @@ struct ThunderstormCustomQuickActionPage: View {
         store.delete(id)
     }
 
-    private func confirmDelete(_ action: ThunderstormCustomQuickAction) {
+    private func confirmDelete(_ action: VelaCustomQuickAction) {
         Task { @MainActor in
             let confirmed = await DroppyNativeAlert.confirm(
                 title: String(localized: "Delete “\(action.displayName)”?"),
@@ -443,7 +443,7 @@ struct ThunderstormCustomQuickActionPage: View {
             )
             guard confirmed else { return }
             store.delete(action.id)
-            BuiltInDropletSettingsPages.goBack(from: .thunderstorm)
+            BuiltInDropletSettingsPages.goBack(from: .vela)
         }
     }
 }
@@ -451,12 +451,12 @@ struct ThunderstormCustomQuickActionPage: View {
 // MARK: - Shared rows
 
 /// How hard a reasoning model thinks for one action.
-private struct ThunderstormQuickActionEffortPicker: View {
-    @Binding var selection: ThunderstormAIReasoningEffort
+private struct VelaQuickActionEffortPicker: View {
+    @Binding var selection: VelaAIReasoningEffort
 
     var body: some View {
         Picker(selection: $selection) {
-            ForEach(ThunderstormAIReasoningEffort.standard, id: \.self) { effort in
+            ForEach(VelaAIReasoningEffort.standard, id: \.self) { effort in
                 Text(verbatim: effort.title).tag(effort)
             }
         } label: {
@@ -466,9 +466,9 @@ private struct ThunderstormQuickActionEffortPicker: View {
     }
 }
 
-/// The name an action is also found by in Thunderstorm. Saved when the
+/// The name an action is also found by in Vela. Saved when the
 /// field is left; an alias another entry has is refused and named.
-private struct ThunderstormQuickActionAliasRow: View {
+private struct VelaQuickActionAliasRow: View {
     let entryID: String
     let title: String
     let example: String
@@ -484,7 +484,7 @@ private struct ThunderstormQuickActionAliasRow: View {
             Text(verbatim: conflict ?? String(localized: "Type it in Vela to find this action."))
         }
         .onAppear {
-            draft = ThunderstormEntryStore.shared.alias(for: entryID) ?? ""
+            draft = VelaEntryStore.shared.alias(for: entryID) ?? ""
         }
         .onSubmit { commit() }
         .onDisappear { commit() }
@@ -492,14 +492,14 @@ private struct ThunderstormQuickActionAliasRow: View {
 
     private func commit() {
         guard isAlive() else { return }
-        let current = ThunderstormEntryStore.shared.alias(for: entryID) ?? ""
-        guard ThunderstormEntryStore.sanitizedAlias(draft) != current else {
+        let current = VelaEntryStore.shared.alias(for: entryID) ?? ""
+        guard VelaEntryStore.sanitizedAlias(draft) != current else {
             conflict = nil
             return
         }
-        switch ThunderstormEntryStore.shared.setAlias(draft, for: entryID, title: title) {
+        switch VelaEntryStore.shared.setAlias(draft, for: entryID, title: title) {
         case .conflict(let owner):
-            conflict = String(localized: "“\(ThunderstormEntryResolver.title(for: owner))” already has that alias.")
+            conflict = String(localized: "“\(VelaEntryResolver.title(for: owner))” already has that alias.")
         default:
             conflict = nil
         }

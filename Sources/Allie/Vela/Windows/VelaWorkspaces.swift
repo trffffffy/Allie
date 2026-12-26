@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormWorkspaces.swift
+//  VelaWorkspaces.swift
 //  Droppy
 //
 //  Workspaces: a named set of windows and apps for one project, entered and
@@ -27,7 +27,7 @@ import Foundation
 
 // MARK: - Model
 
-struct ThunderstormWorkspace: Codable, Identifiable, Hashable, Sendable {
+struct VelaWorkspace: Codable, Identifiable, Hashable, Sendable {
     var id: UUID = UUID()
     var name: String
     var members: [Member]
@@ -35,9 +35,9 @@ struct ThunderstormWorkspace: Codable, Identifiable, Hashable, Sendable {
     var arrangements: [String: Arrangement] = [:]
     /// Where each member's window was when the workspace was made, as a
     /// share of its display.
-    var arrangedFrames: [UUID: ThunderstormUnitRect] = [:]
+    var arrangedFrames: [UUID: VelaUnitRect] = [:]
     /// Where each member's window was the last time the workspace was left.
-    var customFrames: [UUID: ThunderstormUnitRect] = [:]
+    var customFrames: [UUID: VelaUnitRect] = [:]
 
     struct Member: Codable, Identifiable, Hashable, Sendable {
         var id: UUID = UUID()
@@ -105,7 +105,7 @@ struct ThunderstormWorkspace: Codable, Identifiable, Hashable, Sendable {
         }
     }
 
-    var commandID: String { ThunderstormWorkspaceStore.commandID(for: id) }
+    var commandID: String { VelaWorkspaceStore.commandID(for: id) }
 
     func arrangement(on displayID: String) -> Arrangement {
         arrangements[displayID] ?? .bestFit
@@ -121,14 +121,14 @@ struct ThunderstormWorkspace: Codable, Identifiable, Hashable, Sendable {
 // MARK: - Store
 
 @MainActor
-final class ThunderstormWorkspaceStore: ObservableObject {
-    static let shared = ThunderstormWorkspaceStore()
+final class VelaWorkspaceStore: ObservableObject {
+    static let shared = VelaWorkspaceStore()
 
-    @Published private(set) var workspaces: [ThunderstormWorkspace]
-    private let file = ThunderstormJSONFile<[ThunderstormWorkspace]>(name: "workspaces.json")
+    @Published private(set) var workspaces: [VelaWorkspace]
+    private let file = VelaJSONFile<[VelaWorkspace]>(name: "workspaces.json")
     /// Every write of the file, in order, off the main thread, so an older
     /// quiet write can never land after a newer save.
-    private let writeQueue = DispatchQueue(label: "app.getdroppy.thunderstorm.workspaces.write", qos: .utility)
+    private let writeQueue = DispatchQueue(label: "app.getdroppy.vela.workspaces.write", qos: .utility)
     /// The debounced quiet write (`saveQuietly`), if one is waiting.
     private var pendingQuietWrite: Task<Void, Never>?
     private var terminationObserver: NSObjectProtocol?
@@ -146,7 +146,7 @@ final class ThunderstormWorkspaceStore: ObservableObject {
             queue: .main
         ) { _ in
             withMainThreadIsolation {
-                ThunderstormWorkspaceStore.shared.flushQuietWrite()
+                VelaWorkspaceStore.shared.flushQuietWrite()
             }
         }
     }
@@ -155,17 +155,17 @@ final class ThunderstormWorkspaceStore: ObservableObject {
         "workspace:" + id.uuidString
     }
 
-    func workspace(id: UUID) -> ThunderstormWorkspace? {
+    func workspace(id: UUID) -> VelaWorkspace? {
         workspaces.first { $0.id == id }
     }
 
-    func workspace(forCommandID commandID: String) -> ThunderstormWorkspace? {
+    func workspace(forCommandID commandID: String) -> VelaWorkspace? {
         guard commandID.hasPrefix("workspace:"),
               let id = UUID(uuidString: String(commandID.dropFirst("workspace:".count))) else { return nil }
         return workspace(id: id)
     }
 
-    func save(_ workspace: ThunderstormWorkspace) {
+    func save(_ workspace: VelaWorkspace) {
         if let index = workspaces.firstIndex(where: { $0.id == workspace.id }) {
             workspaces[index] = workspace
         } else {
@@ -177,12 +177,12 @@ final class ThunderstormWorkspaceStore: ObservableObject {
     /// Removes the workspace. Its windows stay where they are.
     func delete(_ id: UUID) {
         workspaces.removeAll { $0.id == id }
-        ThunderstormEntryStore.shared.forget(ThunderstormEntryID.command(Self.commandID(for: id)))
+        VelaEntryStore.shared.forget(VelaEntryID.command(Self.commandID(for: id)))
         persist()
     }
 
     /// Tab in the picker. Quiet: no command depends on the arrangement.
-    func setArrangement(_ arrangement: ThunderstormWorkspace.Arrangement, for id: UUID, on displayID: String) {
+    func setArrangement(_ arrangement: VelaWorkspace.Arrangement, for id: UUID, on displayID: String) {
         guard var workspace = workspace(id: id), workspace.arrangements[displayID] != arrangement else { return }
         workspace.arrangements[displayID] = arrangement
         saveQuietly(workspace)
@@ -191,7 +191,7 @@ final class ThunderstormWorkspaceStore: ObservableObject {
     /// Where the user left the workspace's windows, its As you left it
     /// arrangement.
     /// Quiet, like `setArrangement`.
-    func setCustomFrames(_ frames: [UUID: ThunderstormUnitRect], for id: UUID) {
+    func setCustomFrames(_ frames: [UUID: VelaUnitRect], for id: UUID) {
         guard var workspace = workspace(id: id), workspace.customFrames != frames else { return }
         workspace.customFrames = frames
         saveQuietly(workspace)
@@ -213,7 +213,7 @@ final class ThunderstormWorkspaceStore: ObservableObject {
         pendingQuietWrite?.cancel()
         pendingQuietWrite = nil
         enqueueQuietWrite()
-        ThunderstormLibrary.notifyChanged()
+        VelaLibrary.notifyChanged()
     }
 
     /// An arrangement or the left-it frames change. The list is published at once
@@ -222,24 +222,24 @@ final class ThunderstormWorkspaceStore: ObservableObject {
     /// hotkey depends on these, so the catalog, the hotkeys and the Shortcuts
     /// page are left alone. Only the readable backup copy, which holds them,
     /// is told.
-    private func saveQuietly(_ workspace: ThunderstormWorkspace) {
+    private func saveQuietly(_ workspace: VelaWorkspace) {
         guard let index = workspaces.firstIndex(where: { $0.id == workspace.id }) else { return }
         workspaces[index] = workspace
         pendingQuietWrite?.cancel()
         pendingQuietWrite = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: ThunderstormWorkspaceStore.quietWriteDelay)
+            try? await Task.sleep(for: VelaWorkspaceStore.quietWriteDelay)
             guard let self, !Task.isCancelled else { return }
             self.pendingQuietWrite = nil
             self.enqueueQuietWrite()
         }
-        ThunderstormBackupMirror.shared.scheduleWrite()
+        VelaBackupMirror.shared.scheduleWrite()
     }
 
     private func enqueueQuietWrite() {
         let snapshot = workspaces
         let url = file.url
         writeQueue.async {
-            ThunderstormWorkspaceStore.write(snapshot, to: url)
+            VelaWorkspaceStore.write(snapshot, to: url)
         }
     }
 
@@ -255,12 +255,12 @@ final class ThunderstormWorkspaceStore: ObservableObject {
         let snapshot = workspaces
         let url = file.url
         writeQueue.sync {
-            ThunderstormWorkspaceStore.write(snapshot, to: url)
+            VelaWorkspaceStore.write(snapshot, to: url)
         }
     }
 
-    /// The same file `ThunderstormJSONFile.save` writes, from any thread.
-    nonisolated private static func write(_ workspaces: [ThunderstormWorkspace], to url: URL) {
+    /// The same file `VelaJSONFile.save` writes, from any thread.
+    nonisolated private static func write(_ workspaces: [VelaWorkspace], to url: URL) {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         guard let data = try? encoder.encode(workspaces) else { return }
@@ -270,20 +270,20 @@ final class ThunderstormWorkspaceStore: ObservableObject {
 
 // MARK: - Arranging
 
-enum ThunderstormWorkspaceArranger {
+enum VelaWorkspaceArranger {
     /// The frames for `count` windows on `area`, front window first.
     /// `memberFrames` serves As arranged and As you left it: one per window where
     /// the workspace has it.
     static func frames(
-        _ arrangement: ThunderstormWorkspace.Arrangement,
+        _ arrangement: VelaWorkspace.Arrangement,
         count: Int,
         area: CGRect,
         gap: CGFloat,
-        memberFrames: [ThunderstormUnitRect?] = []
+        memberFrames: [VelaUnitRect?] = []
     ) -> [CGRect] {
         guard count > 0 else { return [] }
-        func tiled(_ unit: ThunderstormUnitRect) -> CGRect {
-            ThunderstormWindowGeometry.applyingGap(unit.rect(in: area), in: area, gap: gap)
+        func tiled(_ unit: VelaUnitRect) -> CGRect {
+            VelaWindowGeometry.applyingGap(unit.rect(in: area), in: area, gap: gap)
         }
         switch arrangement {
         case .bestFit:
@@ -295,10 +295,10 @@ enum ThunderstormWorkspaceArranger {
             }
         case .mainAndSide:
             guard count > 1 else { return [tiled(.full)] }
-            var result = [tiled(ThunderstormUnitRect(x: 0, y: 0, width: 2.0 / 3, height: 1))]
+            var result = [tiled(VelaUnitRect(x: 0, y: 0, width: 2.0 / 3, height: 1))]
             let others = count - 1
             for index in 0..<others {
-                result.append(tiled(ThunderstormUnitRect(
+                result.append(tiled(VelaUnitRect(
                     x: 2.0 / 3,
                     y: Double(index) / Double(others),
                     width: 1.0 / 3,
@@ -320,7 +320,7 @@ enum ThunderstormWorkspaceArranger {
             }
         case .sideBySide:
             return (0..<count).map { index in
-                tiled(ThunderstormUnitRect(x: Double(index) / Double(count), y: 0, width: 1.0 / Double(count), height: 1))
+                tiled(VelaUnitRect(x: Double(index) / Double(count), y: 0, width: 1.0 / Double(count), height: 1))
             }
         case .tiles:
             let columns = Int(Double(count).squareRoot().rounded(.up))
@@ -332,7 +332,7 @@ enum ThunderstormWorkspaceArranger {
                 // The last row shares its width among the windows it has.
                 let inRow = isLastRow ? count - columns * (rows - 1) : columns
                 let column = index - row * columns
-                result.append(tiled(ThunderstormUnitRect(
+                result.append(tiled(VelaUnitRect(
                     x: Double(column) / Double(inRow),
                     y: Double(row) / Double(rows),
                     width: 1.0 / Double(inRow),
@@ -354,7 +354,7 @@ enum ThunderstormWorkspaceArranger {
 
 /// Where every window was before a workspace moved anything, on disk until
 /// the windows are back.
-struct ThunderstormWorkspaceSession: Codable, Sendable {
+struct VelaWorkspaceSession: Codable, Sendable {
     var workspaceID: UUID
     var workspaceName: String
     var displayID: String
@@ -388,8 +388,8 @@ struct ThunderstormWorkspaceSession: Codable, Sendable {
         var title: String
     }
 
-    static var file: ThunderstormJSONFile<ThunderstormWorkspaceSession> {
-        ThunderstormJSONFile(name: "workspace-session.json")
+    static var file: VelaJSONFile<VelaWorkspaceSession> {
+        VelaJSONFile(name: "workspace-session.json")
     }
 
     /// Awaited before anything moves, with encoding and disk I/O off main.
@@ -404,7 +404,7 @@ struct ThunderstormWorkspaceSession: Codable, Sendable {
         }.value
     }
 
-    static func load() -> ThunderstormWorkspaceSession? {
+    static func load() -> VelaWorkspaceSession? {
         file.load()
     }
 
@@ -416,15 +416,15 @@ struct ThunderstormWorkspaceSession: Codable, Sendable {
 // MARK: - Entering and leaving
 
 @MainActor
-final class ThunderstormWorkspaces: ObservableObject {
-    static let shared = ThunderstormWorkspaces()
+final class VelaWorkspaces: ObservableObject {
+    static let shared = VelaWorkspaces()
 
     /// The workspace the Mac is in, if any.
-    @Published private(set) var activeSession: ThunderstormWorkspaceSession? = nil {
+    @Published private(set) var activeSession: VelaWorkspaceSession? = nil {
         didSet {
             // "Leave Workspace" is listed only while in one.
             if (oldValue == nil) != (activeSession == nil) {
-                ThunderstormLibrary.notifyChanged()
+                VelaLibrary.notifyChanged()
             }
         }
     }
@@ -453,7 +453,7 @@ final class ThunderstormWorkspaces: ObservableObject {
             queue: .main
         ) { _ in
             withMainThreadIsolation {
-                ThunderstormWorkspaces.shared.restoreForQuit()
+                VelaWorkspaces.shared.restoreForQuit()
             }
         }
         recoverAfterCrash()
@@ -461,8 +461,8 @@ final class ThunderstormWorkspaces: ObservableObject {
 
     // MARK: Entering
 
-    func enter(_ workspaceID: UUID, arrangement: ThunderstormWorkspace.Arrangement? = nil) {
-        guard ThunderstormWindowAccess.isGranted() else { return }
+    func enter(_ workspaceID: UUID, arrangement: VelaWorkspace.Arrangement? = nil) {
+        guard VelaWindowAccess.isGranted() else { return }
         guard !isBusy else { return }
         // A workspace's hotkey pressed while in it leaves it.
         if activeSession?.workspaceID == workspaceID, arrangement == nil {
@@ -475,30 +475,30 @@ final class ThunderstormWorkspaces: ObservableObject {
         }
     }
 
-    private func performEnter(_ workspaceID: UUID, arrangement chosen: ThunderstormWorkspace.Arrangement?) async {
+    private func performEnter(_ workspaceID: UUID, arrangement chosen: VelaWorkspace.Arrangement?) async {
         defer { isBusy = false }
 
         if activeSession != nil {
             await performLeave(recordsCustom: true, announces: false)
         }
-        guard let workspace = ThunderstormWorkspaceStore.shared.workspace(id: workspaceID) else { return }
+        guard let workspace = VelaWorkspaceStore.shared.workspace(id: workspaceID) else { return }
 
-        let displays = ThunderstormDisplays.current()
-        guard let display = ThunderstormDisplays.underPointer(in: displays) else { return }
+        let displays = VelaDisplays.current()
+        guard let display = VelaDisplays.underPointer(in: displays) else { return }
         let arrangement = chosen ?? workspace.arrangement(on: display.id)
-        let gap = ThunderstormWindowSettings.gap
+        let gap = VelaWindowSettings.gap
         let ownPID = ProcessInfo.processInfo.processIdentifier
 
         // 1. Where everything is, on disk, before anything moves.
-        let apps = ThunderstormWindowInventory.runningApps()
-        let snapshot = await ThunderstormWindowWork.run { ThunderstormWindowInventory.windows(of: apps) }
-        var session = ThunderstormWorkspaceSession(
+        let apps = VelaWindowInventory.runningApps()
+        let snapshot = await VelaWindowWork.run { VelaWindowInventory.windows(of: apps) }
+        var session = VelaWorkspaceSession(
             workspaceID: workspace.id,
             workspaceName: workspace.name,
             displayID: display.id,
             savedAt: Date(),
             windows: snapshot.map { item in
-                ThunderstormWorkspaceSession.SavedWindow(
+                VelaWorkspaceSession.SavedWindow(
                     pid: item.app.pid,
                     bundleID: item.app.bundleID,
                     title: item.info.title,
@@ -512,7 +512,7 @@ final class ThunderstormWorkspaces: ObservableObject {
         do {
             try await session.store()
         } catch {
-            ThunderstormStatus.failure(String(localized: "Could not save window positions: \(error.localizedDescription)"))
+            VelaStatus.failure(String(localized: "Could not save window positions: \(error.localizedDescription)"))
             return
         }
         var live: [Int: WindowSnapWindow] = [:]
@@ -525,10 +525,10 @@ final class ThunderstormWorkspaces: ObservableObject {
         // 2. The workspace's apps that are not open.
         let memberBundles = Set(workspace.members.map(\.bundleID))
         var launches: [Task<Void, Never>] = []
-        for bundleID in memberBundles where ThunderstormWindowInventory.runningPID(bundleID: bundleID) == nil {
+        for bundleID in memberBundles where VelaWindowInventory.runningPID(bundleID: bundleID) == nil {
             let path = workspace.members.first { $0.bundleID == bundleID }?.appPath
             launches.append(Task { @MainActor in
-                _ = await ThunderstormWindowInventory.waitForWindow(
+                _ = await VelaWindowInventory.waitForWindow(
                     bundleID: bundleID,
                     path: path,
                     launchIfNeeded: true,
@@ -539,11 +539,11 @@ final class ThunderstormWorkspaces: ObservableObject {
         for launch in launches { await launch.value }
 
         // 3. The workspace's windows, member by member.
-        let memberApps = ThunderstormWindowInventory.runningApps().filter { memberBundles.contains($0.bundleID) }
-        let memberWindows = await ThunderstormWindowWork.run {
-            ThunderstormWindowInventory.windows(of: memberApps).filter { !$0.info.isFullScreen }
+        let memberApps = VelaWindowInventory.runningApps().filter { memberBundles.contains($0.bundleID) }
+        let memberWindows = await VelaWindowWork.run {
+            VelaWindowInventory.windows(of: memberApps).filter { !$0.info.isFullScreen }
         }
-        var chosen: [(memberID: UUID, snapshot: ThunderstormWindowSnapshot)] = []
+        var chosen: [(memberID: UUID, snapshot: VelaWindowSnapshot)] = []
         var used = Set<WindowSnapWindow>()
         for member in workspace.members {
             let candidates = memberWindows.filter { $0.app.bundleID == member.bundleID && !used.contains($0.info.window) }
@@ -563,7 +563,7 @@ final class ThunderstormWorkspaces: ObservableObject {
         }
         guard !chosen.isEmpty else {
             await performLeave(recordsCustom: false, announces: false)
-            ThunderstormStatus.neutral(String(localized: "None of the workspace's windows are open"))
+            VelaStatus.neutral(String(localized: "None of the workspace's windows are open"))
             return
         }
 
@@ -574,7 +574,7 @@ final class ThunderstormWorkspaces: ObservableObject {
         // window takes it and the others are tiled, rather than every one
         // of them landing on the same frame.
         var framedMembers = Set<UUID>()
-        var memberFrames: [ThunderstormUnitRect?] = []
+        var memberFrames: [VelaUnitRect?] = []
         for entry in chosen {
             guard framedMembers.insert(entry.memberID).inserted else {
                 memberFrames.append(nil)
@@ -586,27 +586,27 @@ final class ThunderstormWorkspaces: ObservableObject {
             default: memberFrames.append(nil)
             }
         }
-        let targets = ThunderstormWorkspaceArranger.frames(arrangement, count: chosen.count, area: area, gap: gap, memberFrames: memberFrames)
+        let targets = VelaWorkspaceArranger.frames(arrangement, count: chosen.count, area: area, gap: gap, memberFrames: memberFrames)
         let strays = memberWindows.filter { !used.contains($0.info.window) && !$0.info.isMinimized }
         let hidingSpots: [(window: WindowSnapWindow, origin: CGPoint)] = strays.map { stray in
-            let home = ThunderstormWindowGeometry.display(containing: stray.info.frame, in: displays) ?? display
-            return (stray.info.window, ThunderstormWindowGeometry.hidingOrigin(for: stray.info.frame.size, on: home, among: displays))
+            let home = VelaWindowGeometry.display(containing: stray.info.frame, in: displays) ?? display
+            return (stray.info.window, VelaWindowGeometry.hidingOrigin(for: stray.info.frame.size, on: home, among: displays))
         }
 
         // 5. The other apps, recorded before they are hidden.
-        let others = ThunderstormWindowInventory.runningApps().filter {
+        let others = VelaWindowInventory.runningApps().filter {
             !memberBundles.contains($0.bundleID) && !$0.isHidden && $0.pid != ownPID
         }
-        session.hiddenApps = others.map { ThunderstormWorkspaceSession.HiddenApp(pid: $0.pid, bundleID: $0.bundleID) }
+        session.hiddenApps = others.map { VelaWorkspaceSession.HiddenApp(pid: $0.pid, bundleID: $0.bundleID) }
         session.placed = chosen.map { entry in
-            ThunderstormWorkspaceSession.PlacedWindow(memberID: entry.memberID, pid: entry.snapshot.app.pid, title: entry.snapshot.info.title)
+            VelaWorkspaceSession.PlacedWindow(memberID: entry.memberID, pid: entry.snapshot.app.pid, title: entry.snapshot.info.title)
         }
         do {
             try await session.store()
         } catch {
             // Keep the original recovery snapshot active. Nothing has moved
             // or been hidden, and Leave can still restore that snapshot.
-            ThunderstormStatus.failure(String(localized: "Could not save window positions: \(error.localizedDescription)"))
+            VelaStatus.failure(String(localized: "Could not save window positions: \(error.localizedDescription)"))
             return
         }
         activeSession = session
@@ -615,7 +615,7 @@ final class ThunderstormWorkspaces: ObservableObject {
         // 6. Move.
         let infos: [WindowSnapWindowInfo] = chosen.map { $0.snapshot.info }
         let placements: [(info: WindowSnapWindowInfo, frame: CGRect)] = zip(infos, targets).map { ($0, $1) }
-        await ThunderstormWindowWork.run {
+        await VelaWindowWork.run {
             for placement in placements {
                 if placement.info.isMinimized {
                     WindowSnapEngine.setMinimized(placement.info.window, false)
@@ -637,7 +637,7 @@ final class ThunderstormWorkspaces: ObservableObject {
             _ = NSRunningApplication(processIdentifier: first.info.window.pid)?.activate()
         }
 
-        ThunderstormStatus.show(ThunderstormStatusMessage(
+        VelaStatus.show(VelaStatusMessage(
             kind: .success,
             title: workspace.name,
             customSymbolName: "square.stack.3d.up.fill"
@@ -649,7 +649,7 @@ final class ThunderstormWorkspaces: ObservableObject {
     func leave() {
         guard activeSession != nil, !isBusy else {
             if activeSession == nil {
-                ThunderstormStatus.neutral(String(localized: "Not in a workspace"))
+                VelaStatus.neutral(String(localized: "Not in a workspace"))
             }
             return
         }
@@ -662,15 +662,15 @@ final class ThunderstormWorkspaces: ObservableObject {
 
     private func performLeave(recordsCustom: Bool, announces: Bool) async {
         guard let session = activeSession else { return }
-        let displays = ThunderstormDisplays.current()
+        let displays = VelaDisplays.current()
 
         // Where the user left the workspace's windows: its As you left it
         // arrangement from now on.
         if recordsCustom,
            let display = displays.first(where: { $0.id == session.displayID }),
-           let workspace = ThunderstormWorkspaceStore.shared.workspace(id: session.workspaceID) {
+           let workspace = VelaWorkspaceStore.shared.workspace(id: session.workspaceID) {
             let placed = placedWindows
-            let frames = await ThunderstormWindowWork.run { () -> [(UUID, CGRect)] in
+            let frames = await VelaWindowWork.run { () -> [(UUID, CGRect)] in
                 var result: [(UUID, CGRect)] = []
                 for entry in placed {
                     guard !WindowSnapEngine.isMinimized(entry.window),
@@ -679,28 +679,28 @@ final class ThunderstormWorkspaces: ObservableObject {
                 }
                 return result
             }
-            var custom: [UUID: ThunderstormUnitRect] = [:]
+            var custom: [UUID: VelaUnitRect] = [:]
             for (memberID, frame) in frames where custom[memberID] == nil {
-                custom[memberID] = ThunderstormUnitRect(frame, in: display.visibleFrame)
+                custom[memberID] = VelaUnitRect(frame, in: display.visibleFrame)
             }
             if !custom.isEmpty {
-                ThunderstormWorkspaceStore.shared.setCustomFrames(custom, for: workspace.id)
+                VelaWorkspaceStore.shared.setCustomFrames(custom, for: workspace.id)
             }
         }
 
         let plan = Self.restorePlan(for: session, live: liveWindows)
-        await ThunderstormWindowWork.run {
-            ThunderstormWorkspaces.apply(plan)
+        await VelaWindowWork.run {
+            VelaWorkspaces.apply(plan)
         }
         Self.unhide(session.hiddenApps)
         finish()
         if announces {
-            ThunderstormStatus.success(String(localized: "Windows put back"))
+            VelaStatus.success(String(localized: "Windows put back"))
         }
     }
 
     private func finish() {
-        ThunderstormWorkspaceSession.clear()
+        VelaWorkspaceSession.clear()
         activeSession = nil
         liveWindows = [:]
         placedWindows = []
@@ -710,8 +710,8 @@ final class ThunderstormWorkspaces: ObservableObject {
     private func restoreForQuit() {
         guard let session = activeSession else { return }
         let plan = Self.restorePlan(for: session, live: liveWindows)
-        ThunderstormWindowWork.runAndWait {
-            ThunderstormWorkspaces.apply(plan)
+        VelaWindowWork.runAndWait {
+            VelaWorkspaces.apply(plan)
         }
         Self.unhide(session.hiddenApps)
         finish()
@@ -720,9 +720,9 @@ final class ThunderstormWorkspaces: ObservableObject {
     /// The last run ended without leaving (a crash): its windows go back,
     /// unless the saved positions are more than a day old.
     private func recoverAfterCrash() {
-        guard activeSession == nil, let session = ThunderstormWorkspaceSession.load() else { return }
+        guard activeSession == nil, let session = VelaWorkspaceSession.load() else { return }
         guard Date().timeIntervalSince(session.savedAt) < 24 * 60 * 60 else {
-            ThunderstormWorkspaceSession.clear()
+            VelaWorkspaceSession.clear()
             return
         }
         guard AXIsProcessTrusted() else { return }
@@ -732,11 +732,11 @@ final class ThunderstormWorkspaces: ObservableObject {
             guard self.activeSession == nil, !self.isBusy else { return }
             self.isBusy = true
             let plan = Self.restorePlan(for: session, live: [:])
-            await ThunderstormWindowWork.run {
-                ThunderstormWorkspaces.apply(plan)
+            await VelaWindowWork.run {
+                VelaWorkspaces.apply(plan)
             }
             Self.unhide(session.hiddenApps)
-            ThunderstormWorkspaceSession.clear()
+            VelaWorkspaceSession.clear()
             self.isBusy = false
         }
     }
@@ -744,12 +744,12 @@ final class ThunderstormWorkspaces: ObservableObject {
     // MARK: Putting back
 
     private struct RestorePlan: Sendable {
-        let windows: [ThunderstormWorkspaceSession.SavedWindow]
+        let windows: [VelaWorkspaceSession.SavedWindow]
         let live: [Int: WindowSnapWindow]
         let runningBundles: [pid_t: String]
     }
 
-    private static func restorePlan(for session: ThunderstormWorkspaceSession, live: [Int: WindowSnapWindow]) -> RestorePlan {
+    private static func restorePlan(for session: VelaWorkspaceSession, live: [Int: WindowSnapWindow]) -> RestorePlan {
         var running: [pid_t: String] = [:]
         for app in NSWorkspace.shared.runningApplications where !app.isTerminated {
             if let bundleID = app.bundleIdentifier {
@@ -795,7 +795,7 @@ final class ThunderstormWorkspaces: ObservableObject {
         }
     }
 
-    private static func unhide(_ apps: [ThunderstormWorkspaceSession.HiddenApp]) {
+    private static func unhide(_ apps: [VelaWorkspaceSession.HiddenApp]) {
         for hidden in apps {
             guard let app = NSRunningApplication(processIdentifier: hidden.pid),
                   app.bundleIdentifier == hidden.bundleID, app.isHidden else { continue }
@@ -807,8 +807,8 @@ final class ThunderstormWorkspaces: ObservableObject {
 // MARK: - Commands
 
 @MainActor
-final class ThunderstormWorkspaceProvider: ThunderstormPanelCommandProviding {
-    static let shared = ThunderstormWorkspaceProvider()
+final class VelaWorkspaceProvider: VelaPanelCommandProviding {
+    static let shared = VelaWorkspaceProvider()
     static let createCommandID = "workspace:create"
     static let enterCommandID = "workspace:enter"
     static let leaveCommandID = "workspace:leave"
@@ -817,10 +817,10 @@ final class ThunderstormWorkspaceProvider: ThunderstormPanelCommandProviding {
 
     private init() {}
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         let keywords = ["workspace", "project", "focus", "windows"]
         var descriptors = [
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.createCommandID,
                 title: String(localized: "Create Workspace"),
                 subtitle: String(localized: "Workspaces"),
@@ -830,9 +830,9 @@ final class ThunderstormWorkspaceProvider: ThunderstormPanelCommandProviding {
                 rankingBias: 14
             ),
         ]
-        let store = ThunderstormWorkspaceStore.shared
+        let store = VelaWorkspaceStore.shared
         if !store.workspaces.isEmpty {
-            descriptors.append(ThunderstormCommandDescriptor(
+            descriptors.append(VelaCommandDescriptor(
                 id: Self.enterCommandID,
                 title: String(localized: "Enter Workspace"),
                 subtitle: String(localized: "Workspaces"),
@@ -842,8 +842,8 @@ final class ThunderstormWorkspaceProvider: ThunderstormPanelCommandProviding {
                 rankingBias: 16
             ))
         }
-        if ThunderstormWorkspaces.shared.activeSession != nil {
-            descriptors.append(ThunderstormCommandDescriptor(
+        if VelaWorkspaces.shared.activeSession != nil {
+            descriptors.append(VelaCommandDescriptor(
                 id: Self.leaveCommandID,
                 title: String(localized: "Leave Workspace"),
                 subtitle: String(localized: "Workspaces"),
@@ -854,7 +854,7 @@ final class ThunderstormWorkspaceProvider: ThunderstormPanelCommandProviding {
             ))
         }
         for workspace in store.workspaces {
-            descriptors.append(ThunderstormCommandDescriptor(
+            descriptors.append(VelaCommandDescriptor(
                 id: workspace.commandID,
                 title: workspace.name,
                 subtitle: String(localized: "Workspace"),
@@ -870,15 +870,15 @@ final class ThunderstormWorkspaceProvider: ThunderstormPanelCommandProviding {
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
         switch commandID {
         case Self.createCommandID:
-            return { ThunderstormWorkspaceScreens.presentCreate() }
+            return { VelaWorkspaceScreens.presentCreate() }
         case Self.enterCommandID:
-            return { ThunderstormWindowController.shared.toggleStandaloneScreen(id: ThunderstormWorkspacePickerScreen.screenID) }
+            return { VelaWindowController.shared.toggleStandaloneScreen(id: VelaWorkspacePickerScreen.screenID) }
         case Self.leaveCommandID:
-            return { ThunderstormWorkspaces.shared.leave() }
+            return { VelaWorkspaces.shared.leave() }
         default:
-            guard let workspace = ThunderstormWorkspaceStore.shared.workspace(forCommandID: commandID) else { return nil }
+            guard let workspace = VelaWorkspaceStore.shared.workspace(forCommandID: commandID) else { return nil }
             let id = workspace.id
-            return { ThunderstormWorkspaces.shared.enter(id) }
+            return { VelaWorkspaces.shared.enter(id) }
         }
     }
 
@@ -886,29 +886,29 @@ final class ThunderstormWorkspaceProvider: ThunderstormPanelCommandProviding {
     func panelAction(for commandID: String) -> (@MainActor () -> Void)? {
         switch commandID {
         case Self.createCommandID:
-            return { ThunderstormWorkspaceScreens.presentCreate() }
+            return { VelaWorkspaceScreens.presentCreate() }
         case Self.enterCommandID:
-            return { ThunderstormWindowController.shared.push(ThunderstormWorkspacePickerScreen()) }
+            return { VelaWindowController.shared.push(VelaWorkspacePickerScreen()) }
         default:
             return nil
         }
     }
 
     /// ⌘K on a workspace's row.
-    static func deleteActions(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
+    static func deleteActions(for result: VelaSearchResult) -> [VelaMenuItem] {
         guard let commandID = result.commandID,
-              let workspace = ThunderstormWorkspaceStore.shared.workspace(forCommandID: commandID) else { return [] }
+              let workspace = VelaWorkspaceStore.shared.workspace(forCommandID: commandID) else { return [] }
         let id = workspace.id
         let name = workspace.name
-        return [ThunderstormMenuItem(
+        return [VelaMenuItem(
             id: "workspace.delete",
             title: String(localized: "Remove Workspace…"),
             symbolName: "trash",
             startsSection: true,
-            chord: ThunderstormKeyChord("x", [.control]),
+            chord: VelaKeyChord("x", [.control]),
             isDestructive: true
         ) {
-            ThunderstormWorkspaceScreens.confirmRemove(id: id, name: name)
+            VelaWorkspaceScreens.confirmRemove(id: id, name: name)
         }]
     }
 }

@@ -1,8 +1,8 @@
-import DroppyKit
+import AllieKit
 import Foundation
 import os
 
-enum ThunderstormSearxClient {
+enum VelaSearxClient {
     private static let userAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6_1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
     /// Public SearXNG instances disable `format=json` by default, so the common
@@ -25,7 +25,7 @@ enum ThunderstormSearxClient {
     private static let failedInstances = OSAllocatedUnfairLock(initialState: Set<String>())
 
     private enum FetchOutcome {
-        case preview(ThunderstormGoogleSearchPreviewService.Preview)
+        case preview(VelaGoogleSearchPreviewService.Preview)
         /// The instance answered, it simply had no usable result for this query.
         case noAnswer
         case cancelled
@@ -36,7 +36,7 @@ enum ThunderstormSearxClient {
     static func preview(
         for query: String,
         originalQuery: String
-    ) async -> ThunderstormGoogleSearchPreviewService.Preview? {
+    ) async -> VelaGoogleSearchPreviewService.Preview? {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmedQuery.isEmpty == false else { return nil }
 
@@ -110,7 +110,7 @@ enum ThunderstormSearxClient {
         from json: [String: Any],
         query: String,
         originalQuery: String
-    ) -> ThunderstormGoogleSearchPreviewService.Preview? {
+    ) -> VelaGoogleSearchPreviewService.Preview? {
         if let answer = firstNonEmpty(in: json["answers"]) {
             return makePreview(
                 headline: cleanedText(answer),
@@ -169,7 +169,7 @@ enum ThunderstormSearxClient {
         sourceURLString: String?,
         imageURLString: String?,
         originalQuery: String
-    ) -> ThunderstormGoogleSearchPreviewService.Preview? {
+    ) -> VelaGoogleSearchPreviewService.Preview? {
         let trimmedHeadline = headline.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedSnippet = snippet.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmedHeadline.isEmpty == false || trimmedSnippet.isEmpty == false else { return nil }
@@ -178,7 +178,7 @@ enum ThunderstormSearxClient {
         let imageURL = imageURLString.flatMap(URL.init(string:))
         let sourceDisplay = hostFromURL(sourceURLString) ?? source
 
-        return ThunderstormGoogleSearchPreviewService.Preview(
+        return VelaGoogleSearchPreviewService.Preview(
             query: originalQuery,
             answerType: .googleAnswer,
             headline: trimmedHeadline.isEmpty ? originalQuery : trimmedHeadline,

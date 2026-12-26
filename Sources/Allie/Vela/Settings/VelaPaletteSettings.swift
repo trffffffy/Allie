@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormPaletteSettings.swift
+//  VelaPaletteSettings.swift
 //  Droppy
 //
-//  How the launcher looks and behaves, as Settings, Thunderstorm, General
+//  How the launcher looks and behaves, as Settings, Vela, General
 //  sets it: its launcher size, background and appearance, which display it
 //  opens on, what Escape does, how long it keeps its place after it closes,
 //  the keyboard it switches to, and whether a click or a double click opens
@@ -13,19 +13,19 @@ import DroppyKit
 import AppKit
 import SwiftUI
 
-enum ThunderstormPaletteSettings {
+enum VelaPaletteSettings {
     // MARK: Keys
 
-    static let launcherSizeKey = "thunderstormInterfaceSize"
+    static let launcherSizeKey = "velaInterfaceSize"
     static let velaLookKey = "velaLook"
-    static let transparencyKey = "thunderstormBackgroundTransparency"
-    static let appearanceKey = "thunderstormAppearance"
-    static let openOnKey = "thunderstormOpenOn"
-    static let escapeKey = "thunderstormEscapeBehavior"
-    static let returnToRootKey = "thunderstormReturnToRootDelay"
-    static let inputSourceKey = "thunderstormInputSource"
-    static let openWithKey = "thunderstormOpenWith"
-    static let favoritesStripKey = "thunderstormCompactFavoritesStrip"
+    static let transparencyKey = "velaBackgroundTransparency"
+    static let appearanceKey = "velaAppearance"
+    static let openOnKey = "velaOpenOn"
+    static let escapeKey = "velaEscapeBehavior"
+    static let returnToRootKey = "velaReturnToRootDelay"
+    static let inputSourceKey = "velaInputSource"
+    static let openWithKey = "velaOpenWith"
+    static let favoritesStripKey = "velaCompactFavoritesStrip"
 
     // MARK: Launcher size
 

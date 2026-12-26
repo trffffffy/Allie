@@ -1,11 +1,11 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormNavigationFeature.swift
+//  VelaNavigationFeature.swift
 //  Droppy
 //
 //  Getting around the Mac from the launcher: the window switcher, the menu
 //  bar search, the keyboard input sources and the dictionary. Registered
-//  once from `ThunderstormBootstrap`:
+//  once from `VelaBootstrap`:
 //
 //  - three screens a hotkey or a link can open on their own: Switch Windows,
 //    the menu items of the app in front, and Define Word;
@@ -17,9 +17,9 @@ import DroppyKit
 //  Other apps are read through Accessibility only, asked the first time a
 //  feature needs it and never at launch, and never through Screen
 //  Recording. Every call that waits on another app runs on
-//  `ThunderstormNavigationWork`, off the main thread.
+//  `VelaNavigationWork`, off the main thread.
 //
-//  Settings keys (for backups): `ThunderstormNavigationSettings`.
+//  Settings keys (for backups): `VelaNavigationSettings`.
 //
 
 import AppKit
@@ -27,65 +27,65 @@ import Combine
 import Foundation
 
 @MainActor
-enum ThunderstormNavigationFeature {
+enum VelaNavigationFeature {
     static func register() {
-        ThunderstormScreens.register(id: ThunderstormWindowSwitcherScreen.screenID) {
-            ThunderstormWindowSwitcherScreen()
+        VelaScreens.register(id: VelaWindowSwitcherScreen.screenID) {
+            VelaWindowSwitcherScreen()
         }
-        ThunderstormScreens.register(id: ThunderstormMenuSearchScreen.screenID) {
+        VelaScreens.register(id: VelaMenuSearchScreen.screenID) {
             // The screen lists every item: the menus are read to their full
             // depth now (an open reads only the first levels).
-            ThunderstormMenuSearchProvider.shared.requestDeepRead()
-            return ThunderstormMenuSearchScreen()
+            VelaMenuSearchProvider.shared.requestDeepRead()
+            return VelaMenuSearchScreen()
         }
-        ThunderstormScreens.register(id: ThunderstormDictionaryScreen.screenID) {
-            ThunderstormDictionaryScreen(word: "")
+        VelaScreens.register(id: VelaDictionaryScreen.screenID) {
+            VelaDictionaryScreen(word: "")
         }
 
         // The window switcher's hotkey opens it on its own; pressed again
         // while it is up, it moves to the next window.
-        let switcherCommandID = ThunderstormWindowSwitcherProvider.switcherCommandID
-        let switcherEntryID = ThunderstormEntryID.command(switcherCommandID)
-        ThunderstormEntryRunner.register(entryIDPrefix: switcherEntryID) { entryID, run in
+        let switcherCommandID = VelaWindowSwitcherProvider.switcherCommandID
+        let switcherEntryID = VelaEntryID.command(switcherCommandID)
+        VelaEntryRunner.register(entryIDPrefix: switcherEntryID) { entryID, run in
             guard entryID == switcherEntryID else { return false }
             guard allowsHotkey(run, commandID: switcherCommandID) else { return false }
-            ThunderstormWindowSwitcherScreen.run(entryID: entryID, run)
+            VelaWindowSwitcherScreen.run(entryID: entryID, run)
             return true
         }
 
         registerScreenCommand(
-            commandID: ThunderstormMenuSearchProvider.searchCommandID,
-            screenID: ThunderstormMenuSearchScreen.screenID
+            commandID: VelaMenuSearchProvider.searchCommandID,
+            screenID: VelaMenuSearchScreen.screenID
         )
         registerScreenCommand(
-            commandID: ThunderstormDictionaryProvider.lookupCommandID,
-            screenID: ThunderstormDictionaryScreen.screenID
+            commandID: VelaDictionaryProvider.lookupCommandID,
+            screenID: VelaDictionaryScreen.screenID
         )
 
-        ThunderstormHotkeyCatalog.registerCommandGroup(
-            prefix: ThunderstormInputSourceProvider.idPrefix,
+        VelaHotkeyCatalog.registerCommandGroup(
+            prefix: VelaInputSourceProvider.idPrefix,
             id: "inputSources",
             title: String(localized: "Input sources"),
             order: 26
         )
 
-        ThunderstormRowActions.register(id: "navigation.dictionary", placement: .primary) { result, _ in
-            ThunderstormDictionaryProvider.rowActions(for: result)
+        VelaRowActions.register(id: "navigation.dictionary", placement: .primary) { result, _ in
+            VelaDictionaryProvider.rowActions(for: result)
         }
 
-        ThunderstormWindowSwitcherInventory.shared.start()
-        ThunderstormInputSourceProvider.shared.start()
+        VelaWindowSwitcherInventory.shared.start()
+        VelaInputSourceProvider.shared.start()
     }
 
     /// A command whose hotkey and link open its screen the way the screen's
     /// own entry does: on its own, and pressed again it closes.
     private static func registerScreenCommand(commandID: String, screenID: String) {
-        let commandEntryID = ThunderstormEntryID.command(commandID)
-        ThunderstormEntryRunner.register(entryIDPrefix: commandEntryID) { entryID, run in
+        let commandEntryID = VelaEntryID.command(commandID)
+        VelaEntryRunner.register(entryIDPrefix: commandEntryID) { entryID, run in
             guard entryID == commandEntryID else { return false }
             guard allowsHotkey(run, commandID: commandID) else { return false }
-            return ThunderstormEntryRunner.run(
-                entryID: ThunderstormHotkeysFeature.screenPrefix + screenID,
+            return VelaEntryRunner.run(
+                entryID: VelaHotkeysFeature.screenPrefix + screenID,
                 run
             )
         }
@@ -93,8 +93,8 @@ enum ThunderstormNavigationFeature {
 
     /// A kind of result switched off on the Search results page takes its
     /// hotkeys with it, as every other command's.
-    private static func allowsHotkey(_ run: ThunderstormEntryRun, commandID: String) -> Bool {
-        run.origin != .hotkey || ThunderstormSearchSources.shared.allowsHotkey(forCommandID: commandID)
+    private static func allowsHotkey(_ run: VelaEntryRun, commandID: String) -> Bool {
+        run.origin != .hotkey || VelaSearchSources.shared.allowsHotkey(forCommandID: commandID)
     }
 }
 
@@ -102,11 +102,11 @@ enum ThunderstormNavigationFeature {
 
 /// Navigation's stored settings, by key.
 ///
-/// - `thunderstormMenuSearchIncludesAppleMenu` (Bool, default false): menu
+/// - `velaMenuSearchIncludesAppleMenu` (Bool, default false): menu
 ///   bar search reads the Apple menu too.
-/// - `thunderstormMenuSearchExcludedApps` ([String] of bundle identifiers,
+/// - `velaMenuSearchExcludedApps` ([String] of bundle identifiers,
 ///   default empty): apps whose menus are never read.
-/// - `thunderstormWindowSwitcherUsed` (Bool, internal, no longer written):
+/// - `velaWindowSwitcherUsed` (Bool, internal, no longer written):
 ///   once set forever the first time the window switcher opened, which made
 ///   every Space change read every window of every app from then on. Kept
 ///   in the backup and settings-catalog deny lists for older Macs.
@@ -115,10 +115,10 @@ enum ThunderstormNavigationFeature {
 /// (`windowSwitcherWasUsed`): the windows of each Space are noted as it is
 /// visited only within 15 minutes of using the switcher, so they stay
 /// reachable from the others while it is in use and cost nothing otherwise.
-enum ThunderstormNavigationSettings {
-    static let includesAppleMenuKey = "thunderstormMenuSearchIncludesAppleMenu"
-    static let excludedMenuAppsKey = "thunderstormMenuSearchExcludedApps"
-    static let windowSwitcherUsedKey = "thunderstormWindowSwitcherUsed"
+enum VelaNavigationSettings {
+    static let includesAppleMenuKey = "velaMenuSearchIncludesAppleMenu"
+    static let excludedMenuAppsKey = "velaMenuSearchExcludedApps"
+    static let windowSwitcherUsedKey = "velaWindowSwitcherUsed"
     /// How long after the window switcher was last used Space changes keep
     /// noting windows.
     static let windowSwitcherRecentUse: TimeInterval = 15 * 60
@@ -147,8 +147,8 @@ enum ThunderstormNavigationSettings {
 /// the stored list every time, so a list brought in from a backup counts at
 /// once.
 @MainActor
-final class ThunderstormMenuSearchExclusions: ObservableObject {
-    static let shared = ThunderstormMenuSearchExclusions()
+final class VelaMenuSearchExclusions: ObservableObject {
+    static let shared = VelaMenuSearchExclusions()
 
     @Published private(set) var bundleIDs: [String]
 
@@ -182,12 +182,12 @@ final class ThunderstormMenuSearchExclusions: ObservableObject {
     }
 
     private func save(_ ids: [String]) {
-        UserDefaults.standard.set(ids, forKey: ThunderstormNavigationSettings.excludedMenuAppsKey)
+        UserDefaults.standard.set(ids, forKey: VelaNavigationSettings.excludedMenuAppsKey)
         bundleIDs = ids
     }
 
     private static func stored() -> [String] {
-        UserDefaults.standard.stringArray(forKey: ThunderstormNavigationSettings.excludedMenuAppsKey) ?? []
+        UserDefaults.standard.stringArray(forKey: VelaNavigationSettings.excludedMenuAppsKey) ?? []
     }
 }
 
@@ -196,7 +196,7 @@ final class ThunderstormMenuSearchExclusions: ObservableObject {
 /// The one permission navigation needs, asked the first time a feature
 /// needs it.
 @MainActor
-enum ThunderstormNavigationAccess {
+enum VelaNavigationAccess {
     /// True when Droppy may read other apps. Otherwise asks macOS once, or,
     /// once macOS has asked, says why in the pill with the way to System
     /// Settings.
@@ -205,7 +205,7 @@ enum ThunderstormNavigationAccess {
         guard !AXIsProcessTrusted() else { return true }
         let asked = PermissionManager.shared.requestAccessibility(context: .userInitiated)
         if !asked {
-            ThunderstormStatus.failure(reason) {
+            VelaStatus.failure(reason) {
                 PermissionManager.shared.openAccessibilitySettings()
             }
         }
@@ -224,9 +224,9 @@ enum ThunderstormNavigationAccess {
 /// quarter of a second at most, `WindowSnapEngine.messagingTimeout`), and a
 /// menu read can take a second. Concurrent, so reading one app's menus never
 /// holds up the windows of another.
-enum ThunderstormNavigationWork {
+enum VelaNavigationWork {
     private static let queue = DispatchQueue(
-        label: "app.getdroppy.thunderstorm.navigation",
+        label: "app.getdroppy.vela.navigation",
         qos: .userInitiated,
         attributes: .concurrent
     )

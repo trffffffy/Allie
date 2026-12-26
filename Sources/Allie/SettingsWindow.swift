@@ -1,5 +1,5 @@
 import AppKit
-import DroppyKit
+import AllieKit
 import ImageIO
 import ServiceManagement
 import SwiftUI
@@ -2577,7 +2577,7 @@ private struct PermissionsPane: View {
         case "launcher": "Search and run Allie commands."
         case "desktop-backdrop": "Provide desktop background content through Allie."
         case "ai": "Use an AI provider configured in Allie."
-        case "thunderstorm": "Add search results and actions to Allie's launcher."
+        case "vela": "Add search results and actions to Allie's launcher."
         case "command-center": "Add tiles to Allie's Command Center."
         case "file-tray-actions": "Add actions to Allie's file tray."
         case "clipboard-actions": "Add actions to Allie's clipboard history."

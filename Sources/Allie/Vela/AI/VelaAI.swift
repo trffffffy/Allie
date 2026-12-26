@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAI.swift
+//  VelaAI.swift
 //  Droppy
 //
-//  Thunderstorm's AI, as the rest of Droppy uses it. One small API over
+//  Vela's AI, as the rest of Droppy uses it. One small API over
 //  every provider: the model on this Mac (Apple's Foundation Models), API
 //  keys for OpenAI, Anthropic, Google Gemini, OpenRouter and any
 //  OpenAI-compatible server (local ones included), and command-line AI
@@ -12,18 +12,18 @@ import DroppyKit
 //
 //  Use it like this (everything on the main actor):
 //
-//      guard ThunderstormAI.isEnabled else { return }        // the user's consent
-//      let model = ThunderstormAI.quickModel                 // or .defaultModel, or a picked one
-//      var options = ThunderstormAIOptions(reasoningEffort: .low)
+//      guard VelaAI.isEnabled else { return }        // the user's consent
+//      let model = VelaAI.quickModel                 // or .defaultModel, or a picked one
+//      var options = VelaAIOptions(reasoningEffort: .low)
 //      options.systemPrompt = "Fix the grammar. Answer with the text only."
-//      for try await event in ThunderstormAI.stream(
+//      for try await event in VelaAI.stream(
 //          messages: [.user(selection)], model: model, options: options
 //      ) {
 //          if case .text(let delta) = event { output += delta }
 //      }
 //
 //  - `isEnabled`: AI is on. Off until the user turns it on in Settings;
-//    every call fails with `ThunderstormAIError.disabled` while it is off.
+//    every call fails with `VelaAIError.disabled` while it is off.
 //  - `models`: every model the user can pick now (enabled providers that
 //    can take requests), on this Mac first. `model(_:)` finds one by ref,
 //    `model(forExternalName:)` maps another app's model name ("OpenAI_GPT4o",
@@ -46,12 +46,12 @@ import DroppyKit
 import Foundation
 
 @MainActor
-enum ThunderstormAI {
+enum VelaAI {
     // MARK: State
 
-    /// The user turned AI on (Settings, Thunderstorm, AI).
+    /// The user turned AI on (Settings, Vela, AI).
     static var isEnabled: Bool {
-        ThunderstormAISettings.shared.isEnabled
+        VelaAISettings.shared.isEnabled
     }
 
     /// On, with at least one model to answer.
@@ -62,38 +62,38 @@ enum ThunderstormAI {
     // MARK: Models
 
     /// Every model the user can pick now, on this Mac first.
-    static var models: [ThunderstormAIModel] {
-        ThunderstormAIModelCatalog.shared.availableModels
+    static var models: [VelaAIModel] {
+        VelaAIModelCatalog.shared.availableModels
     }
 
-    static func model(_ ref: ThunderstormAIModelRef) -> ThunderstormAIModel? {
-        guard let config = ThunderstormAISettings.shared.provider(ref.providerID),
-              ThunderstormAISettings.shared.isUsable(config) else { return nil }
-        return ThunderstormAIModelCatalog.shared.model(for: ref)
+    static func model(_ ref: VelaAIModelRef) -> VelaAIModel? {
+        guard let config = VelaAISettings.shared.provider(ref.providerID),
+              VelaAISettings.shared.isUsable(config) else { return nil }
+        return VelaAIModelCatalog.shared.model(for: ref)
     }
 
     /// A stored "provider/model" key, when that model can answer now.
-    static func model(forKey key: String) -> ThunderstormAIModel? {
-        ThunderstormAIModelRef(key: key).flatMap { model($0) }
+    static func model(forKey key: String) -> VelaAIModel? {
+        VelaAIModelRef(key: key).flatMap { model($0) }
     }
 
     /// The default model in Settings, else the first that can answer.
-    static var defaultModel: ThunderstormAIModel? {
-        model(forKey: ThunderstormAISettings.shared.defaultModelKey) ?? models.first
+    static var defaultModel: VelaAIModel? {
+        model(forKey: VelaAISettings.shared.defaultModelKey) ?? models.first
     }
 
     /// For a quick question (text sent from root search with Tab, "Ask AI").
-    static var quickModel: ThunderstormAIModel? {
-        model(forKey: ThunderstormAISettings.shared.quickModelKey) ?? defaultModel
+    static var quickModel: VelaAIModel? {
+        model(forKey: VelaAISettings.shared.quickModelKey) ?? defaultModel
     }
 
-    static var defaultReasoningEffort: ThunderstormAIReasoningEffort {
-        ThunderstormAISettings.shared.reasoningEffort
+    static var defaultReasoningEffort: VelaAIReasoningEffort {
+        VelaAISettings.shared.reasoningEffort
     }
 
     /// The user's own instructions; empty for none.
     static var defaultSystemPrompt: String {
-        ThunderstormAISettings.shared.systemPrompt
+        VelaAISettings.shared.systemPrompt
     }
 
     /// The nearest enabled model for another app's model name, as
@@ -101,7 +101,7 @@ enum ThunderstormAI {
     /// "Google_Gemini_2.5_Flash"). Same maker first (directly, else through
     /// OpenRouter), then the same size class; the default model when
     /// nothing is close.
-    static func model(forExternalName name: String) -> ThunderstormAIModel? {
+    static func model(forExternalName name: String) -> VelaAIModel? {
         let available = models
         guard !available.isEmpty else { return nil }
         let normalized = name.lowercased()
@@ -109,7 +109,7 @@ enum ThunderstormAI {
             .replacingOccurrences(of: "-", with: " ")
         let words = Set(normalized.split(separator: " ").map(String.init))
 
-        let maker: ThunderstormAIProviderKind?
+        let maker: VelaAIProviderKind?
         let routerPrefix: String?
         if normalized.contains("openai") || normalized.contains("gpt") || words.contains("o1") || words.contains("o3") || words.contains("o4") {
             maker = .openAI
@@ -134,8 +134,8 @@ enum ThunderstormAI {
         }
         let wanted = sizeClass(normalized)
 
-        let settings = ThunderstormAISettings.shared
-        let candidates: [ThunderstormAIModel] = {
+        let settings = VelaAISettings.shared
+        let candidates: [VelaAIModel] = {
             if let maker {
                 let direct = available.filter { settings.provider($0.ref.providerID)?.kind == maker }
                 if !direct.isEmpty { return direct }
@@ -150,7 +150,7 @@ enum ThunderstormAI {
         }()
         guard !candidates.isEmpty else { return defaultModel }
 
-        func score(_ model: ThunderstormAIModel) -> Int {
+        func score(_ model: VelaAIModel) -> Int {
             let id = (model.ref.modelID + " " + model.name).lowercased()
                 .replacingOccurrences(of: "_", with: " ")
                 .replacingOccurrences(of: "-", with: " ")
@@ -166,9 +166,9 @@ enum ThunderstormAI {
     /// Why `attachments` cannot go to `model`, or nil when they can, said
     /// with how the surface asking chooses another model.
     static func unsupportedAttachmentReason(
-        _ attachments: [ThunderstormAIAttachmentPayload],
-        for model: ThunderstormAIModel,
-        hint: ThunderstormAIModelSwitchHint = .settings
+        _ attachments: [VelaAIAttachmentPayload],
+        for model: VelaAIModel,
+        hint: VelaAIModelSwitchHint = .settings
     ) -> String? {
         guard attachments.contains(where: { $0.kind == .image }), !model.capabilities.contains(.images) else { return nil }
         switch hint {
@@ -184,10 +184,10 @@ enum ThunderstormAI {
     /// The answer as it arrives. `model` nil uses the default model; the
     /// options' system prompt nil uses the user's own.
     static func stream(
-        messages: [ThunderstormAIMessage],
-        model: ThunderstormAIModel? = nil,
-        options: ThunderstormAIOptions = ThunderstormAIOptions()
-    ) -> AsyncThrowingStream<ThunderstormAIStreamEvent, Error> {
+        messages: [VelaAIMessage],
+        model: VelaAIModel? = nil,
+        options: VelaAIOptions = VelaAIOptions()
+    ) -> AsyncThrowingStream<VelaAIStreamEvent, Error> {
         do {
             let (client, prepared) = try prepare(messages: messages, model: model, options: options)
             return client.stream(model: prepared.model, messages: messages, options: prepared.options)
@@ -198,9 +198,9 @@ enum ThunderstormAI {
 
     /// Only the answer's text, as it arrives.
     static func text(
-        messages: [ThunderstormAIMessage],
-        model: ThunderstormAIModel? = nil,
-        options: ThunderstormAIOptions = ThunderstormAIOptions()
+        messages: [VelaAIMessage],
+        model: VelaAIModel? = nil,
+        options: VelaAIOptions = VelaAIOptions()
     ) -> AsyncThrowingStream<String, Error> {
         let events = stream(messages: messages, model: model, options: options)
         return AsyncThrowingStream { continuation in
@@ -220,9 +220,9 @@ enum ThunderstormAI {
 
     /// The whole answer.
     static func complete(
-        messages: [ThunderstormAIMessage],
-        model: ThunderstormAIModel? = nil,
-        options: ThunderstormAIOptions = ThunderstormAIOptions()
+        messages: [VelaAIMessage],
+        model: VelaAIModel? = nil,
+        options: VelaAIOptions = VelaAIOptions()
     ) async throws -> String {
         var result = ""
         for try await delta in text(messages: messages, model: model, options: options) {
@@ -235,24 +235,24 @@ enum ThunderstormAI {
 
     private struct Prepared {
         let model: String
-        let options: ThunderstormAIOptions
+        let options: VelaAIOptions
     }
 
     private static func prepare(
-        messages: [ThunderstormAIMessage],
-        model requested: ThunderstormAIModel?,
-        options: ThunderstormAIOptions
-    ) throws -> (any ThunderstormAIProviderClient, Prepared) {
-        guard isEnabled else { throw ThunderstormAIError.disabled }
+        messages: [VelaAIMessage],
+        model requested: VelaAIModel?,
+        options: VelaAIOptions
+    ) throws -> (any VelaAIProviderClient, Prepared) {
+        guard isEnabled else { throw VelaAIError.disabled }
         guard let model = requested ?? defaultModel else {
-            throw ThunderstormAIError(kind: .noModel, message: String(localized: "No model can answer. Add a provider in Settings, Vela, AI."))
+            throw VelaAIError(kind: .noModel, message: String(localized: "No model can answer. Add a provider in Settings, Vela, AI."))
         }
-        let settings = ThunderstormAISettings.shared
+        let settings = VelaAISettings.shared
         guard let config = settings.provider(model.ref.providerID), config.isEnabled else {
-            throw ThunderstormAIError(kind: .noModel, message: String(localized: "\(model.providerName) is switched off in Settings."))
+            throw VelaAIError(kind: .noModel, message: String(localized: "\(model.providerName) is switched off in Settings."))
         }
         if let reason = unsupportedAttachmentReason(messages.flatMap(\.attachments), for: model, hint: options.modelSwitchHint) {
-            throw ThunderstormAIError(kind: .unsupportedAttachment, message: reason)
+            throw VelaAIError(kind: .unsupportedAttachment, message: reason)
         }
 
         var prepared = options
@@ -261,57 +261,57 @@ enum ThunderstormAI {
         prepared.webSearch = prepared.webSearch && settings.allowsWebSearch && model.capabilities.contains(.webSearch)
 
         let caps = model.capabilities
-        let client: any ThunderstormAIProviderClient
+        let client: any VelaAIProviderClient
         switch config.kind {
         case .apple:
-            guard ThunderstormAIOnDevice.status == .available else {
-                throw ThunderstormAIError(kind: .unavailable, message: ThunderstormAIOnDevice.statusText)
+            guard VelaAIOnDevice.status == .available else {
+                throw VelaAIError(kind: .unavailable, message: VelaAIOnDevice.statusText)
             }
             // The whole prompt has to fit its small context: the
             // instructions, the new message and every file inlined into it.
             // Earlier turns are left out as needed; what was just asked
             // never is, so a request that cannot fit says so before it goes.
-            let required = ThunderstormAIOnDeviceClient.requiredLength(messages: messages, systemPrompt: prepared.systemPrompt)
-            guard required <= ThunderstormAIOnDevice.promptBudget else {
-                throw ThunderstormAIError.tooLong(
+            let required = VelaAIOnDeviceClient.requiredLength(messages: messages, systemPrompt: prepared.systemPrompt)
+            guard required <= VelaAIOnDevice.promptBudget else {
+                throw VelaAIError.tooLong(
                     for: model.name,
                     hint: options.modelSwitchHint,
-                    hasAttachments: ThunderstormAIOnDeviceClient.newMessageHasAttachments(messages)
+                    hasAttachments: VelaAIOnDeviceClient.newMessageHasAttachments(messages)
                 )
             }
-            client = ThunderstormAIOnDeviceClient(modelName: model.name)
+            client = VelaAIOnDeviceClient(modelName: model.name)
         case .openAI:
-            client = ThunderstormAIOpenAIResponsesClient(baseURL: config.effectiveBaseURL, apiKey: try key(config), providerName: config.name, capabilities: caps)
+            client = VelaAIOpenAIResponsesClient(baseURL: config.effectiveBaseURL, apiKey: try key(config), providerName: config.name, capabilities: caps)
         case .anthropic:
-            client = ThunderstormAIAnthropicClient(
+            client = VelaAIAnthropicClient(
                 baseURL: config.effectiveBaseURL,
                 apiKey: try key(config),
                 providerName: config.name,
                 capabilities: caps,
-                shape: ThunderstormAIAnthropicShape.resolve(
+                shape: VelaAIAnthropicShape.resolve(
                     modelID: model.ref.modelID,
-                    metadata: ThunderstormAIModelCatalog.shared.listed(model.ref)
+                    metadata: VelaAIModelCatalog.shared.listed(model.ref)
                 )
             )
         case .google:
-            client = ThunderstormAIGeminiClient(baseURL: config.effectiveBaseURL, apiKey: try key(config), providerName: config.name, capabilities: caps)
+            client = VelaAIGeminiClient(baseURL: config.effectiveBaseURL, apiKey: try key(config), providerName: config.name, capabilities: caps)
         case .openRouter:
-            client = ThunderstormAIChatCompletionsClient(baseURL: config.effectiveBaseURL, apiKey: try key(config), providerName: config.name, capabilities: caps, isOpenRouter: true)
+            client = VelaAIChatCompletionsClient(baseURL: config.effectiveBaseURL, apiKey: try key(config), providerName: config.name, capabilities: caps, isOpenRouter: true)
         case .compatible:
-            client = ThunderstormAIChatCompletionsClient(baseURL: config.effectiveBaseURL, apiKey: settings.key(for: config.id), providerName: config.name, capabilities: caps, isOpenRouter: false)
+            client = VelaAIChatCompletionsClient(baseURL: config.effectiveBaseURL, apiKey: settings.key(for: config.id), providerName: config.name, capabilities: caps, isOpenRouter: false)
         case .commandLine:
-            guard let tool = ThunderstormAICommandLineTool.tool(forProviderID: config.id),
-                  let path = ThunderstormAICommandLineTools.shared.path(for: tool) else {
-                throw ThunderstormAIError(kind: .unavailable, message: String(localized: "\(config.name) was not found on this Mac."))
+            guard let tool = VelaAICommandLineTool.tool(forProviderID: config.id),
+                  let path = VelaAICommandLineTools.shared.path(for: tool) else {
+                throw VelaAIError(kind: .unavailable, message: String(localized: "\(config.name) was not found on this Mac."))
             }
-            client = ThunderstormAICommandLineClient(tool: tool, path: path, fastServiceTier: model.fastServiceTier)
+            client = VelaAICommandLineClient(tool: tool, path: path, fastServiceTier: model.fastServiceTier)
         }
         return (client, Prepared(model: model.ref.modelID, options: prepared))
     }
 
-    private static func key(_ config: ThunderstormAIProviderConfig) throws -> String {
-        guard let key = ThunderstormAISettings.shared.key(for: config.id), !key.isEmpty else {
-            throw ThunderstormAIError.missingKey(config.name)
+    private static func key(_ config: VelaAIProviderConfig) throws -> String {
+        guard let key = VelaAISettings.shared.key(for: config.id), !key.isEmpty else {
+            throw VelaAIError.missingKey(config.name)
         }
         return key
     }

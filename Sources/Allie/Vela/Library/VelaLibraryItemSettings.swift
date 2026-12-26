@@ -1,13 +1,13 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormLibraryItemSettings.swift
+//  VelaLibraryItemSettings.swift
 //  Droppy
 //
-//  The Quicklinks and Snippets pages of Thunderstorm's settings, and the
+//  The Quicklinks and Snippets pages of Vela's settings, and the
 //  page of each quicklink and snippet. A switch or a picker is saved as it
 //  is changed; what is typed is saved on Return, when the field is left, a
 //  moment after typing stops and when the page goes. Native Form sections
-//  throughout (`ThunderstormSettingsPages`).
+//  throughout (`VelaSettingsPages`).
 //
 
 import AppKit
@@ -15,8 +15,8 @@ import SwiftUI
 
 // MARK: - Quicklinks
 
-struct ThunderstormQuicklinksPage: View {
-    @ObservedObject private var store = ThunderstormQuicklinkStore.shared
+struct VelaQuicklinksPage: View {
+    @ObservedObject private var store = VelaQuicklinkStore.shared
     @State private var message: String?
 
     var body: some View {
@@ -30,7 +30,7 @@ struct ThunderstormQuicklinksPage: View {
                     title: quicklink.name.isEmpty ? String(localized: "New quicklink") : quicklink.name,
                     subtitle: quicklink.isActive ? quicklink.link : String(localized: "Off"),
                     value: quicklink.keyword.isEmpty ? nil : quicklink.keyword,
-                    page: ThunderstormSettingsPages.quicklinkPage(quicklink.id),
+                    page: VelaSettingsPages.quicklinkPage(quicklink.id),
                     pageTitle: quicklink.name.isEmpty ? String(localized: "New quicklink") : quicklink.name
                 )
             }
@@ -46,18 +46,18 @@ struct ThunderstormQuicklinksPage: View {
                 }
             } buttons: {
                 Button(String(localized: "Import…")) {
-                    message = ThunderstormLibraryTransfer.importQuicklinks(inLauncher: false)
+                    message = VelaLibraryTransfer.importQuicklinks(inLauncher: false)
                 }
                 Button(String(localized: "Export…")) {
-                    message = ThunderstormLibraryTransfer.exportQuicklinks(inLauncher: false)
+                    message = VelaLibraryTransfer.exportQuicklinks(inLauncher: false)
                 }
                 .disabled(store.quicklinks.isEmpty)
                 Button(String(localized: "Add quicklink…")) {
-                    let quicklink = ThunderstormQuicklink(name: "", link: "")
+                    let quicklink = VelaQuicklink(name: "", link: "")
                     store.save(quicklink)
                     BuiltInDropletSettingsPages.open(
-                        .thunderstorm,
-                        page: ThunderstormSettingsPages.quicklinkPage(quicklink.id),
+                        .vela,
+                        page: VelaSettingsPages.quicklinkPage(quicklink.id),
                         title: String(localized: "New quicklink")
                     )
                 }
@@ -70,15 +70,15 @@ struct ThunderstormQuicklinksPage: View {
 /// saved on Return, when a field is left, a moment after typing stops and
 /// when the page goes, never once per keystroke (each save rewrites the
 /// library and tells every part of the launcher).
-struct ThunderstormQuicklinkPage: View {
+struct VelaQuicklinkPage: View {
     let id: UUID
-    @ObservedObject private var store = ThunderstormQuicklinkStore.shared
+    @ObservedObject private var store = VelaQuicklinkStore.shared
     /// The text fields as typed.
     @State private var draft: Draft
     /// The text fields as the library last held them.
     @State private var saved: Draft
-    @State private var work = ThunderstormSettingsPageWork()
-    @State private var appChoices: [ThunderstormQuicklinkApps.Choice]
+    @State private var work = VelaSettingsPageWork()
+    @State private var appChoices: [VelaQuicklinkApps.Choice]
     @FocusState private var focused: Field?
 
     private enum Field: Hashable {
@@ -92,13 +92,13 @@ struct ThunderstormQuicklinkPage: View {
 
         init() {}
 
-        init(_ quicklink: ThunderstormQuicklink) {
+        init(_ quicklink: VelaQuicklink) {
             name = quicklink.name
             link = quicklink.link
             keyword = quicklink.keyword
         }
 
-        func applied(to quicklink: ThunderstormQuicklink) -> ThunderstormQuicklink {
+        func applied(to quicklink: VelaQuicklink) -> VelaQuicklink {
             var edited = quicklink
             edited.name = name
             edited.link = link
@@ -120,13 +120,13 @@ struct ThunderstormQuicklinkPage: View {
 
     init(id: UUID) {
         self.id = id
-        let quicklink = ThunderstormQuicklinkStore.shared.quicklink(id: id)
+        let quicklink = VelaQuicklinkStore.shared.quicklink(id: id)
         let draft = quicklink.map { Draft($0) } ?? Draft()
         _draft = State(initialValue: draft)
         _saved = State(initialValue: draft)
         // The app it opens with is listed at once, so the picker never holds
         // a choice it does not show while the rest are worked out.
-        _appChoices = State(initialValue: ThunderstormQuicklinkApps.placeholderChoices(current: quicklink?.preferredAppBundleID))
+        _appChoices = State(initialValue: VelaQuicklinkApps.placeholderChoices(current: quicklink?.preferredAppBundleID))
     }
 
     var body: some View {
@@ -159,10 +159,10 @@ struct ThunderstormQuicklinkPage: View {
                 settingsSectionNote("Type the keyword or the name in Vela, then what goes in {argument}.")
             }
             if !draft.link.isEmpty {
-                ThunderstormSettingsPreviewSection(
-                    rendering: ThunderstormPlaceholders.preview(
+                VelaSettingsPreviewSection(
+                    rendering: VelaPlaceholders.preview(
                         draft.link,
-                        target: ThunderstormQuicklinkOpener.kind(of: draft.link) == .path ? .text : .link
+                        target: VelaQuicklinkOpener.kind(of: draft.link) == .path ? .text : .link
                     )
                 )
             }
@@ -178,7 +178,7 @@ struct ThunderstormQuicklinkPage: View {
                 Picker(String(localized: "Icon"), selection: icon(in: quicklink)) {
                     Text("Automatic").tag("")
                     Divider()
-                    ForEach(ThunderstormQuicklinkSymbols.all, id: \.self) { symbol in
+                    ForEach(VelaQuicklinkSymbols.all, id: \.self) { symbol in
                         Label {
                             Text(verbatim: symbol)
                         } icon: {
@@ -187,10 +187,10 @@ struct ThunderstormQuicklinkPage: View {
                         .tag(symbol)
                     }
                 }
-                if ThunderstormQuicklinkOpener.usesSelection(quicklink) {
+                if VelaQuicklinkOpener.usesSelection(quicklink) {
                     Picker(String(localized: "When nothing is selected"), selection: field(\.selectionFallback, in: quicklink)) {
-                        Text("Ask").tag(ThunderstormQuicklink.SelectionFallback.ask)
-                        Text("Use copied text").tag(ThunderstormQuicklink.SelectionFallback.clipboard)
+                        Text("Ask").tag(VelaQuicklink.SelectionFallback.ask)
+                        Text("Use copied text").tag(VelaQuicklink.SelectionFallback.clipboard)
                     }
                 }
             }
@@ -214,13 +214,13 @@ struct ThunderstormQuicklinkPage: View {
                     Text("Offer as a fallback search")
                     Text("Listed under every search that finds nothing better.")
                 }
-                .disabled(ThunderstormQuicklinkOpener.arguments(for: quicklink).isEmpty)
+                .disabled(VelaQuicklinkOpener.arguments(for: quicklink).isEmpty)
             }
             Section {
             } footer: {
-                ThunderstormFooterButton(title: String(localized: "Delete quicklink"), role: .destructive) {
-                    ThunderstormLibraryActions.confirmDeleteQuicklink(id) {
-                        BuiltInDropletSettingsPages.goBack(from: .thunderstorm)
+                VelaFooterButton(title: String(localized: "Delete quicklink"), role: .destructive) {
+                    VelaLibraryActions.confirmDeleteQuicklink(id) {
+                        BuiltInDropletSettingsPages.goBack(from: .vela)
                     }
                 }
             }
@@ -257,7 +257,7 @@ struct ThunderstormQuicklinkPage: View {
     /// The library changed (the launcher's editor, a backup): the fields
     /// follow, each one but what is typed here and still waiting to be
     /// saved, and "Open with" follows the link.
-    private func follow(_ quicklink: ThunderstormQuicklink) {
+    private func follow(_ quicklink: VelaQuicklink) {
         let stored = Draft(quicklink)
         guard stored != saved else { return }
         draft = draft.merged(onto: stored, since: saved)
@@ -274,7 +274,7 @@ struct ThunderstormQuicklinkPage: View {
         draft = current
         saved = current
         work.appsLink = nil
-        appChoices = ThunderstormQuicklinkApps.placeholderChoices(current: quicklink?.preferredAppBundleID)
+        appChoices = VelaQuicklinkApps.placeholderChoices(current: quicklink?.preferredAppBundleID)
         if let quicklink {
             refreshApps(link: quicklink.link, current: quicklink.preferredAppBundleID)
         }
@@ -285,7 +285,7 @@ struct ThunderstormQuicklinkPage: View {
     /// A binding that outlives its quicklink: Delete removes it while the
     /// page's fields are still mounted, and SwiftUI reads every binding once
     /// more on the way out, so the getter falls back to the last copy drawn.
-    private func field<Value>(_ keyPath: WritableKeyPath<ThunderstormQuicklink, Value>, in drawn: ThunderstormQuicklink) -> Binding<Value> {
+    private func field<Value>(_ keyPath: WritableKeyPath<VelaQuicklink, Value>, in drawn: VelaQuicklink) -> Binding<Value> {
         Binding(
             get: { (store.quicklink(id: id) ?? drawn)[keyPath: keyPath] },
             set: { value in
@@ -296,14 +296,14 @@ struct ThunderstormQuicklinkPage: View {
         )
     }
 
-    private func openWith(in drawn: ThunderstormQuicklink) -> Binding<String> {
+    private func openWith(in drawn: VelaQuicklink) -> Binding<String> {
         Binding(
             get: { (store.quicklink(id: id) ?? drawn).preferredAppBundleID ?? "" },
             set: { value in
                 guard var quicklink = store.quicklink(id: id) else { return }
                 if value == Self.otherTag {
-                    guard let chosen = ThunderstormQuicklinkApps.chooseApp(inLauncher: false) else { return }
-                    appChoices = ThunderstormQuicklinkApps.including(chosen, in: appChoices)
+                    guard let chosen = VelaQuicklinkApps.chooseApp(inLauncher: false) else { return }
+                    appChoices = VelaQuicklinkApps.including(chosen, in: appChoices)
                     quicklink.preferredAppBundleID = chosen
                     store.save(quicklink)
                 } else {
@@ -314,7 +314,7 @@ struct ThunderstormQuicklinkPage: View {
         )
     }
 
-    private func icon(in drawn: ThunderstormQuicklink) -> Binding<String> {
+    private func icon(in drawn: VelaQuicklink) -> Binding<String> {
         Binding(
             get: { (store.quicklink(id: id) ?? drawn).symbolName ?? "" },
             set: { value in
@@ -325,7 +325,7 @@ struct ThunderstormQuicklinkPage: View {
         )
     }
 
-    private func pinned(in drawn: ThunderstormQuicklink) -> Binding<Bool> {
+    private func pinned(in drawn: VelaQuicklink) -> Binding<Bool> {
         Binding(
             get: { (store.quicklink(id: id) ?? drawn).isPinned },
             set: { store.setPinned($0, for: id) }
@@ -338,12 +338,12 @@ struct ThunderstormQuicklinkPage: View {
         work.appsLink = link
         work.apps?.cancel()
         work.apps = Task { @MainActor in
-            var choices = await ThunderstormQuicklinkApps.choices(for: link, current: current)
+            var choices = await VelaQuicklinkApps.choices(for: link, current: current)
             guard !Task.isCancelled else { return }
             // An app picked with Other… while these were worked out stays
             // listed, so the picker never holds a choice it does not show.
             if let chosen = store.quicklink(id: id)?.preferredAppBundleID {
-                choices = ThunderstormQuicklinkApps.including(chosen, in: choices)
+                choices = VelaQuicklinkApps.including(chosen, in: choices)
             }
             appChoices = choices
         }
@@ -359,9 +359,9 @@ struct ThunderstormQuicklinkPage: View {
 
 // MARK: - Snippets
 
-struct ThunderstormSnippetsPage: View {
-    @ObservedObject private var store = ThunderstormSnippetStore.shared
-    @ObservedObject private var expander = ThunderstormSnippetExpander.shared
+struct VelaSnippetsPage: View {
+    @ObservedObject private var store = VelaSnippetStore.shared
+    @ObservedObject private var expander = VelaSnippetExpander.shared
     @State private var message: String?
     @State private var folderMessage: String?
     /// A move into or out of a snippets folder is under way.
@@ -379,7 +379,7 @@ struct ThunderstormSnippetsPage: View {
                     set: { store.isExpansionEnabled = $0 }
                 )
             )
-            .settingsSearchAnchor("droplet-thunderstorm-snippet-expansion")
+            .settingsSearchAnchor("droplet-vela-snippet-expansion")
             DropletControlRow(
                 title: String(localized: "Status"),
                 localizesTitle: false,
@@ -407,7 +407,7 @@ struct ThunderstormSnippetsPage: View {
                 )
             )
             .disabled(!store.isExpansionEnabled)
-            .settingsSearchAnchor("droplet-thunderstorm-snippet-delimiter")
+            .settingsSearchAnchor("droplet-vela-snippet-delimiter")
             DropletToggleRow(
                 title: String(localized: "Match the keyword's capitals"),
                 subtitle: String(localized: "A keyword typed with a capital capitalizes the snippet."),
@@ -444,7 +444,7 @@ struct ThunderstormSnippetsPage: View {
                             .disabled(isMovingFolder)
                     }
                     Button(String(localized: "Choose…")) {
-                        if let url = ThunderstormFoldersPage.chooseFolder() {
+                        if let url = VelaFoldersPage.chooseFolder() {
                             moveFolder(to: url)
                         }
                     }
@@ -460,7 +460,7 @@ struct ThunderstormSnippetsPage: View {
                     Text(verbatim: store.folderURL?.lastPathComponent ?? String(localized: "None"))
                 }
             }
-            .settingsSearchAnchor("droplet-thunderstorm-snippets-folder")
+            .settingsSearchAnchor("droplet-vela-snippets-folder")
         } header: {
             settingsSectionNote("Keep each snippet as a Markdown file, to sync with iCloud Drive or Git.")
         }
@@ -477,7 +477,7 @@ struct ThunderstormSnippetsPage: View {
                         ? (snippet.text.isEmpty ? nil : String(snippet.text.prefix(120)))
                         : String(localized: "Off"),
                     value: snippet.keyword.isEmpty ? nil : snippet.keyword,
-                    page: ThunderstormSettingsPages.snippetPage(snippet.id),
+                    page: VelaSettingsPages.snippetPage(snippet.id),
                     pageTitle: snippet.name.isEmpty ? String(localized: "New snippet") : snippet.name
                 )
             }
@@ -491,18 +491,18 @@ struct ThunderstormSnippetsPage: View {
                 }
             } buttons: {
                 Button(String(localized: "Import…")) {
-                    message = ThunderstormLibraryTransfer.importSnippets(inLauncher: false)
+                    message = VelaLibraryTransfer.importSnippets(inLauncher: false)
                 }
                 Button(String(localized: "Export…")) {
-                    message = ThunderstormLibraryTransfer.exportSnippets(inLauncher: false)
+                    message = VelaLibraryTransfer.exportSnippets(inLauncher: false)
                 }
                 .disabled(store.snippets.isEmpty)
                 Button(String(localized: "Add snippet…")) {
-                    let snippet = ThunderstormSnippet(name: "", text: "")
+                    let snippet = VelaSnippet(name: "", text: "")
                     store.save(snippet)
                     BuiltInDropletSettingsPages.open(
-                        .thunderstorm,
-                        page: ThunderstormSettingsPages.snippetPage(snippet.id),
+                        .vela,
+                        page: VelaSettingsPages.snippetPage(snippet.id),
                         title: String(localized: "New snippet")
                     )
                 }
@@ -535,14 +535,14 @@ struct ThunderstormSnippetsPage: View {
 /// saved on Return, when a field is left, a moment after typing stops and
 /// when the page goes, never once per keystroke (each save wrote the library
 /// or scheduled a file, told the launcher and restarted keyword expansion).
-struct ThunderstormSnippetPage: View {
+struct VelaSnippetPage: View {
     let id: UUID
-    @ObservedObject private var store = ThunderstormSnippetStore.shared
+    @ObservedObject private var store = VelaSnippetStore.shared
     /// The text fields as typed.
     @State private var draft: Draft
     /// The text fields as the library last held them.
     @State private var saved: Draft
-    @State private var work = ThunderstormSettingsPageWork()
+    @State private var work = VelaSettingsPageWork()
     @FocusState private var focused: Field?
 
     private enum Field: Hashable {
@@ -556,13 +556,13 @@ struct ThunderstormSnippetPage: View {
 
         init() {}
 
-        init(_ snippet: ThunderstormSnippet) {
+        init(_ snippet: VelaSnippet) {
             name = snippet.name
             keyword = snippet.keyword
             text = snippet.text
         }
 
-        func applied(to snippet: ThunderstormSnippet) -> ThunderstormSnippet {
+        func applied(to snippet: VelaSnippet) -> VelaSnippet {
             var edited = snippet
             edited.name = name
             edited.keyword = keyword
@@ -584,7 +584,7 @@ struct ThunderstormSnippetPage: View {
 
     init(id: UUID) {
         self.id = id
-        let draft = ThunderstormSnippetStore.shared.snippet(id: id).map { Draft($0) } ?? Draft()
+        let draft = VelaSnippetStore.shared.snippet(id: id).map { Draft($0) } ?? Draft()
         _draft = State(initialValue: draft)
         _saved = State(initialValue: draft)
     }
@@ -628,7 +628,7 @@ struct ThunderstormSnippetPage: View {
             Section {
                 // A text view of its own: Return starts a new line and Tab
                 // types a tab, where a text field ended editing on Return.
-                ThunderstormPlainTextEditor(
+                VelaPlainTextEditor(
                     text: $draft.text,
                     placeholder: String(localized: "The text to paste"),
                     isEditable: !isReadOnly,
@@ -642,15 +642,15 @@ struct ThunderstormSnippetPage: View {
                 settingsSectionNote("Placeholders: {argument}, {clipboard}, {date}, {cursor}, {snippet name=\"…\"}.")
             }
             if !draft.text.isEmpty {
-                ThunderstormSettingsPreviewSection(
-                    rendering: ThunderstormPlaceholders.preview(draft.text),
+                VelaSettingsPreviewSection(
+                    rendering: VelaPlaceholders.preview(draft.text),
                     caption: String(localized: "\(draft.text.count) characters")
                 )
             }
             Section {
                 Picker(String(localized: "Format"), selection: field(\.format, in: snippet)) {
-                    Text("Plain text").tag(ThunderstormSnippet.Format.plain)
-                    Text("Markdown").tag(ThunderstormSnippet.Format.markdown)
+                    Text("Plain text").tag(VelaSnippet.Format.plain)
+                    Text("Markdown").tag(VelaSnippet.Format.markdown)
                 }
                 Toggle(isOn: field(\.confirmsBeforeInserting, in: snippet)) {
                     Text("Confirm before inserting")
@@ -690,9 +690,9 @@ struct ThunderstormSnippetPage: View {
             }
             Section {
             } footer: {
-                ThunderstormFooterButton(title: String(localized: "Delete snippet"), role: .destructive) {
-                    ThunderstormLibraryActions.confirmDeleteSnippet(id) {
-                        BuiltInDropletSettingsPages.goBack(from: .thunderstorm)
+                VelaFooterButton(title: String(localized: "Delete snippet"), role: .destructive) {
+                    VelaLibraryActions.confirmDeleteSnippet(id) {
+                        BuiltInDropletSettingsPages.goBack(from: .vela)
                     }
                 }
             }
@@ -725,7 +725,7 @@ struct ThunderstormSnippetPage: View {
     /// The library changed (the launcher's editor, the snippets folder):
     /// the fields follow, each one but what is typed here and still waiting
     /// to be saved.
-    private func follow(_ snippet: ThunderstormSnippet) {
+    private func follow(_ snippet: VelaSnippet) {
         let stored = Draft(snippet)
         guard stored != saved else { return }
         draft = draft.merged(onto: stored, since: saved)
@@ -742,7 +742,7 @@ struct ThunderstormSnippetPage: View {
 
     // MARK: The rest, saved as it is changed
 
-    private func field<Value>(_ keyPath: WritableKeyPath<ThunderstormSnippet, Value>, in drawn: ThunderstormSnippet) -> Binding<Value> {
+    private func field<Value>(_ keyPath: WritableKeyPath<VelaSnippet, Value>, in drawn: VelaSnippet) -> Binding<Value> {
         Binding(
             get: { (store.snippet(id: id) ?? drawn)[keyPath: keyPath] },
             set: { value in
@@ -780,8 +780,8 @@ struct ThunderstormSnippetPage: View {
 
 /// The filled-in result with sample values, and what is wrong, as a
 /// Settings section.
-private struct ThunderstormSettingsPreviewSection: View {
-    let rendering: ThunderstormPlaceholderRendering
+private struct VelaSettingsPreviewSection: View {
+    let rendering: VelaPlaceholderRendering
     var caption: String? = nil
 
     var body: some View {
@@ -814,7 +814,7 @@ private struct ThunderstormSettingsPreviewSection: View {
 /// waits for typing to stop and the "Open with" lookup. Held by reference,
 /// so starting a timer on each keystroke is not a change of the page that
 /// SwiftUI draws it again for.
-final class ThunderstormSettingsPageWork {
+final class VelaSettingsPageWork {
     var save: Task<Void, Never>?
     var apps: Task<Void, Never>?
     /// The link `apps` was started for.
@@ -832,7 +832,7 @@ final class ThunderstormSettingsPageWork {
 /// quotes, dashes, text replacement and autocorrection are off, so a
 /// placeholder's `name="…"` or a command's quoting stays exactly as typed;
 /// a curly quote would break either. `placeholder` shows while it is empty.
-struct ThunderstormPlainTextEditor: View {
+struct VelaPlainTextEditor: View {
     @Binding var text: String
     var placeholder: String?
     var isMonospaced = false
@@ -842,7 +842,7 @@ struct ThunderstormPlainTextEditor: View {
     var onEndEditing: () -> Void = {}
 
     var body: some View {
-        ThunderstormPlainTextView(
+        VelaPlainTextView(
             text: $text,
             placeholder: placeholder,
             isMonospaced: isMonospaced,
@@ -858,9 +858,9 @@ struct ThunderstormPlainTextEditor: View {
                     .font(.system(size: NSFont.systemFontSize, design: isMonospaced ? Font.Design.monospaced : Font.Design.default))
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
-                    .padding(.top, ThunderstormPlainTextView.borderWidth + ThunderstormPlainTextView.textInset.height)
-                    .padding(.leading, ThunderstormPlainTextView.borderWidth + ThunderstormPlainTextView.textInset.width
-                        + ThunderstormPlainTextView.lineFragmentPadding)
+                    .padding(.top, VelaPlainTextView.borderWidth + VelaPlainTextView.textInset.height)
+                    .padding(.leading, VelaPlainTextView.borderWidth + VelaPlainTextView.textInset.width
+                        + VelaPlainTextView.lineFragmentPadding)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -870,7 +870,7 @@ struct ThunderstormPlainTextEditor: View {
 
 /// The text view itself. Built with `scrollableTextView()`, whose text view
 /// owns its own TextKit stack.
-private struct ThunderstormPlainTextView: NSViewRepresentable {
+private struct VelaPlainTextView: NSViewRepresentable {
     /// The bezel border's width, the text's inset inside it, and AppKit's
     /// own padding at each end of a line (its default), where the placeholder
     /// lines up with the text.
@@ -954,9 +954,9 @@ private struct ThunderstormPlainTextView: NSViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, NSTextViewDelegate {
-        var parent: ThunderstormPlainTextView
+        var parent: VelaPlainTextView
 
-        init(parent: ThunderstormPlainTextView) {
+        init(parent: VelaPlainTextView) {
             self.parent = parent
         }
 

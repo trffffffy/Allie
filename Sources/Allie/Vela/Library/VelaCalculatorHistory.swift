@@ -1,41 +1,41 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCalculatorHistory.swift
+//  VelaCalculatorHistory.swift
 //  Droppy
 //
-//  The answers copied from Thunderstorm's calculator, most recent first.
+//  The answers copied from Vela's calculator, most recent first.
 //  "Calculator History" opens them as a screen of their own
-//  (`ThunderstormCalculatorHistoryScreen`); typing "=" lists them inline.
+//  (`VelaCalculatorHistoryScreen`); typing "=" lists them inline.
 //
 
 import AppKit
 import Combine
 import Foundation
 
-struct ThunderstormCalculation: Codable, Hashable {
+struct VelaCalculation: Codable, Hashable {
     var expression: String
     var answer: String
     var date: Date
 }
 
 @MainActor
-final class ThunderstormCalculatorHistory: ObservableObject, ThunderstormLibraryProvider {
-    static let shared = ThunderstormCalculatorHistory()
+final class VelaCalculatorHistory: ObservableObject, VelaLibraryProvider {
+    static let shared = VelaCalculatorHistory()
     let commandPrefix = "calc"
 
     /// Opens the Calculator History screen.
     static let historyCommandID = "calc:history"
 
     private static let limit = 100
-    private let file = ThunderstormJSONFile<[ThunderstormCalculation]>(name: "calculator-history.json")
-    @Published private(set) var entries: [ThunderstormCalculation]
+    private let file = VelaJSONFile<[VelaCalculation]>(name: "calculator-history.json")
+    @Published private(set) var entries: [VelaCalculation]
 
     private init() {
         entries = file.load() ?? []
     }
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
-        [ThunderstormCommandDescriptor(
+    var commandDescriptors: [VelaCommandDescriptor] {
+        [VelaCommandDescriptor(
             id: Self.historyCommandID,
             title: String(localized: "Calculator History"),
             subtitle: String(localized: "Calculator"),
@@ -51,18 +51,18 @@ final class ThunderstormCalculatorHistory: ObservableObject, ThunderstormLibrary
         guard !answer.isEmpty else { return }
         // An answer that can be calculated on again carries on when an
         // operator is typed first next time (L9).
-        if ThunderstormUtilityIntentEngine.shared.canContinueCalculating(with: answer) {
-            ThunderstormCalculatorSession.noteCopied(answer)
+        if VelaUtilityIntentEngine.shared.canContinueCalculating(with: answer) {
+            VelaCalculatorSession.noteCopied(answer)
         }
         // A colour is not a calculation.
-        guard ThunderstormColorValue(parsing: trimmed) == nil else { return }
+        guard VelaColorValue(parsing: trimmed) == nil else { return }
         entries.removeAll { $0.expression == trimmed && $0.answer == answer }
-        entries.insert(ThunderstormCalculation(expression: trimmed, answer: answer, date: Date()), at: 0)
+        entries.insert(VelaCalculation(expression: trimmed, answer: answer, date: Date()), at: 0)
         if entries.count > Self.limit { entries.removeLast(entries.count - Self.limit) }
         file.save(entries)
     }
 
-    func remove(_ calculation: ThunderstormCalculation) {
+    func remove(_ calculation: VelaCalculation) {
         entries.removeAll { $0 == calculation }
         file.save(entries)
     }
@@ -72,12 +72,12 @@ final class ThunderstormCalculatorHistory: ObservableObject, ThunderstormLibrary
         file.save(entries)
     }
 
-    func replace(with entries: [ThunderstormCalculation]) {
+    func replace(with entries: [VelaCalculation]) {
         self.entries = Array(entries.prefix(Self.limit))
         file.save(self.entries)
     }
 
-    func queryResults(for query: String) -> [ThunderstormSearchResult] {
+    func queryResults(for query: String) -> [VelaSearchResult] {
         guard query.trimmingCharacters(in: .whitespaces) == "=" else { return [] }
         return entries.prefix(20).enumerated().map { index, entry in
             let encoded = entry.answer.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? entry.answer
@@ -93,23 +93,23 @@ final class ThunderstormCalculatorHistory: ObservableObject, ThunderstormLibrary
 
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
         if commandID == Self.historyCommandID {
-            return { ThunderstormWindowController.shared.toggleStandaloneScreen(id: ThunderstormCalculatorHistoryScreen.screenID) }
+            return { VelaWindowController.shared.toggleStandaloneScreen(id: VelaCalculatorHistoryScreen.screenID) }
         }
         let parts = payload(of: commandID).split(separator: "|", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return nil }
         let answer = parts[1].removingPercentEncoding ?? parts[1]
         return {
-            ThunderstormCalculatorFeature.copy(answer)
-            ThunderstormCalculatorSession.noteCopied(answer)
+            VelaCalculatorFeature.copy(answer)
+            VelaCalculatorSession.noteCopied(answer)
         }
     }
 }
 
-extension ThunderstormCalculatorHistory: ThunderstormPanelCommandProviding {
+extension VelaCalculatorHistory: VelaPanelCommandProviding {
     /// From inside the launcher the screen slides in instead of the panel
     /// closing and coming back.
     func panelAction(for commandID: String) -> (@MainActor () -> Void)? {
         guard commandID == Self.historyCommandID else { return nil }
-        return { ThunderstormWindowController.shared.push(ThunderstormCalculatorHistoryScreen()) }
+        return { VelaWindowController.shared.push(VelaCalculatorHistoryScreen()) }
     }
 }

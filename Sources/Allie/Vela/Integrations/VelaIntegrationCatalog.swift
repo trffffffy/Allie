@@ -1,17 +1,17 @@
 import Foundation
-import DroppyKit
+import AllieKit
 import SwiftUI
 
 /// Shorthand for the canonical usage-store key vocabulary. Boost lookups and
-/// `ThunderstormSearchResult.id` are built from the same functions so they
+/// `VelaSearchResult.id` are built from the same functions so they
 /// cannot drift apart the way they had.
-private typealias UsageKey = ThunderstormSearchResult.UsageIdentifier
+private typealias UsageKey = VelaSearchResult.UsageIdentifier
 
 @MainActor
-final class ThunderstormIntegrationCatalog {
-    static let shared = ThunderstormIntegrationCatalog()
-    private var cachedDescriptors: [ThunderstormIntegrationDescriptor]?
-    private var cachedDescriptorLookup: [String: ThunderstormIntegrationDescriptor] = [:]
+final class VelaIntegrationCatalog {
+    static let shared = VelaIntegrationCatalog()
+    private var cachedDescriptors: [VelaIntegrationDescriptor]?
+    private var cachedDescriptorLookup: [String: VelaIntegrationDescriptor] = [:]
     private lazy var settingsSearchTerms = searchableAliases([
         "setting", "settings", "config", "configure", "preferences", "options"
     ])
@@ -26,7 +26,7 @@ final class ThunderstormIntegrationCatalog {
     ])
 
     private var observersInstalled = false
-    private struct ThunderstormIntegrationCatalogPreferenceSnapshot: Equatable {
+    private struct VelaIntegrationCatalogPreferenceSnapshot: Equatable {
         var installedEnabledPairs: [String]
         static func current() -> Self {
             let defaults = UserDefaults.standard
@@ -47,7 +47,7 @@ final class ThunderstormIntegrationCatalog {
             })
         }
     }
-    private var lastPreferenceSnapshot: ThunderstormIntegrationCatalogPreferenceSnapshot?
+    private var lastPreferenceSnapshot: VelaIntegrationCatalogPreferenceSnapshot?
 
     private init() {
         installObserversIfNeeded()
@@ -74,7 +74,7 @@ final class ThunderstormIntegrationCatalog {
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                let snapshot = ThunderstormIntegrationCatalogPreferenceSnapshot.current()
+                let snapshot = VelaIntegrationCatalogPreferenceSnapshot.current()
                 guard snapshot != self.lastPreferenceSnapshot else { return }
                 self.lastPreferenceSnapshot = snapshot
                 self.invalidateCache()
@@ -82,12 +82,12 @@ final class ThunderstormIntegrationCatalog {
         }
     }
 
-    func descriptor(for id: String) -> ThunderstormIntegrationDescriptor? {
+    func descriptor(for id: String) -> VelaIntegrationDescriptor? {
         _ = allDescriptors()
         return cachedDescriptorLookup[id]
     }
 
-    func searchResults(matching query: String, usageStore: ThunderstormUsageStore) -> [ThunderstormSearchResult] {
+    func searchResults(matching query: String, usageStore: VelaUsageStore) -> [VelaSearchResult] {
         let normalizedQuery = normalized(query)
         guard !normalizedQuery.isEmpty else { return [] }
 
@@ -102,7 +102,7 @@ final class ThunderstormIntegrationCatalog {
                 let score = score(for: descriptor, normalizedQuery: normalizedQuery, tokens: tokens)
                 guard score > 0 else { return nil }
 
-                return ThunderstormSearchResult(
+                return VelaSearchResult(
                     kind: .integration,
                     title: descriptor.title,
                     subtitle: descriptor.subtitle,
@@ -122,11 +122,11 @@ final class ThunderstormIntegrationCatalog {
 
     /// Every surface a launcher can list right now, for a droplet launcher's
     /// catalog (`DroppyLauncherBridge`). The same set `searchResults` ranks.
-    var launcherDescriptors: [ThunderstormIntegrationDescriptor] {
+    var launcherDescriptors: [VelaIntegrationDescriptor] {
         activeDescriptors().filter(\.isSearchableFromLauncher)
     }
 
-    /// Every droplet that puts something in Thunderstorm's results right now
+    /// Every droplet that puts something in Vela's results right now
     /// (its settings page, its widget, and through those its commands and
     /// stored content), once each, in catalog order. The keys the settings
     /// page offers a switch for.
@@ -134,13 +134,13 @@ final class ThunderstormIntegrationCatalog {
         var seen = Set<String>()
         return activeDescriptors().compactMap { descriptor in
             guard descriptor.isSearchableFromLauncher,
-                  case .droplet(let key)? = ThunderstormSearchSources.owner(of: descriptor),
+                  case .droplet(let key)? = VelaSearchSources.owner(of: descriptor),
                   seen.insert(key).inserted else { return nil }
             return key
         }
     }
 
-    private func activeDescriptors() -> [ThunderstormIntegrationDescriptor] {
+    private func activeDescriptors() -> [VelaIntegrationDescriptor] {
         allDescriptors().filter { descriptor in
             if let shelfWidgetType = descriptor.shelfWidgetType, descriptor.kind == .widget {
                 return ShelfWidgetsRegistry.availability(for: shelfWidgetType).isAvailable
@@ -154,7 +154,7 @@ final class ThunderstormIntegrationCatalog {
         }
     }
 
-    private func allDescriptors() -> [ThunderstormIntegrationDescriptor] {
+    private func allDescriptors() -> [VelaIntegrationDescriptor] {
         if let cachedDescriptors {
             return cachedDescriptors
         }
@@ -165,11 +165,11 @@ final class ThunderstormIntegrationCatalog {
         return descriptors
     }
 
-    private func buildAllDescriptors() -> [ThunderstormIntegrationDescriptor] {
-        var descriptors: [ThunderstormIntegrationDescriptor] = []
+    private func buildAllDescriptors() -> [VelaIntegrationDescriptor] {
+        var descriptors: [VelaIntegrationDescriptor] = []
 
         descriptors.append(
-            ThunderstormIntegrationDescriptor(
+            VelaIntegrationDescriptor(
                 id: "builtin-settings:droppy-app",
                 kind: .settings,
                 title: String(localized: "Allie Settings"),
@@ -188,7 +188,7 @@ final class ThunderstormIntegrationCatalog {
         )
 
         descriptors.append(
-            ThunderstormIntegrationDescriptor(
+            VelaIntegrationDescriptor(
                 id: "builtin-settings:droplets-library",
                 kind: .settings,
                 title: String(localized: "Extensions"),
@@ -215,8 +215,8 @@ final class ThunderstormIntegrationCatalog {
         return descriptors
     }
 
-    private func makeWidgetDescriptor(for descriptor: ShelfWidgetDescriptor) -> ThunderstormIntegrationDescriptor {
-        ThunderstormIntegrationDescriptor(
+    private func makeWidgetDescriptor(for descriptor: ShelfWidgetDescriptor) -> VelaIntegrationDescriptor {
+        VelaIntegrationDescriptor(
             id: "widget:\(descriptor.type.rawValue)",
             kind: .widget,
             title: descriptor.title,
@@ -232,8 +232,8 @@ final class ThunderstormIntegrationCatalog {
         )
     }
 
-    private func makeSettingsDescriptor(for extensionType: ExtensionType) -> ThunderstormIntegrationDescriptor {
-        ThunderstormIntegrationDescriptor(
+    private func makeSettingsDescriptor(for extensionType: ExtensionType) -> VelaIntegrationDescriptor {
+        VelaIntegrationDescriptor(
             id: "settings:\(extensionType.rawValue)",
             kind: .settings,
             title: settingsTitle(for: extensionType),
@@ -250,7 +250,7 @@ final class ThunderstormIntegrationCatalog {
     }
 
     private func score(
-        for descriptor: ThunderstormIntegrationDescriptor,
+        for descriptor: VelaIntegrationDescriptor,
         normalizedQuery: String,
         tokens: [String]
     ) -> Double {
@@ -281,7 +281,7 @@ final class ThunderstormIntegrationCatalog {
         }
 
         // The best keyword counts once, and a substring needs three letters
-        // (see `ThunderstormCommandCatalog.score`).
+        // (see `VelaCommandCatalog.score`).
         var bestKeywordScore = 0.0
         for keyword in normalizedKeywords {
             if keyword == normalizedQuery {
@@ -374,14 +374,14 @@ final class ThunderstormIntegrationCatalog {
                 default:
             // An external droplet's widget. Its declared content height when it
             // fixed one, and the same fallback a list widget gets when it did
-            // not: Thunderstorm renders a preview at a fixed height, so there
+            // not: Vela renders a preview at a fixed height, so there
             // is no measurement to fall back to here.
             ShelfWidgetType.assertUnhandledIsDroplet(widgetType)
             return widgetType.dropletLayout?.contentHeight ?? 320
 }
     }
 
-    private func builtInSettingsBodyHeight(for kind: ThunderstormBuiltInSettingsKind) -> CGFloat {
+    private func builtInSettingsBodyHeight(for kind: VelaBuiltInSettingsKind) -> CGFloat {
         switch kind {
         case .droppyApp:
             return 586
@@ -400,7 +400,7 @@ final class ThunderstormIntegrationCatalog {
             return 600
         case .pomodoro:
             return 560
-        case .aiBackgroundRemoval, .alfred, .finder, .finderServices, .lyrics, .spotify, .ffmpegVideoCompression, .ghostscriptPDFCompression, .fileConverter, .appleMusic, .thunderstorm, .kaset:
+        case .aiBackgroundRemoval, .alfred, .finder, .finderServices, .lyrics, .spotify, .ffmpegVideoCompression, .ghostscriptPDFCompression, .fileConverter, .appleMusic, .vela, .kaset:
             return 520
         case .notes:
             return 520
@@ -532,7 +532,7 @@ final class ThunderstormIntegrationCatalog {
              .lyrics,
              .meetingControls,
              .quickshare,
-             .thunderstorm,
+             .vela,
              .windowSnap,
              .ring,
              .emojiPicker,
@@ -695,8 +695,8 @@ final class ThunderstormIntegrationCatalog {
             return searchableAliases(["mouse", "mice", "scroll", "smooth scrolling"])
         case .meetingControls:
             return searchableAliases(["meeting", "meeting controls", "zoom", "google meet", "teams", "call controls"])
-        case .thunderstorm:
-            return searchableAliases(["thunderstorm", "search", "spotlight", "clipboard", "launcher"])
+        case .vela:
+            return searchableAliases(["vela", "search", "spotlight", "clipboard", "launcher"])
         case .notes:
             return searchableAliases(["notes", "note", "jot", "memo", "quick note", "write", "notepad"])
         case .obsidian:
@@ -815,11 +815,11 @@ final class ThunderstormIntegrationCatalog {
     }
 
     private func containsWordPrefix(_ value: String, query: String) -> Bool {
-        ThunderstormStringUtilities.containsWordPrefix(value, query: query)
+        VelaStringUtilities.containsWordPrefix(value, query: query)
     }
 
     private func normalized(_ value: String) -> String {
-        ThunderstormStringUtilities.normalized(value)
+        VelaStringUtilities.normalized(value)
     }
 
     func invalidateCache() {
@@ -828,7 +828,7 @@ final class ThunderstormIntegrationCatalog {
     }
 }
 
-private extension ThunderstormIntegrationDescriptor {
+private extension VelaIntegrationDescriptor {
     var isSearchableFromLauncher: Bool {
         true
     }

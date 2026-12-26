@@ -5,7 +5,7 @@ import Combine
 import Contacts
 import CoreGraphics
 import CoreLocation
-import DroppyKit
+import AllieKit
 import EventKit
 import Foundation
 import Speech
@@ -193,7 +193,6 @@ final class AllieEnvironmentService: DropletEnvironmentService {
 
     var notchGeometry: DropletNotchGeometry {
         let geo = NotchGeometry.main
-        let screen = NSScreen.screens.first
         let displayID = UInt32(CGMainDisplayID())
         let cutout: DropletDisplayCutout = geo.hasHardwareNotch ? .notch : .none
         let shell: DropletCompactShell = geo.isIsland ? .islandCapsule : .notchWings
@@ -557,7 +556,7 @@ private final class AllieNotificationService: DropletNotificationService {
             body: notification.body ?? "",
             banner: AXUIElementCreateApplication(ProcessInfo.processInfo.processIdentifier)
         )
-        notchNote.actions = notification.actions ?? []
+        notchNote.actions = notification.actions
         notchNote.onOpen = { eventsSubject.send(.opened(id: dropletNotifID)) }
         notchNote.onAction = { actionID in eventsSubject.send(.action(id: dropletNotifID, actionID: actionID)) }
         notchNote.onDismissed = { [weak self] in
@@ -683,11 +682,11 @@ private final class AllieShortcutsService: DropletShortcutsService {
 }
 
 @MainActor
-private final class AllieWorkspaceService: DropletWorkspaceService, DropletCommandCenterHosting, DropletThunderstormHosting, DropletAIHosting {
+private final class AllieWorkspaceService: DropletWorkspaceService, DropletCommandCenterHosting, DropletVelaHosting, DropletAIHosting {
     private let dropletID: String
     private let commandCenter: AllieCommandCenterService
     let dropletAI: any DropletAIService
-    let dropletThunderstorm: any DropletThunderstormService = AllieThunderstormService()
+    let dropletVela: any DropletVelaService = AllieVelaService()
 
     init(dropletID: String, commandCenter: AllieCommandCenterService, aiIsAuthorized: Bool) {
         self.dropletID = dropletID
@@ -945,7 +944,7 @@ final class AllieLauncherService: DropletLauncherService {
     func makeDetailView(itemID: String, context: DropletLauncherDetailContext) -> AnyView? { nil }
 }
 
-/// DroppyKit intentionally leaves its shortcut recorder disabled outside the extension host.
+/// AllieKit intentionally leaves its shortcut recorder disabled outside the extension host.
 /// Allie supplies this native popover so extension settings record against Allie's one hotkey owner.
 @MainActor
 private struct ExtensionShortcutRecorderHost: View {
@@ -1098,7 +1097,7 @@ private struct ExtensionShortcutKeyCap: View {
 
 @MainActor
 func installAllieShortcutRecorderProvider() {
-    DroppyKitSurfaceBridge.installShortcutRecorderProvider { configuration in
+    AllieKitSurfaceBridge.installShortcutRecorderProvider { configuration in
         AnyView(ExtensionShortcutRecorderHost(configuration: configuration))
     }
 }

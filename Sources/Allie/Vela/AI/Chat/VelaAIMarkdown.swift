@@ -1,12 +1,12 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIMarkdown.swift
+//  VelaAIMarkdown.swift
 //  Droppy
 //
 //  How a reply reads: Markdown blocks (headings, paragraphs, lists, quotes,
 //  tables, rules), code blocks with a Copy button, and math. Inline styling
 //  and links come from Foundation's own Markdown parser, block by block, the
-//  way Thunderstorm's extension pages render theirs.
+//  way Vela's extension pages render theirs.
 //
 //  Math is drawn as text: TeX between $…$, \(…\), $$…$$ or \[…\] becomes
 //  Unicode (Greek letters, operators, fractions, sub- and superscripts,
@@ -22,7 +22,7 @@ import SwiftUI
 
 // MARK: - Blocks
 
-enum ThunderstormAIMarkdownBlock: Hashable {
+enum VelaAIMarkdownBlock: Hashable {
     case heading(Int, String)
     case paragraph(String)
     case listItem(String, marker: String, depth: Int)
@@ -33,19 +33,19 @@ enum ThunderstormAIMarkdownBlock: Hashable {
     case rule
 }
 
-enum ThunderstormAIMarkdownParser {
+enum VelaAIMarkdownParser {
     /// `streaming`: the text may stop mid-block, so an open formula shows
     /// as still coming rather than as its raw source.
-    static func blocks(_ markdown: String, streaming: Bool) -> [ThunderstormAIMarkdownBlock] {
+    static func blocks(_ markdown: String, streaming: Bool) -> [VelaAIMarkdownBlock] {
         parse(markdown, streaming: streaming).blocks
     }
 
     /// The blocks, and where the text last came to rest: the end of the last
     /// blank line outside a code block or a formula. Nothing after that
     /// point can change a block before it, so a reply still streaming in
-    /// only parses again from there (`ThunderstormAIMarkdownBlockCache`).
+    /// only parses again from there (`VelaAIMarkdownBlockCache`).
     struct Parsed {
-        let blocks: [ThunderstormAIMarkdownBlock]
+        let blocks: [VelaAIMarkdownBlock]
         /// Blocks that end before the resting point.
         let settledBlockCount: Int
         /// The resting point, in UTF-8 bytes from the start.
@@ -53,7 +53,7 @@ enum ThunderstormAIMarkdownParser {
     }
 
     static func parse(_ markdown: String, streaming: Bool) -> Parsed {
-        var blocks: [ThunderstormAIMarkdownBlock] = []
+        var blocks: [VelaAIMarkdownBlock] = []
         var settledLineCount = 0
         var settledBlockCount = 0
         var paragraph: [String] = []
@@ -218,7 +218,7 @@ enum ThunderstormAIMarkdownParser {
 
 // MARK: - Inline text and math
 
-enum ThunderstormAIInline {
+enum VelaAIInline {
     enum Segment: Equatable {
         case text(String)
         case math(String)
@@ -335,7 +335,7 @@ enum ThunderstormAIInline {
                 let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
                 result += (try? AttributedString(markdown: prose, options: options)) ?? AttributedString(prose)
             case .math(let latex):
-                var math = AttributedString(ThunderstormAILaTeX.render(latex))
+                var math = AttributedString(VelaAILaTeX.render(latex))
                 math.font = mathFont
                 result += math
             case .pendingMath:
@@ -350,7 +350,7 @@ enum ThunderstormAIInline {
 
 // MARK: - TeX to Unicode
 
-enum ThunderstormAILaTeX {
+enum VelaAILaTeX {
     static func render(_ latex: String) -> String {
         var parser = Parser(Array(latex))
         return parser.parse(until: nil)
@@ -382,10 +382,10 @@ enum ThunderstormAILaTeX {
                     output += parse(until: "}")
                 case "^":
                     index += 1
-                    output += script(ThunderstormAILaTeX.superscripts, fallback: "^")
+                    output += script(VelaAILaTeX.superscripts, fallback: "^")
                 case "_":
                     index += 1
-                    output += script(ThunderstormAILaTeX.subscripts, fallback: "_")
+                    output += script(VelaAILaTeX.subscripts, fallback: "_")
                 case "&":
                     output += "  "
                     index += 1
@@ -451,27 +451,27 @@ enum ThunderstormAILaTeX {
             case "frac", "dfrac", "tfrac", "cfrac":
                 let numerator = argument()
                 let denominator = argument()
-                return ThunderstormAILaTeX.fraction(numerator, denominator)
+                return VelaAILaTeX.fraction(numerator, denominator)
             case "sqrt":
                 let degree = optionalArgument()
                 let radicand = argument()
                 let root = radicand.count > 1 ? "√(" + radicand + ")" : "√" + radicand
                 guard let degree, !degree.isEmpty else { return root }
-                let small = String(degree.compactMap { ThunderstormAILaTeX.superscripts[$0] })
+                let small = String(degree.compactMap { VelaAILaTeX.superscripts[$0] })
                 return (small.count == degree.count ? small : degree) + root
             case "text", "textrm", "textit", "textbf", "mathrm", "mathbf", "mathit", "mathsf", "mathtt", "operatorname", "boldsymbol", "mbox":
                 return argument()
             case "mathbb":
-                return String(argument().map { ThunderstormAILaTeX.doubleStruck[$0] ?? $0 })
+                return String(argument().map { VelaAILaTeX.doubleStruck[$0] ?? $0 })
             case "mathcal", "mathscr":
                 return argument()
-            case "hat", "widehat": return ThunderstormAILaTeX.accent(argument(), "\u{0302}")
-            case "bar", "overline": return ThunderstormAILaTeX.accent(argument(), "\u{0305}")
-            case "vec", "overrightarrow": return ThunderstormAILaTeX.accent(argument(), "\u{20D7}")
-            case "dot": return ThunderstormAILaTeX.accent(argument(), "\u{0307}")
-            case "ddot": return ThunderstormAILaTeX.accent(argument(), "\u{0308}")
-            case "tilde", "widetilde": return ThunderstormAILaTeX.accent(argument(), "\u{0303}")
-            case "underline": return ThunderstormAILaTeX.accent(argument(), "\u{0332}")
+            case "hat", "widehat": return VelaAILaTeX.accent(argument(), "\u{0302}")
+            case "bar", "overline": return VelaAILaTeX.accent(argument(), "\u{0305}")
+            case "vec", "overrightarrow": return VelaAILaTeX.accent(argument(), "\u{20D7}")
+            case "dot": return VelaAILaTeX.accent(argument(), "\u{0307}")
+            case "ddot": return VelaAILaTeX.accent(argument(), "\u{0308}")
+            case "tilde", "widetilde": return VelaAILaTeX.accent(argument(), "\u{0303}")
+            case "underline": return VelaAILaTeX.accent(argument(), "\u{0332}")
             case "left", "right", "big", "Big", "bigg", "Bigg", "bigl", "bigr", "Bigl", "Bigr", "displaystyle", "textstyle", "limits", "nolimits":
                 // A sizing word: the delimiter after it is kept as is.
                 if index < characters.count, characters[index] == "." { index += 1 }
@@ -486,8 +486,8 @@ enum ThunderstormAILaTeX {
                 let bottom = argument()
                 return "(" + top + " choose " + bottom + ")"
             default:
-                if let symbol = ThunderstormAILaTeX.symbols[name] { return symbol }
-                if ThunderstormAILaTeX.functions.contains(name) { return name }
+                if let symbol = VelaAILaTeX.symbols[name] { return symbol }
+                if VelaAILaTeX.functions.contains(name) { return name }
                 return name
             }
         }
@@ -572,31 +572,31 @@ enum ThunderstormAILaTeX {
 
 /// Remembers a reply's parsed blocks between the updates of a reply that
 /// is still streaming in. The text only grows, so the blocks that ended
-/// before its last resting point (`ThunderstormAIMarkdownParser.Parsed`)
+/// before its last resting point (`VelaAIMarkdownParser.Parsed`)
 /// are kept and only the rest is parsed again; a finished reply is parsed
 /// once. Only the view's body uses it.
-final class ThunderstormAIMarkdownBlockCache {
+final class VelaAIMarkdownBlockCache {
     private var lastText: String?
     private var lastStreaming = false
-    private var lastBlocks: [ThunderstormAIMarkdownBlock] = []
+    private var lastBlocks: [VelaAIMarkdownBlock] = []
 
     /// While streaming: the text up to its last resting point, and its blocks.
     private var settledText = ""
-    private var settledBlocks: [ThunderstormAIMarkdownBlock] = []
+    private var settledBlocks: [VelaAIMarkdownBlock] = []
 
-    func blocks(for text: String, streaming: Bool) -> [ThunderstormAIMarkdownBlock] {
+    func blocks(for text: String, streaming: Bool) -> [VelaAIMarkdownBlock] {
         if text == lastText, streaming == lastStreaming { return lastBlocks }
-        let blocks: [ThunderstormAIMarkdownBlock]
+        let blocks: [VelaAIMarkdownBlock]
         if streaming, lastStreaming, lastText != nil, text.utf8.starts(with: settledText.utf8) {
             let rest = String(decoding: text.utf8.dropFirst(settledText.utf8.count), as: UTF8.self)
-            let parsed = ThunderstormAIMarkdownParser.parse(rest, streaming: true)
+            let parsed = VelaAIMarkdownParser.parse(rest, streaming: true)
             blocks = settledBlocks + parsed.blocks
             if parsed.settledByteCount > 0 {
                 settledText += String(decoding: rest.utf8.prefix(parsed.settledByteCount), as: UTF8.self)
                 settledBlocks += parsed.blocks[..<parsed.settledBlockCount]
             }
         } else {
-            let parsed = ThunderstormAIMarkdownParser.parse(text, streaming: streaming)
+            let parsed = VelaAIMarkdownParser.parse(text, streaming: streaming)
             blocks = parsed.blocks
             if streaming {
                 settledText = String(decoding: text.utf8.prefix(parsed.settledByteCount), as: UTF8.self)
@@ -614,13 +614,13 @@ final class ThunderstormAIMarkdownBlockCache {
 }
 
 /// A reply's Markdown, block by block.
-struct ThunderstormAIMarkdownView: View {
+struct VelaAIMarkdownView: View {
     let text: String
     var isStreaming = false
     var fontSize: CGFloat = 13
     var secondary = false
 
-    @State private var cache = ThunderstormAIMarkdownBlockCache()
+    @State private var cache = VelaAIMarkdownBlockCache()
 
     /// A block's place in the reply, and its kind: a reply grows at its
     /// end, so a block keeps its view while it grows, and gets a new one
@@ -633,7 +633,7 @@ struct ThunderstormAIMarkdownView: View {
 
     private struct Entry: Identifiable {
         let id: BlockID
-        let block: ThunderstormAIMarkdownBlock
+        let block: VelaAIMarkdownBlock
     }
 
     var body: some View {
@@ -643,7 +643,7 @@ struct ThunderstormAIMarkdownView: View {
             ForEach(entries) { entry in
                 // Equatable: while a reply streams in, only its last block
                 // (the one still growing) parses its inline Markdown again.
-                ThunderstormAIMarkdownBlockView(block: entry.block, isStreaming: isStreaming, fontSize: fontSize)
+                VelaAIMarkdownBlockView(block: entry.block, isStreaming: isStreaming, fontSize: fontSize)
                     .equatable()
             }
         }
@@ -652,7 +652,7 @@ struct ThunderstormAIMarkdownView: View {
     }
 }
 
-private extension ThunderstormAIMarkdownBlock {
+private extension VelaAIMarkdownBlock {
     var kind: Int {
         switch self {
         case .heading: return 0
@@ -668,15 +668,15 @@ private extension ThunderstormAIMarkdownBlock {
 }
 
 /// One block of a reply.
-private struct ThunderstormAIMarkdownBlockView: View, Equatable {
-    let block: ThunderstormAIMarkdownBlock
+private struct VelaAIMarkdownBlockView: View, Equatable {
+    let block: VelaAIMarkdownBlock
     let isStreaming: Bool
     let fontSize: CGFloat
 
     private var mathFont: Font { .system(size: fontSize + 1, design: .serif).italic() }
 
     private func inline(_ text: String) -> Text {
-        Text(ThunderstormAIInline.attributed(text, streaming: isStreaming, mathFont: mathFont))
+        Text(VelaAIInline.attributed(text, streaming: isStreaming, mathFont: mathFont))
     }
 
     var body: some View {
@@ -705,7 +705,7 @@ private struct ThunderstormAIMarkdownBlockView: View, Equatable {
         case .quote(let text):
             HStack(alignment: .top, spacing: 8) {
                 RoundedRectangle(cornerRadius: 1)
-                    .fill(ThunderstormStyle.Ink.outline)
+                    .fill(VelaStyle.Ink.outline)
                     .frame(width: 3)
                 inline(text)
                     .font(.system(size: fontSize))
@@ -713,9 +713,9 @@ private struct ThunderstormAIMarkdownBlockView: View, Equatable {
                     .fixedSize(horizontal: false, vertical: true)
             }
         case .code(let language, let code):
-            ThunderstormAICodeBlock(language: language, code: code, fontSize: fontSize)
+            VelaAICodeBlock(language: language, code: code, fontSize: fontSize)
         case .math(let latex, let isComplete):
-            ThunderstormAIDisplayMath(latex: latex, isComplete: isComplete, fontSize: fontSize)
+            VelaAIDisplayMath(latex: latex, isComplete: isComplete, fontSize: fontSize)
         case .table(let header, let rows):
             table(header: header, rows: rows)
         case .rule:
@@ -749,13 +749,13 @@ private struct ThunderstormAIMarkdownBlockView: View, Equatable {
             }
             .padding(10)
         }
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ThunderstormStyle.Ink.controlFill))
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(VelaStyle.Ink.controlFill))
     }
 }
 
 /// A code block: its language, a Copy button, the code in a monospaced
 /// face that scrolls sideways rather than wrapping.
-struct ThunderstormAICodeBlock: View {
+struct VelaAICodeBlock: View {
     let language: String
     let code: String
     var fontSize: CGFloat = 13
@@ -797,12 +797,12 @@ struct ThunderstormAICodeBlock: View {
                     .padding(.bottom, 8)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ThunderstormStyle.Ink.controlFill))
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(VelaStyle.Ink.controlFill))
     }
 }
 
 /// Display math, centred on its own line; an ellipsis until it closes.
-struct ThunderstormAIDisplayMath: View {
+struct VelaAIDisplayMath: View {
     let latex: String
     let isComplete: Bool
     var fontSize: CGFloat = 13
@@ -811,7 +811,7 @@ struct ThunderstormAIDisplayMath: View {
         Group {
             if isComplete {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    Text(verbatim: ThunderstormAILaTeX.render(latex))
+                    Text(verbatim: VelaAILaTeX.render(latex))
                         .font(.system(size: fontSize + 3, design: .serif).italic())
                         .textSelection(.enabled)
                         .fixedSize(horizontal: true, vertical: true)

@@ -1,30 +1,30 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormSearchSourcesSettingsSection.swift
+//  VelaSearchSourcesSettingsSection.swift
 //  Droppy
 //
-//  Thunderstorm droplet settings: pick and mix what a search returns.
+//  Vela droplet settings: pick and mix what a search returns.
 //
 
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Thunderstorm's Search results page: the kinds of result, the Mac's
+/// Vela's Search results page: the kinds of result, the Mac's
 /// commands one by one, the droplets that feed the launcher, what the empty
 /// launcher lists, the application folders and the learned ranking
-/// (`ThunderstormSearchSourcesEntrySections.swift`). The System Settings
-/// pages are a page of their own, `ThunderstormSystemSettingsPagesSection`,
+/// (`VelaSearchSourcesEntrySections.swift`). The System Settings
+/// pages are a page of their own, `VelaSystemSettingsPagesSection`,
 /// sixty rows long; what file results leave out sits with the searched
-/// folders on the File search page (`ThunderstormFileSearchSettingsPage`).
+/// folders on the File search page (`VelaFileSearchSettingsPage`).
 /// Each row wears the icon its subject wears elsewhere on the Mac: the
 /// Applications folder, the Calculator app, a droplet's own icon.
 ///
-/// Only ever a category page (`ThunderstormSettingsPages`), which is always a
+/// Only ever a category page (`VelaSettingsPages`), which is always a
 /// native Form: the body is a `Group` of Form sections, the page's title
 /// names it, and each list sits open under its explanation.
-struct ThunderstormSearchSourcesSettingsSection: View {
-    @ObservedObject private var sources = ThunderstormSearchSources.shared
+struct VelaSearchSourcesSettingsSection: View {
+    @ObservedObject private var sources = VelaSearchSources.shared
     @State private var dropletKeys: [String] = []
     /// Droplet icons that ship as a file rather than an asset, loaded off the
     /// first frame (see `loadDropletIcons`).
@@ -35,13 +35,13 @@ struct ThunderstormSearchSourcesSettingsSection: View {
     var body: some View {
         Group {
             resultsSection
-            ThunderstormSystemCommandsSection()
+            VelaSystemCommandsSection()
             if !dropletKeys.isEmpty {
                 dropletsSection
             }
-            ThunderstormIdleListSection()
-            ThunderstormAppFoldersSection()
-            ThunderstormLearnedRankingSection()
+            VelaIdleListSection()
+            VelaAppFoldersSection()
+            VelaLearnedRankingSection()
         }
     }
 
@@ -64,7 +64,7 @@ struct ThunderstormSearchSourcesSettingsSection: View {
                 }
         } content: {
             DropletSettingsCard {
-                ForEach(ThunderstormSearchCategory.allCases) { category in
+                ForEach(VelaSearchCategory.allCases) { category in
                     DropletToggleRow(
                         title: category.title,
                         leadingImage: Self.icon(for: category, scheme: colorScheme),
@@ -111,11 +111,11 @@ struct ThunderstormSearchSourcesSettingsSection: View {
     }
 
     /// Droppy's own droplets and anybody else's that feed the launcher, by
-    /// name. Thunderstorm itself is left out: switching the launcher off
+    /// name. Vela itself is left out: switching the launcher off
     /// from inside the launcher's settings would only hide its own page.
     private func reloadDroplets() {
-        let keys = ThunderstormIntegrationCatalog.shared.searchableDropletKeys()
-            .filter { $0 != ExtensionType.thunderstorm.rawValue }
+        let keys = VelaIntegrationCatalog.shared.searchableDropletKeys()
+            .filter { $0 != ExtensionType.vela.rawValue }
             .sorted { Self.dropletTitle(for: $0).localizedStandardCompare(Self.dropletTitle(for: $1)) == .orderedAscending }
         if keys != dropletKeys {
             dropletKeys = keys
@@ -131,12 +131,12 @@ struct ThunderstormSearchSourcesSettingsSection: View {
     /// titles do not shift sideways when it lands.
     @MainActor static let blankIcon = NSImage(size: NSSize(width: iconPoints, height: iconPoints))
 
-    @MainActor private static var categoryIcons: [ThunderstormSearchCategory: NSImage] = [:]
+    @MainActor private static var categoryIcons: [VelaSearchCategory: NSImage] = [:]
 
     /// `scheme` is the scheme of the surface the row sits on, the Settings
     /// window's (`nil`: the floating role's, the system appearance).
     @MainActor
-    static func icon(for category: ThunderstormSearchCategory, scheme: ColorScheme? = nil) -> NSImage {
+    static func icon(for category: VelaSearchCategory, scheme: ColorScheme? = nil) -> NSImage {
         // Droppy's Clipboard and File Tray wear their catalog icons, in the
         // user's icon style; asked every pass (memory hits), never memoized,
         // so a style or appearance switch reaches them.
@@ -165,7 +165,7 @@ struct ThunderstormSearchSourcesSettingsSection: View {
     }
 
     /// The catalog icon of a category that is one of Droppy's own features.
-    private static func catalogIconKey(for category: ThunderstormSearchCategory) -> String? {
+    private static func catalogIconKey(for category: VelaSearchCategory) -> String? {
         switch category {
         case .clipboard: return DropletIconKey.clipboard
         case .shelf: return DropletIconKey.fileTray
@@ -174,7 +174,7 @@ struct ThunderstormSearchSourcesSettingsSection: View {
     }
 
     @MainActor
-    private static func makeIcon(for category: ThunderstormSearchCategory) -> NSImage {
+    private static func makeIcon(for category: VelaSearchCategory) -> NSImage {
         let workspace = NSWorkspace.shared
         switch category {
         case .applications:
@@ -218,7 +218,7 @@ struct ThunderstormSearchSourcesSettingsSection: View {
     }
 
     /// `ExtensionType.rawValue` for Droppy's own droplets, `droplet:<id>`
-    /// for anybody else's (`ThunderstormSearchSources.dropletKey`).
+    /// for anybody else's (`VelaSearchSources.dropletKey`).
     @MainActor
     private static func dropletTitle(for key: String) -> String {
         if let extensionType = ExtensionType(rawValue: key) {
@@ -321,12 +321,12 @@ struct ThunderstormSearchSourcesSettingsSection: View {
     }
 }
 
-/// Every System Settings page Thunderstorm can open, each with a switch and
-/// the icon System Settings draws beside it. Thunderstorm's "System Settings
+/// Every System Settings page Vela can open, each with a switch and
+/// the icon System Settings draws beside it. Vela's "System Settings
 /// pages" page, always a native Form, so the list sits open under its
 /// explanation and the page's title names it.
-struct ThunderstormSystemSettingsPagesSection: View {
-    @ObservedObject private var sources = ThunderstormSearchSources.shared
+struct VelaSystemSettingsPagesSection: View {
+    @ObservedObject private var sources = VelaSearchSources.shared
     @State private var paneIcons: [String: NSImage] = [:]
 
     var body: some View {
@@ -338,9 +338,9 @@ struct ThunderstormSystemSettingsPagesSection: View {
             // its card, the dependent rows after it.
             DropletSettingsCard {
                 DropletToggleRow(
-                    title: ThunderstormSearchCategory.systemSettings.title,
-                    leadingImage: ThunderstormSearchSourcesSettingsSection.icon(for: .systemSettings),
-                    subtitle: ThunderstormSearchCategory.systemSettings.detail,
+                    title: VelaSearchCategory.systemSettings.title,
+                    leadingImage: VelaSearchSourcesSettingsSection.icon(for: .systemSettings),
+                    subtitle: VelaSearchCategory.systemSettings.detail,
                     localizesTitle: false,
                     localizesInfoTip: false,
                     isOn: Binding(
@@ -370,7 +370,7 @@ struct ThunderstormSystemSettingsPagesSection: View {
                 // too: System Settings' own, for all of its pages.
                 DropletControlRow(
                     title: String(localized: "All pages"),
-                    leadingImage: ThunderstormSearchSourcesSettingsSection.icon(for: .systemSettings),
+                    leadingImage: VelaSearchSourcesSettingsSection.icon(for: .systemSettings),
                     localizesTitle: false
                 ) {
                     HStack(spacing: 8) {
@@ -389,7 +389,7 @@ struct ThunderstormSystemSettingsPagesSection: View {
                 ForEach(entries) { entry in
                     DropletToggleRow(
                         title: entry.title,
-                        leadingImage: paneIcons[entry.id] ?? ThunderstormSearchSourcesSettingsSection.blankIcon,
+                        leadingImage: paneIcons[entry.id] ?? VelaSearchSourcesSettingsSection.blankIcon,
                         localizesTitle: false,
                         isOn: Binding(
                             get: { sources.isSystemSettingsPageEnabled(entry.id) },
@@ -407,7 +407,7 @@ struct ThunderstormSystemSettingsPagesSection: View {
     private func loadPaneIcons() async {
         let icons = await MacSystemSettingsPaneIcons.shared.icons(
             for: MacSystemSettingsCatalog.allEntries,
-            points: ThunderstormSearchSourcesSettingsSection.iconPoints
+            points: VelaSearchSourcesSettingsSection.iconPoints
         )
         guard !Task.isCancelled, icons != paneIcons else { return }
         paneIcons = icons

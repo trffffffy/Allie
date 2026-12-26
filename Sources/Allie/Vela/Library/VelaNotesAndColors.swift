@@ -1,20 +1,20 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormNotesAndColors.swift
+//  VelaNotesAndColors.swift
 //  Droppy
 //
 //  A folder of Markdown notes in the launcher:
 //
 //  - "Show Notes" brings up the floating notes window
-//    (`ThunderstormNotesWindowController`), or hides it while it is in front.
+//    (`VelaNotesWindowController`), or hides it while it is in front.
 //  - "New Note", and "note Groceries" for a note with that title.
 //  - Every note, found by its title or by anything it says. The text is
-//    read in full off the main thread (`ThunderstormNotesLibrary`); its rows
+//    read in full off the main thread (`VelaNotesLibrary`); its rows
 //    join the list a moment after the titles, up to 200 notes in all.
 //  - ⌘K on a note: open it in its own app, show it in Finder, rename it,
 //    move it to the Trash (asked first, with Undo).
 //
-//  Colours live in ThunderstormColors.swift.
+//  Colours live in VelaColors.swift.
 //
 
 import AppKit
@@ -23,11 +23,11 @@ import Foundation
 // MARK: - Markdown notes
 
 @MainActor
-final class ThunderstormMarkdownNotesProvider: ThunderstormLibraryProvider {
-    static let shared = ThunderstormMarkdownNotesProvider()
+final class VelaMarkdownNotesProvider: VelaLibraryProvider {
+    static let shared = VelaMarkdownNotesProvider()
     let commandPrefix = "mdnote"
 
-    static let folderKey = "thunderstormMarkdownNotesFolder"
+    static let folderKey = "velaMarkdownNotesFolder"
     /// Note rows one query can return.
     static let resultLimit = 200
 
@@ -35,7 +35,7 @@ final class ThunderstormMarkdownNotesProvider: ThunderstormLibraryProvider {
     /// which list of notes it searched.
     private var contentQuery = ""
     private var contentRevision = -1
-    private var contentMatches: [ThunderstormNoteMatch] = []
+    private var contentMatches: [VelaNoteMatch] = []
     private var pendingContentQuery: String?
     private var contentTask: Task<Void, Never>?
     private var folderChangeID = UUID()
@@ -59,23 +59,23 @@ final class ThunderstormMarkdownNotesProvider: ThunderstormLibraryProvider {
         folderChangeID = request
         Task { @MainActor [weak self] in
             defer { onCompletion?() }
-            let session = ThunderstormNotesWindowController.shared.session
+            let session = VelaNotesWindowController.shared.session
             guard await session.finishEditing() else {
                 NSSound.beep()
-                ThunderstormNotesWindowController.shared.show()
+                VelaNotesWindowController.shared.show()
                 return
             }
             guard let self, self.folderChangeID == request else { return }
             UserDefaults.standard.set(url?.path, forKey: Self.folderKey)
             self.resetContentSearch()
-            ThunderstormNotesLibrary.shared.folderDidChange()
+            VelaNotesLibrary.shared.folderDidChange()
             session.folderDidChange()
-            ThunderstormLibrary.notifyChanged()
+            VelaLibrary.notifyChanged()
         }
     }
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
-        var descriptors = [ThunderstormCommandDescriptor(
+    var commandDescriptors: [VelaCommandDescriptor] {
+        var descriptors = [VelaCommandDescriptor(
             id: "mdnote:show",
             title: String(localized: "Show Notes"),
             subtitle: String(localized: "Notes"),
@@ -85,7 +85,7 @@ final class ThunderstormMarkdownNotesProvider: ThunderstormLibraryProvider {
             rankingBias: 32
         )]
         guard folder != nil else { return descriptors }
-        descriptors.append(ThunderstormCommandDescriptor(
+        descriptors.append(VelaCommandDescriptor(
             id: "mdnote:new",
             title: String(localized: "New note"),
             subtitle: String(localized: "Notes folder"),
@@ -97,12 +97,12 @@ final class ThunderstormMarkdownNotesProvider: ThunderstormLibraryProvider {
         return descriptors
     }
 
-    func queryResults(for query: String) -> [ThunderstormSearchResult] {
+    func queryResults(for query: String) -> [VelaSearchResult] {
         guard let folder else { return [] }
-        let library = ThunderstormNotesLibrary.shared
+        let library = VelaNotesLibrary.shared
         library.refreshIfStale()
         let trimmed = query.trimmingCharacters(in: .whitespaces)
-        var rows: [ThunderstormSearchResult] = []
+        var rows: [VelaSearchResult] = []
 
         // "note Groceries" makes (or opens) Groceries.md.
         if trimmed.lowercased().hasPrefix("note ") {
@@ -119,14 +119,14 @@ final class ThunderstormMarkdownNotesProvider: ThunderstormLibraryProvider {
             }
         }
 
-        let key = ThunderstormStringUtilities.normalized(trimmed)
+        let key = VelaStringUtilities.normalized(trimmed)
         guard key.count >= 2 else { return rows }
 
         // Titles, from the list in memory.
-        var found: [(record: ThunderstormNoteRecord, score: Double, excerpt: String)] = []
+        var found: [(record: VelaNoteRecord, score: Double, excerpt: String)] = []
         var seen = Set<String>()
         for record in library.notes {
-            let score = ThunderstormLibraryScoring.score(title: record.title, keywords: [], query: trimmed)
+            let score = VelaLibraryScoring.score(title: record.title, keywords: [], query: trimmed)
             guard score > 0 else { continue }
             found.append((record, score * 0.8, ""))
             seen.insert(record.id)
@@ -158,7 +158,7 @@ final class ThunderstormMarkdownNotesProvider: ThunderstormLibraryProvider {
 
     /// A little lift for the notes edited lately, never enough to pass a
     /// title match.
-    private func recencyBonus(_ record: ThunderstormNoteRecord) -> Double {
+    private func recencyBonus(_ record: VelaNoteRecord) -> Double {
         let days = Date().timeIntervalSince(record.modified) / 86_400
         return max(0, 30 - days)
     }
@@ -174,7 +174,7 @@ final class ThunderstormMarkdownNotesProvider: ThunderstormLibraryProvider {
         pendingContentQuery = key
         contentTask?.cancel()
         contentTask = Task { @MainActor [weak self] in
-            let library = ThunderstormNotesLibrary.shared
+            let library = VelaNotesLibrary.shared
             let revision = library.revision
             let matches = await library.search(query, limit: Self.resultLimit)
             guard !Task.isCancelled, let self, self.pendingContentQuery == key else { return }
@@ -185,7 +185,7 @@ final class ThunderstormMarkdownNotesProvider: ThunderstormLibraryProvider {
             // Run the query again only when the text found a note its
             // title did not.
             let titleMatches = Set(library.notes.lazy
-                .filter { ThunderstormLibraryScoring.score(title: $0.title, keywords: [], query: query) > 0 }
+                .filter { VelaLibraryScoring.score(title: $0.title, keywords: [], query: query) > 0 }
                 .map(\.id))
             if matches.contains(where: { !titleMatches.contains($0.id) }) {
                 Self.requeryLauncher(ifShowing: key)
@@ -205,8 +205,8 @@ final class ThunderstormMarkdownNotesProvider: ThunderstormLibraryProvider {
     /// Runs the launcher's query again (for rows that changed after it ran),
     /// when it is still `key`, or any query when `key` is nil.
     static func requeryLauncher(ifShowing key: String? = nil) {
-        guard let model = ThunderstormWindowController.shared.rootSearchModel else { return }
-        let showing = ThunderstormStringUtilities.normalized(model.query.trimmingCharacters(in: .whitespaces))
+        guard let model = VelaWindowController.shared.rootSearchModel else { return }
+        let showing = VelaStringUtilities.normalized(model.query.trimmingCharacters(in: .whitespaces))
         guard !showing.isEmpty else { return }
         if let key, showing != key { return }
         model.refreshForLateLibraryResults()
@@ -216,9 +216,9 @@ final class ThunderstormMarkdownNotesProvider: ThunderstormLibraryProvider {
         let payload = self.payload(of: commandID)
         switch payload {
         case "show":
-            return { ThunderstormNotesWindowController.shared.toggle() }
+            return { VelaNotesWindowController.shared.toggle() }
         case "new":
-            return { ThunderstormNotesWindowController.shared.newNote() }
+            return { VelaNotesWindowController.shared.newNote() }
         default:
             break
         }
@@ -227,10 +227,10 @@ final class ThunderstormMarkdownNotesProvider: ThunderstormLibraryProvider {
         switch parts[0] {
         case "open":
             let url = URL(fileURLWithPath: parts[1])
-            return { ThunderstormNotesWindowController.shared.open(url) }
+            return { VelaNotesWindowController.shared.open(url) }
         case "create":
             let title = parts[1].removingPercentEncoding ?? parts[1]
-            return { ThunderstormNotesWindowController.shared.newNote(title: title) }
+            return { VelaNotesWindowController.shared.newNote(title: title) }
         default:
             return nil
         }
@@ -240,12 +240,12 @@ final class ThunderstormMarkdownNotesProvider: ThunderstormLibraryProvider {
 // MARK: - ⌘K on a note
 
 @MainActor
-enum ThunderstormNotesFeature {
+enum VelaNotesFeature {
     static func register() {
-        ThunderstormRowActions.register(id: "notes.ownRow", placement: .primary) { result, _ in
+        VelaRowActions.register(id: "notes.ownRow", placement: .primary) { result, _ in
             Self.noteRowItems(for: result)
         }
-        ThunderstormRowActions.register(id: "notes.ownRowTrash", placement: .destructive) { result, _ in
+        VelaRowActions.register(id: "notes.ownRowTrash", placement: .destructive) { result, _ in
             Self.trashItems(for: result)
         }
     }
@@ -253,56 +253,56 @@ enum ThunderstormNotesFeature {
     private static let openPrefix = "mdnote:open|"
 
     /// The note behind a launcher row, when the row is one.
-    static func noteURL(for result: ThunderstormSearchResult) -> URL? {
+    static func noteURL(for result: VelaSearchResult) -> URL? {
         guard let commandID = result.commandID, commandID.hasPrefix(openPrefix) else { return nil }
         let path = String(commandID.dropFirst(openPrefix.count))
         return path.isEmpty ? nil : URL(fileURLWithPath: path)
     }
 
-    private static func noteRowItems(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
+    private static func noteRowItems(for result: VelaSearchResult) -> [VelaMenuItem] {
         guard let url = noteURL(for: result) else { return [] }
         let appName = NSWorkspace.shared.urlForApplication(toOpen: url).map {
             FileManager.default.displayName(atPath: $0.path)
         }
         return [
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "notes.openInApp",
                 title: appName.map { String(localized: "Open in \($0)") } ?? String(localized: "Open in Default App"),
                 symbolName: "arrow.up.forward.app",
                 startsSection: true,
-                chord: ThunderstormKeyChord("o", [.command])
+                chord: VelaKeyChord("o", [.command])
             ) {
-                ThunderstormWindowController.shared.dismissForExternalAction {
+                VelaWindowController.shared.dismissForExternalAction {
                     NSWorkspace.shared.open(url)
                 }
             },
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "notes.reveal",
                 title: String(localized: "Show in Finder"),
                 symbolName: "folder",
-                chord: ThunderstormKeyChord(.returnKey, [.command])
+                chord: VelaKeyChord(.returnKey, [.command])
             ) {
-                ThunderstormLibraryActions.reveal(url)
+                VelaLibraryActions.reveal(url)
             },
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "notes.rename",
                 title: String(localized: "Rename Note…"),
                 symbolName: "pencil",
-                chord: ThunderstormKeyChord("r", [.command, .shift])
+                chord: VelaKeyChord("r", [.command, .shift])
             ) {
                 Self.presentRename(url)
             },
         ]
     }
 
-    private static func trashItems(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
+    private static func trashItems(for result: VelaSearchResult) -> [VelaMenuItem] {
         guard let url = noteURL(for: result) else { return [] }
-        return [ThunderstormMenuItem(
+        return [VelaMenuItem(
             id: "notes.trash",
             title: String(localized: "Move to Trash…"),
             symbolName: "trash",
             startsSection: true,
-            chord: ThunderstormKeyChord("x", [.control]),
+            chord: VelaKeyChord("x", [.control]),
             isDestructive: true
         ) {
             Self.confirmMoveToTrash(url)
@@ -313,11 +313,11 @@ enum ThunderstormNotesFeature {
 
     /// The new name in the launcher's own argument bar, the old one filled in.
     static func presentRename(_ url: URL) {
-        let request = ThunderstormArgumentRequest(
+        let request = VelaArgumentRequest(
             commandID: "mdnote:rename",
             title: String(localized: "Rename Note"),
             symbolName: "pencil",
-            arguments: [ThunderstormArgument(
+            arguments: [VelaArgument(
                 id: "name",
                 placeholder: String(localized: "Name"),
                 defaultValue: url.deletingPathExtension().lastPathComponent
@@ -325,23 +325,23 @@ enum ThunderstormNotesFeature {
             actionTitle: String(localized: "Rename"),
             completion: .keepsPanelOpen
         ) { values in
-            ThunderstormNotesFeature.rename(url, to: values["name"])
+            VelaNotesFeature.rename(url, to: values["name"])
         }
-        ThunderstormWindowController.shared.presentArguments(request, standalone: false)
+        VelaWindowController.shared.presentArguments(request, standalone: false)
     }
 
     static func rename(_ url: URL, to newTitle: String) {
         let current = url.deletingPathExtension().lastPathComponent
-        let wanted = ThunderstormNotesFiles.safeTitle(newTitle)
+        let wanted = VelaNotesFiles.safeTitle(newTitle)
         guard !wanted.isEmpty, wanted != current else { return }
         // The window may hold typing for this note that is not on disk yet.
-        let session = ThunderstormNotesWindowController.shared.session
+        let session = VelaNotesWindowController.shared.session
         Task { @MainActor in
             guard await session.renameNote(url, to: wanted) != nil else {
-                ThunderstormStatus.failure(String(localized: "Could not rename the note"))
+                VelaStatus.failure(String(localized: "Could not rename the note"))
                 return
             }
-            ThunderstormStatus.success(String(localized: "Note renamed"))
+            VelaStatus.success(String(localized: "Note renamed"))
             refreshAfterChange()
         }
     }
@@ -361,30 +361,30 @@ enum ThunderstormNotesFeature {
         alert.buttons.last?.keyEquivalent = "\u{1b}"
         DroppyNativeAlert.present(alert, for: window) { response in
             guard response == .alertFirstButtonReturn else { return }
-            ThunderstormNotesFeature.moveToTrash(url)
+            VelaNotesFeature.moveToTrash(url)
         }
     }
 
     private static func moveToTrash(_ url: URL) {
-        let session = ThunderstormNotesWindowController.shared.session
+        let session = VelaNotesWindowController.shared.session
         Task { @MainActor in
             guard let trashed = await session.trashNote(url) else {
-                ThunderstormStatus.failure(String(localized: "Could not move the note to the Trash"))
+                VelaStatus.failure(String(localized: "Could not move the note to the Trash"))
                 return
             }
             session.noteWasTrashed(url)
             refreshAfterChange()
             let name = url.deletingPathExtension().lastPathComponent
-            ThunderstormStatus.success(
+            VelaStatus.success(
                 String(localized: "\(name) moved to the Trash"),
                 actionTitle: String(localized: "Undo")
             ) {
                 Task { @MainActor in
-                    guard await ThunderstormNotesDisk.run({ ThunderstormNotesFiles.restore(trashed, to: url) }) else {
-                        ThunderstormStatus.failure(String(localized: "Could not put the note back"))
+                    guard await VelaNotesDisk.run({ VelaNotesFiles.restore(trashed, to: url) }) else {
+                        VelaStatus.failure(String(localized: "Could not put the note back"))
                         return
                     }
-                    ThunderstormNotesFeature.refreshAfterChange()
+                    VelaNotesFeature.refreshAfterChange()
                 }
             }
         }
@@ -392,9 +392,9 @@ enum ThunderstormNotesFeature {
 
     /// The folder changed under the launcher: walk it, then show it.
     static func refreshAfterChange() {
-        ThunderstormMarkdownNotesProvider.shared.resetContentSearch()
-        ThunderstormNotesLibrary.shared.refreshNow {
-            ThunderstormMarkdownNotesProvider.requeryLauncher()
+        VelaMarkdownNotesProvider.shared.resetContentSearch()
+        VelaNotesLibrary.shared.refreshNow {
+            VelaMarkdownNotesProvider.requeryLauncher()
         }
     }
 }

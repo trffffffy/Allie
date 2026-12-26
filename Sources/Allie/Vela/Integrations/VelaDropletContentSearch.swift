@@ -1,10 +1,10 @@
-import DroppyKit
+import AllieKit
 import AppKit
 import Foundation
 
-/// Value-only inputs for ``ThunderstormDropletContentSearch/computeMatches(inputs:query:)``,
+/// Value-only inputs for ``VelaDropletContentSearch/computeMatches(inputs:query:)``,
 /// snapshotted on the main actor so the fold + score pass itself can run on a
-/// detached task. Mirrors `ThunderstormClipboardService.MatchComputationInputs`,
+/// detached task. Mirrors `VelaClipboardService.MatchComputationInputs`,
 /// which exists for the same reason and against the same data.
 ///
 /// Every field here is an array the store already holds, so building the
@@ -15,8 +15,8 @@ import Foundation
 /// keystroke path.
 ///
 /// A store whose droplet is uninstalled, disabled or removed is absent, not
-/// empty-by-accident: see `ThunderstormDropletContentSearch.searchInputs()`.
-struct ThunderstormDropletContentInputs: Sendable {
+/// empty-by-accident: see `VelaDropletContentSearch.searchInputs()`.
+struct VelaDropletContentInputs: Sendable {
     /// A shelf or basket row, projected to the fields search needs.
     /// `DroppedItem` itself carries an `NSImage` and cannot cross actors.
     struct ShelfEntry: Sendable {
@@ -38,12 +38,12 @@ struct ThunderstormDropletContentInputs: Sendable {
 
 /// One scored droplet-content row, built entirely off the main actor.
 ///
-/// It stops one field short of a `ThunderstormSearchResult`: the usage boost
-/// lives on the main-actor `ThunderstormUsageStore`, so `baseScore` is the
+/// It stops one field short of a `VelaSearchResult`: the usage boost
+/// lives on the main-actor `VelaUsageStore`, so `baseScore` is the
 /// relevance score alone and the boost is added when the matches come back.
 /// Only matched rows pay for that lookup, which is how it worked before the
 /// scoring moved off the main actor.
-struct ThunderstormDropletContentMatch: Sendable {
+struct VelaDropletContentMatch: Sendable {
     let title: String
     let subtitle: String
     let detail: String
@@ -51,32 +51,32 @@ struct ThunderstormDropletContentMatch: Sendable {
     let baseScore: Double
     let symbolName: String
     let utilityCopyText: String?
-    let itemKind: ThunderstormDropletItemKind
+    let itemKind: VelaDropletItemKind
 }
 
 @MainActor
-final class ThunderstormDropletContentSearch {
-    static let shared = ThunderstormDropletContentSearch()
+final class VelaDropletContentSearch {
+    static let shared = VelaDropletContentSearch()
 
     private init() {}
 
     /// Snapshots every droplet store whose droplet the user actually has.
     ///
     /// Availability is asked of `ShelfWidgetsRegistry`, the same authority
-    /// `ThunderstormIntegrationCatalog.activeDescriptors()` uses to decide which
+    /// `VelaIntegrationCatalog.activeDescriptors()` uses to decide which
     /// widgets a search may surface, so a droplet cannot be missing from the
     /// launcher's widget rows while its stored contents keep appearing above
     /// them. Clipboard and OCR history in particular are the kind of thing a
     /// user turns off on purpose, and it should stay off.
     ///
     /// Shelf and basket rows are not a droplet; they answer to their own
-    /// switch on Thunderstorm's settings page.
-    func searchInputs() -> ThunderstormDropletContentInputs {
-        var inputs = ThunderstormDropletContentInputs()
-        // A store the user switched off on Thunderstorm's settings page is
+    /// switch on Vela's settings page.
+    func searchInputs() -> VelaDropletContentInputs {
+        var inputs = VelaDropletContentInputs()
+        // A store the user switched off on Vela's settings page is
         // not read either: filtering its rows afterwards would still pay for
         // folding every note and clipboard entry on each keystroke.
-        let sources = ThunderstormSearchSources.shared
+        let sources = VelaSearchSources.shared
 
         if ShelfWidgetsRegistry.isAvailable(.notes), sources.isDropletEnabled(ExtensionType.notes.rawValue) {
             inputs.quickNotes = QuickNotesManager.shared.notes
@@ -111,7 +111,7 @@ final class ThunderstormDropletContentSearch {
             let basketIdentifiers = Set(state.basketItems.map(\.id))
             inputs.shelfEntries = (state.shelfPowerFolders + state.shelfItems + state.basketItems)
                 .map { item in
-                    ThunderstormDropletContentInputs.ShelfEntry(
+                    VelaDropletContentInputs.ShelfEntry(
                         url: item.url,
                         name: item.name,
                         isDirectory: item.isDirectory,
@@ -125,7 +125,7 @@ final class ThunderstormDropletContentSearch {
 
     /// Snapshot on the main actor, score on a detached task, apply usage boosts
     /// on the way back.
-    func search(matching query: String, usageStore: ThunderstormUsageStore) async -> [ThunderstormSearchResult] {
+    func search(matching query: String, usageStore: VelaUsageStore) async -> [VelaSearchResult] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
 
@@ -136,14 +136,14 @@ final class ThunderstormDropletContentSearch {
         guard !Task.isCancelled else { return [] }
 
         return matches.map { match in
-            ThunderstormSearchResult(
+            VelaSearchResult(
                 kind: .dropletItem,
                 title: match.title,
                 subtitle: match.subtitle,
                 detail: match.detail,
                 url: match.url,
                 score: match.baseScore + usageStore.boost(
-                    for: ThunderstormSearchResult.UsageIdentifier.dropletItem(match.itemKind)
+                    for: VelaSearchResult.UsageIdentifier.dropletItem(match.itemKind)
                 ),
                 isRunning: false,
                 symbolName: match.symbolName,
@@ -159,9 +159,9 @@ final class ThunderstormDropletContentSearch {
     /// so a keystroke that has already been superseded stops folding text
     /// instead of finishing a sweep nobody will read.
     nonisolated static func computeMatches(
-        inputs: ThunderstormDropletContentInputs,
+        inputs: VelaDropletContentInputs,
         query: String
-    ) -> [ThunderstormDropletContentMatch] {
+    ) -> [VelaDropletContentMatch] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
 
@@ -185,7 +185,7 @@ final class ThunderstormDropletContentSearch {
         let relativeDateFormatter = RelativeDateTimeFormatter()
         relativeDateFormatter.unitsStyle = .short
 
-        var results: [ThunderstormDropletContentMatch] = []
+        var results: [VelaDropletContentMatch] = []
 
         // 1. Search Notes (QuickNotes)
         results.append(contentsOf: searchQuickNotes(
@@ -262,8 +262,8 @@ final class ThunderstormDropletContentSearch {
         tokens: [String],
         now: Date,
         formatter: RelativeDateTimeFormatter
-    ) -> [ThunderstormDropletContentMatch] {
-        var matches: [ThunderstormDropletContentMatch] = []
+    ) -> [VelaDropletContentMatch] {
+        var matches: [VelaDropletContentMatch] = []
 
         for note in notes where !note.isBlank {
             let title = note.derivedTitle
@@ -283,7 +283,7 @@ final class ThunderstormDropletContentSearch {
             let timeString = formatter.localizedString(for: note.updatedAt, relativeTo: now)
 
             matches.append(
-                ThunderstormDropletContentMatch(
+                VelaDropletContentMatch(
                     title: title,
                     subtitle: "\(ExtensionType.notes.title) · \(timeString)",
                     detail: preview.isEmpty ? content : preview,
@@ -307,8 +307,8 @@ final class ThunderstormDropletContentSearch {
         tokens: [String],
         now: Date,
         formatter: RelativeDateTimeFormatter
-    ) -> [ThunderstormDropletContentMatch] {
-        var matches: [ThunderstormDropletContentMatch] = []
+    ) -> [VelaDropletContentMatch] {
+        var matches: [VelaDropletContentMatch] = []
 
         for note in notes where !note.isBlank {
             let title = note.derivedTitle
@@ -329,7 +329,7 @@ final class ThunderstormDropletContentSearch {
             let timeString = formatter.localizedString(for: note.updatedAt, relativeTo: now)
 
             matches.append(
-                ThunderstormDropletContentMatch(
+                VelaDropletContentMatch(
                     title: title,
                     subtitle: "\(ExtensionType.obsidian.title) · \(path) · \(timeString)",
                     detail: preview.isEmpty ? content : preview,
@@ -353,8 +353,8 @@ final class ThunderstormDropletContentSearch {
         tokens: [String],
         now: Date,
         formatter: RelativeDateTimeFormatter
-    ) -> [ThunderstormDropletContentMatch] {
-        var matches: [ThunderstormDropletContentMatch] = []
+    ) -> [VelaDropletContentMatch] {
+        var matches: [VelaDropletContentMatch] = []
 
         for item in items {
             let text = item.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -375,7 +375,7 @@ final class ThunderstormDropletContentSearch {
             let previewTitle = String(text.prefix(80)).replacingOccurrences(of: "\n", with: " ")
 
             matches.append(
-                ThunderstormDropletContentMatch(
+                VelaDropletContentMatch(
                     title: previewTitle,
                     subtitle: "OCR · \(sourceTitle) · \(timeString)",
                     detail: text,
@@ -399,8 +399,8 @@ final class ThunderstormDropletContentSearch {
         tokens: [String],
         now: Date,
         formatter: RelativeDateTimeFormatter
-    ) -> [ThunderstormDropletContentMatch] {
-        var matches: [ThunderstormDropletContentMatch] = []
+    ) -> [VelaDropletContentMatch] {
+        var matches: [VelaDropletContentMatch] = []
 
         for item in history.prefix(300) {
             let itemTitle = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -455,7 +455,7 @@ final class ThunderstormDropletContentSearch {
             let priorityBonus = (item.isPinned ? 300 : 0) + (item.isFavorite ? 150 : 0)
 
             matches.append(
-                ThunderstormDropletContentMatch(
+                VelaDropletContentMatch(
                     title: displayTitle,
                     subtitle: subtitle,
                     detail: displayDetail,
@@ -478,8 +478,8 @@ final class ThunderstormDropletContentSearch {
         recordings: [VoiceRecordingInfoItem],
         normalizedQuery: String,
         tokens: [String]
-    ) -> [ThunderstormDropletContentMatch] {
-        var matches: [ThunderstormDropletContentMatch] = []
+    ) -> [VelaDropletContentMatch] {
+        var matches: [VelaDropletContentMatch] = []
 
         // Live/in-flight transcript
         if let liveTranscript {
@@ -496,7 +496,7 @@ final class ThunderstormDropletContentSearch {
                 if score > 0 {
                     let preview = String(transcript.prefix(80)).replacingOccurrences(of: "\n", with: " ")
                     matches.append(
-                        ThunderstormDropletContentMatch(
+                        VelaDropletContentMatch(
                             title: preview,
                             subtitle: String(localized: "\(ExtensionType.voiceTranscribe.title) · Live Transcript"),
                             detail: transcript,
@@ -525,7 +525,7 @@ final class ThunderstormDropletContentSearch {
             guard score > 0 else { continue }
 
             matches.append(
-                ThunderstormDropletContentMatch(
+                VelaDropletContentMatch(
                     title: title,
                     subtitle: "\(ExtensionType.voiceTranscribe.title) · \(recording.durationString)",
                     detail: recording.url.path,
@@ -547,8 +547,8 @@ final class ThunderstormDropletContentSearch {
         items: [ToDoItem],
         normalizedQuery: String,
         tokens: [String]
-    ) -> [ThunderstormDropletContentMatch] {
-        var matches: [ThunderstormDropletContentMatch] = []
+    ) -> [VelaDropletContentMatch] {
+        var matches: [VelaDropletContentMatch] = []
 
         for item in items {
             let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -586,7 +586,7 @@ final class ThunderstormDropletContentSearch {
             }
 
             matches.append(
-                ThunderstormDropletContentMatch(
+                VelaDropletContentMatch(
                     title: title,
                     subtitle: subtitleText,
                     detail: title,
@@ -605,11 +605,11 @@ final class ThunderstormDropletContentSearch {
     // MARK: - Shelf and Basket Items Search
 
     nonisolated private static func searchShelfAndBasket(
-        entries: [ThunderstormDropletContentInputs.ShelfEntry],
+        entries: [VelaDropletContentInputs.ShelfEntry],
         normalizedQuery: String,
         tokens: [String]
-    ) -> [ThunderstormDropletContentMatch] {
-        var matches: [ThunderstormDropletContentMatch] = []
+    ) -> [VelaDropletContentMatch] {
+        var matches: [VelaDropletContentMatch] = []
 
         for entry in entries {
             let name = entry.name
@@ -626,7 +626,7 @@ final class ThunderstormDropletContentSearch {
             guard score > 0 else { continue }
 
             matches.append(
-                ThunderstormDropletContentMatch(
+                VelaDropletContentMatch(
                     title: name,
                     subtitle: entry.isBasket ? String(localized: "Floating File Tray") : String(localized: "File Tray"),
                     detail: path,

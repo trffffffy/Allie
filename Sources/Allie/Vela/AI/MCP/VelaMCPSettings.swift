@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMCPSettings.swift
+//  VelaMCPSettings.swift
 //  Droppy
 //
 //  The MCP servers chats may use, and whether they may use any. An MCP
@@ -19,7 +19,7 @@ import AppKit
 import Combine
 import Foundation
 
-enum ThunderstormMCPToolPolicy: String, Codable, CaseIterable, Sendable {
+enum VelaMCPToolPolicy: String, Codable, CaseIterable, Sendable {
     case ask
     case always
     case never
@@ -33,7 +33,7 @@ enum ThunderstormMCPToolPolicy: String, Codable, CaseIterable, Sendable {
     }
 }
 
-struct ThunderstormMCPServer: Codable, Hashable, Identifiable, Sendable {
+struct VelaMCPServer: Codable, Hashable, Identifiable, Sendable {
     enum Transport: String, Codable, Sendable {
         /// A program on this Mac, spoken to over its standard input and output.
         case local
@@ -55,7 +55,7 @@ struct ThunderstormMCPServer: Codable, Hashable, Identifiable, Sendable {
     /// A remote server that signs in with OAuth.
     var usesOAuth = false
     var isEnabled = true
-    var toolPolicies: [String: ThunderstormMCPToolPolicy] = [:]
+    var toolPolicies: [String: VelaMCPToolPolicy] = [:]
     /// The tools it offered when last reached, for the policy list.
     var knownTools: [String] = []
 
@@ -80,21 +80,21 @@ struct ThunderstormMCPServer: Codable, Hashable, Identifiable, Sendable {
 }
 
 @MainActor
-final class ThunderstormMCPSettings: ObservableObject {
-    static let shared = ThunderstormMCPSettings()
+final class VelaMCPSettings: ObservableObject {
+    static let shared = VelaMCPSettings()
 
     /// Consent: never backed up or restored.
-    nonisolated static let enabledKey = "thunderstormMCPEnabled"
+    nonisolated static let enabledKey = "velaMCPEnabled"
 
     @Published private(set) var isEnabled: Bool
-    @Published private(set) var servers: [ThunderstormMCPServer] = []
+    @Published private(set) var servers: [VelaMCPServer] = []
 
-    private var fileURL: URL { ThunderstormAIStorage.directory.appendingPathComponent("mcp-servers.json") }
+    private var fileURL: URL { VelaAIStorage.directory.appendingPathComponent("mcp-servers.json") }
 
     private init() {
         isEnabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
         if let data = try? Data(contentsOf: fileURL),
-           let decoded = try? JSONDecoder().decode([ThunderstormMCPServer].self, from: data) {
+           let decoded = try? JSONDecoder().decode([VelaMCPServer].self, from: data) {
             servers = decoded
         }
     }
@@ -130,17 +130,17 @@ final class ThunderstormMCPSettings: ObservableObject {
         guard isEnabled != enabled else { return }
         isEnabled = enabled
         UserDefaults.standard.set(enabled, forKey: Self.enabledKey)
-        if !enabled { ThunderstormMCPManager.shared.stopAll() }
+        if !enabled { VelaMCPManager.shared.stopAll() }
     }
 
     // MARK: Servers
 
-    func server(_ id: UUID) -> ThunderstormMCPServer? {
+    func server(_ id: UUID) -> VelaMCPServer? {
         servers.first { $0.id == id }
     }
 
-    func add(_ transport: ThunderstormMCPServer.Transport) -> UUID {
-        var server = ThunderstormMCPServer()
+    func add(_ transport: VelaMCPServer.Transport) -> UUID {
+        var server = VelaMCPServer()
         server.transport = transport
         server.isEnabled = false
         servers.append(server)
@@ -148,7 +148,7 @@ final class ThunderstormMCPSettings: ObservableObject {
         return server.id
     }
 
-    func update(_ id: UUID, _ change: (inout ThunderstormMCPServer) -> Void) {
+    func update(_ id: UUID, _ change: (inout VelaMCPServer) -> Void) {
         guard let index = servers.firstIndex(where: { $0.id == id }) else { return }
         var server = servers[index]
         change(&server)
@@ -159,25 +159,25 @@ final class ThunderstormMCPSettings: ObservableObject {
             || server.headerNames != servers[index].headerNames || server.environmentNames != servers[index].environmentNames
         if server.url != servers[index].url || server.transport != servers[index].transport {
             // A sign-in made for one address never goes to another.
-            ThunderstormAIKeychain.mcpSecrets.delete(Self.oauthAccount(id))
+            VelaAIKeychain.mcpSecrets.delete(Self.oauthAccount(id))
         }
         servers[index] = server
         save()
-        if connectionChanged { ThunderstormMCPManager.shared.stop(id) }
+        if connectionChanged { VelaMCPManager.shared.stop(id) }
     }
 
     func remove(_ id: UUID) {
-        ThunderstormMCPManager.shared.stop(id)
+        VelaMCPManager.shared.stop(id)
         servers.removeAll { $0.id == id }
         save()
-        ThunderstormAIKeychain.mcpSecrets.deleteAll(withPrefix: id.uuidString + "|")
+        VelaAIKeychain.mcpSecrets.deleteAll(withPrefix: id.uuidString + "|")
     }
 
-    func policy(serverID: UUID, tool: String) -> ThunderstormMCPToolPolicy {
+    func policy(serverID: UUID, tool: String) -> VelaMCPToolPolicy {
         server(serverID)?.toolPolicies[tool] ?? .ask
     }
 
-    func setPolicy(_ policy: ThunderstormMCPToolPolicy, serverID: UUID, tool: String) {
+    func setPolicy(_ policy: VelaMCPToolPolicy, serverID: UUID, tool: String) {
         update(serverID) { $0.toolPolicies[tool] = policy == .ask ? nil : policy }
     }
 
@@ -192,12 +192,12 @@ final class ThunderstormMCPSettings: ObservableObject {
     nonisolated static func oauthAccount(_ id: UUID) -> String { id.uuidString + "|oauth" }
 
     func setSecret(_ value: String, account: String) {
-        ThunderstormAIKeychain.mcpSecrets.write(account, value: value, label: "Allie Vela MCP")
+        VelaAIKeychain.mcpSecrets.write(account, value: value, label: "Allie Vela MCP")
         objectWillChange.send()
     }
 
     func hasSecret(_ account: String) -> Bool {
-        ThunderstormAIKeychain.mcpSecrets.contains(account)
+        VelaAIKeychain.mcpSecrets.contains(account)
     }
 
     func addHeader(_ name: String, value: String, serverID: UUID) {
@@ -207,11 +207,11 @@ final class ThunderstormMCPSettings: ObservableObject {
         update(serverID) { if !$0.headerNames.contains(trimmed) { $0.headerNames.append(trimmed) } }
         // Replacing a value leaves the names unchanged but still replaces
         // the credentials the connection captured when it was opened.
-        ThunderstormMCPManager.shared.stop(serverID)
+        VelaMCPManager.shared.stop(serverID)
     }
 
     func removeHeader(_ name: String, serverID: UUID) {
-        ThunderstormAIKeychain.mcpSecrets.delete(Self.headerAccount(serverID, name))
+        VelaAIKeychain.mcpSecrets.delete(Self.headerAccount(serverID, name))
         update(serverID) { $0.headerNames.removeAll { $0 == name } }
     }
 
@@ -220,17 +220,17 @@ final class ThunderstormMCPSettings: ObservableObject {
         guard !trimmed.isEmpty else { return }
         setSecret(value, account: Self.environmentAccount(serverID, trimmed))
         update(serverID) { if !$0.environmentNames.contains(trimmed) { $0.environmentNames.append(trimmed) } }
-        ThunderstormMCPManager.shared.stop(serverID)
+        VelaMCPManager.shared.stop(serverID)
     }
 
     func removeEnvironment(_ name: String, serverID: UUID) {
-        ThunderstormAIKeychain.mcpSecrets.delete(Self.environmentAccount(serverID, name))
+        VelaAIKeychain.mcpSecrets.delete(Self.environmentAccount(serverID, name))
         update(serverID) { $0.environmentNames.removeAll { $0 == name } }
     }
 
     func signOut(_ id: UUID) {
-        ThunderstormAIKeychain.mcpSecrets.delete(Self.oauthAccount(id))
-        ThunderstormMCPManager.shared.stop(id)
+        VelaAIKeychain.mcpSecrets.delete(Self.oauthAccount(id))
+        VelaMCPManager.shared.stop(id)
         objectWillChange.send()
     }
 }

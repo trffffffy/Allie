@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionSystem.swift
+//  VelaExtensionSystem.swift
 //  Droppy
 //
 //  What an extension command can ask of the Mac through Droppy: the text
@@ -14,7 +14,7 @@ import ApplicationServices
 import SwiftUI
 
 @MainActor
-enum ThunderstormExtensionSystem {
+enum VelaExtensionSystem {
     /// The text selected in the app the user works in (`workingApplication`),
     /// read through Accessibility (Droppy already holds that permission for
     /// its hotkeys).
@@ -22,20 +22,20 @@ enum ThunderstormExtensionSystem {
     /// Never Droppy itself. While the launcher is up Droppy is the active
     /// app, and the system-wide focused element was the launcher's own
     /// search field, asked from Droppy's main thread (a request that can
-    /// wait on this very thread, see `ThunderstormPlaceholderSources`), so a
+    /// wait on this very thread, see `VelaPlaceholderSources`), so a
     /// command calling `getSelectedText()` never got the text selected in the
     /// app it was opened over. That app is the one asked, and every request
-    /// gives up after `ThunderstormAccessibility.timeout`.
+    /// gives up after `VelaAccessibility.timeout`.
     static func selectedText() -> String? {
         guard let pid = workingApplication()?.processIdentifier,
               pid != ProcessInfo.processInfo.processIdentifier else { return nil }
         let application = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(application, ThunderstormAccessibility.timeout)
+        AXUIElementSetMessagingTimeout(application, VelaAccessibility.timeout)
         var focused: CFTypeRef?
         guard AXUIElementCopyAttributeValue(application, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
               let value = focused, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         let element = value as! AXUIElement
-        AXUIElementSetMessagingTimeout(element, ThunderstormAccessibility.timeout)
+        AXUIElementSetMessagingTimeout(element, VelaAccessibility.timeout)
         var selected: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &selected) == .success,
               let text = selected as? String, !text.isEmpty else { return nil }
@@ -48,7 +48,7 @@ enum ThunderstormExtensionSystem {
     static func workingApplication() -> NSRunningApplication? {
         let front = NSWorkspace.shared.frontmostApplication
         if front?.processIdentifier == ProcessInfo.processInfo.processIdentifier,
-           let underneath = ThunderstormWindowController.shared.pasteTargetApplication,
+           let underneath = VelaWindowController.shared.pasteTargetApplication,
            !underneath.isTerminated {
             return underneath
         }
@@ -142,7 +142,7 @@ enum ThunderstormExtensionSystem {
 }
 
 @MainActor
-enum ThunderstormExtensionFeedback {
+enum VelaExtensionFeedback {
     private static let alertLevel = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
 
     /// A command's `confirmAlert`. Destructive questions default to the safe
@@ -194,10 +194,10 @@ enum ThunderstormExtensionFeedback {
         }
     }
 
-    /// Settings, Thunderstorm, Extensions, where an extension's preferences are.
-    static func openPreferences(for installedExtension: ThunderstormInstalledExtension) {
+    /// Settings, Vela, Extensions, where an extension's preferences are.
+    static func openPreferences(for installedExtension: VelaInstalledExtension) {
         AppDelegate.openVelaSettingsPage(
-            pageID: ThunderstormSettingsPages.extensionPage(installedExtension.id),
+            pageID: VelaSettingsPages.extensionPage(installedExtension.id),
             title: installedExtension.title
         )
     }
@@ -213,7 +213,7 @@ enum ThunderstormExtensionFeedback {
         hudDismissal?.cancel()
         hudPanel?.orderOut(nil)
 
-        let host = NSHostingView(rootView: ThunderstormExtensionHUDView(title: title))
+        let host = NSHostingView(rootView: VelaExtensionHUDView(title: title))
         host.sizingOptions = []
         let size = host.fittingSize
         let screen = NSScreen.main ?? NSScreen.screens.first
@@ -262,7 +262,7 @@ enum ThunderstormExtensionFeedback {
 
 /// THE floating surface (`DroppyFloatingSurface`) as a capsule, in the
 /// system's scheme with adaptive ink (docs-internal/appearance-policy.md).
-private struct ThunderstormExtensionHUDView: View {
+private struct VelaExtensionHUDView: View {
     let title: String
 
     var body: some View {

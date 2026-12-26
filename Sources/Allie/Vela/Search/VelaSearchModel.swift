@@ -1,16 +1,16 @@
-import DroppyKit
+import AllieKit
 import AppKit
 @preconcurrency import Combine
 import Foundation
 import SwiftUI
 
 @MainActor
-final class ThunderstormSearchModel: ObservableObject {
+final class VelaSearchModel: ObservableObject {
     private static let folderRefreshDelayNanoseconds: UInt64 = 24_000_000
     /// Where a typed path on this Mac's own disks is looked up. Serial, so a
     /// burst of keystrokes is one lookup at a time.
     private static let localPathContextQueue = DispatchQueue(
-        label: "iordv.Droppy.thunderstorm-path-context.local",
+        label: "iordv.Droppy.vela-path-context.local",
         qos: .userInitiated
     )
     /// Where a typed path on a network share or any other mount that is not
@@ -18,7 +18,7 @@ final class ThunderstormSearchModel: ObservableObject {
     /// long as it takes to answer, so it gets a queue of its own: ~/Desktop
     /// never waits behind it.
     private static let remotePathContextQueue = DispatchQueue(
-        label: "iordv.Droppy.thunderstorm-path-context.remote",
+        label: "iordv.Droppy.vela-path-context.remote",
         qos: .userInitiated
     )
     /// How long a lookup on a mount that is not local may take before the
@@ -38,7 +38,7 @@ final class ThunderstormSearchModel: ObservableObject {
     /// Where the model runs. The launcher is the only host left: the
     /// clipboard window that once hosted it has its own views.
     enum HostContext {
-        case thunderstorm
+        case vela
     }
 
     private struct IntegrationNavigationState {
@@ -58,8 +58,8 @@ final class ThunderstormSearchModel: ObservableObject {
         }
     }
     /// An extension command running inside the launcher, while one is
-    /// (`ThunderstormExtensionSession`).
-    @Published private(set) var extensionSession: ThunderstormExtensionSession? {
+    /// (`VelaExtensionSession`).
+    @Published private(set) var extensionSession: VelaExtensionSession? {
         didSet {
             // The header and footer read the command's screen, which the
             // launcher view does not observe; this forwards the changes
@@ -76,9 +76,9 @@ final class ThunderstormSearchModel: ObservableObject {
         extensionSession.map { "\($0.id)/\($0.depth)/\($0.screen?.type ?? "-")" }
     }
     /// Always search: the clipboard is a screen of its own now
-    /// (`ThunderstormClipboardScreen`). Kept for the checks that read it.
-    @Published private(set) var mode: ThunderstormMode = .search
-    @Published private(set) var results: [ThunderstormSearchResult] = [] {
+    /// (`VelaClipboardScreen`). Kept for the checks that read it.
+    @Published private(set) var mode: VelaMode = .search
+    @Published private(set) var results: [VelaSearchResult] = [] {
         didSet { resultsRevision &+= 1 }
     }
 
@@ -93,23 +93,23 @@ final class ThunderstormSearchModel: ObservableObject {
     /// O(1). Deliberately not `@Published`: `results` already publishes, so a
     /// second announcement would only double the view updates.
     private(set) var resultsRevision: UInt64 = 0
-    @Published private(set) var dropletLibraryItems: [ThunderstormDropletLibraryItem] = []
+    @Published private(set) var dropletLibraryItems: [VelaDropletLibraryItem] = []
     @Published private(set) var selectedItemID: String? {
         // Fallbacks and web: a highlighted web search may look up its answer.
         didSet { if selectedItemID != oldValue { scheduleGooglePreviewEnrichmentIfNeeded() } }
     }
     @Published private(set) var browserFolderURL: URL?
     @Published private(set) var activeIntegrationID: String?
-    @Published private(set) var activeWebPresentation: ThunderstormWebPresentation?
+    @Published private(set) var activeWebPresentation: VelaWebPresentation?
     @Published private(set) var isSearching = false
-    @Published private(set) var panelHeight: CGFloat = ThunderstormLayout.collapsedHeight
+    @Published private(set) var panelHeight: CGFloat = VelaLayout.collapsedHeight
     /// The surface's arrival, observed only by extension loading bars so
     /// their timelines pause while a preserved session is hidden. The arrival
-    /// scale remains Core Animation's (`ThunderstormArrivalContainerView`).
-    let surfaceArrival = ThunderstormSurfaceArrival()
+    /// scale remains Core Animation's (`VelaArrivalContainerView`).
+    let surfaceArrival = VelaSurfaceArrival()
     /// False from the moment the launcher is ordered in until its arrival
     /// starts, and again as it leaves
-    /// (`ThunderstormWindowController.animateSurfaceIn`).
+    /// (`VelaWindowController.animateSurfaceIn`).
     var isSurfaceShown: Bool {
         get { surfaceArrival.isShown }
         set { if surfaceArrival.isShown != newValue { surfaceArrival.isShown = newValue } }
@@ -146,7 +146,7 @@ final class ThunderstormSearchModel: ObservableObject {
 
     /// A result wave parked until the frame it landed in is over
     /// (`applySearchWave`).
-    private var pendingWave: (results: [ThunderstormSearchResult], isFinal: Bool, generation: UUID)?
+    private var pendingWave: (results: [VelaSearchResult], isFinal: Bool, generation: UUID)?
     private var isWaveFlushScheduled = false
     private var lastWaveAppliedAt: UInt64 = 0
     /// Waves closer together than this land as one: one list update a frame.
@@ -154,14 +154,14 @@ final class ThunderstormSearchModel: ObservableObject {
 
     /// Built off the main actor, so it crosses back in one piece.
     private struct IdleListing: Sendable {
-        let results: [ThunderstormSearchResult]
+        let results: [VelaSearchResult]
         let favoriteCount: Int
-        let sections: [ThunderstormListSection]
+        let sections: [VelaListSection]
     }
 
     /// The idle listing's headings (Favourites, Suggestions, Applications and
     /// the sections the user added), while it is up.
-    private var idleSections: [ThunderstormListSection] = []
+    private var idleSections: [VelaListSection] = []
     /// A newer idle listing that changes no row's place, waiting for the
     /// user to rest before it goes on screen (`offerIdleListingWhileVisible`).
     private var pendingVisibleIdleListing: IdleListing?
@@ -180,26 +180,26 @@ final class ThunderstormSearchModel: ObservableObject {
     private static let launcherEntryEditWindow: TimeInterval = 1
     /// The headings of a search that named a section ("Snippets"): the
     /// section above the rest of what the query found.
-    private var composedSections: [ThunderstormListSection]?
+    private var composedSections: [VelaListSection]?
     /// The section the typed query names, with its rows, for the waves of
     /// the search under way.
-    private var namedSection: (id: String, title: String, rows: [ThunderstormSearchResult])?
+    private var namedSection: (id: String, title: String, rows: [VelaSearchResult])?
 
     /// A short confirmation after an entry was hidden, shown again, given an
     /// alias or had its ranking reset, with an undo while it shows. The view
     /// draws it as the launcher's status pill and calls `undoEntryFeedback()`.
-    @Published private(set) var entryFeedback: ThunderstormEntryFeedback?
+    @Published private(set) var entryFeedback: VelaEntryFeedback?
     private var entryFeedbackUndo: (@MainActor () -> Void)?
     private var entryFeedbackTask: Task<Void, Never>?
     private static let entryFeedbackNanoseconds: UInt64 = 4_000_000_000
     private var entryObservers: Set<AnyCancellable> = []
     /// A rename the actions menu asked for; the view presents the popover.
-    @Published var renameRequest: ThunderstormRenameRequest?
+    @Published var renameRequest: VelaRenameRequest?
 
     /// In-panel emoji picker (launcher only): when the query starts with the
-    /// configured trigger, Thunderstorm shows an emoji grid instead of search
+    /// configured trigger, Vela shows an emoji grid instead of search
     /// results. Picking types the emoji into the app you came from.
-    @Published private(set) var emojiLayout = ThunderstormEmojiGridLayout(sections: [], columns: emojiColumns)
+    @Published private(set) var emojiLayout = VelaEmojiGridLayout(sections: [], columns: emojiColumns)
     @Published private(set) var emojiSelectionIndex = 0
     /// Bumped only by keyboard navigation so the grid scrolls to follow arrow
     /// keys but never auto-scrolls on open, typing, or hover.
@@ -207,19 +207,19 @@ final class ThunderstormSearchModel: ObservableObject {
     static var emojiColumns: Int { EmojiPickerPreferences.columns }
     private static let emojiVisibleRows = 4
 
-    var emojiResults: [ThunderstormEmoji] { emojiLayout.flat }
+    var emojiResults: [VelaEmoji] { emojiLayout.flat }
 
-    private let searchService = ThunderstormSearchService()
-    private let commandCatalog = ThunderstormCommandCatalog.shared
-    private let integrationCatalog = ThunderstormIntegrationCatalog.shared
-    private let webIntentEngine = ThunderstormWebIntentEngine.shared
-    private let googleSearchPreviewService = ThunderstormGoogleSearchPreviewService.shared
-    private let usageStore = ThunderstormUsageStore.shared
+    private let searchService = VelaSearchService()
+    private let commandCatalog = VelaCommandCatalog.shared
+    private let integrationCatalog = VelaIntegrationCatalog.shared
+    private let webIntentEngine = VelaWebIntentEngine.shared
+    private let googleSearchPreviewService = VelaGoogleSearchPreviewService.shared
+    private let usageStore = VelaUsageStore.shared
     private var browserFolderStack: [URL] = []
     /// Why the last folder listing came back empty, so the status line can say
     /// "empty", "nothing matches" and "could not be read" as three different
     /// things. `nil` whenever the listing has rows or no folder is scoped.
-    @Published private var folderListingEmptiness: ThunderstormFolderListingEmptiness?
+    @Published private var folderListingEmptiness: VelaFolderListingEmptiness?
     private var integrationNavigationStack: [IntegrationNavigationState] = []
     private var searchGeneration = UUID()
     /// The wave that put the "Searching your Mac…" affordance up, if one is up.
@@ -250,7 +250,7 @@ final class ThunderstormSearchModel: ObservableObject {
     private var lateRowsHighlight: (query: String, selectedID: String, earlierIDs: Set<String>)?
     /// The current query's folder scope, resolved once off the main thread.
     /// Both the view and its listing use this result without filesystem work.
-    @Published private(set) var resolvedPathContextValue: ThunderstormPathContext?
+    @Published private(set) var resolvedPathContextValue: VelaPathContext?
     private var pathContextTask: Task<Void, Never>?
     /// The mounts a typed path stalled on and the pill already said so: one
     /// pill per stalled mount, until a lookup on it answers again.
@@ -266,11 +266,11 @@ final class ThunderstormSearchModel: ObservableObject {
     }
 
     private var hostWindow: NSWindow? {
-        ThunderstormWindowController.shared.window
+        VelaWindowController.shared.window
     }
 
     private func closeHostWindow() {
-        ThunderstormWindowController.shared.close()
+        VelaWindowController.shared.close()
     }
 
     static func openExternalURL(
@@ -296,7 +296,7 @@ final class ThunderstormSearchModel: ObservableObject {
         }
     }
 
-    private func deferViewStateMutation(_ mutation: @escaping @MainActor (ThunderstormSearchModel) -> Void) {
+    private func deferViewStateMutation(_ mutation: @escaping @MainActor (VelaSearchModel) -> Void) {
         RunLoop.main.perform { [weak self] in
             guard let self else { return }
             withMainThreadIsolation {
@@ -305,7 +305,7 @@ final class ThunderstormSearchModel: ObservableObject {
         }
     }
 
-    private func deferViewUpdateAction(_ action: @escaping @MainActor (ThunderstormSearchModel) -> Void) {
+    private func deferViewUpdateAction(_ action: @escaping @MainActor (VelaSearchModel) -> Void) {
         RunLoop.main.perform { [weak self] in
             guard let self else { return }
             withMainThreadIsolation {
@@ -332,27 +332,27 @@ final class ThunderstormSearchModel: ObservableObject {
         handleQueryChange(from: previousQuery)
     }
 
-    init(hostContext: HostContext = .thunderstorm) {
+    init(hostContext: HostContext = .vela) {
         self.hostContext = hostContext
-        ThunderstormBootstrap.run()
+        VelaBootstrap.run()
 
         extensionStateObserver = NotificationCenter.default.publisher(for: .extensionStateChanged)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 guard let self else { return }
-                ThunderstormIntegrationCatalog.shared.invalidateCache()
+                VelaIntegrationCatalog.shared.invalidateCache()
                 self.refreshForExtensionStateChange()
             }
 
-        ThunderstormExtensionCommandProvider.shared.launch = { [weak self] installedExtension, command, options in
+        VelaExtensionCommandProvider.shared.launch = { [weak self] installedExtension, command, options in
             self?.openExtensionCommand(installedExtension, command, options: options)
         }
         // An alias, a hidden entry, a section or an exclusion changed
         // (here or in Settings): what is on screen is re-run.
         for name in [
-            ThunderstormEntryStore.didChange,
-            ThunderstormIdleListPreferences.didChange,
-            ThunderstormFileExclusions.didChange,
+            VelaEntryStore.didChange,
+            VelaIdleListPreferences.didChange,
+            VelaFileExclusions.didChange,
         ] {
             NotificationCenter.default.publisher(for: name)
                 .receive(on: DispatchQueue.main)
@@ -370,23 +370,23 @@ final class ThunderstormSearchModel: ObservableObject {
         searchService.onApplicationsChanged = { [weak self] in
             self?.idleListingInputsChanged(afterNanoseconds: 500_000_000)
         }
-        NotificationCenter.default.publisher(for: ThunderstormAppScopes.didChange)
+        NotificationCenter.default.publisher(for: VelaAppScopes.didChange)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.idleListingInputsChanged(afterNanoseconds: 1_000_000_000) }
             .store(in: &entryObservers)
     }
 
-    var selectedResult: ThunderstormSearchResult? {
+    var selectedResult: VelaSearchResult? {
         guard let selectedItemID else { return nil }
         return results.first(where: { $0.id == selectedItemID })
     }
 
-    var selectedDropletLibraryItem: ThunderstormDropletLibraryItem? {
+    var selectedDropletLibraryItem: VelaDropletLibraryItem? {
         guard let selectedItemID else { return nil }
         return dropletLibraryItems.first(where: { $0.id == selectedItemID })
     }
 
-    var activeIntegrationDescriptor: ThunderstormIntegrationDescriptor? {
+    var activeIntegrationDescriptor: VelaIntegrationDescriptor? {
         guard let activeIntegrationID else { return nil }
         return integrationCatalog.descriptor(for: activeIntegrationID)
     }
@@ -418,7 +418,7 @@ final class ThunderstormSearchModel: ObservableObject {
     var showsResults: Bool {
         // An empty query shows the idle listing (favourites, then every
         // application) in the full panel.
-        if !ThunderstormWindowMode.isCompact,
+        if !VelaWindowMode.isCompact,
            trimmedQuery.isEmpty,
            !isInEmojiMode,
            !isPresentingIntegration,
@@ -535,7 +535,7 @@ final class ThunderstormSearchModel: ObservableObject {
         // In-panel emoji mode builds its grid from the shared catalog; load it
         // off-main here so typing the emoji trigger never forces the decode on
         // the keystroke.
-        ThunderstormEmojiCatalogWarmer.warmIfNeeded()
+        VelaEmojiCatalogWarmer.warmIfNeeded()
     }
 
     /// The launcher is about to show. The close already put everything where
@@ -559,7 +559,7 @@ final class ThunderstormSearchModel: ObservableObject {
     func presentationDidArrive() {
         guard isPresentationActive else { return }
         searchService.warmIndex()
-        ThunderstormEmojiCatalogWarmer.warmIfNeeded()
+        VelaEmojiCatalogWarmer.warmIfNeeded()
         // Clipboard entries are among what a search finds.
         ClipboardManager.shared.bootstrapIfNeeded()
     }
@@ -570,13 +570,13 @@ final class ThunderstormSearchModel: ObservableObject {
     func prepareHiddenFirstOpen() {
         guard !isPresentationActive else { return }
         settleIntoFreshState()
-        ThunderstormWindowController.shared.settleHiddenPanelLayout()
+        VelaWindowController.shared.settleHiddenPanelLayout()
     }
 
     /// Builds the idle listing ahead of the first open, so even that one
     /// paints rows rather than a status line.
     func prewarmIdleListing() {
-        guard hostContext == .thunderstorm, cachedIdleListing == nil else { return }
+        guard hostContext == .vela, cachedIdleListing == nil else { return }
         scheduleIdleListingRefresh()
     }
 
@@ -593,41 +593,41 @@ final class ThunderstormSearchModel: ObservableObject {
     /// sections, a few dozen rows. Off it again: indexing several hundred
     /// applications by entry id, the hidden filter, sorting the optional
     /// sections and putting every section together.
-    private static func buildIdleListing(searchService: ThunderstormSearchService) async -> IdleListing {
+    private static func buildIdleListing(searchService: VelaSearchService) async -> IdleListing {
         let applications = await searchService.allApplications()
-        let favorites = ThunderstormFavoritesStore.shared
+        let favorites = VelaFavoritesStore.shared
         favorites.prune()
-        let hiddenEntryIDs = ThunderstormEntryStore.shared.hiddenEntryIDs
+        let hiddenEntryIDs = VelaEntryStore.shared.hiddenEntryIDs
 
         let index = await Task.detached(priority: .userInitiated) {
-            ThunderstormIdleApplicationIndex(applications: applications, hiddenEntryIDs: hiddenEntryIDs)
+            VelaIdleApplicationIndex(applications: applications, hiddenEntryIDs: hiddenEntryIDs)
         }.value
 
         // The rows that need the main actor's stores, all small.
-        let leading = ThunderstormEntrySections.idleLeadingSections().map {
-            ThunderstormIdleSectionInput(id: $0.id, title: $0.title, rows: $0.rows)
+        let leading = VelaEntrySections.idleLeadingSections().map {
+            VelaIdleSectionInput(id: $0.id, title: $0.title, rows: $0.rows)
         }
         let favoriteRows = favorites.keys.compactMap {
-            ThunderstormEntryResolver.row(for: $0, applications: index.byEntryID)
+            VelaEntryResolver.row(for: $0, applications: index.byEntryID)
         }
-        let suggestionRows: [ThunderstormSearchResult]?
-        if ThunderstormIdleListPreferences.showsSuggestions {
+        let suggestionRows: [VelaSearchResult]?
+        if VelaIdleListPreferences.showsSuggestions {
             // Entries already above (a card, a favourite) are not suggested.
             var shown = Set<String>()
             for row in leading.flatMap(\.rows) + favoriteRows {
                 if let entryID = row.entryID { shown.insert(entryID) }
             }
-            suggestionRows = ThunderstormSuggestions.rows(excluding: shown, applications: index.byRowID)
+            suggestionRows = VelaSuggestions.rows(excluding: shown, applications: index.byRowID)
         } else {
             suggestionRows = nil
         }
-        var optional: [ThunderstormIdleSectionInput] = []
-        let shownSections = ThunderstormIdleListPreferences.sectionIDs
-        let sources = ThunderstormSearchSources.shared
-        let store = ThunderstormEntryStore.shared
-        for section in ThunderstormEntrySections.idleOptional where shownSections.contains(section.id) {
+        var optional: [VelaIdleSectionInput] = []
+        let shownSections = VelaIdleListPreferences.sectionIDs
+        let sources = VelaSearchSources.shared
+        let store = VelaEntryStore.shared
+        for section in VelaEntrySections.idleOptional where shownSections.contains(section.id) {
             guard sources.allows(section.owner) else { continue }
-            // `ThunderstormEntrySections.listedRows`, with its sort left for
+            // `VelaEntrySections.listedRows`, with its sort left for
             // the pass off the main actor.
             let rows = await section.rows(searchService)
             var seen = Set<String>()
@@ -636,7 +636,7 @@ final class ThunderstormSearchModel: ObservableObject {
                 guard let entryID = row.entryID else { return true }
                 return !store.isHidden(entryID)
             }
-            optional.append(ThunderstormIdleSectionInput(
+            optional.append(VelaIdleSectionInput(
                 id: section.id,
                 title: section.title(),
                 rows: listed,
@@ -644,7 +644,7 @@ final class ThunderstormSearchModel: ObservableObject {
             ))
         }
 
-        let titles = ThunderstormIdleSectionTitles(
+        let titles = VelaIdleSectionTitles(
             favorites: String(localized: "Favorites"),
             suggestions: String(localized: "Suggestions"),
             applications: String(localized: "Applications")
@@ -665,22 +665,22 @@ final class ThunderstormSearchModel: ObservableObject {
     /// Puts the sections together in order, each row once, in the first
     /// section it belongs to. Runs off the main actor.
     nonisolated private static func assembleIdleListing(
-        leading: [ThunderstormIdleSectionInput],
-        favorites: [ThunderstormSearchResult],
-        suggestions: [ThunderstormSearchResult]?,
-        applications: [ThunderstormSearchResult],
-        optional: [ThunderstormIdleSectionInput],
-        titles: ThunderstormIdleSectionTitles
+        leading: [VelaIdleSectionInput],
+        favorites: [VelaSearchResult],
+        suggestions: [VelaSearchResult]?,
+        applications: [VelaSearchResult],
+        optional: [VelaIdleSectionInput],
+        titles: VelaIdleSectionTitles
     ) -> IdleListing {
-        var results: [ThunderstormSearchResult] = []
-        var sections: [ThunderstormListSection] = []
+        var results: [VelaSearchResult] = []
+        var sections: [VelaListSection] = []
         var usedRowIDs = Set<String>()
         results.reserveCapacity(applications.count + favorites.count + 16)
 
-        func appendSection(id: String, title: String, rows: [ThunderstormSearchResult]) {
+        func appendSection(id: String, title: String, rows: [VelaSearchResult]) {
             let fresh = rows.filter { usedRowIDs.insert($0.id).inserted }
             guard !fresh.isEmpty else { return }
-            sections.append(ThunderstormListSection(id: id, title: title, range: results.count..<(results.count + fresh.count)))
+            sections.append(VelaListSection(id: id, title: title, range: results.count..<(results.count + fresh.count)))
             results += fresh
         }
 
@@ -714,10 +714,10 @@ final class ThunderstormSearchModel: ObservableObject {
         if !isShowingIdleListing { isShowingIdleListing = true }
         if results != listing.results {
             #if DEBUG
-            ThunderstormScrollDiagnostics.shared.log(
+            VelaScrollDiagnostics.shared.log(
                 "idle listing replaced rows \(results.count)->\(listing.results.count) "
                     + "visible=\(isPresentationActive) keepingPosition=\(keepingPosition) "
-                    + "since=\(ThunderstormScrollDiagnostics.shared.sinceOpen)"
+                    + "since=\(VelaScrollDiagnostics.shared.sinceOpen)"
             )
             #endif
             results = listing.results
@@ -741,7 +741,7 @@ final class ThunderstormSearchModel: ObservableObject {
         cachedIdleListing = listing
         idleListingBuiltAt = Date()
         // Every row of it draws its icon on its first frame, scrolled to or not.
-        ThunderstormIconProvider.shared.prewarmRowIcons(for: listing.results)
+        VelaIconProvider.shared.prewarmRowIcons(for: listing.results)
     }
 
     /// The launcher closed, or "Return to root search" ran out: it settles
@@ -761,7 +761,7 @@ final class ThunderstormSearchModel: ObservableObject {
         googleSearchPreviewService.cancelActiveLookup()
         settleIntoFreshState()
         presentationToken = UUID()
-        ThunderstormWindowController.shared.settleHiddenPanelLayout()
+        VelaWindowController.shared.settleHiddenPanelLayout()
         // What was just opened moves the suggestions and launches an app:
         // catch the listing up once the close has finished its own work.
         scheduleIdleListingRefresh(afterNanoseconds: 400_000_000)
@@ -798,7 +798,7 @@ final class ThunderstormSearchModel: ObservableObject {
         dismissEntryFeedback()
         if renameRequest != nil { renameRequest = nil }
         if !emojiLayout.isEmpty {
-            emojiLayout = ThunderstormEmojiGridLayout(sections: [], columns: Self.emojiColumns)
+            emojiLayout = VelaEmojiGridLayout(sections: [], columns: Self.emojiColumns)
         }
         if !query.isEmpty {
             query = ""
@@ -806,7 +806,7 @@ final class ThunderstormSearchModel: ObservableObject {
             queryChangeGeneration += 1
         }
 
-        if ThunderstormWindowMode.isCompact {
+        if VelaWindowMode.isCompact {
             // Compact: an empty field is just the bar.
             if isShowingIdleListing { isShowingIdleListing = false }
             if idleFavoriteCount != 0 { idleFavoriteCount = 0 }
@@ -833,10 +833,10 @@ final class ThunderstormSearchModel: ObservableObject {
     /// Rebuilds the idle listing and puts it on screen when the idle listing
     /// is what shows (open, or hidden and waiting for the next open). The
     /// application rows are made off the main thread
-    /// (`ThunderstormSearchService.allApplications`). A newer request
+    /// (`VelaSearchService.allApplications`). A newer request
     /// replaces one still waiting.
     private func scheduleIdleListingRefresh(afterNanoseconds delay: UInt64 = 0) {
-        guard hostContext == .thunderstorm else { return }
+        guard hostContext == .vela else { return }
         idleListingRefreshTask?.cancel()
         let searchService = self.searchService
         idleListingRefreshTask = Task { [weak self, searchService] in
@@ -857,14 +857,14 @@ final class ThunderstormSearchModel: ObservableObject {
     /// goes back to the first row and the hidden panel lays it out now.
     /// Open, it never moves a row under the user (`offerIdleListingWhileVisible`).
     private func applyIdleListingIfShowing(_ listing: IdleListing) {
-        guard isShowingIdleListing, !ThunderstormWindowMode.isCompact, trimmedQuery.isEmpty,
+        guard isShowingIdleListing, !VelaWindowMode.isCompact, trimmedQuery.isEmpty,
               extensionSession == nil, browserFolderURL == nil, !isInEmojiMode,
               !isPresentingIntegration, !isPresentingWebResult else { return }
         if isPresentationActive {
             offerIdleListingWhileVisible(listing)
         } else {
             applyIdleListing(listing, keepingPosition: false, selectingFirst: true)
-            ThunderstormWindowController.shared.settleHiddenPanelLayout()
+            VelaWindowController.shared.settleHiddenPanelLayout()
         }
     }
 
@@ -885,7 +885,7 @@ final class ThunderstormSearchModel: ObservableObject {
                 || listing.favoriteCount != idleFavoriteCount else { return }
         guard keepsEveryRowInPlace(listing) else {
             #if DEBUG
-            ThunderstormScrollDiagnostics.shared.log(
+            VelaScrollDiagnostics.shared.log(
                 "idle listing kept for the next open: rows would move \(results.count)->\(listing.results.count)"
             )
             #endif
@@ -895,12 +895,12 @@ final class ThunderstormSearchModel: ObservableObject {
         guard pendingVisibleIdleListingTask == nil else { return }
         pendingVisibleIdleListingTask = Task { @MainActor [weak self] in
             var wait = Self.visibleIdleListingQuietSeconds
-                - ThunderstormWindowController.shared.secondsSinceLastPanelInput
+                - VelaWindowController.shared.secondsSinceLastPanelInput
             while wait > 0 {
                 try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000) + 5_000_000)
                 guard !Task.isCancelled else { return }
                 wait = Self.visibleIdleListingQuietSeconds
-                    - ThunderstormWindowController.shared.secondsSinceLastPanelInput
+                    - VelaWindowController.shared.secondsSinceLastPanelInput
             }
             guard let self, !Task.isCancelled else { return }
             self.pendingVisibleIdleListingTask = nil
@@ -911,7 +911,7 @@ final class ThunderstormSearchModel: ObservableObject {
     private func applyPendingVisibleIdleListing() {
         guard let listing = pendingVisibleIdleListing else { return }
         pendingVisibleIdleListing = nil
-        guard isPresentationActive, isShowingIdleListing, !ThunderstormWindowMode.isCompact,
+        guard isPresentationActive, isShowingIdleListing, !VelaWindowMode.isCompact,
               trimmedQuery.isEmpty, extensionSession == nil, browserFolderURL == nil,
               !isInEmojiMode, !isPresentingIntegration, !isPresentingWebResult,
               keepsEveryRowInPlace(listing) else { return }
@@ -950,7 +950,7 @@ final class ThunderstormSearchModel: ObservableObject {
     /// by itself). Open, a rebuild would move the list under the user; the
     /// close catches it up.
     private func idleListingInputsChanged(afterNanoseconds delay: UInt64) {
-        guard hostContext == .thunderstorm else { return }
+        guard hostContext == .vela else { return }
         idleListingBuiltAt = nil
         if !isPresentationActive {
             scheduleIdleListingRefresh(afterNanoseconds: delay)
@@ -983,9 +983,9 @@ final class ThunderstormSearchModel: ObservableObject {
     }
 
     private var emojiTriggerString: String {
-        ThunderstormEmojiPickerController.sanitizeTrigger(
-            UserDefaults.standard.string(forKey: AppPreferenceKey.thunderstormEmojiTrigger)
-                ?? PreferenceDefault.thunderstormEmojiTrigger
+        VelaEmojiPickerController.sanitizeTrigger(
+            UserDefaults.standard.string(forKey: AppPreferenceKey.velaEmojiTrigger)
+                ?? PreferenceDefault.velaEmojiTrigger
         )
     }
 
@@ -993,7 +993,7 @@ final class ThunderstormSearchModel: ObservableObject {
     /// plain search mode with no other surface up, and the query begins with the
     /// configured trigger.
     var isInEmojiMode: Bool {
-        guard hostContext == .thunderstorm,
+        guard hostContext == .vela,
               emojiPickerEnabledPref,
               mode == .search,
               activeIntegrationID == nil,
@@ -1017,9 +1017,9 @@ final class ThunderstormSearchModel: ObservableObject {
     private func refreshEmojiResults() {
         let filter = emojiFilterText.trimmingCharacters(in: .whitespaces)
         let sections = filter.isEmpty
-            ? ThunderstormEmojiGrid.idleSections(columns: Self.emojiColumns)
-            : ThunderstormEmojiGrid.searchSections(filter)
-        emojiLayout = ThunderstormEmojiGridLayout(sections: sections, columns: Self.emojiColumns)
+            ? VelaEmojiGrid.idleSections(columns: Self.emojiColumns)
+            : VelaEmojiGrid.searchSections(filter)
+        emojiLayout = VelaEmojiGridLayout(sections: sections, columns: Self.emojiColumns)
         emojiSelectionIndex = 0
     }
 
@@ -1040,32 +1040,32 @@ final class ThunderstormSearchModel: ObservableObject {
         emojiSelectionIndex = index
     }
 
-    /// Exit emoji mode without closing Thunderstorm (Escape from the trigger query).
+    /// Exit emoji mode without closing Vela (Escape from the trigger query).
     func clearEmojiTriggerFromQuery() {
         guard isInEmojiMode else { return }
         query = ""
-        emojiLayout = ThunderstormEmojiGridLayout(sections: [], columns: Self.emojiColumns)
+        emojiLayout = VelaEmojiGridLayout(sections: [], columns: Self.emojiColumns)
         emojiSelectionIndex = 0
         updatePanelHeight()
     }
 
-    /// Closes Thunderstorm, restores the app you came from, and types the
+    /// Closes Vela, restores the app you came from, and types the
     /// selected emoji into it (Raycast-style).
     func commitSelectedEmoji() {
         guard isInEmojiMode, let emoji = emojiLayout.emoji(at: emojiSelectionIndex) else { return }
-        ThunderstormWindowController.shared.dismissForExternalAction {
-            ThunderstormEmojiPickerController.shared.typeEmoji(emoji)
+        VelaWindowController.shared.dismissForExternalAction {
+            VelaEmojiPickerController.shared.typeEmoji(emoji)
         }
     }
 
-    func commitEmoji(_ emoji: ThunderstormEmoji) {
-        ThunderstormWindowController.shared.dismissForExternalAction {
-            ThunderstormEmojiPickerController.shared.typeEmoji(emoji)
+    func commitEmoji(_ emoji: VelaEmoji) {
+        VelaWindowController.shared.dismissForExternalAction {
+            VelaEmojiPickerController.shared.typeEmoji(emoji)
         }
     }
 
     func handleQueryChange(from previousQuery: String) {
-        ThunderstormDiagnostics.log(
+        VelaDiagnostics.log(
             "handleQueryChange from=\(previousQuery.count)chars to=\(query.count)chars same=\(previousQuery == query) integration=\(activeIntegrationID ?? "nil")"
         )
         debounceTask?.cancel()
@@ -1106,7 +1106,7 @@ final class ThunderstormSearchModel: ObservableObject {
             updatePanelHeight()
             return
         } else if !emojiLayout.isEmpty {
-            emojiLayout = ThunderstormEmojiGridLayout(sections: [], columns: Self.emojiColumns)
+            emojiLayout = VelaEmojiGridLayout(sections: [], columns: Self.emojiColumns)
         }
 
         // "/" alone shows nothing yet: a path is on its way.
@@ -1144,8 +1144,8 @@ final class ThunderstormSearchModel: ObservableObject {
     private func scheduleGlobalResultsRefresh(from previousQuery: String) {
         // Calculator, conversions and colours: an operator typed first,
         // right after an answer was copied, carries on from that answer.
-        if hostContext == .thunderstorm,
-           let carried = ThunderstormCalculatorSession.carryOver(query: query, previousQuery: previousQuery) {
+        if hostContext == .vela,
+           let carried = VelaCalculatorSession.carryOver(query: query, previousQuery: previousQuery) {
             query = carried
             return
         }
@@ -1153,7 +1153,7 @@ final class ThunderstormSearchModel: ObservableObject {
         guard !trimmedQuery.isEmpty else {
             searchService.cancel()
             endSearchIndicator()
-            if ThunderstormWindowMode.isCompact {
+            if VelaWindowMode.isCompact {
                 // Compact: an empty field is just the bar.
                 if isShowingIdleListing { isShowingIdleListing = false }
                 if idleFavoriteCount != 0 { idleFavoriteCount = 0 }
@@ -1172,7 +1172,7 @@ final class ThunderstormSearchModel: ObservableObject {
         searchGeneration = currentGeneration
         beginSearchIndicator(for: currentGeneration)
         // "Snippets", "System Settings": the whole section, under its heading.
-        let sectionID = hostContext == .thunderstorm ? ThunderstormEntrySections.section(named: searchText)?.id : nil
+        let sectionID = hostContext == .vela ? VelaEntrySections.section(named: searchText)?.id : nil
         if isShowingIdleListing {
             // The idle rows stay on screen until the first ranked wave
             // replaces them, so the list narrows in place: dropping them here
@@ -1186,16 +1186,16 @@ final class ThunderstormSearchModel: ObservableObject {
         // paint into the collapsed bar while the debounced search is still
         // in flight. The panel is one fixed height, so this is the only
         // retarget the search ever needs.
-        if hostContext == .thunderstorm,
+        if hostContext == .vela,
            previousQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            setPanelHeight(ThunderstormLayout.expandedHeight)
+            setPanelHeight(VelaLayout.expandedHeight)
         }
 
         debounceTask = Task { [weak self, searchService] in
             try? await Task.sleep(nanoseconds: 30_000_000)
             guard !Task.isCancelled else { return }
-            if let sectionID, let section = ThunderstormEntrySections.all.first(where: { $0.id == sectionID }) {
-                let rows = await ThunderstormEntrySections.listedRows(of: section, service: searchService)
+            if let sectionID, let section = VelaEntrySections.all.first(where: { $0.id == sectionID }) {
+                let rows = await VelaEntrySections.listedRows(of: section, service: searchService)
                 guard let self, !Task.isCancelled, self.searchGeneration == currentGeneration else { return }
                 self.namedSection = (section.id, section.title(), rows)
             }
@@ -1218,7 +1218,7 @@ final class ThunderstormSearchModel: ObservableObject {
     /// picture nobody saw. A wave that lands within a frame of the last one
     /// waits for that frame to end and replaces any wave already waiting, so
     /// the list updates at most once a frame and always ends on the last.
-    private func applySearchWave(_ ranked: [ThunderstormSearchResult], isFinal: Bool, generation: UUID) {
+    private func applySearchWave(_ ranked: [VelaSearchResult], isFinal: Bool, generation: UUID) {
         let now = DispatchTime.now().uptimeNanoseconds
         let sinceLast = now &- lastWaveAppliedAt
         if pendingWave == nil, sinceLast >= Self.waveCoalescingNanoseconds {
@@ -1318,27 +1318,27 @@ final class ThunderstormSearchModel: ObservableObject {
     /// Rebuilds the listing the next open paints first, after a pin made
     /// from search results, so that open does not show the old one.
     private func refreshCachedIdleListing() {
-        guard hostContext == .thunderstorm else { return }
+        guard hostContext == .vela else { return }
         idleListingInputsChanged(afterNanoseconds: 0)
     }
 
     // MARK: - Favourites
 
-    func isFavorite(_ result: ThunderstormSearchResult) -> Bool {
-        ThunderstormFavoritesStore.shared.isFavorite(result)
+    func isFavorite(_ result: VelaSearchResult) -> Bool {
+        VelaFavoritesStore.shared.isFavorite(result)
     }
 
     /// Whether `result` can be pinned to the top of the idle listing: any
-    /// entry (`ThunderstormEntryID`), an application, a System Settings page,
+    /// entry (`VelaEntryID`), an application, a System Settings page,
     /// a command, a droplet's page. Files and folders cannot, nor rows that
     /// only exist for one query.
-    func canFavorite(_ result: ThunderstormSearchResult) -> Bool {
+    func canFavorite(_ result: VelaSearchResult) -> Bool {
         result.entryID != nil
     }
 
-    func toggleFavorite(_ result: ThunderstormSearchResult) {
+    func toggleFavorite(_ result: VelaSearchResult) {
         guard canFavorite(result) else { return }
-        ThunderstormFavoritesStore.shared.toggle(result)
+        VelaFavoritesStore.shared.toggle(result)
         HapticFeedback.tap()
         if isShowingIdleListing {
             refreshIdleListingAfterFavoritesChange()
@@ -1347,8 +1347,8 @@ final class ThunderstormSearchModel: ObservableObject {
         }
     }
 
-    func moveFavorite(_ result: ThunderstormSearchResult, by delta: Int) {
-        ThunderstormFavoritesStore.shared.move(result, by: delta, visibleOrder: visibleFavoriteKeys)
+    func moveFavorite(_ result: VelaSearchResult, by delta: Int) {
+        VelaFavoritesStore.shared.move(result, by: delta, visibleOrder: visibleFavoriteKeys)
         refreshIdleListingAfterFavoritesChange()
     }
 
@@ -1360,7 +1360,7 @@ final class ThunderstormSearchModel: ObservableObject {
         let range = section.range.clamped(to: results.indices)
         var keys: [String] = []
         for result in results[range] {
-            if let key = ThunderstormFavoritesStore.key(of: result) {
+            if let key = VelaFavoritesStore.key(of: result) {
                 keys.append(key)
             }
         }
@@ -1372,25 +1372,25 @@ final class ThunderstormSearchModel: ObservableObject {
     /// The headings over the list, for the view: the idle listing's sections,
     /// a named section above what a query found, a folder's name, or one
     /// "Results" heading. Ranges index `results`.
-    var listSections: [ThunderstormListSection] {
+    var listSections: [VelaListSection] {
         guard !results.isEmpty else { return [] }
         let all = 0..<results.count
         if isShowingIdleListing {
             return idleSections.compactMap { Self.clamped($0, to: all) }
         }
         if isBrowsingFolder, let folder = browserFolderURL {
-            return [ThunderstormListSection(id: "folder", title: folder.lastPathComponent, range: all)]
+            return [VelaListSection(id: "folder", title: folder.lastPathComponent, range: all)]
         }
         if let composedSections, resolvedPathContextValue == nil {
             return composedSections.compactMap { Self.clamped($0, to: all) }
         }
-        return [ThunderstormListSection(id: "results", title: String(localized: "Results"), range: all)]
+        return [VelaListSection(id: "results", title: String(localized: "Results"), range: all)]
     }
 
-    private static func clamped(_ section: ThunderstormListSection, to all: Range<Int>) -> ThunderstormListSection? {
+    private static func clamped(_ section: VelaListSection, to all: Range<Int>) -> VelaListSection? {
         let range = section.range.clamped(to: all)
         guard !range.isEmpty else { return nil }
-        return ThunderstormListSection(id: section.id, title: section.title, range: range)
+        return VelaListSection(id: section.id, title: section.title, range: range)
     }
 
     /// A query that names a section lists that section first, under its
@@ -1398,34 +1398,34 @@ final class ThunderstormSearchModel: ObservableObject {
     /// is exactly what was typed (the System Settings app, for "System
     /// Settings") stays on top, as the top hit.
     private func composeNamedSection(
-        _ ranked: [ThunderstormSearchResult]
-    ) -> (results: [ThunderstormSearchResult], sections: [ThunderstormListSection]?) {
+        _ ranked: [VelaSearchResult]
+    ) -> (results: [VelaSearchResult], sections: [VelaListSection]?) {
         guard let namedSection, !namedSection.rows.isEmpty else { return (ranked, nil) }
         let sectionIDs = Set(namedSection.rows.map(\.id))
-        let normalizedQuery = ThunderstormStringUtilities.normalized(trimmedQuery)
-        var top: [ThunderstormSearchResult] = []
-        var rest: [ThunderstormSearchResult] = []
+        let normalizedQuery = VelaStringUtilities.normalized(trimmedQuery)
+        var top: [VelaSearchResult] = []
+        var rest: [VelaSearchResult] = []
         for row in ranked where !sectionIDs.contains(row.id) {
-            if ThunderstormStringUtilities.normalized(row.title) == normalizedQuery {
+            if VelaStringUtilities.normalized(row.title) == normalizedQuery {
                 top.append(row)
             } else {
                 rest.append(row)
             }
         }
-        var sections: [ThunderstormListSection] = []
+        var sections: [VelaListSection] = []
         var start = 0
         if !top.isEmpty {
-            sections.append(ThunderstormListSection(id: "top", title: String(localized: "Top hit"), range: 0..<top.count))
+            sections.append(VelaListSection(id: "top", title: String(localized: "Top hit"), range: 0..<top.count))
             start = top.count
         }
-        sections.append(ThunderstormListSection(
+        sections.append(VelaListSection(
             id: "section:" + namedSection.id,
             title: namedSection.title,
             range: start..<(start + namedSection.rows.count)
         ))
         start += namedSection.rows.count
         if !rest.isEmpty {
-            sections.append(ThunderstormListSection(id: "results", title: String(localized: "Results"), range: start..<(start + rest.count)))
+            sections.append(VelaListSection(id: "results", title: String(localized: "Results"), range: start..<(start + rest.count)))
         }
         return (top + namedSection.rows + rest, sections)
     }
@@ -1436,31 +1436,31 @@ final class ThunderstormSearchModel: ObservableObject {
     /// space, and what was typed after it. For the argument bar, which takes
     /// over from there (Space or Tab after an alias).
     var aliasArgumentEntry: (entryID: String, alias: String, remainder: String)? {
-        guard hostContext == .thunderstorm, mode == .search, extensionSession == nil else { return nil }
-        return ThunderstormEntryStore.shared.aliasArgument(in: query)
+        guard hostContext == .vela, mode == .search, extensionSession == nil else { return nil }
+        return VelaEntryStore.shared.aliasArgument(in: query)
     }
 
     /// The alias a row shows after its title.
-    func alias(for result: ThunderstormSearchResult) -> String? {
-        result.entryID.flatMap { ThunderstormEntryStore.shared.alias(for: $0) }
+    func alias(for result: VelaSearchResult) -> String? {
+        result.entryID.flatMap { VelaEntryStore.shared.alias(for: $0) }
     }
 
-    func isHiddenFromSearch(_ result: ThunderstormSearchResult) -> Bool {
-        result.entryID.map { ThunderstormEntryStore.shared.isHidden($0) } ?? false
+    func isHiddenFromSearch(_ result: VelaSearchResult) -> Bool {
+        result.entryID.map { VelaEntryStore.shared.isHidden($0) } ?? false
     }
 
     /// ⇧⌘H: out of search, or back in. The entry's favourite, alias and
     /// hotkey keep working while it is hidden.
-    func toggleHiddenFromSearch(_ result: ThunderstormSearchResult) {
+    func toggleHiddenFromSearch(_ result: VelaSearchResult) {
         guard let entryID = result.entryID else { return }
-        let store = ThunderstormEntryStore.shared
+        let store = VelaEntryStore.shared
         let hides = !store.isHidden(entryID)
         let title = result.title
         noteLauncherEntryEdit()
         store.setHidden(hides, for: entryID, title: title)
         HapticFeedback.tap()
         showEntryFeedback(
-            ThunderstormEntryFeedback(
+            VelaEntryFeedback(
                 message: hides
                     ? String(localized: "Hidden from search")
                     : String(localized: "Shown in search again"),
@@ -1468,13 +1468,13 @@ final class ThunderstormSearchModel: ObservableObject {
                 undoTitle: String(localized: "Undo")
             )
         ) {
-            ThunderstormEntryStore.shared.setHidden(!hides, for: entryID, title: title)
+            VelaEntryStore.shared.setHidden(!hides, for: entryID, title: title)
         }
     }
 
     /// ⌘K "Set Alias…": a glass dialog with one field. Empty removes the
     /// alias; one another entry has asks before moving it here.
-    func presentAliasEditor(for result: ThunderstormSearchResult) {
+    func presentAliasEditor(for result: VelaSearchResult) {
         guard let entryID = result.entryID else { return }
         let alert = NSAlert()
         alert.messageText = String(localized: "Alias for \(result.title)")
@@ -1484,7 +1484,7 @@ final class ThunderstormSearchModel: ObservableObject {
         alert.addButton(withTitle: String(localized: "Cancel"))
 
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
-        field.stringValue = ThunderstormEntryStore.shared.alias(for: entryID) ?? ""
+        field.stringValue = VelaEntryStore.shared.alias(for: entryID) ?? ""
         field.placeholderString = String(localized: "Alias")
         field.lineBreakMode = .byTruncatingTail
         alert.accessoryView = field
@@ -1497,13 +1497,13 @@ final class ThunderstormSearchModel: ObservableObject {
     }
 
     private func assignAlias(_ alias: String, to entryID: String, title: String, takingOver: Bool = false) {
-        let store = ThunderstormEntryStore.shared
+        let store = VelaEntryStore.shared
         let previous = store.alias(for: entryID) ?? ""
         noteLauncherEntryEdit()
         switch store.setAlias(alias, for: entryID, title: title, takingOver: takingOver) {
         case .conflict(let owner):
-            let cleaned = ThunderstormEntryStore.sanitizedAlias(alias)
-            let ownerTitle = ThunderstormEntryResolver.title(for: owner)
+            let cleaned = VelaEntryStore.sanitizedAlias(alias)
+            let ownerTitle = VelaEntryResolver.title(for: owner)
             Task { @MainActor [weak self] in
                 let moves = await DroppyNativeAlert.confirm(
                     title: String(localized: "\(ownerTitle) already uses “\(cleaned)”"),
@@ -1515,26 +1515,26 @@ final class ThunderstormSearchModel: ObservableObject {
                 self?.assignAlias(cleaned, to: entryID, title: title, takingOver: true)
             }
         case .assigned:
-            let cleaned = ThunderstormEntryStore.sanitizedAlias(alias)
+            let cleaned = VelaEntryStore.sanitizedAlias(alias)
             HapticFeedback.tap()
             showEntryFeedback(
-                ThunderstormEntryFeedback(
+                VelaEntryFeedback(
                     message: String(localized: "Alias set to “\(cleaned)”"),
                     symbolName: "character.textbox",
                     undoTitle: String(localized: "Undo")
                 )
             ) {
-                ThunderstormEntryStore.shared.setAlias(previous, for: entryID, title: title)
+                VelaEntryStore.shared.setAlias(previous, for: entryID, title: title)
             }
         case .removed:
             showEntryFeedback(
-                ThunderstormEntryFeedback(
+                VelaEntryFeedback(
                     message: String(localized: "Alias removed"),
                     symbolName: "character.textbox",
                     undoTitle: String(localized: "Undo")
                 )
             ) {
-                ThunderstormEntryStore.shared.setAlias(previous, for: entryID, title: title)
+                VelaEntryStore.shared.setAlias(previous, for: entryID, title: title)
             }
         case .unchanged:
             break
@@ -1542,16 +1542,16 @@ final class ThunderstormSearchModel: ObservableObject {
     }
 
     /// Whether the launcher learned anything about this row to forget.
-    func hasLearnedRanking(for result: ThunderstormSearchResult) -> Bool {
+    func hasLearnedRanking(for result: VelaSearchResult) -> Bool {
         usageStore.hasLearned(for: result.learnedRankingIdentifiers)
     }
 
     /// ⌘K "Reset Ranking": forgets how often and after which queries this
     /// row was opened.
-    func resetRanking(for result: ThunderstormSearchResult) {
+    func resetRanking(for result: VelaSearchResult) {
         usageStore.forget(identifiers: result.learnedRankingIdentifiers)
         showEntryFeedback(
-            ThunderstormEntryFeedback(
+            VelaEntryFeedback(
                 message: String(localized: "Ranking reset"),
                 symbolName: "arrow.counterclockwise",
                 undoTitle: nil
@@ -1588,10 +1588,10 @@ final class ThunderstormSearchModel: ObservableObject {
         if entryFeedback != nil { entryFeedback = nil }
     }
 
-    private func showEntryFeedback(_ feedback: ThunderstormEntryFeedback, undo: (@MainActor () -> Void)? = nil) {
+    private func showEntryFeedback(_ feedback: VelaEntryFeedback, undo: (@MainActor () -> Void)? = nil) {
         entryFeedbackTask?.cancel()
         entryFeedback = feedback
-        ThunderstormAccessibility.announce(feedback.message)
+        VelaAccessibility.announce(feedback.message)
         entryFeedbackUndo = feedback.undoTitle == nil ? nil : undo
         entryFeedbackTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: Self.entryFeedbackNanoseconds)
@@ -1608,7 +1608,7 @@ final class ThunderstormSearchModel: ObservableObject {
     /// change, made in the launcher; anything else never moves a visible
     /// idle listing's rows (`refreshIdleListingAfterFavoritesChange`).
     private func refreshForEntryChange(userInitiated: Bool) {
-        guard hostContext == .thunderstorm else { return }
+        guard hostContext == .vela else { return }
         guard isPresentationActive else {
             // Hidden: the listing the next open shows is rebuilt now.
             scheduleIdleListingRefresh()
@@ -1648,12 +1648,12 @@ final class ThunderstormSearchModel: ObservableObject {
     /// Every action the ⌘K menu offers for `result`, in menu order. The
     /// primary action leads, file actions follow, and the destructive ones
     /// close the list.
-    func actionMenuItems(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
-        var items: [ThunderstormMenuItem] = []
+    func actionMenuItems(for result: VelaSearchResult) -> [VelaMenuItem] {
+        var items: [VelaMenuItem] = []
         let primarySymbol: String = result.kind == .app || result.kind == .command
             ? "list.dash.header.rectangle"
             : "list.bullet.rectangle"
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "open",
             title: result.openVerb,
             symbolName: primarySymbol,
@@ -1662,7 +1662,7 @@ final class ThunderstormSearchModel: ObservableObject {
             self?.deferViewUpdateAction { $0.open(result: result) }
         })
         if result.supportsBrowseInPlace {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "browse",
                 title: String(localized: "Browse Folder"),
                 symbolName: "arrow.right",
@@ -1672,7 +1672,7 @@ final class ThunderstormSearchModel: ObservableObject {
             })
         }
         if let url = result.url, url.isFileURL {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "reveal",
                 title: String(localized: "Show in Finder"),
                 symbolName: "folder",
@@ -1680,22 +1680,22 @@ final class ThunderstormSearchModel: ObservableObject {
             ) { [weak self] in
                 self?.revealInFinder(result: result)
             })
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "copyPath",
                 title: String(localized: "Copy Path"),
                 symbolName: "link"
             ) { [weak self] in
                 self?.copyPath(of: result)
             })
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "quickLook",
                 title: String(localized: "Quick Look"),
                 symbolName: "eye",
                 shortcut: ["⌘", "Y"]
             ) {
-                ThunderstormQuickLook.shared.toggle(url)
+                VelaQuickLook.shared.toggle(url)
             })
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "copyName",
                 title: String(localized: "Copy Name"),
                 symbolName: "character.cursor.ibeam"
@@ -1706,10 +1706,10 @@ final class ThunderstormSearchModel: ObservableObject {
                 HapticFeedback.copy()
             })
         }
-        items += ThunderstormRowActions.items(at: .primary, for: result, model: self)
+        items += VelaRowActions.items(at: .primary, for: result, model: self)
         if canFavorite(result) {
             let isFavorite = isFavorite(result)
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "favorite",
                 title: isFavorite
                     ? String(localized: "Remove from Favorites")
@@ -1721,10 +1721,10 @@ final class ThunderstormSearchModel: ObservableObject {
                 self?.toggleFavorite(result)
             })
             let visibleFavorites = visibleFavoriteKeys
-            if let key = ThunderstormFavoritesStore.key(of: result),
+            if let key = VelaFavoritesStore.key(of: result),
                let index = visibleFavorites.firstIndex(of: key) {
                 if index > 0 {
-                    items.append(ThunderstormMenuItem(
+                    items.append(VelaMenuItem(
                         id: "favoriteUp",
                         title: String(localized: "Move Favorite Up"),
                         symbolName: "arrow.up",
@@ -1734,7 +1734,7 @@ final class ThunderstormSearchModel: ObservableObject {
                     })
                 }
                 if index < visibleFavorites.count - 1 {
-                    items.append(ThunderstormMenuItem(
+                    items.append(VelaMenuItem(
                         id: "favoriteDown",
                         title: String(localized: "Move Favorite Down"),
                         symbolName: "arrow.down",
@@ -1746,8 +1746,8 @@ final class ThunderstormSearchModel: ObservableObject {
             }
         }
         if let entryID = result.entryID {
-            let store = ThunderstormEntryStore.shared
-            items.append(ThunderstormMenuItem(
+            let store = VelaEntryStore.shared
+            items.append(VelaMenuItem(
                 id: "alias",
                 title: store.alias(for: entryID) == nil
                     ? String(localized: "Set Alias…")
@@ -1758,7 +1758,7 @@ final class ThunderstormSearchModel: ObservableObject {
                 self?.presentAliasEditor(for: result)
             })
             let isHidden = store.isHidden(entryID)
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "hide",
                 title: isHidden
                     ? String(localized: "Show in Search")
@@ -1770,7 +1770,7 @@ final class ThunderstormSearchModel: ObservableObject {
             })
         }
         if hasLearnedRanking(for: result) {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "resetRanking",
                 title: String(localized: "Reset Ranking"),
                 symbolName: "arrow.counterclockwise",
@@ -1779,10 +1779,10 @@ final class ThunderstormSearchModel: ObservableObject {
                 self?.resetRanking(for: result)
             })
         }
-        items += ThunderstormRowActions.items(at: .entry, for: result, model: self)
+        items += VelaRowActions.items(at: .entry, for: result, model: self)
         if result.supportsSecondaryActions {
-            for (offset, action) in ThunderstormResultAction.allCases.enumerated() {
-                items.append(ThunderstormMenuItem(
+            for (offset, action) in VelaResultAction.allCases.enumerated() {
+                items.append(VelaMenuItem(
                     id: "action:\(action.rawValue)",
                     title: action.menuTitle,
                     symbolName: action.symbolName,
@@ -1792,7 +1792,7 @@ final class ThunderstormSearchModel: ObservableObject {
                 })
             }
             if let url = result.url, url.isFileURL {
-                items.append(ThunderstormMenuItem(
+                items.append(VelaMenuItem(
                     id: "duplicate",
                     title: String(localized: "Duplicate"),
                     symbolName: "plus.square.on.square",
@@ -1800,17 +1800,17 @@ final class ThunderstormSearchModel: ObservableObject {
                 ) { [weak self] in
                     self?.duplicate(result: result)
                 })
-                items.append(ThunderstormMenuItem(
+                items.append(VelaMenuItem(
                     id: "rename",
                     title: String(localized: "Rename…"),
                     symbolName: "pencil"
                 ) { [weak self] in
-                    self?.renameRequest = ThunderstormRenameRequest(
+                    self?.renameRequest = VelaRenameRequest(
                         resultID: result.id,
                         initialName: url.lastPathComponent
                     )
                 })
-                items.append(ThunderstormMenuItem(
+                items.append(VelaMenuItem(
                     id: "compress",
                     title: String(localized: "Compress"),
                     symbolName: "doc.zipper"
@@ -1819,7 +1819,7 @@ final class ThunderstormSearchModel: ObservableObject {
                 })
                 // Convert, compress, resize and the rest, in Transform's
                 // window, with the file already in it.
-                items.append(ThunderstormMenuItem(
+                items.append(VelaMenuItem(
                     id: "transform",
                     title: "Transform…",
                     symbolName: TransformSymbol.name
@@ -1827,7 +1827,7 @@ final class ThunderstormSearchModel: ObservableObject {
                     self?.closeHostWindow()
                     TransformWindowController.shared.present(urls: [url])
                 })
-                items.append(ThunderstormMenuItem(
+                items.append(VelaMenuItem(
                     id: "trash",
                     title: String(localized: "Move to Trash"),
                     symbolName: "trash",
@@ -1838,9 +1838,9 @@ final class ThunderstormSearchModel: ObservableObject {
                 })
             }
         }
-        items += ThunderstormRowActions.items(at: .secondary, for: result, model: self)
+        items += VelaRowActions.items(at: .secondary, for: result, model: self)
         if result.quitBundleIdentifier != nil {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "quit",
                 title: String(localized: "Quit Application"),
                 symbolName: "power",
@@ -1850,8 +1850,8 @@ final class ThunderstormSearchModel: ObservableObject {
                 self?.deferViewUpdateAction { $0.open(result: result) }
             })
         }
-        items += ThunderstormRowActions.items(at: .destructive, for: result, model: self)
-        let suppressed = ThunderstormRowActions.suppressedIDs(for: result)
+        items += VelaRowActions.items(at: .destructive, for: result, model: self)
+        let suppressed = VelaRowActions.suppressedIDs(for: result)
         if !suppressed.isEmpty {
             items.removeAll { suppressed.contains($0.id) }
         }
@@ -1862,16 +1862,16 @@ final class ThunderstormSearchModel: ObservableObject {
     /// The footer's app menu: the droplet list, then the two settings rows,
     /// then Recenter once the launcher has been dragged away from the centre.
     /// The emoji picker is not here; it has its own trigger in the field.
-    var appMenuItems: [ThunderstormMenuItem] {
-        var items: [ThunderstormMenuItem] = []
-        items.append(ThunderstormMenuItem(
-            id: "thunderstormSettings",
+    var appMenuItems: [VelaMenuItem] {
+        var items: [VelaMenuItem] = []
+        items.append(VelaMenuItem(
+            id: "velaSettings",
             title: String(localized: "Vela Settings…"),
             symbolName: "slider.horizontal.3"
         ) { [weak self] in
-            self?.presentIntegration(id: "settings:thunderstorm")
+            self?.presentIntegration(id: "settings:vela")
         })
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "droppySettings",
             title: String(localized: "Allie Settings…"),
             symbolName: "gearshape"
@@ -1883,14 +1883,14 @@ final class ThunderstormSearchModel: ObservableObject {
             self.closeHostWindow()
         })
         // Only once the launcher has been dragged somewhere else.
-        if hostContext == .thunderstorm, ThunderstormPlacement.isCustom {
-            items.append(ThunderstormMenuItem(
+        if hostContext == .vela, VelaPlacement.isCustom {
+            items.append(VelaMenuItem(
                 id: "recenter",
                 title: String(localized: "Recenter"),
                 symbolName: "rectangle.center.inset.filled",
                 startsSection: true
             ) {
-                ThunderstormWindowController.shared.recenter()
+                VelaWindowController.shared.recenter()
             })
         }
         return items
@@ -1904,10 +1904,10 @@ final class ThunderstormSearchModel: ObservableObject {
 
     /// The ⌘K actions for a row of the droplet list: open its settings,
     /// then install or remove it.
-    func actionMenuItems(forLibraryItem item: ThunderstormDropletLibraryItem) -> [ThunderstormMenuItem] {
-        let installer = ThunderstormDropletInstaller.shared
-        var items: [ThunderstormMenuItem] = []
-        items.append(ThunderstormMenuItem(
+    func actionMenuItems(forLibraryItem item: VelaDropletLibraryItem) -> [VelaMenuItem] {
+        let installer = VelaDropletInstaller.shared
+        var items: [VelaMenuItem] = []
+        items.append(VelaMenuItem(
             id: "openSettings",
             title: String(localized: "Open Droplet"),
             symbolName: "list.bullet.rectangle",
@@ -1915,7 +1915,7 @@ final class ThunderstormSearchModel: ObservableObject {
         ) { [weak self] in
             self?.presentIntegration(id: "settings:\(item.extensionType.rawValue)")
         })
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: item.isInstalled ? "remove" : "install",
             title: item.isInstalled ? String(localized: "Remove Droplet") : String(localized: "Install Droplet"),
             symbolName: item.isInstalled ? "trash" : "arrow.down.circle",
@@ -1928,7 +1928,7 @@ final class ThunderstormSearchModel: ObservableObject {
         return items
     }
 
-    func copyPath(of result: ThunderstormSearchResult) {
+    func copyPath(of result: VelaSearchResult) {
         guard let url = result.url, url.isFileURL else { return }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
@@ -1938,14 +1938,14 @@ final class ThunderstormSearchModel: ObservableObject {
 
     /// The answer line under a web search row (Fallbacks and web): only for
     /// the highlighted row, never for rows nobody reached, and only while
-    /// "Answers as you type" is on (`ThunderstormWebSettings`), so by
+    /// "Answers as you type" is on (`VelaWebSettings`), so by
     /// default nothing typed leaves the Mac until a web row is opened.
     /// Runs again whenever the highlight moves and after the last wave.
     private func scheduleGooglePreviewEnrichmentIfNeeded() {
         googlePreviewTask?.cancel()
         googlePreviewTask = nil
 
-        guard ThunderstormWebSettings.looksUpAnswersWhileTyping,
+        guard VelaWebSettings.looksUpAnswersWhileTyping,
               !isShowingIdleListing,
               browserFolderURL == nil, resolvedPathContextValue == nil,
               let googleResult = selectedResult,
@@ -1955,7 +1955,7 @@ final class ThunderstormSearchModel: ObservableObject {
 
         let searchText = trimmedQuery
         let generation = searchGeneration
-        let normalizedQuery = ThunderstormStringUtilities.normalized(googleQuery)
+        let normalizedQuery = VelaStringUtilities.normalized(googleQuery)
             .lowercased()
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
 
@@ -1980,7 +1980,7 @@ final class ThunderstormSearchModel: ObservableObject {
     }
 
     private func applyGooglePreview(
-        _ preview: ThunderstormGoogleSearchPreviewService.Preview,
+        _ preview: VelaGoogleSearchPreviewService.Preview,
         normalizedQuery: String
     ) {
         guard let resultIndex = results.firstIndex(where: {
@@ -1999,7 +1999,7 @@ final class ThunderstormSearchModel: ObservableObject {
     }
 
     private func summarizedGooglePreviewLine(
-        from preview: ThunderstormGoogleSearchPreviewService.Preview
+        from preview: VelaGoogleSearchPreviewService.Preview
     ) -> String {
         let headline = preview.headline.trimmingCharacters(in: .whitespacesAndNewlines)
         let snippet = preview.snippet.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2083,7 +2083,7 @@ final class ThunderstormSearchModel: ObservableObject {
     /// the list on screen. Nil while another surface has taken the list's
     /// place (the emoji grid, a web result, an integration, the droplet
     /// library), since its rows are not these.
-    func quickOpenResult(at slot: Int) -> ThunderstormSearchResult? {
+    func quickOpenResult(at slot: Int) -> VelaSearchResult? {
         guard mode == .search,
               !isInEmojiMode,
               !isPresentingIntegration,
@@ -2126,7 +2126,7 @@ final class ThunderstormSearchModel: ObservableObject {
         deferViewUpdateAction { $0.open(result: selectedResult) }
     }
 
-    func open(result: ThunderstormSearchResult, teachesRanking: Bool = true) {
+    func open(result: VelaSearchResult, teachesRanking: Bool = true) {
         // A calculator row with no answer to copy: nothing to open, nothing
         // to learn, and the launcher stays as it is.
         if result.isUnansweredUtility {
@@ -2135,7 +2135,7 @@ final class ThunderstormSearchModel: ObservableObject {
         }
         // Fallback rows, the Open in Browser row and web rows set to open
         // the browser (Fallbacks and web) teach and open on their own.
-        if ThunderstormFallbacks.open(result, in: self, teachesRanking: teachesRanking) { return }
+        if VelaFallbacks.open(result, in: self, teachesRanking: teachesRanking) { return }
         if teachesRanking {
             usageStore.recordSelection(for: result.id, query: trimmedQuery.isEmpty ? nil : trimmedQuery)
         }
@@ -2144,12 +2144,12 @@ final class ThunderstormSearchModel: ObservableObject {
         // or copies it with "Return copies clipboard items" on, whatever
         // kind of entry it is (a text entry used to be copied as an answer).
         if case .clipboard(let id) = result.dropletItemKind {
-            ThunderstormClipboardActions.performReturn(onItemID: id)
+            VelaClipboardActions.performReturn(onItemID: id)
             return
         }
 
         if let utilityCopyText = result.utilityCopyText {
-            ThunderstormCalculatorHistory.shared.record(expression: trimmedQuery, answer: utilityCopyText)
+            VelaCalculatorHistory.shared.record(expression: trimmedQuery, answer: utilityCopyText)
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
             pasteboard.setString(utilityCopyText, forType: .string)
@@ -2172,7 +2172,7 @@ final class ThunderstormSearchModel: ObservableObject {
                     return
                 }
             case .voiceRecording(let url):
-                ThunderstormWindowController.shared.dismissForExternalAction {
+                VelaWindowController.shared.dismissForExternalAction {
                     NSWorkspace.shared.open(url)
                 }
                 return
@@ -2203,13 +2203,13 @@ final class ThunderstormSearchModel: ObservableObject {
                 presentIntegration(id: "widget:tasksCalendar")
                 return
             case .shelfItem(let url):
-                ThunderstormWindowController.shared.dismissForExternalAction {
+                VelaWindowController.shared.dismissForExternalAction {
                     Self.openExternalURL(url, isApplication: false, addsToRecentDocuments: true)
                 }
                 return
             case .dropletAction(let raw):
                 if let extensionType = ExtensionType(rawValue: raw) {
-                    ThunderstormExtensionDetailFactory.performPrimaryAction(for: extensionType)
+                    VelaExtensionDetailFactory.performPrimaryAction(for: extensionType)
                 }
                 closeHostWindow()
                 return
@@ -2218,7 +2218,7 @@ final class ThunderstormSearchModel: ObservableObject {
 
         if result.kind == .web, let url = result.url {
             presentWebResult(
-                ThunderstormWebPresentation(
+                VelaWebPresentation(
                     id: result.id,
                     initialURL: url,
                     initialTitle: result.title,
@@ -2240,7 +2240,7 @@ final class ThunderstormSearchModel: ObservableObject {
         }
 
         if let settingsSearchEntryID = result.settingsSearchEntryID,
-           let category = ThunderstormSettingsPages.category(forSearchAnchor: settingsSearchEntryID) {
+           let category = VelaSettingsPages.category(forSearchAnchor: settingsSearchEntryID) {
             AppDelegate.openVelaSettingsPage(pageID: category.id, title: category.title)
             closeHostWindow()
             return
@@ -2259,24 +2259,24 @@ final class ThunderstormSearchModel: ObservableObject {
             // by its whole alias, it waits behind the alias ("g " then the
             // search), which the entry pass turns into its argument row.
             if isShowingIdleListing,
-               let prefill = ThunderstormCommandHotkeys.shared.argumentPrefill(for: commandID) {
+               let prefill = VelaCommandHotkeys.shared.argumentPrefill(for: commandID) {
                 query = prefill
                 return
             }
             if let entryID = result.entryID,
-               let alias = ThunderstormEntryStore.shared.alias(for: entryID),
-               ThunderstormStringUtilities.normalized(alias) == ThunderstormStringUtilities.normalized(trimmedQuery),
-               ThunderstormCommandHotkeys.shared.argumentPrefill(for: commandID) != nil {
+               let alias = VelaEntryStore.shared.alias(for: entryID),
+               VelaStringUtilities.normalized(alias) == VelaStringUtilities.normalized(trimmedQuery),
+               VelaCommandHotkeys.shared.argumentPrefill(for: commandID) != nil {
                 query = alias + " "
                 return
             }
             // A library command that opens a screen of its own runs with the
-            // panel up (`ThunderstormPanelCommands`).
-            if let inPanel = ThunderstormPanelCommands.action(for: commandID) {
+            // panel up (`VelaPanelCommands`).
+            if let inPanel = VelaPanelCommands.action(for: commandID) {
                 inPanel()
                 return
             }
-            if let (installedExtension, command) = ThunderstormExtensionCommandProvider.shared.resolve(commandID) {
+            if let (installedExtension, command) = VelaExtensionCommandProvider.shared.resolve(commandID) {
                 openExtensionCommand(installedExtension, command)
                 return
             }
@@ -2297,7 +2297,7 @@ final class ThunderstormSearchModel: ObservableObject {
             // Fully retire the always-on-top launcher before asking Launch
             // Services to open the target. Gatekeeper owns any first-open
             // confirmation and can now present it in front of Droppy.
-            ThunderstormWindowController.shared.dismissForExternalAction {
+            VelaWindowController.shared.dismissForExternalAction {
                 Self.openExternalURL(
                     url,
                     isApplication: isApplication,
@@ -2310,13 +2310,13 @@ final class ThunderstormSearchModel: ObservableObject {
         closeHostWindow()
     }
 
-    func browse(result: ThunderstormSearchResult) {
+    func browse(result: VelaSearchResult) {
         deferViewStateMutation { model in
             model.performBrowse(result: result)
         }
     }
 
-    private func performBrowse(result: ThunderstormSearchResult) {
+    private func performBrowse(result: VelaSearchResult) {
         guard !isPresentingWebResult,
               !isPresentingIntegration,
               result.supportsBrowseInPlace,
@@ -2351,7 +2351,7 @@ final class ThunderstormSearchModel: ObservableObject {
         scheduleFolderResultsRefresh(immediate: true)
     }
 
-    func perform(_ action: ThunderstormResultAction, on result: ThunderstormSearchResult) {
+    func perform(_ action: VelaResultAction, on result: VelaSearchResult) {
         guard result.supportsSecondaryActions, let url = result.url else { return }
 
         switch action {
@@ -2367,7 +2367,7 @@ final class ThunderstormSearchModel: ObservableObject {
         closeHostWindow()
     }
 
-    func revealInFinder(result: ThunderstormSearchResult) {
+    func revealInFinder(result: VelaSearchResult) {
         guard let url = result.url, url.isFileURL else { return }
         usageStore.recordSelection(for: result.id)
         NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -2375,7 +2375,7 @@ final class ThunderstormSearchModel: ObservableObject {
     }
 
     /// A zip beside the original, the way Finder's Compress names it.
-    func compress(result: ThunderstormSearchResult) {
+    func compress(result: VelaSearchResult) {
         guard let url = result.url, url.isFileURL else { return }
         let proposed = url.deletingLastPathComponent().appendingPathComponent(url.lastPathComponent + ".zip")
         let destination = FileManager.default.fileExists(atPath: proposed.path)
@@ -2404,8 +2404,8 @@ final class ThunderstormSearchModel: ObservableObject {
     }
 
     /// Recoverable from the Trash, so no confirmation, like Finder's ⌘⌫;
-    /// the pill that confirms it puts it back (`ThunderstormFileOperations`).
-    func moveToTrash(result: ThunderstormSearchResult) {
+    /// the pill that confirms it puts it back (`VelaFileOperations`).
+    func moveToTrash(result: VelaSearchResult) {
         guard let url = result.url, url.isFileURL else { return }
         NSWorkspace.shared.recycle([url]) { [weak self] trashedURLs, error in
             let trashedURL = trashedURLs[url]
@@ -2417,14 +2417,14 @@ final class ThunderstormSearchModel: ObservableObject {
                 }
                 self.results.removeAll { $0.id == result.id }
                 self.scheduleFolderResultsRefresh(immediate: true)
-                ThunderstormFileOperations.offerUndo(trashed: trashedURL, original: url) { [weak self] in
+                VelaFileOperations.offerUndo(trashed: trashedURL, original: url) { [weak self] in
                     self?.scheduleFolderResultsRefresh(immediate: true)
                 }
             }
         }
     }
 
-    func duplicate(result: ThunderstormSearchResult) {
+    func duplicate(result: VelaSearchResult) {
         guard let url = result.url, url.isFileURL else { return }
 
         let destination = FileManager.default.uniqueDestinationURL(for: url)
@@ -2441,7 +2441,7 @@ final class ThunderstormSearchModel: ObservableObject {
         scheduleFolderResultsRefresh(immediate: true)
     }
 
-    func rename(result: ThunderstormSearchResult, to newName: String) {
+    func rename(result: VelaSearchResult, to newName: String) {
         guard let url = result.url, url.isFileURL else { return }
         completeRename(of: url, to: newName)
     }
@@ -2495,7 +2495,7 @@ final class ThunderstormSearchModel: ObservableObject {
         dropletLibraryItems = updatedItems
         selectedItemID = resolvedSelectionID
         updatePanelHeight()
-        ThunderstormDiagnostics.log("library refreshed items=\(updatedItems.count) selection=\(resolvedSelectionID ?? "nil")")
+        VelaDiagnostics.log("library refreshed items=\(updatedItems.count) selection=\(resolvedSelectionID ?? "nil")")
     }
 
     func openSelectedDropletLibrarySettings() {
@@ -2503,7 +2503,7 @@ final class ThunderstormSearchModel: ObservableObject {
         presentIntegration(id: "settings:\(selectedDropletLibraryItem.extensionType.rawValue)")
     }
 
-    func presentWebResult(_ presentation: ThunderstormWebPresentation) {
+    func presentWebResult(_ presentation: VelaWebPresentation) {
         activeWebPresentation = presentation
         activeIntegrationID = nil
         integrationNavigationStack.removeAll()
@@ -2526,33 +2526,33 @@ final class ThunderstormSearchModel: ObservableObject {
     /// that still needs its runtime or a required preference opens its page
     /// in Settings instead; a menu bar command goes to the menu bar.
     func openExtensionCommand(
-        _ installedExtension: ThunderstormInstalledExtension,
-        _ command: ThunderstormExtensionManifest.Command,
-        options: ThunderstormExtensionLaunchOptions = ThunderstormExtensionLaunchOptions()
+        _ installedExtension: VelaInstalledExtension,
+        _ command: VelaExtensionManifest.Command,
+        options: VelaExtensionLaunchOptions = VelaExtensionLaunchOptions()
     ) {
-        guard hostContext == .thunderstorm else { return }
-        if let refusal = ThunderstormExtensionLauncher.refusal(for: installedExtension, command) {
-            ThunderstormExtensionLauncher.report(refusal)
+        guard hostContext == .vela else { return }
+        if let refusal = VelaExtensionLauncher.refusal(for: installedExtension, command) {
+            VelaExtensionLauncher.report(refusal)
             return
         }
         if (command.mode ?? "view") == "menu-bar" {
             closeHostWindow()
-            ThunderstormExtensionLauncher.launch(installedExtension, command, options: options)
+            VelaExtensionLauncher.launch(installedExtension, command, options: options)
             return
         }
-        let needsSetup = !ThunderstormExtensionRuntime.shared.isReady
-            || !ThunderstormExtensionPreferences.missingRequired(for: installedExtension, command: command).isEmpty
+        let needsSetup = !VelaExtensionRuntime.shared.isReady
+            || !VelaExtensionPreferences.missingRequired(for: installedExtension, command: command).isEmpty
         if needsSetup {
             closeHostWindow()
             AppDelegate.openVelaSettingsPage(
-                pageID: ThunderstormSettingsPages.extensionPage(installedExtension.id),
+                pageID: VelaSettingsPages.extensionPage(installedExtension.id),
                 title: installedExtension.title
             )
             return
         }
 
         extensionSession?.stop()
-        let session = ThunderstormExtensionSession(installedExtension: installedExtension, command: command)
+        let session = VelaExtensionSession(installedExtension: installedExtension, command: command)
         adoptExtensionSession(session)
         // The fallback text is the command's search text from the start.
         if let text = options.fallbackText, !text.isEmpty { query = text }
@@ -2563,8 +2563,8 @@ final class ThunderstormSearchModel: ObservableObject {
 
     /// Puts a command on screen: a new one, or one coming back after it let
     /// go of the launcher for a while (a sign-in in the browser).
-    func adoptExtensionSession(_ session: ThunderstormExtensionSession) {
-        guard hostContext == .thunderstorm, extensionSession !== session else { return }
+    func adoptExtensionSession(_ session: VelaExtensionSession) {
+        guard hostContext == .vela, extensionSession !== session else { return }
         if let current = extensionSession { current.stop() }
         session.onEnd = { [weak self, weak session] ending in
             guard let self, let session, self.extensionSession === session else { return }
@@ -2596,7 +2596,7 @@ final class ThunderstormSearchModel: ObservableObject {
         updatePanelHeight()
     }
 
-    /// Leaves the running command for Thunderstorm's own search.
+    /// Leaves the running command for Vela's own search.
     func closeExtensionSession() {
         guard let session = extensionSession else { return }
         session.stop()
@@ -2610,7 +2610,7 @@ final class ThunderstormSearchModel: ObservableObject {
     }
 
     /// Escape and ← on an empty field: the command's previous screen, then
-    /// Thunderstorm's search.
+    /// Vela's search.
     func extensionGoBack() {
         guard let session = extensionSession else { return }
         if !session.pop() {
@@ -2619,15 +2619,15 @@ final class ThunderstormSearchModel: ObservableObject {
     }
 
     /// The ⌘K menu for the command's highlighted row
-    /// (`ThunderstormExtensionMenu.items(for:)`).
-    func extensionActionMenuItems() -> [ThunderstormMenuItem] {
+    /// (`VelaExtensionMenu.items(for:)`).
+    func extensionActionMenuItems() -> [VelaMenuItem] {
         guard let session = extensionSession else { return [] }
-        return ThunderstormExtensionMenu.items(for: session)
+        return VelaExtensionMenu.items(for: session)
     }
 
     func presentIntegration(id: String) {
         let known = integrationCatalog.descriptor(for: id) != nil
-        ThunderstormDiagnostics.log("presentIntegration id=\(id) known=\(known) current=\(activeIntegrationID ?? "nil") query=\(query.count)chars")
+        VelaDiagnostics.log("presentIntegration id=\(id) known=\(known) current=\(activeIntegrationID ?? "nil") query=\(query.count)chars")
         guard known else { return }
 
         if let activeIntegrationID, activeIntegrationID != id {
@@ -2684,7 +2684,7 @@ final class ThunderstormSearchModel: ObservableObject {
 
     func updateMeasuredHeightForActiveIntegration(_ height: CGFloat, integrationID: String) {
         guard activeIntegrationID == integrationID else { return }
-        guard let activeIntegrationDescriptor, activeIntegrationDescriptor.usesMeasuredThunderstormHeight else { return }
+        guard let activeIntegrationDescriptor, activeIntegrationDescriptor.usesMeasuredVelaHeight else { return }
 
         let resolvedHeight = max(120, ceil(height))
         guard activeIntegrationMeasuredHeight != resolvedHeight else { return }
@@ -2871,12 +2871,12 @@ final class ThunderstormSearchModel: ObservableObject {
     /// animates the diff by row identity (new rows blur in, gone rows fade,
     /// the rest hold still), so an enrichment wave never replays the list.
     private func applySearchResults(
-        _ ranked: [ThunderstormSearchResult],
+        _ ranked: [VelaSearchResult],
         isFinal: Bool
     ) {
         // Fallbacks and web: the fallback rows end every launcher search.
         let composed = composeNamedSection(
-            hostContext == .thunderstorm ? ThunderstormFallbacks.appending(to: ranked, query: trimmedQuery) : ranked
+            hostContext == .vela ? VelaFallbacks.appending(to: ranked, query: trimmedQuery) : ranked
         )
         let newResults = composed.results
         composedSections = composed.sections
@@ -2894,7 +2894,7 @@ final class ThunderstormSearchModel: ObservableObject {
     }
 
     /// Who owns the highlight right now: the ranking, or the user.
-    private var selectionOwner: ThunderstormSelectionPolicy.SelectionOwner {
+    private var selectionOwner: VelaSelectionPolicy.SelectionOwner {
         manualSelectionQuery == query ? .user : .ranking
     }
 
@@ -2920,7 +2920,7 @@ final class ThunderstormSearchModel: ObservableObject {
 
         let candidateIDs = activeItemIDs()
         let owner = selectionOwner
-        var selection = ThunderstormSelectionPolicy.selection(
+        var selection = VelaSelectionPolicy.selection(
             candidateIDs: candidateIDs,
             currentSelectionID: selectedItemID,
             owner: owner
@@ -2997,7 +2997,7 @@ final class ThunderstormSearchModel: ObservableObject {
 
     private func updatePanelHeight() {
         guard showsResults else {
-            setPanelHeight(ThunderstormLayout.collapsedHeight)
+            setPanelHeight(VelaLayout.collapsedHeight)
             return
         }
 
@@ -3006,27 +3006,27 @@ final class ThunderstormSearchModel: ObservableObject {
         // and scrolls under the floating bars. Only a surface with a fixed
         // body of its own sizes the panel to that body.
         if activeWebPresentation != nil {
-            setPanelHeight(ThunderstormLayout.fixedBodySurfaceHeight(ThunderstormLayout.webResultBodyHeight))
+            setPanelHeight(VelaLayout.fixedBodySurfaceHeight(VelaLayout.webResultBodyHeight))
             return
         }
 
         if let activeIntegrationDescriptor,
            activeIntegrationDescriptor.builtInSettingsKind != .dropletsLibrary {
             let integrationBodyHeight: CGFloat
-            if activeIntegrationDescriptor.usesMeasuredThunderstormHeight,
+            if activeIntegrationDescriptor.usesMeasuredVelaHeight,
                let activeIntegrationMeasuredHeight {
                 integrationBodyHeight = activeIntegrationMeasuredHeight
             } else {
                 integrationBodyHeight = activeIntegrationDescriptor.preferredBodyHeight
             }
-            setPanelHeight(ThunderstormLayout.fixedBodySurfaceHeight(integrationBodyHeight))
+            setPanelHeight(VelaLayout.fixedBodySurfaceHeight(integrationBodyHeight))
             return
         }
 
-        setPanelHeight(ThunderstormLayout.expandedHeight)
+        setPanelHeight(VelaLayout.expandedHeight)
     }
 
-    private func makeDropletLibraryItems() -> [ThunderstormDropletLibraryItem] {
+    private func makeDropletLibraryItems() -> [VelaDropletLibraryItem] {
         // Fake Droppy droplet stubs are intentionally removed.
         // Vela now displays real Allie extensions directly from ExtensionManager.shared.
         []
@@ -3047,7 +3047,7 @@ final class ThunderstormSearchModel: ObservableObject {
     }
 
     private func compactPath(_ url: URL) -> String {
-        ThunderstormStringUtilities.compactPath(url)
+        VelaStringUtilities.compactPath(url)
     }
 
     private func clearResolvedPathContextValue() {
@@ -3063,7 +3063,7 @@ final class ThunderstormSearchModel: ObservableObject {
     /// so a stalled mount cannot occupy the main actor or cooperative pool.
     ///
     /// Which queue is decided from the kernel's mount table, without touching
-    /// the path (`ThunderstormMountTable`): a path on this Mac's own disks
+    /// the path (`VelaMountTable`): a path on this Mac's own disks
     /// never waits behind a network share that stopped answering, and a
     /// lookup on a share gives up after `remotePathLookupDeadline`.
     private func resolveTypedPath(from previousQuery: String) {
@@ -3077,29 +3077,29 @@ final class ThunderstormSearchModel: ObservableObject {
         beginSearchIndicator(for: generation)
         updatePanelHeight()
 
-        let mount = ThunderstormMountTable.mount(
+        let mount = VelaMountTable.mount(
             containing: NSString(string: currentQuery).expandingTildeInPath
         )
-        let lane: ThunderstormPathLookupActivity.Lane = mount.isLocal ? .local : .remote
+        let lane: VelaPathLookupActivity.Lane = mount.isLocal ? .local : .remote
         let queue = mount.isLocal ? Self.localPathContextQueue : Self.remotePathContextQueue
         let deadline = mount.isLocal
             ? TimeInterval(Self.searchWatchdogNanoseconds) / 1_000_000_000
             : Self.remotePathLookupDeadline
         // Set once the queue reaches this lookup: a deadline that passed
         // before then only means an earlier lookup still holds the queue.
-        let reached = ThunderstormLookupReached()
+        let reached = VelaLookupReached()
 
         pathContextTask = Task { @MainActor [weak self] in
             // The outer optional means cancellation or timeout. A completed
             // lookup may itself return nil, meaning this is no folder path.
-            let outcome: ThunderstormPathContext?? = await withOffPoolBlockingOperation(
+            let outcome: VelaPathContext?? = await withOffPoolBlockingOperation(
                 on: queue,
                 deadline: deadline
             ) {
                 reached.mark()
                 // Noted for the lookups queued behind this one: a share
                 // that stops answering parks the queue right here.
-                let activity = ThunderstormPathLookupActivity.shared
+                let activity = VelaPathLookupActivity.shared
                 activity.begin(lane, mountPoint: mount.mountPoint)
                 defer { activity.end(lane) }
                 return Self.resolvePathContext(for: currentQuery)
@@ -3127,13 +3127,13 @@ final class ThunderstormSearchModel: ObservableObject {
                 // stalls are only ever seen from behind. One pill per mount.
                 let stalledMount: String? = reached.isMarked
                     ? mount.mountPoint
-                    : ThunderstormPathLookupActivity.shared.stalledMount(on: lane, forAtLeast: deadline)
+                    : VelaPathLookupActivity.shared.stalledMount(on: lane, forAtLeast: deadline)
                 guard let stalledMount,
                       self.reportedStalledMounts.insert(stalledMount).inserted else { return }
-                let controller = ThunderstormWindowController.shared
+                let controller = VelaWindowController.shared
                 if controller.isVisible, !controller.isClosing {
                     // A pill, not an alarm: no error haptic for a slow share.
-                    ThunderstormStatus.show(ThunderstormStatusMessage(
+                    VelaStatus.show(VelaStatusMessage(
                         kind: .failure,
                         title: String(localized: "Folder lookup timed out.")
                     ))
@@ -3154,13 +3154,13 @@ final class ThunderstormSearchModel: ObservableObject {
     }
 
     /// Also the launcher bridge's: a typed path lists its folder in a launcher droplet too.
-    nonisolated static func resolvePathContext(for query: String) -> ThunderstormPathContext? {
+    nonisolated static func resolvePathContext(for query: String) -> VelaPathContext? {
         let expandedPath = NSString(string: query).expandingTildeInPath
         let candidateURL = URL(fileURLWithPath: expandedPath)
         var isDirectory: ObjCBool = false
 
         if FileManager.default.fileExists(atPath: candidateURL.path, isDirectory: &isDirectory), isDirectory.boolValue {
-            return ThunderstormPathContext(folderURL: candidateURL, filter: "")
+            return VelaPathContext(folderURL: candidateURL, filter: "")
         }
 
         let parentURL = candidateURL.deletingLastPathComponent()
@@ -3169,11 +3169,11 @@ final class ThunderstormSearchModel: ObservableObject {
             return nil
         }
 
-        return ThunderstormPathContext(folderURL: parentURL, filter: candidateURL.lastPathComponent)
+        return VelaPathContext(folderURL: parentURL, filter: candidateURL.lastPathComponent)
     }
 }
 
-struct ThunderstormPathContext: Sendable {
+struct VelaPathContext: Sendable {
     let folderURL: URL
     let filter: String
 }
@@ -3185,17 +3185,17 @@ struct ThunderstormPathContext: Sendable {
 /// the ones not hidden from search, in the index's alphabetical order. An
 /// application row's entry id needs no catalog, so its stored candidate is
 /// the entry id.
-private struct ThunderstormIdleApplicationIndex: Sendable {
-    let byEntryID: [String: ThunderstormSearchResult]
-    let byRowID: [String: ThunderstormSearchResult]
-    let visibleApplications: [ThunderstormSearchResult]
+private struct VelaIdleApplicationIndex: Sendable {
+    let byEntryID: [String: VelaSearchResult]
+    let byRowID: [String: VelaSearchResult]
+    let visibleApplications: [VelaSearchResult]
 
-    init(applications: [ThunderstormSearchResult], hiddenEntryIDs: Set<String>) {
-        var byEntryID: [String: ThunderstormSearchResult] = [:]
-        var byRowID: [String: ThunderstormSearchResult] = [:]
+    init(applications: [VelaSearchResult], hiddenEntryIDs: Set<String>) {
+        var byEntryID: [String: VelaSearchResult] = [:]
+        var byRowID: [String: VelaSearchResult] = [:]
         byEntryID.reserveCapacity(applications.count)
         byRowID.reserveCapacity(applications.count)
-        var visible: [ThunderstormSearchResult] = []
+        var visible: [VelaSearchResult] = []
         visible.reserveCapacity(applications.count)
         for app in applications {
             if let entryID = app.entryIDCandidate, byEntryID[entryID] == nil { byEntryID[entryID] = app }
@@ -3210,17 +3210,17 @@ private struct ThunderstormIdleApplicationIndex: Sendable {
 }
 
 /// One section of the idle listing as gathered on the main actor.
-private struct ThunderstormIdleSectionInput: Sendable {
+private struct VelaIdleSectionInput: Sendable {
     let id: String
     let title: String
-    let rows: [ThunderstormSearchResult]
+    let rows: [VelaSearchResult]
     /// Sorted alphabetically when put together, off the main actor.
     var sortsByTitle = false
 }
 
 /// The built-in sections' headings, read in the app's language on the main
 /// actor.
-private struct ThunderstormIdleSectionTitles: Sendable {
+private struct VelaIdleSectionTitles: Sendable {
     let favorites: String
     let suggestions: String
     let applications: String
@@ -3231,7 +3231,7 @@ private struct ThunderstormIdleSectionTitles: Sendable {
 /// already holds and never asks a file system, so a network share that
 /// stopped answering cannot hold it up, and the path itself is never
 /// touched.
-enum ThunderstormMountTable {
+enum VelaMountTable {
     struct Mount: Sendable, Equatable {
         /// Where the mount is attached ("/", "/Volumes/Share").
         let mountPoint: String
@@ -3279,7 +3279,7 @@ enum ThunderstormMountTable {
 /// Whether a queued lookup was reached: set by the lookup itself, read by
 /// the caller once the deadline passed, to tell "this path is stuck" from
 /// "this path waited behind one that is".
-final class ThunderstormLookupReached: @unchecked Sendable {
+final class VelaLookupReached: @unchecked Sendable {
     private let lock = NSLock()
     private var reached = false
 
@@ -3301,7 +3301,7 @@ final class ThunderstormLookupReached: @unchecked Sendable {
 /// timed out only waiting reads here whether the one it waited behind is
 /// stuck, and on which mount. Each queue is serial, so at most one lookup
 /// per queue is ever inside its call.
-final class ThunderstormPathLookupActivity: @unchecked Sendable {
+final class VelaPathLookupActivity: @unchecked Sendable {
     /// The two lookup queues: this Mac's own disks, and every other mount.
     enum Lane: Sendable {
         case local
@@ -3313,7 +3313,7 @@ final class ThunderstormPathLookupActivity: @unchecked Sendable {
         let since: TimeInterval
     }
 
-    static let shared = ThunderstormPathLookupActivity()
+    static let shared = VelaPathLookupActivity()
 
     private let lock = NSLock()
     private var inside: [Lane: Lookup] = [:]
@@ -3345,16 +3345,16 @@ final class ThunderstormPathLookupActivity: @unchecked Sendable {
 
 /// A rename the actions menu asked for. The view owns the popover; the
 /// model only says which row and what name to start from.
-struct ThunderstormRenameRequest: Equatable {
+struct VelaRenameRequest: Equatable {
     let resultID: String
     let initialName: String
 }
 
 /// Whether the launcher's surface is in (true) or arriving and leaving
 /// (false). The scale itself is Core Animation's
-/// (`ThunderstormArrivalContainerView`); loading bars use it to pause offscreen.
+/// (`VelaArrivalContainerView`); loading bars use it to pause offscreen.
 @MainActor
-final class ThunderstormSurfaceArrival: ObservableObject {
+final class VelaSurfaceArrival: ObservableObject {
     /// Starts out: the first open sets it out anyway before the window
     /// orders in, and this way that first open publishes nothing.
     @Published var isShown = false

@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormTextDiff.swift
+//  VelaTextDiff.swift
 //  Droppy
 //
 //  What changed between a selection and an action's result, word by word,
@@ -15,7 +15,7 @@ import DroppyKit
 
 import AppKit
 
-enum ThunderstormTextDiff {
+enum VelaTextDiff {
     struct Segment: Equatable, Sendable {
         enum Kind: Sendable {
             case kept
@@ -123,7 +123,7 @@ enum ThunderstormTextDiff {
     @MainActor
     static func attributed(_ segments: [Segment], font: NSFont) -> NSAttributedString {
         let result = NSMutableAttributedString()
-        let paragraph = ThunderstormQuickActionTextStyle.paragraph
+        let paragraph = VelaQuickActionTextStyle.paragraph
         for segment in segments {
             var attributes: [NSAttributedString.Key: Any] = [
                 .font: font,
@@ -148,7 +148,7 @@ enum ThunderstormTextDiff {
 
 /// The result text's look, shared by the plain and the marked text.
 @MainActor
-enum ThunderstormQuickActionTextStyle {
+enum VelaQuickActionTextStyle {
     static var font: NSFont { .systemFont(ofSize: 14) }
 
     static let paragraph: NSParagraphStyle = {

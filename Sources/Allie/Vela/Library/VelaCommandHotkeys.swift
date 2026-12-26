@@ -1,14 +1,14 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCommandHotkeys.swift
+//  VelaCommandHotkeys.swift
 //  Droppy
 //
 //  A global hotkey for any launcher entry: an app, a System Settings page,
 //  a Droppy or droplet command, a quicklink, snippet or script, an Apple
 //  Shortcut, an extension's command, a droplet's page, and whatever entry a
 //  feature adds later. The hotkey hangs off the entry's id in the entry store
-//  (`ThunderstormEntryStore`), is recorded on the Shortcuts page in
-//  Thunderstorm's section, and runs through `ThunderstormEntryRunner`, the one
+//  (`VelaEntryStore`), is recorded on the Shortcuts page in
+//  Vela's section, and runs through `VelaEntryRunner`, the one
 //  path every entry kind runs by id. A hotkey can also be a modifier tapped
 //  twice ("double-tap L⌘", `ModifierDoubleTapMonitor`).
 //
@@ -23,11 +23,11 @@ import AppKit
 import Foundation
 
 @MainActor
-final class ThunderstormCommandHotkeys {
-    static let shared = ThunderstormCommandHotkeys()
+final class VelaCommandHotkeys {
+    static let shared = VelaCommandHotkeys()
     /// Where the chords were kept before entries, by command id. Read once by
     /// the entry store's migration and left as it was.
-    static let storageKey = "thunderstormCommandHotkeys"
+    static let storageKey = "velaCommandHotkeys"
 
     private var hotKeys: [String: GlobalHotKey] = [:]
     /// What is armed right now, by entry id, so a store change that touched
@@ -41,18 +41,18 @@ final class ThunderstormCommandHotkeys {
         // Both on the next main-queue turn, never inline: the entry store
         // posts its change from its own first initialisation (pruning what
         // was deleted while Droppy was not running), and an inline handler
-        // reading `ThunderstormEntryStore.shared` there would re-enter that
+        // reading `VelaEntryStore.shared` there would re-enter that
         // initialisation (the recursive-once trap).
         //
         // A deleted quicklink takes its hotkey with it, and a new one shows up
         // on the Shortcuts page ready to be given one.
         libraryObserver = NotificationCenter.default.addObserver(
-            forName: ThunderstormLibrary.didChange,
+            forName: VelaLibrary.didChange,
             object: nil,
             queue: .main
         ) { _ in
             MainThreadDispatch.async {
-                ThunderstormCommandHotkeys.shared.reloadIfChanged()
+                VelaCommandHotkeys.shared.reloadIfChanged()
                 ShortcutCatalog.notify()
             }
         }
@@ -60,12 +60,12 @@ final class ThunderstormCommandHotkeys {
         // entry) arms or disarms here too. One set on the Shortcuts page is
         // already armed by the time this runs, so it changes nothing here.
         entryObserver = NotificationCenter.default.addObserver(
-            forName: ThunderstormEntryStore.didChange,
+            forName: VelaEntryStore.didChange,
             object: nil,
             queue: .main
         ) { _ in
             MainThreadDispatch.async {
-                if ThunderstormCommandHotkeys.shared.reloadIfChanged() {
+                if VelaCommandHotkeys.shared.reloadIfChanged() {
                     ShortcutCatalog.notify()
                 }
             }
@@ -75,35 +75,35 @@ final class ThunderstormCommandHotkeys {
     // MARK: - Reading and writing
 
     func shortcut(forEntryID entryID: String) -> SavedShortcut? {
-        ThunderstormEntryStore.shared.hotkey(for: entryID)
+        VelaEntryStore.shared.hotkey(for: entryID)
     }
 
     /// Saves `shortcut` (nil clears it) on the entry and re-arms.
     func setShortcut(_ shortcut: SavedShortcut?, forEntryID entryID: String, title: String?) {
-        ThunderstormEntryStore.shared.setHotkey(shortcut, for: entryID, title: title)
+        VelaEntryStore.shared.setHotkey(shortcut, for: entryID, title: title)
         reload()
     }
 
     /// The command-id form the library rows used before entries.
     func shortcut(for commandID: String) -> SavedShortcut? {
-        shortcut(forEntryID: ThunderstormEntryID.command(commandID))
+        shortcut(forEntryID: VelaEntryID.command(commandID))
     }
 
     func setShortcut(_ shortcut: SavedShortcut?, for commandID: String) {
         setShortcut(
             shortcut,
-            forEntryID: ThunderstormEntryID.command(commandID),
-            title: ThunderstormCommandCatalog.shared.descriptor(forCommandID: commandID)?.title
+            forEntryID: VelaEntryID.command(commandID),
+            title: VelaCommandCatalog.shared.descriptor(forCommandID: commandID)?.title
         )
     }
 
     // MARK: - Arming
 
-    /// Re-arms every hotkey. Nothing is armed while Thunderstorm is off.
+    /// Re-arms every hotkey. Nothing is armed while Vela is off.
     /// Runs at launch, before any search model exists, so the features that
     /// register entry kinds are bootstrapped first.
     func reload() {
-        ThunderstormBootstrap.run()
+        VelaBootstrap.run()
         isStopped = false
         arm(wanted())
         scheduleOrphanSweepIfNeeded()
@@ -119,8 +119,8 @@ final class ThunderstormCommandHotkeys {
     }
 
     /// Disarms every hotkey, whatever the flags say. The off paths call it
-    /// (`ThunderstormWindowController.stopEverything`), and it holds until
-    /// Thunderstorm's own start reloads.
+    /// (`VelaWindowController.stopEverything`), and it holds until
+    /// Vela's own start reloads.
     func removeAll() {
         isStopped = true
         clearHotKeys()
@@ -128,14 +128,14 @@ final class ThunderstormCommandHotkeys {
         armed = [:]
     }
 
-    /// Set by `removeAll`, cleared by the next `reload` (Thunderstorm's own
+    /// Set by `removeAll`, cleared by the next `reload` (Vela's own
     /// start): a library or entry change in between re-arms nothing, for the
     /// same reason `removeAll` ignores the flags.
     private var isStopped = false
 
     private func wanted() -> [String: SavedShortcut] {
-        guard !isStopped, ThunderstormWindowController.isOn else { return [:] }
-        return ThunderstormEntryStore.shared.hotkeys
+        guard !isStopped, VelaWindowController.isOn else { return [:] }
+        return VelaEntryStore.shared.hotkeys
     }
 
     private func arm(_ wanted: [String: SavedShortcut]) {
@@ -146,7 +146,7 @@ final class ThunderstormCommandHotkeys {
         for (entryID, chord) in wanted {
             if let modifierKeyCode = chord.doubleTapModifierKeyCode {
                 doubleTaps[modifierKeyCode] = {
-                    ThunderstormCommandHotkeys.shared.fire(entryID)
+                    VelaCommandHotkeys.shared.fire(entryID)
                 }
                 continue
             }
@@ -170,9 +170,9 @@ final class ThunderstormCommandHotkeys {
     }
 
     private func fire(_ entryID: String) {
-        // A chord that outlived Thunderstorm being turned off does nothing.
-        guard ThunderstormWindowController.isOn else { return }
-        ThunderstormEntryRunner.runFromHotkey(entryID)
+        // A chord that outlived Vela being turned off does nothing.
+        guard VelaWindowController.isOn else { return }
+        VelaEntryRunner.runFromHotkey(entryID)
     }
 
     // MARK: - Orphans
@@ -181,15 +181,15 @@ final class ThunderstormCommandHotkeys {
     /// certainly gone (an uninstalled app, a System Settings page macOS
     /// dropped) go. Library entries are pruned by the entry store itself.
     private func scheduleOrphanSweepIfNeeded() {
-        guard !didScheduleOrphanSweep, ThunderstormWindowController.isOn else { return }
+        guard !didScheduleOrphanSweep, VelaWindowController.isOn else { return }
         didScheduleOrphanSweep = true
         MainThreadDispatch.asyncAfter(.now() + 8) {
-            ThunderstormCommandHotkeys.shared.sweepOrphans()
+            VelaCommandHotkeys.shared.sweepOrphans()
         }
     }
 
     func sweepOrphans() {
-        let store = ThunderstormEntryStore.shared
+        let store = VelaEntryStore.shared
         store.pruneRemovedLibraryEntries()
         for entryID in store.hotkeys.keys.sorted() where Self.isCertainlyGone(entryID) {
             store.setHotkey(nil, for: entryID)
@@ -200,19 +200,19 @@ final class ThunderstormCommandHotkeys {
     /// folder on an unplugged disk or an extension mid-update proves nothing,
     /// and an app on a disk that is not mounted keeps its hotkey too.
     static func isCertainlyGone(_ entryID: String) -> Bool {
-        switch ThunderstormEntryID.kind(of: entryID) {
+        switch VelaEntryID.kind(of: entryID) {
         case .app:
-            if let path = ThunderstormEntryID.appPath(of: entryID) {
+            if let path = VelaEntryID.appPath(of: entryID) {
                 return isOnMountedVolume(path) && !FileManager.default.fileExists(atPath: path)
             }
-            if let bundleIdentifier = ThunderstormEntryID.bundleIdentifier(of: entryID) {
+            if let bundleIdentifier = VelaEntryID.bundleIdentifier(of: entryID) {
                 return NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) == nil
             }
             return false
         case .setting:
-            guard let id = ThunderstormEntryID.settingID(of: entryID) else { return false }
+            guard let id = VelaEntryID.settingID(of: entryID) else { return false }
             return MacSystemSettingsCatalog.entry(id: id) == nil
-                && ThunderstormSettingsPages.category(forSearchAnchor: id) == nil
+                && VelaSettingsPages.category(forSearchAnchor: id) == nil
         case .command, .integration, .unknown:
             return false
         }
@@ -230,14 +230,14 @@ final class ThunderstormCommandHotkeys {
     /// an argument (its keyword and a space), or nil for one that does not.
     /// A pinned one opened from the idle listing waits the same way.
     func argumentPrefill(for commandID: String) -> String? {
-        if let quicklink = ThunderstormQuicklinkStore.shared.quicklinks.first(where: {
+        if let quicklink = VelaQuicklinkStore.shared.quicklinks.first(where: {
             "quicklink:\($0.id.uuidString)" == commandID
         }), quicklink.takesArgument {
             return (quicklink.keyword.isEmpty ? quicklink.name : quicklink.keyword) + " "
         }
         // A script read from its file when the first read of the scripts
         // folder has not landed yet, as its hotkey does.
-        let scripts = ThunderstormScriptCommandProvider.shared
+        let scripts = VelaScriptCommandProvider.shared
         if scripts.owns(commandID), !commandID.contains("|"),
            let script = scripts.runnableScript(atPath: scripts.payload(of: commandID)),
            !script.argumentPlaceholders.isEmpty {

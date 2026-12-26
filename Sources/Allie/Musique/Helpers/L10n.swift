@@ -3,11 +3,11 @@ import Foundation
 enum L10n {
     static var lang: String {
         let s = SettingsStore.shared.string(["language"])
-        return s.isEmpty ? "th" : s
+        return s.isEmpty ? "en" : s
     }
 
     static func tr(_ th: String, _ en: String) -> String {
-        lang == "en" ? en : th
+        lang == "th" ? th : en
     }
 
     // MARK: - Sidebar tabs

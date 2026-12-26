@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormNotesWindow.swift
+//  VelaNotesWindow.swift
 //  Droppy
 //
-//  Thunderstorm's floating notes window: one Markdown note at a time from
+//  Vela's floating notes window: one Markdown note at a time from
 //  the notes folder, over every app, in Droppy's own Markdown editor.
 //
 //  "Show Notes" in the launcher (or its hotkey on the Shortcuts page)
@@ -29,8 +29,8 @@ import Combine
 import SwiftUI
 
 @MainActor
-final class ThunderstormNotesWindowController {
-    static let shared = ThunderstormNotesWindowController()
+final class VelaNotesWindowController {
+    static let shared = VelaNotesWindowController()
 
     enum Metrics {
         static let defaultSize = NSSize(width: 460, height: 560)
@@ -40,11 +40,11 @@ final class ThunderstormNotesWindowController {
     }
 
     /// Where AppKit keeps the window's size and place
-    /// ("NSWindow Frame ThunderstormNotesWindow").
-    static let frameAutosaveName = "ThunderstormNotesWindow"
+    /// ("NSWindow Frame VelaNotesWindow").
+    static let frameAutosaveName = "VelaNotesWindow"
 
-    let session = ThunderstormNotesSession()
-    private var panel: ThunderstormNotesPanel?
+    let session = VelaNotesSession()
+    private var panel: VelaNotesPanel?
     /// The app that was in front when the window came up, to hand the
     /// keyboard back to when it hides.
     private var returnApplication: NSRunningApplication?
@@ -75,7 +75,7 @@ final class ThunderstormNotesWindowController {
             returnApplication = frontmost
         }
         session.refreshFolderState()
-        ThunderstormNotesLibrary.shared.refreshIfStale()
+        VelaNotesLibrary.shared.refreshIfStale()
         session.openInitialNoteIfNeeded()
         session.surfaceRecoveredCopyIfNeeded()
         if !panel.isVisible {
@@ -120,7 +120,7 @@ final class ThunderstormNotesWindowController {
         session.titleDraft = session.title
         AppKitMotion.animateOut(panel, targetScale: 0.97, duration: 0.14) {
             Task { @MainActor in
-                ThunderstormNotesWindowController.shared.finishHiding(generation: generation)
+                VelaNotesWindowController.shared.finishHiding(generation: generation)
             }
         }
     }
@@ -159,15 +159,15 @@ final class ThunderstormNotesWindowController {
 
     // MARK: The window
 
-    private func ensurePanel() -> ThunderstormNotesPanel {
+    private func ensurePanel() -> VelaNotesPanel {
         if let panel { return panel }
 
-        let root = ThunderstormNotesWindowView(
+        let root = VelaNotesWindowView(
             session: session,
-            onClose: { ThunderstormNotesWindowController.shared.hide() },
-            onSnap: { ThunderstormNotesWindowController.shared.snapToTopRight() },
-            onFocusEditor: { ThunderstormNotesWindowController.shared.focusEditor() },
-            onTrash: { ThunderstormNotesWindowController.shared.trashCurrentNote() }
+            onClose: { VelaNotesWindowController.shared.hide() },
+            onSnap: { VelaNotesWindowController.shared.snapToTopRight() },
+            onFocusEditor: { VelaNotesWindowController.shared.focusEditor() },
+            onTrash: { VelaNotesWindowController.shared.trashCurrentNote() }
         )
         let hostingView = DroppyFixedWindowHostingView(rootView: root)
         hostingView.wantsLayer = true
@@ -181,7 +181,7 @@ final class ThunderstormNotesWindowController {
             layer.cornerRadius = Metrics.cornerRadius
         }
 
-        let panel = ThunderstormNotesPanel(
+        let panel = VelaNotesPanel(
             contentRect: NSRect(origin: .zero, size: Metrics.defaultSize),
             styleMask: [.borderless, .fullSizeContentView, .resizable],
             backing: .buffered,
@@ -203,10 +203,10 @@ final class ThunderstormNotesWindowController {
         panel.animationBehavior = .none
         panel.contentView = container
         panel.onKeyDown = { event in
-            ThunderstormNotesWindowController.shared.handleKey(event)
+            VelaNotesWindowController.shared.handleKey(event)
         }
         panel.onEditorMount = { textView in
-            ThunderstormNotesWindowController.shared.session.editorDidMount(textView)
+            VelaNotesWindowController.shared.session.editorDidMount(textView)
         }
 
         if !panel.setFrameUsingName(Self.frameAutosaveName) {
@@ -270,22 +270,22 @@ final class ThunderstormNotesWindowController {
     // MARK: Keys
 
     private enum Chord {
-        static let newNote = ThunderstormKeyChord("n", [.command])
-        static let switcher = ThunderstormKeyChord("p", [.command])
-        static let reveal = ThunderstormKeyChord("o", [.command])
-        static let trash = ThunderstormKeyChord(.delete, [.command])
-        static let find = ThunderstormKeyChord("f", [.command])
-        static let replace = ThunderstormKeyChord("f", [.command, .option])
-        static let findNext = ThunderstormKeyChord("g", [.command])
-        static let findPrevious = ThunderstormKeyChord("g", [.command, .shift])
-        static let useSelectionForFind = ThunderstormKeyChord("e", [.command])
-        static let hide = ThunderstormKeyChord("w", [.command])
-        static let save = ThunderstormKeyChord("s", [.command])
-        static let link = ThunderstormKeyChord("k", [.command])
-        static let strikethrough = ThunderstormKeyChord("x", [.command, .shift])
-        static let formattingBar = ThunderstormKeyChord("t", [.command, .option])
-        static let nextRow = ThunderstormKeyChord("n", [.control])
-        static let previousRow = ThunderstormKeyChord("p", [.control])
+        static let newNote = VelaKeyChord("n", [.command])
+        static let switcher = VelaKeyChord("p", [.command])
+        static let reveal = VelaKeyChord("o", [.command])
+        static let trash = VelaKeyChord(.delete, [.command])
+        static let find = VelaKeyChord("f", [.command])
+        static let replace = VelaKeyChord("f", [.command, .option])
+        static let findNext = VelaKeyChord("g", [.command])
+        static let findPrevious = VelaKeyChord("g", [.command, .shift])
+        static let useSelectionForFind = VelaKeyChord("e", [.command])
+        static let hide = VelaKeyChord("w", [.command])
+        static let save = VelaKeyChord("s", [.command])
+        static let link = VelaKeyChord("k", [.command])
+        static let strikethrough = VelaKeyChord("x", [.command, .shift])
+        static let formattingBar = VelaKeyChord("t", [.command, .option])
+        static let nextRow = VelaKeyChord("n", [.control])
+        static let previousRow = VelaKeyChord("p", [.control])
     }
 
     /// Runs before any view sees the key. True when it was the window's.
@@ -332,8 +332,8 @@ final class ThunderstormNotesWindowController {
         if editor?.hasMarkedText() == true { return false }
 
         if event.keyCode == 53, modifiers.isEmpty {
-            if let editor, ThunderstormNotesFormatting.isFindBarVisible(in: editor) {
-                ThunderstormNotesFormatting.find(.hideFindInterface, in: editor)
+            if let editor, VelaNotesFormatting.isFindBarVisible(in: editor) {
+                VelaNotesFormatting.find(.hideFindInterface, in: editor)
                 focusEditor()
             } else if let titleEditor = titleFieldEditor(besides: editor) {
                 // An input method's composition in the title keeps Escape.
@@ -378,7 +378,7 @@ final class ThunderstormNotesWindowController {
         }
 
         guard let editor, editor.window === panel else { return false }
-        let finderActions: [(ThunderstormKeyChord?, NSTextFinder.Action)] = [
+        let finderActions: [(VelaKeyChord?, NSTextFinder.Action)] = [
             (Chord.find, .showFindInterface),
             (Chord.replace, .showReplaceInterface),
             (Chord.findNext, .nextMatch),
@@ -387,16 +387,16 @@ final class ThunderstormNotesWindowController {
         ]
         for (chord, action) in finderActions where chord?.matches(event) == true {
             focusEditor()
-            ThunderstormNotesFormatting.find(action, in: editor)
+            VelaNotesFormatting.find(action, in: editor)
             return true
         }
         guard editor.isEditable, panel?.firstResponder === editor else { return false }
         if Chord.link?.matches(event) == true {
-            ThunderstormNotesFormatting.insertLink(in: editor)
+            VelaNotesFormatting.insertLink(in: editor)
             return true
         }
         if Chord.strikethrough?.matches(event) == true {
-            ThunderstormNotesFormatting.wrap("~~", "~~", in: editor)
+            VelaNotesFormatting.wrap("~~", "~~", in: editor)
             return true
         }
         return false
@@ -410,7 +410,7 @@ final class ThunderstormNotesWindowController {
 /// shelf does: it is where the editor asks for the keyboard, and where a
 /// keystroke the system's text input dropped is caught and typed anyway
 /// (`MarkdownEditorKeyFallback`).
-final class ThunderstormNotesPanel: NSPanel, MarkdownEditorFocusHosting, MarkdownEditorKeyEventFallbackHosting {
+final class VelaNotesPanel: NSPanel, MarkdownEditorFocusHosting, MarkdownEditorKeyEventFallbackHosting {
     var onKeyDown: ((NSEvent) -> Bool)?
     var onEditorMount: ((NSTextView) -> Void)?
 

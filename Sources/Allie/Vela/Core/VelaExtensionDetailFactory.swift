@@ -1,11 +1,11 @@
-import DroppyKit
+import AllieKit
 import AppKit
 import SwiftUI
 
 @MainActor
-enum ThunderstormExtensionDetailFactory {
+enum VelaExtensionDetailFactory {
     @ViewBuilder
-    static func contentView(for descriptor: ThunderstormIntegrationDescriptor) -> some View {
+    static func contentView(for descriptor: VelaIntegrationDescriptor) -> some View {
         if let shelfWidgetType = descriptor.shelfWidgetType, descriptor.kind == .widget {
             switch shelfWidgetType {
             case .weather:
@@ -69,7 +69,7 @@ enum ThunderstormExtensionDetailFactory {
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         } else if descriptor.builtInSettingsKind == .droppyApp {
-            ThunderstormDroppySettingsView()
+            VelaDroppySettingsView()
         } else if let extensionType = descriptor.extensionType {
             settingsView(for: extensionType)
         } else {
@@ -133,8 +133,8 @@ enum ThunderstormExtensionDetailFactory {
             MeetingControlsInfoView()
         case .quickshare:
             QuickshareInfoView(installCount: nil)
-        case .thunderstorm:
-            ThunderstormInfoView(installCount: nil)
+        case .vela:
+            VelaInfoView(installCount: nil)
         case .notes:
             NotesInfoView(installCount: nil)
         case .obsidian:
@@ -210,7 +210,7 @@ enum ThunderstormExtensionDetailFactory {
     }
 
     /// A droplet's one-tap action from the launcher's search results and the
-    /// droplet bridge (`ThunderstormSearchModel`, `DropletLauncherBridge`).
+    /// droplet bridge (`VelaSearchModel`, `DropletLauncherBridge`).
     static func performPrimaryAction(for extensionType: ExtensionType) {
         switch extensionType {
         case .alfred:
@@ -226,7 +226,7 @@ enum ThunderstormExtensionDetailFactory {
         case .lyrics:
             extensionType.setRemoved(false)
             NotificationCenter.default.post(name: .extensionStateChanged, object: extensionType)
-        case .aiBackgroundRemoval, .elementCapture, .windowSnap, .voiceTranscribe, .ffmpegVideoCompression, .ghostscriptPDFCompression, .fileConverter, .terminalNotch, .camera, .quickshare, .notificationHUD, .caffeine, .thaw, .pomodoro, .todo, .betterMice, .meetingControls, .thunderstorm, .notes, .obsidian, .aiCodingHUD, .mechey, .localsend, .weather, .systemStats, .ocr, .audioControl, .ring, .emojiPicker, .macDuo, .cleaner, .windowSwitcher, .mcp:
+        case .aiBackgroundRemoval, .elementCapture, .windowSnap, .voiceTranscribe, .ffmpegVideoCompression, .ghostscriptPDFCompression, .fileConverter, .terminalNotch, .camera, .quickshare, .notificationHUD, .caffeine, .thaw, .pomodoro, .todo, .betterMice, .meetingControls, .vela, .notes, .obsidian, .aiCodingHUD, .mechey, .localsend, .weather, .systemStats, .ocr, .audioControl, .ring, .emojiPicker, .macDuo, .cleaner, .windowSwitcher, .mcp:
             break
         }
     }

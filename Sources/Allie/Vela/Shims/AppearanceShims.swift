@@ -329,8 +329,8 @@ enum DroppyExceptionFence {
 }
 
 enum WebViewLifetimeOwner {
-    case thunderstormInlineExtractor
-    case thunderstormGooglePreview
+    case velaInlineExtractor
+    case velaGooglePreview
 }
 
 enum WebViewLifetime {

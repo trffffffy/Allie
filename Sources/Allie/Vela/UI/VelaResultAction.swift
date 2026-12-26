@@ -1,7 +1,7 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
-enum ThunderstormResultAction: String, CaseIterable, Identifiable {
+enum VelaResultAction: String, CaseIterable, Identifiable {
     case addToBasket
     case addToShelf
     case copyToClipboard

@@ -1,23 +1,23 @@
-import DroppyKit
+import AllieKit
 import AppKit
 import Foundation
 
 /// Fast in-memory index of installed applications for instant search results.
-/// Enumerates the application folders (`ThunderstormAppScopes`, set on
-/// Thunderstorm's Search results page) at warm-up and caches entries so app
+/// Enumerates the application folders (`VelaAppScopes`, set on
+/// Vela's Search results page) at warm-up and caches entries so app
 /// matches never wait on Spotlight. FSEvents on those folders
-/// (`ThunderstormAppFolderWatcher`) marks it stale when an app is installed,
+/// (`VelaAppFolderWatcher`) marks it stale when an app is installed,
 /// removed or renamed (`applicationFoldersChanged`).
 ///
-/// Each entry carries every name its app answers to (`ThunderstormAppNames`):
+/// Each entry carries every name its app answers to (`VelaAppNames`):
 /// the walk reads the bundle's `Info.plist`, and a second, slower pass after
 /// it reads every localized name the bundle declares.
-actor ThunderstormAppIndex {
+actor VelaAppIndex {
     /// How many directory levels below each root the walk descends when a
     /// folder does not say otherwise. Bundles found deeper than a folder's
     /// depth (e.g. an app buried inside a vendor's nested installer layout)
     /// simply fall back to the slower Spotlight path.
-    private static let maxScanDepth = ThunderstormAppScopes.defaultDepth
+    private static let maxScanDepth = VelaAppScopes.defaultDepth
 
     /// Hard ceiling on how many bundles a single warm-up walk will collect,
     /// so a pathological or symlink-cyclical nested tree cannot stall
@@ -38,13 +38,13 @@ actor ThunderstormAppIndex {
     ///
     /// Serial, so a wedged walk costs the install list and nothing else.
     private static let scanQueue = DispatchQueue(
-        label: "app.getdroppy.thunderstorm.appindex",
+        label: "app.getdroppy.vela.appindex",
         qos: .userInitiated
     )
 
     /// The localized-name pass runs here, behind the walk and below it.
     private static let namesQueue = DispatchQueue(
-        label: "app.getdroppy.thunderstorm.appindex.names",
+        label: "app.getdroppy.vela.appindex.names",
         qos: .utility
     )
 
@@ -65,7 +65,7 @@ actor ThunderstormAppIndex {
     /// walk's, so a change that lands while a walk runs is looked at now
     /// instead of after it.
     private static let foldersQueue = DispatchQueue(
-        label: "app.getdroppy.thunderstorm.appindex.folders",
+        label: "app.getdroppy.vela.appindex.folders",
         qos: .utility
     )
 
@@ -74,7 +74,7 @@ actor ThunderstormAppIndex {
 
     /// What the walk found, before aliases and localized names are merged.
     private struct ScannedApp: Sendable {
-        let item: ThunderstormIndexedItem
+        let item: VelaIndexedItem
         /// When the bundle's `Info.plist` last changed.
         let modified: Date?
     }
@@ -118,7 +118,7 @@ actor ThunderstormAppIndex {
     /// costs one directory read and never a walk.
     private var folderListings: [String: FolderListing] = [:]
     private var localizedNames: [String: LocalizedNames] = [:]
-    private var entries: [ThunderstormIndexedItem] = []
+    private var entries: [VelaIndexedItem] = []
     /// Every path in `entries`, so the workspace observers can answer "is this
     /// bundle already indexed?" without a linear scan per app launch.
     private var indexedPaths: Set<String> = []
@@ -136,7 +136,7 @@ actor ThunderstormAppIndex {
     /// the result that lands is installed but not trusted as current.
     private var needsRescanAfterCurrentScan = false
     /// App entry id -> raw user aliases, pushed in from
-    /// `ThunderstormEntryStore`. Merged into `entries` on every (re)scan so
+    /// `VelaEntryStore`. Merged into `entries` on every (re)scan so
     /// scoring never touches the store per keystroke.
     private var aliasMap: [String: [String]] = [:]
 
@@ -164,7 +164,7 @@ actor ThunderstormAppIndex {
     /// One-off install inventory for the settings pickers. Runs the same
     /// bounded walk the search index warms with, without touching any live
     /// launcher state. Blocking; call off the main thread.
-    nonisolated static func installedApplications() -> [ThunderstormIndexedItem] {
+    nonisolated static func installedApplications() -> [VelaIndexedItem] {
         enumerateApplications().apps.map(\.item).sorted {
             $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
         }
@@ -250,7 +250,7 @@ actor ThunderstormAppIndex {
 
     // MARK: - Folder changes
 
-    /// FSEvents saw changes in these folders (`ThunderstormAppFolderWatcher`).
+    /// FSEvents saw changes in these folders (`VelaAppFolderWatcher`).
     /// Marks the index stale and answers true only when the install set may
     /// really have changed: a bundle added, removed or renamed, a folder
     /// holding bundles moved, or an indexed bundle's `Info.plist` rewritten
@@ -441,7 +441,7 @@ actor ThunderstormAppIndex {
     /// Whether a bundle at `path` lies where the walk looks: under one of the
     /// application folders and no deeper than that folder's depth.
     nonisolated private static func isInsideApplicationFolders(_ path: String) -> Bool {
-        ThunderstormAppScopes.current().contains { scope in
+        VelaAppScopes.current().contains { scope in
             let root = scope.url.standardizedFileURL.path
             let prefix = root.hasSuffix("/") ? root : root + "/"
             guard path.hasPrefix(prefix) else { return false }
@@ -493,7 +493,7 @@ actor ThunderstormAppIndex {
         // an authoritative blank, so keep them and stay cold so the next search
         // tries again. A list of folders the user emptied on purpose is the one
         // real blank.
-        guard let result, !result.apps.isEmpty || ThunderstormAppScopes.current().isEmpty else { return }
+        guard let result, !result.apps.isEmpty || VelaAppScopes.current().isEmpty else { return }
 
         scanned = result.apps
         folderListings = result.listings
@@ -545,10 +545,10 @@ actor ThunderstormAppIndex {
             let url = URL(fileURLWithPath: app.item.path, isDirectory: true)
             var primary: [String] = []
             var foreign: [String] = []
-            for (language, name) in ThunderstormAppNames.localizedNames(appURL: url) {
-                if ThunderstormAppNames.isPrimaryLanguage(language) {
+            for (language, name) in VelaAppNames.localizedNames(appURL: url) {
+                if VelaAppNames.isPrimaryLanguage(language) {
                     primary.append(name)
-                    if let latin = ThunderstormAppNames.transliteration(of: name) {
+                    if let latin = VelaAppNames.transliteration(of: name) {
                         primary.append(latin)
                     }
                 } else {
@@ -563,15 +563,15 @@ actor ThunderstormAppIndex {
     /// Composes the searchable entries: what the walk found, the localized
     /// names read since, and the user's aliases.
     private func rebuildEntries() {
-        let base = scanned.map { app -> ThunderstormIndexedItem in
+        let base = scanned.map { app -> VelaIndexedItem in
             guard let names = localizedNames[app.item.path] else { return app.item }
             var item = app.item
             item.alternativeNames = Self.normalizedNames(
-                item.alternativeNames + names.primary.map(ThunderstormStringUtilities.normalized),
+                item.alternativeNames + names.primary.map(VelaStringUtilities.normalized),
                 excluding: [item.normalizedTitle]
             )
             item.foreignNames = Self.normalizedNames(
-                names.foreign.map(ThunderstormStringUtilities.normalized),
+                names.foreign.map(VelaStringUtilities.normalized),
                 excluding: Set([item.normalizedTitle] + item.alternativeNames)
             )
             return item
@@ -585,7 +585,7 @@ actor ThunderstormAppIndex {
     /// and settings catalogs it already has in hand the moment the user types
     /// instead of holding every visible row behind a directory walk.
     /// `refreshedSearch` is the enrichment wave that follows.
-    func search(matching query: String, limit: Int) -> [ThunderstormIndexedItem] {
+    func search(matching query: String, limit: Int) -> [VelaIndexedItem] {
         refreshIfNeeded()
         return rankedEntries(matching: query, limit: limit)
     }
@@ -598,7 +598,7 @@ actor ThunderstormAppIndex {
     /// The wait is a suspension, not a parked thread: the walk itself is on
     /// `scanQueue`, and a superseded keystroke that resumes late has its result
     /// discarded by the caller's generation check.
-    func refreshedSearch(matching query: String, limit: Int) async -> [ThunderstormIndexedItem]? {
+    func refreshedSearch(matching query: String, limit: Int) async -> [VelaIndexedItem]? {
         let revision = entriesRevision
         guard let scanTask = refreshIfNeeded() else { return nil }
 
@@ -608,10 +608,10 @@ actor ThunderstormAppIndex {
         return rankedEntries(matching: query, limit: limit)
     }
 
-    private func rankedEntries(matching query: String, limit: Int) -> [ThunderstormIndexedItem] {
+    private func rankedEntries(matching query: String, limit: Int) -> [VelaIndexedItem] {
         guard limit > 0, !query.isEmpty else { return [] }
 
-        let normalizedQuery = ThunderstormStringUtilities.normalized(query)
+        let normalizedQuery = VelaStringUtilities.normalized(query)
         guard !normalizedQuery.isEmpty else { return [] }
 
         let tokens = normalizedQuery
@@ -619,7 +619,7 @@ actor ThunderstormAppIndex {
             .map(String.init)
             .filter { !$0.isEmpty }
 
-        var ranked: [(entry: ThunderstormIndexedItem, score: Int)] = []
+        var ranked: [(entry: VelaIndexedItem, score: Int)] = []
         ranked.reserveCapacity(min(entries.count, limit))
 
         for entry in entries {
@@ -635,7 +635,7 @@ actor ThunderstormAppIndex {
 
     /// The whole install set, sorted by title. The opening list stays
     /// alphabetical: a list that reorders as you use it is unscannable.
-    func allApplications() async -> [ThunderstormIndexedItem] {
+    func allApplications() async -> [VelaIndexedItem] {
         let pendingScan = refreshIfNeeded()
         if entries.isEmpty, let pendingScan {
             await pendingScan.value
@@ -645,15 +645,15 @@ actor ThunderstormAppIndex {
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 
-    /// `boosts` is path-keyed (`ThunderstormUsageStore.fileBoosts()`). It used to
+    /// `boosts` is path-keyed (`VelaUsageStore.fileBoosts()`). It used to
     /// take the store's raw identifier-keyed dictionary and index it by
     /// `entry.path`, which never matched, so the empty-query list was really
     /// just "running apps" — every boost read as zero.
     func topApps(
         limit: Int,
-        boosts: ThunderstormPathBoosts,
+        boosts: VelaPathBoosts,
         runningPaths: Set<String>
-    ) async -> [ThunderstormIndexedItem] {
+    ) async -> [VelaIndexedItem] {
         // The empty-query list IS the panel's whole content, so the one case
         // that waits is the truly empty index — the very first open, before the
         // walk `warmIndex()` started has landed. Waiting there beats painting
@@ -666,7 +666,7 @@ actor ThunderstormAppIndex {
         }
         guard limit > 0, !entries.isEmpty else { return [] }
 
-        var scored: [(entry: ThunderstormIndexedItem, score: Double)] = entries.compactMap { entry in
+        var scored: [(entry: VelaIndexedItem, score: Double)] = entries.compactMap { entry in
             let boost = boosts[entry.path]
             let runningBonus: Double = runningPaths.contains(entry.path) ? 200 : 0
             let total = boost + runningBonus
@@ -686,7 +686,7 @@ actor ThunderstormAppIndex {
         var walk = Walk()
         walk.apps.reserveCapacity(200)
 
-        for scope in ThunderstormAppScopes.current() {
+        for scope in VelaAppScopes.current() {
             let directory = scope.url
             guard fileManager.fileExists(atPath: directory.path) else { continue }
             enumerateBounded(
@@ -698,18 +698,18 @@ actor ThunderstormAppIndex {
             )
         }
 
-        ThunderstormAppTitleHistory.shared.saveIfNeeded()
+        VelaAppTitleHistory.shared.saveIfNeeded()
         return walk
     }
 
     /// The walk the depth oracle drives, with the item shape it checks:
-    /// `scripts/tests/thunderstorm_app_index_depth_contract.test.mjs` points
+    /// `scripts/tests/vela_app_index_depth_contract.test.mjs` points
     /// it at a temporary tree instead of the real application folders.
     nonisolated static func enumerateBounded(
         directory: URL,
         fileManager: FileManager,
         seenPaths: inout Set<String>,
-        results: inout [ThunderstormIndexedItem]
+        results: inout [VelaIndexedItem]
     ) {
         var walk = Walk()
         enumerateBounded(
@@ -752,7 +752,7 @@ actor ThunderstormAppIndex {
         // `/Applications/Safari.app`, which macOS ships as a `UF_HIDDEN` symlink
         // into `/System/Cryptexes/App`, so Safari could never reach this index
         // however many times the user typed it. Hidden entries are filtered
-        // explicitly below instead, with the carve-out `ThunderstormSearchIndex`
+        // explicitly below instead, with the carve-out `VelaSearchIndex`
         // has applied since v13.1.
         guard let enumerator = fileManager.enumerator(
             at: directory,
@@ -822,7 +822,7 @@ actor ThunderstormAppIndex {
         ) else { return false }
         guard values.isHidden == true else { return false }
 
-        return !ThunderstormApplicationVisibility.isVisibleApplication(url: url, values: values)
+        return !VelaApplicationVisibility.isVisibleApplication(url: url, values: values)
     }
 
     /// One bundle: its title in the Mac's language (the name Finder shows),
@@ -838,37 +838,37 @@ actor ThunderstormAppIndex {
         guard seenPaths.insert(path).inserted else { return nil }
         guard !standardized.lastPathComponent.hasPrefix(".") else { return nil }
 
-        let fileName = ThunderstormAppNames.cleaned(standardized.deletingPathExtension().lastPathComponent)
+        let fileName = VelaAppNames.cleaned(standardized.deletingPathExtension().lastPathComponent)
         let localizedName = (try? url.resourceValues(forKeys: [.localizedNameKey]))?.localizedName
-            .map(ThunderstormAppNames.cleaned)
+            .map(VelaAppNames.cleaned)
         let title = (localizedName?.isEmpty == false ? localizedName : nil) ?? fileName
 
-        let info = ThunderstormAppNames.readBundleInfo(appURL: standardized)
-        ThunderstormAppIdentity.shared.record(path: path, bundleIdentifier: info.bundleIdentifier)
+        let info = VelaAppNames.readBundleInfo(appURL: standardized)
+        VelaAppIdentity.shared.record(path: path, bundleIdentifier: info.bundleIdentifier)
 
         var names = [fileName]
-        if let displayName = info.displayName { names.append(ThunderstormAppNames.cleaned(displayName)) }
-        if let bundleName = info.bundleName { names.append(ThunderstormAppNames.cleaned(bundleName)) }
+        if let displayName = info.displayName { names.append(VelaAppNames.cleaned(displayName)) }
+        if let bundleName = info.bundleName { names.append(VelaAppNames.cleaned(bundleName)) }
         if let bundleIdentifier = info.bundleIdentifier {
-            names += ThunderstormAppNames.knownFormerNames(bundleIdentifier: bundleIdentifier)
-            names += ThunderstormAppTitleHistory.shared.formerNames(bundleIdentifier: bundleIdentifier, currentTitle: title)
+            names += VelaAppNames.knownFormerNames(bundleIdentifier: bundleIdentifier)
+            names += VelaAppTitleHistory.shared.formerNames(bundleIdentifier: bundleIdentifier, currentTitle: title)
         }
         for name in [title] + names {
-            if let latin = ThunderstormAppNames.transliteration(of: name) { names.append(latin) }
+            if let latin = VelaAppNames.transliteration(of: name) { names.append(latin) }
         }
 
-        let normalizedTitle = ThunderstormStringUtilities.normalized(title)
-        let item = ThunderstormIndexedItem(
+        let normalizedTitle = VelaStringUtilities.normalized(title)
+        let item = VelaIndexedItem(
             path: path,
             title: title,
             kind: .app,
             normalizedTitle: normalizedTitle,
             normalizedStem: normalizedTitle,
-            normalizedPath: ThunderstormStringUtilities.normalized(path),
-            entryID: ThunderstormEntryID.app(path: path, bundleIdentifier: info.bundleIdentifier),
+            normalizedPath: VelaStringUtilities.normalized(path),
+            entryID: VelaEntryID.app(path: path, bundleIdentifier: info.bundleIdentifier),
             bundleIdentifier: info.bundleIdentifier,
-            alternativeNames: normalizedNames(names.map(ThunderstormStringUtilities.normalized), excluding: [normalizedTitle]),
-            initials: ThunderstormFuzzyMatch.boundaryInitials(title)
+            alternativeNames: normalizedNames(names.map(VelaStringUtilities.normalized), excluding: [normalizedTitle]),
+            initials: VelaFuzzyMatch.boundaryInitials(title)
         )
         return ScannedApp(item: item, modified: info.modified)
     }
@@ -886,8 +886,8 @@ actor ThunderstormAppIndex {
     /// an empty map costs one guard and zero allocations.
     nonisolated static func mergingAliases(
         _ map: [String: [String]],
-        into items: [ThunderstormIndexedItem]
-    ) -> [ThunderstormIndexedItem] {
+        into items: [VelaIndexedItem]
+    ) -> [VelaIndexedItem] {
         guard !map.isEmpty else { return items }
 
         return items.map { item in
@@ -895,7 +895,7 @@ actor ThunderstormAppIndex {
 
             var seen = Set<String>()
             let normalized = rawAliases.compactMap { raw -> String? in
-                let candidate = ThunderstormStringUtilities.normalized(raw)
+                let candidate = VelaStringUtilities.normalized(raw)
                 guard !candidate.isEmpty, seen.insert(candidate).inserted else { return nil }
                 return candidate
             }
@@ -913,7 +913,7 @@ actor ThunderstormAppIndex {
     nonisolated private static let foreignNameWeight = 0.6
 
     nonisolated private static func matchScore(
-        entry: ThunderstormIndexedItem,
+        entry: VelaIndexedItem,
         normalizedQuery: String,
         tokens: [String]
     ) -> Int {
@@ -924,7 +924,7 @@ actor ThunderstormAppIndex {
         var best = tierScore(entry.normalizedTitle, normalizedQuery: normalizedQuery, tokens: tokens)
         // Initials of CamelCase humps as well as words ("gb" for GarageBand),
         // in the initials tier.
-        if best == 0, ThunderstormFuzzyMatch.initialsMatch(initials: entry.initials, query: normalizedQuery) {
+        if best == 0, VelaFuzzyMatch.initialsMatch(initials: entry.initials, query: normalizedQuery) {
             best = 2500
         }
         for name in entry.alternativeNames {
@@ -938,7 +938,7 @@ actor ThunderstormAppIndex {
             if name == normalizedQuery { score += 3000 }
             if name.hasPrefix(normalizedQuery) {
                 score += 2200
-            } else if ThunderstormStringUtilities.containsWordPrefix(name, query: normalizedQuery) {
+            } else if VelaStringUtilities.containsWordPrefix(name, query: normalizedQuery) {
                 score += 1600
             }
             best = max(best, Int(Double(score) * foreignNameWeight))
@@ -957,11 +957,11 @@ actor ThunderstormAppIndex {
 
         // Nothing named it: a typo, then scattered letters, both below every
         // real match.
-        if ThunderstormFuzzyMatch.isOneTypoMatch(entry.normalizedTitle, query: normalizedQuery)
-            || entry.alternativeNames.contains(where: { ThunderstormFuzzyMatch.isOneTypoMatch($0, query: normalizedQuery) }) {
+        if VelaFuzzyMatch.isOneTypoMatch(entry.normalizedTitle, query: normalizedQuery)
+            || entry.alternativeNames.contains(where: { VelaFuzzyMatch.isOneTypoMatch($0, query: normalizedQuery) }) {
             return 500
         }
-        if ThunderstormFuzzyMatch.isScatteredMatch(entry.normalizedTitle, query: normalizedQuery) {
+        if VelaFuzzyMatch.isScatteredMatch(entry.normalizedTitle, query: normalizedQuery) {
             return 200
         }
         return 0
@@ -981,7 +981,7 @@ actor ThunderstormAppIndex {
         if value.hasPrefix(normalizedQuery) {
             score += 2200
         }
-        if ThunderstormStringUtilities.containsWordPrefix(value, query: normalizedQuery) {
+        if VelaStringUtilities.containsWordPrefix(value, query: normalizedQuery) {
             score += 1600
         }
         if value.contains(normalizedQuery) {
@@ -990,7 +990,7 @@ actor ThunderstormAppIndex {
         // "vsc" for Visual Studio Code: the word-prefix tier (1600 + 900), and
         // only when the query is not already in the name.
         if !value.contains(normalizedQuery),
-           ThunderstormStringUtilities.initialsMatch(value, query: normalizedQuery) {
+           VelaStringUtilities.initialsMatch(value, query: normalizedQuery) {
             score += 2500
         }
 
@@ -1013,7 +1013,7 @@ actor ThunderstormAppIndex {
         var score = 0
         if alias == normalizedQuery { score += 3000 }
         if alias.hasPrefix(normalizedQuery) { score += 2200 }
-        if ThunderstormStringUtilities.containsWordPrefix(alias, query: normalizedQuery) { score += 1600 }
+        if VelaStringUtilities.containsWordPrefix(alias, query: normalizedQuery) { score += 1600 }
         if alias.contains(normalizedQuery) { score += 900 }
         for token in tokens where token != normalizedQuery {
             if alias.contains(token) { score += 120 }
@@ -1022,8 +1022,8 @@ actor ThunderstormAppIndex {
     }
 
     nonisolated private static func insert(
-        _ candidate: (entry: ThunderstormIndexedItem, score: Int),
-        into ranked: inout [(entry: ThunderstormIndexedItem, score: Int)],
+        _ candidate: (entry: VelaIndexedItem, score: Int),
+        into ranked: inout [(entry: VelaIndexedItem, score: Int)],
         limit: Int
     ) {
         if ranked.count >= limit,
@@ -1057,18 +1057,18 @@ actor ThunderstormAppIndex {
 
 // MARK: - Watching the application folders
 
-/// FSEvents on the application folders (`ThunderstormAppScopes`), handing
+/// FSEvents on the application folders (`VelaAppScopes`), handing
 /// each batch of changed folders to `handler` on a queue of its own. The
 /// index decides whether a batch matters
-/// (`ThunderstormAppIndex.applicationFoldersChanged`).
+/// (`VelaAppIndex.applicationFoldersChanged`).
 ///
 /// Folder-level events, not one per file, coalesced by FSEvents over half a
 /// second: copying a large app in is a handful of batches, and nothing runs
 /// while the folders are quiet. No polling.
 ///
 /// Started and stopped on the main thread by its owner
-/// (`ThunderstormSearchService`).
-final class ThunderstormAppFolderWatcher {
+/// (`VelaSearchService`).
+final class VelaAppFolderWatcher {
     typealias Handler = @Sendable (_ folders: [String], _ mustRescan: Bool) -> Void
 
     /// What the callback reaches through the stream's `info` pointer. The
@@ -1104,7 +1104,7 @@ final class ThunderstormAppFolderWatcher {
 
     private let roots: [String]
     private let context: Context
-    private let queue = DispatchQueue(label: "app.getdroppy.thunderstorm.appfolders", qos: .utility)
+    private let queue = DispatchQueue(label: "app.getdroppy.vela.appfolders", qos: .utility)
     private var stream: FSEventStreamRef?
 
     init(roots: [String], handler: @escaping Handler) {

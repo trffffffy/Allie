@@ -1,26 +1,26 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormClipboardSettingsPage.swift
+//  VelaClipboardSettingsPage.swift
 //  Droppy
 //
-//  Settings, Thunderstorm, Clipboard: what Return does on a clipboard entry,
+//  Settings, Vela, Clipboard: what Return does on a clipboard entry,
 //  whether search reads the text in images and PDFs, where the hotkeys of
 //  Clipboard History and Paste One by One are set, and the way to
 //  Droppy's own clipboard settings (how long entries are kept, the apps left
-//  out, password managers). A category page of Thunderstorm's droplet page
-//  (`ThunderstormSettingsPages`), so a native Form: a `Group` of sections.
+//  out, password managers). A category page of Vela's droplet page
+//  (`VelaSettingsPages`), so a native Form: a `Group` of sections.
 //
 
 import SwiftUI
 
-struct ThunderstormClipboardSettingsPage: View {
-    static let returnCopiesAnchor = "droplet-thunderstorm-return-copies"
-    static let recognizedTextAnchor = "droplet-thunderstorm-clipboard-text"
-    static let historySettingsAnchor = "droplet-thunderstorm-clipboard-history"
+struct VelaClipboardSettingsPage: View {
+    static let returnCopiesAnchor = "droplet-vela-return-copies"
+    static let recognizedTextAnchor = "droplet-vela-clipboard-text"
+    static let historySettingsAnchor = "droplet-vela-clipboard-history"
 
-    @AppStorage(ThunderstormWindowMode.returnCopiesKey)
+    @AppStorage(VelaWindowMode.returnCopiesKey)
     private var returnCopiesClipboardItems = false
-    @AppStorage(ThunderstormClipboardTextIndex.enabledKey)
+    @AppStorage(VelaClipboardTextIndex.enabledKey)
     private var searchesRecognizedText = false
 
     var body: some View {
@@ -41,7 +41,7 @@ struct ThunderstormClipboardSettingsPage: View {
                     localizesInfoTip: false,
                     isOn: Binding(
                         get: { searchesRecognizedText },
-                        set: { ThunderstormClipboardTextIndex.shared.setEnabled($0) }
+                        set: { VelaClipboardTextIndex.shared.setEnabled($0) }
                     )
                 )
                 .settingsSearchAnchor(Self.recognizedTextAnchor)
@@ -49,9 +49,9 @@ struct ThunderstormClipboardSettingsPage: View {
 
             DropletSettingsCard {
                 ShortcutsSettingsLinkRow(
-                    sectionID: ThunderstormHotkeyCatalog.sectionID,
-                    entryID: ThunderstormHotkeyCatalog.anchorID(
-                        forEntryID: ThunderstormEntryID.command(ThunderstormClipboardCommands.pasteSequentiallyCommandID)
+                    sectionID: VelaHotkeyCatalog.sectionID,
+                    entryID: VelaHotkeyCatalog.anchorID(
+                        forEntryID: VelaEntryID.command(VelaClipboardCommands.pasteSequentiallyCommandID)
                     ),
                     subtitle: String(localized: "Give Paste One by One a hotkey, then press it again for each older clip.")
                 )

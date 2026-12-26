@@ -21,12 +21,12 @@
   <table>
     <tr>
       <td align="center">
-        <img src="Resources/Screenshots/allie-idle.jpg" width="400" alt="Allie Dynamic Island Idle" />
-        <br /><sub><strong>Quiet Solid Black (Idle)</strong></sub>
+        <img src="Resources/Screenshots/Shelf.gif" width="400" alt="Allie Smart File Shelf" />
+        <br /><sub><strong>Smart File Shelf</strong></sub>
       </td>
       <td align="center">
-        <img src="Resources/Screenshots/allie-expanded.jpg" width="400" alt="Allie Dynamic Island Expanded" />
-        <br /><sub><strong>Dynamic Glass (Expanded)</strong></sub>
+        <img src="Resources/Screenshots/Widget-Shelf.gif" width="400" alt="Allie Dynamic Island & Widget Shelf" />
+        <br /><sub><strong>Dynamic Glass &amp; Widget Shelf</strong></sub>
       </td>
     </tr>
   </table>
@@ -52,7 +52,10 @@
 
 ## Install
 
-1. Download the latest DMG from **[Releases](https://github.com/trffffffy/Allie/releases/latest)** (`macOS 15+`, Apple Silicon & Intel).
+1. Download the build for your Mac from **[Releases](https://github.com/trffffffy/Allie/releases/latest)** (`macOS 15+`):
+   - **Apple Silicon** (M1/M2/M3/M4): `Allie-<version>-AppleSilicon.dmg`
+   - **Intel**: `Allie-<version>-Intel.dmg`
+   - *(Allie's built-in auto-updater automatically downloads the matching architecture for your Mac.)*
 2. Drag **Allie.app** to **Applications**.
 3. Current releases are ad-hoc signed. If Gatekeeper blocks launch, remove only the quarantine flag:
 
@@ -71,10 +74,16 @@ swift build
 swift test
 ```
 
-Universal release bundle & DMG:
+Release app & DMG (separate per-architecture builds or universal):
 
 ```bash
-./build.sh
+# Intel only (smaller & faster to build on Intel Macs)
+./build-dmg.sh --build --arch x86_64
+
+# Apple Silicon only
+./build-dmg.sh --build --arch arm64
+
+# Universal (both architectures in one DMG)
 ./build-dmg.sh --build
 ```
 

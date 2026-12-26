@@ -1,14 +1,14 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormLibraryBackupCategories.swift
+//  VelaLibraryBackupCategories.swift
 //  Droppy
 //
-//  What a Thunderstorm backup holds, one category each: quicklinks,
+//  What a Vela backup holds, one category each: quicklinks,
 //  snippets (and the snippets folder), shell commands, script commands,
 //  window layouts, workspaces, aliases and hidden items, hotkeys,
 //  favourites, learned ranking, calculator and emoji history, clipboard
 //  pins and, when ticked, clipboard history. Settings are their own
-//  category (`ThunderstormLibraryBackupSettings.swift`).
+//  category (`VelaLibraryBackupSettings.swift`).
 //
 //  Every import here adds to what is on this Mac: an item that is already
 //  here is skipped, a taken name gets a number, a path this Mac lacks is
@@ -20,7 +20,7 @@ import DroppyKit
 import AppKit
 import Foundation
 
-extension ThunderstormLibraryBackup {
+extension VelaLibraryBackup {
     static func registerBuiltInCategories() {
         registerQuicklinks()
         registerSnippets()
@@ -41,28 +41,28 @@ extension ThunderstormLibraryBackup {
 
     private static func registerQuicklinks() {
         registerList(
-            id: ThunderstormBackupCategoryID.quicklinks,
+            id: VelaBackupCategoryID.quicklinks,
             order: 10,
             title: { String(localized: "Quicklinks") },
             // A new one whose page is open and holds nothing yet stays out.
-            items: { ThunderstormQuicklinkStore.shared.storedQuicklinks },
+            items: { VelaQuicklinkStore.shared.storedQuicklinks },
             bringIn: { incoming, context in
-                ThunderstormLibraryBackup.bringInQuicklinks(incoming, context: context)
+                VelaLibraryBackup.bringInQuicklinks(incoming, context: context)
             }
         )
     }
 
     private static func bringInQuicklinks(
-        _ incoming: [ThunderstormQuicklink],
-        context: ThunderstormBackupContext
-    ) -> ThunderstormBackupOutcome {
-        let store = ThunderstormQuicklinkStore.shared
-        var outcome = ThunderstormBackupOutcome()
+        _ incoming: [VelaQuicklink],
+        context: VelaBackupContext
+    ) -> VelaBackupOutcome {
+        let store = VelaQuicklinkStore.shared
+        var outcome = VelaBackupOutcome()
         var names = Set(store.quicklinks.map { $0.name.lowercased() })
         var keywords = Set(store.quicklinks.compactMap { $0.keyword.isEmpty ? nil : $0.keyword.lowercased() })
         // Added in one go at the end: one library write and one change,
         // however many the backup holds.
-        var adding: [ThunderstormQuicklink] = []
+        var adding: [VelaQuicklink] = []
         var takenIDs = Set(store.quicklinks.map(\.id))
         for var quicklink in incoming {
             let link = quicklink.link.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -78,7 +78,7 @@ extension ThunderstormLibraryBackup {
                 outcome.skipped += 1
                 continue
             }
-            if ThunderstormQuicklinkOpener.isPath(link), !pathIsHere(link) {
+            if VelaQuicklinkOpener.isPath(link), !pathIsHere(link) {
                 outcome.missing += 1
                 continue
             }
@@ -110,17 +110,17 @@ extension ThunderstormLibraryBackup {
     /// `{ "items": [snippets], "folder": "~/…" }`: the snippets wherever
     /// they live, and the snippets folder when one is in use.
     private static func registerSnippets() {
-        register(ThunderstormBackupCategory(
-            id: ThunderstormBackupCategoryID.snippets,
+        register(VelaBackupCategory(
+            id: VelaBackupCategoryID.snippets,
             order: 20,
             title: { String(localized: "Snippets") },
             // A new one whose page is open and holds nothing yet stays out.
-            localCount: { ThunderstormSnippetStore.shared.storedSnippets.count },
+            localCount: { VelaSnippetStore.shared.storedSnippets.count },
             export: {
-                let store = ThunderstormSnippetStore.shared
+                let store = VelaSnippetStore.shared
                 let stored = store.storedSnippets
                 guard !stored.isEmpty || store.folderURL != nil,
-                      let items = ThunderstormLibraryBackup.jsonValue(stored) else { return nil }
+                      let items = VelaLibraryBackup.jsonValue(stored) else { return nil }
                 var part: [String: Any] = ["items": items]
                 if let folder = store.folderURL {
                     part["folder"] = (folder.path as NSString).abbreviatingWithTildeInPath
@@ -129,15 +129,15 @@ extension ThunderstormLibraryBackup {
             },
             count: { (($0 as? [String: Any])?["items"] as? [Any])?.count ?? 0 },
             restore: { payload, context in
-                await ThunderstormLibraryBackup.bringInSnippets(payload, context: context)
+                await VelaLibraryBackup.bringInSnippets(payload, context: context)
             }
         ))
     }
 
-    private static func bringInSnippets(_ payload: Any, context: ThunderstormBackupContext) async -> ThunderstormBackupOutcome {
-        var outcome = ThunderstormBackupOutcome()
+    private static func bringInSnippets(_ payload: Any, context: VelaBackupContext) async -> VelaBackupOutcome {
+        var outcome = VelaBackupOutcome()
         guard let part = payload as? [String: Any] else { return outcome }
-        let store = ThunderstormSnippetStore.shared
+        let store = VelaSnippetStore.shared
         // The backup's snippets folder, when it is on this Mac (synced
         // through iCloud Drive, say) and no folder is in use here. What the
         // library holds moves into it, and what it holds joins the library.
@@ -151,9 +151,9 @@ extension ThunderstormLibraryBackup {
         var keywords = Set(store.snippets.compactMap { $0.keyword.isEmpty ? nil : $0.normalizedKeyword })
         // Added in one go at the end: one write and one change, however
         // many the backup holds.
-        var adding: [ThunderstormSnippet] = []
+        var adding: [VelaSnippet] = []
         var takenIDs = Set(store.snippets.map(\.id))
-        for var snippet in decodeList(ThunderstormSnippet.self, from: part["items"] ?? [Any]()) {
+        for var snippet in decodeList(VelaSnippet.self, from: part["items"] ?? [Any]()) {
             guard !snippet.text.isEmpty else {
                 outcome.leftOut += 1
                 continue
@@ -192,13 +192,13 @@ extension ThunderstormLibraryBackup {
 
     private static func registerShellCommands() {
         registerList(
-            id: ThunderstormBackupCategoryID.shellCommands,
+            id: VelaBackupCategoryID.shellCommands,
             order: 30,
             title: { String(localized: "Shell commands") },
             runsCode: true,
-            items: { ThunderstormCustomCommandStore.shared.commands.filter(\.isComplete) },
+            items: { VelaCustomCommandStore.shared.commands.filter(\.isComplete) },
             bringIn: { incoming, context in
-                ThunderstormLibraryBackup.bringInShellCommands(incoming, context: context)
+                VelaLibraryBackup.bringInShellCommands(incoming, context: context)
             }
         )
     }
@@ -206,11 +206,11 @@ extension ThunderstormLibraryBackup {
     /// Never touches the switch that allows shell commands: until the user
     /// turns it on here, the commands wait in Settings and run nowhere.
     private static func bringInShellCommands(
-        _ incoming: [ThunderstormCustomCommand],
-        context: ThunderstormBackupContext
-    ) -> ThunderstormBackupOutcome {
-        let store = ThunderstormCustomCommandStore.shared
-        var outcome = ThunderstormBackupOutcome()
+        _ incoming: [VelaCustomCommand],
+        context: VelaBackupContext
+    ) -> VelaBackupOutcome {
+        let store = VelaCustomCommandStore.shared
+        var outcome = VelaBackupOutcome()
         var names = Set(store.commands.map { $0.name.lowercased() })
         for var command in incoming {
             guard command.isComplete else {
@@ -265,8 +265,8 @@ extension ThunderstormLibraryBackup {
     /// every script command in the scripts folder, as text, and the folder
     /// itself when the user picked one.
     private static func registerScripts() {
-        register(ThunderstormBackupCategory(
-            id: ThunderstormBackupCategoryID.scripts,
+        register(VelaBackupCategory(
+            id: VelaBackupCategoryID.scripts,
             order: 40,
             title: { String(localized: "Script commands") },
             runsCode: true,
@@ -274,20 +274,20 @@ extension ThunderstormLibraryBackup {
             localCount: {
                 // Read on the spot only when no read has landed yet: an
                 // empty folder is not read again on every count.
-                let provider = ThunderstormScriptCommandProvider.shared
+                let provider = VelaScriptCommandProvider.shared
                 if !provider.hasScanned { provider.rescan(waiting: true) }
                 return provider.scripts.count
             },
-            export: { ThunderstormLibraryBackup.exportScripts() },
+            export: { VelaLibraryBackup.exportScripts() },
             count: { (($0 as? [String: Any])?["files"] as? [Any])?.count ?? 0 },
             restore: { payload, context in
-                await ThunderstormLibraryBackup.bringInScripts(payload, context: context)
+                await VelaLibraryBackup.bringInScripts(payload, context: context)
             }
         ))
     }
 
     private static func exportScripts() -> Any? {
-        let provider = ThunderstormScriptCommandProvider.shared
+        let provider = VelaScriptCommandProvider.shared
         if !provider.hasScanned { provider.rescan(waiting: true) }
         let root = provider.folder
         let fileManager = FileManager.default
@@ -307,7 +307,7 @@ extension ThunderstormLibraryBackup {
             ))
         }
         var part: [String: Any] = ["root": root.path]
-        if let custom = UserDefaults.standard.string(forKey: ThunderstormScriptCommandProvider.folderKey), !custom.isEmpty {
+        if let custom = UserDefaults.standard.string(forKey: VelaScriptCommandProvider.folderKey), !custom.isEmpty {
             part["customFolder"] = (custom as NSString).abbreviatingWithTildeInPath
         }
         guard !files.isEmpty || part["customFolder"] != nil else { return nil }
@@ -315,14 +315,14 @@ extension ThunderstormLibraryBackup {
         return part
     }
 
-    private static func bringInScripts(_ payload: Any, context: ThunderstormBackupContext) async -> ThunderstormBackupOutcome {
-        var outcome = ThunderstormBackupOutcome()
+    private static func bringInScripts(_ payload: Any, context: VelaBackupContext) async -> VelaBackupOutcome {
+        var outcome = VelaBackupOutcome()
         guard let part = payload as? [String: Any] else { return outcome }
-        let provider = ThunderstormScriptCommandProvider.shared
+        let provider = VelaScriptCommandProvider.shared
         // The backup's own scripts folder, when it is on this Mac and this
         // Mac uses the default one.
         if let custom = part["customFolder"] as? String,
-           (UserDefaults.standard.string(forKey: ThunderstormScriptCommandProvider.folderKey) ?? "").isEmpty,
+           (UserDefaults.standard.string(forKey: VelaScriptCommandProvider.folderKey) ?? "").isEmpty,
            let folder = existingFolder(custom) {
             provider.setFolder(folder)
         }
@@ -393,22 +393,22 @@ extension ThunderstormLibraryBackup {
 
     private static func registerWindowLayouts() {
         registerList(
-            id: ThunderstormBackupCategoryID.windowLayouts,
+            id: VelaBackupCategoryID.windowLayouts,
             order: 50,
             title: { String(localized: "Window layouts") },
-            items: { ThunderstormWindowLayoutStore.shared.layouts },
+            items: { VelaWindowLayoutStore.shared.layouts },
             bringIn: { incoming, context in
-                ThunderstormLibraryBackup.bringInWindowLayouts(incoming, context: context)
+                VelaLibraryBackup.bringInWindowLayouts(incoming, context: context)
             }
         )
     }
 
     private static func bringInWindowLayouts(
-        _ incoming: [ThunderstormWindowLayout],
-        context: ThunderstormBackupContext
-    ) -> ThunderstormBackupOutcome {
-        let store = ThunderstormWindowLayoutStore.shared
-        var outcome = ThunderstormBackupOutcome()
+        _ incoming: [VelaWindowLayout],
+        context: VelaBackupContext
+    ) -> VelaBackupOutcome {
+        let store = VelaWindowLayoutStore.shared
+        var outcome = VelaBackupOutcome()
         var names = Set(store.layouts.map { $0.name.lowercased() })
         for var layout in incoming {
             if let same = store.layouts.first(where: {
@@ -427,7 +427,7 @@ extension ThunderstormLibraryBackup {
                     var slot = slot
                     if let opens = slot.opens {
                         let remapped = context.remap(opens)
-                        slot.opens = ThunderstormQuicklinkOpener.isPath(remapped) && !ThunderstormLibraryBackup.pathIsHere(remapped)
+                        slot.opens = VelaQuicklinkOpener.isPath(remapped) && !VelaLibraryBackup.pathIsHere(remapped)
                             ? nil
                             : remapped
                     }
@@ -452,7 +452,7 @@ extension ThunderstormLibraryBackup {
     }
 
     /// The windows a layout places and where, without its ids.
-    private static func layoutSignature(_ layout: ThunderstormWindowLayout) -> String {
+    private static func layoutSignature(_ layout: VelaWindowLayout) -> String {
         layout.displays.map { display in
             display.id + ":" + display.slots.map { slot in
                 let cell = slot.cell
@@ -463,24 +463,24 @@ extension ThunderstormLibraryBackup {
 
     private static func registerWorkspaces() {
         registerList(
-            id: ThunderstormBackupCategoryID.workspaces,
+            id: VelaBackupCategoryID.workspaces,
             order: 60,
             title: { String(localized: "Workspaces") },
-            items: { ThunderstormWorkspaceStore.shared.workspaces },
+            items: { VelaWorkspaceStore.shared.workspaces },
             bringIn: { incoming, context in
-                ThunderstormLibraryBackup.bringInWorkspaces(incoming, context: context)
+                VelaLibraryBackup.bringInWorkspaces(incoming, context: context)
             }
         )
     }
 
     private static func bringInWorkspaces(
-        _ incoming: [ThunderstormWorkspace],
-        context: ThunderstormBackupContext
-    ) -> ThunderstormBackupOutcome {
-        let store = ThunderstormWorkspaceStore.shared
-        var outcome = ThunderstormBackupOutcome()
+        _ incoming: [VelaWorkspace],
+        context: VelaBackupContext
+    ) -> VelaBackupOutcome {
+        let store = VelaWorkspaceStore.shared
+        var outcome = VelaBackupOutcome()
         var names = Set(store.workspaces.map { $0.name.lowercased() })
-        func signature(_ workspace: ThunderstormWorkspace) -> String {
+        func signature(_ workspace: VelaWorkspace) -> String {
             workspace.members.map { "\($0.bundleID)|\($0.windowTitle ?? "")" }.joined(separator: ";")
         }
         for var workspace in incoming {
@@ -511,25 +511,25 @@ extension ThunderstormLibraryBackup {
 
     /// Entry id -> its aliases and whether it is hidden, hotkeys apart.
     private static func registerAliases() {
-        register(ThunderstormBackupCategory(
-            id: ThunderstormBackupCategoryID.aliases,
+        register(VelaBackupCategory(
+            id: VelaBackupCategoryID.aliases,
             order: 100,
             title: { String(localized: "Aliases and hidden items") },
-            localCount: { ThunderstormLibraryBackup.aliasRecords().count },
+            localCount: { VelaLibraryBackup.aliasRecords().count },
             export: {
-                let records = ThunderstormLibraryBackup.aliasRecords()
-                return records.isEmpty ? nil : ThunderstormLibraryBackup.jsonValue(records)
+                let records = VelaLibraryBackup.aliasRecords()
+                return records.isEmpty ? nil : VelaLibraryBackup.jsonValue(records)
             },
             count: { ($0 as? [String: Any])?.count ?? 0 },
             restore: { payload, context in
-                ThunderstormLibraryBackup.bringInAliases(payload, context: context)
+                VelaLibraryBackup.bringInAliases(payload, context: context)
             }
         ))
     }
 
-    private static func aliasRecords() -> [String: ThunderstormEntryRecord] {
-        var records: [String: ThunderstormEntryRecord] = [:]
-        for (entryID, record) in ThunderstormEntryStore.shared.exportRecords() where !record.aliases.isEmpty || record.isHidden {
+    private static func aliasRecords() -> [String: VelaEntryRecord] {
+        var records: [String: VelaEntryRecord] = [:]
+        for (entryID, record) in VelaEntryStore.shared.exportRecords() where !record.aliases.isEmpty || record.isHidden {
             var copy = record
             copy.hotkey = nil
             records[entryID] = copy
@@ -539,13 +539,13 @@ extension ThunderstormLibraryBackup {
 
     /// Adds aliases and hides entries; an alias another entry has here
     /// stays with it.
-    private static func bringInAliases(_ payload: Any, context: ThunderstormBackupContext) -> ThunderstormBackupOutcome {
-        var outcome = ThunderstormBackupOutcome()
+    private static func bringInAliases(_ payload: Any, context: VelaBackupContext) -> VelaBackupOutcome {
+        var outcome = VelaBackupOutcome()
         guard let raw = payload as? [String: Any] else { return outcome }
-        let store = ThunderstormEntryStore.shared
-        var incoming: [String: ThunderstormEntryRecord] = [:]
+        let store = VelaEntryStore.shared
+        var incoming: [String: VelaEntryRecord] = [:]
         for (rawID, value) in raw {
-            guard var record = decode(ThunderstormEntryRecord.self, from: value) else { continue }
+            guard var record = decode(VelaEntryRecord.self, from: value) else { continue }
             let entryID = context.remap(rawID)
             guard entryIsHere(entryID) else {
                 outcome.missing += 1
@@ -567,7 +567,7 @@ extension ThunderstormLibraryBackup {
                 continue
             }
             let have = Set((new?.aliases ?? []).map { $0.lowercased() })
-            let wanted = Set(record.aliases.map { ThunderstormEntryStore.sanitizedAlias($0).lowercased() })
+            let wanted = Set(record.aliases.map { VelaEntryStore.sanitizedAlias($0).lowercased() })
             if wanted.isSubset(of: have) {
                 outcome.skipped += 1
             } else {
@@ -581,39 +581,39 @@ extension ThunderstormLibraryBackup {
     // MARK: - Hotkeys
 
     private static func registerHotkeys() {
-        register(ThunderstormBackupCategory(
-            id: ThunderstormBackupCategoryID.hotkeys,
+        register(VelaBackupCategory(
+            id: VelaBackupCategoryID.hotkeys,
             order: 105,
             title: { String(localized: "Hotkeys") },
-            localCount: { ThunderstormEntryStore.shared.hotkeys.count },
+            localCount: { VelaEntryStore.shared.hotkeys.count },
             export: {
-                var records: [String: ThunderstormBackupHotkeyRecord] = [:]
-                let store = ThunderstormEntryStore.shared
+                var records: [String: VelaBackupHotkeyRecord] = [:]
+                let store = VelaEntryStore.shared
                 for (entryID, hotkey) in store.hotkeys {
-                    records[entryID] = ThunderstormBackupHotkeyRecord(hotkey: hotkey, title: store.record(for: entryID)?.title)
+                    records[entryID] = VelaBackupHotkeyRecord(hotkey: hotkey, title: store.record(for: entryID)?.title)
                 }
-                return records.isEmpty ? nil : ThunderstormLibraryBackup.jsonValue(records)
+                return records.isEmpty ? nil : VelaLibraryBackup.jsonValue(records)
             },
             count: { ($0 as? [String: Any])?.count ?? 0 },
             restore: { payload, context in
-                ThunderstormLibraryBackup.bringInHotkeys(payload, context: context)
+                VelaLibraryBackup.bringInHotkeys(payload, context: context)
             }
         ))
     }
 
     /// Gives an entry its hotkey when it has none here and the chord is not
     /// taken (by another entry or by the launcher itself).
-    private static func bringInHotkeys(_ payload: Any, context: ThunderstormBackupContext) -> ThunderstormBackupOutcome {
-        var outcome = ThunderstormBackupOutcome()
+    private static func bringInHotkeys(_ payload: Any, context: VelaBackupContext) -> VelaBackupOutcome {
+        var outcome = VelaBackupOutcome()
         guard let raw = payload as? [String: Any] else { return outcome }
-        let store = ThunderstormEntryStore.shared
+        let store = VelaEntryStore.shared
         var taken = Array(store.hotkeys.values)
-        if let data = UserDefaults.standard.data(forKey: AppPreferenceKey.thunderstormShortcut),
+        if let data = UserDefaults.standard.data(forKey: AppPreferenceKey.velaShortcut),
            let launcher = try? JSONDecoder().decode(SavedShortcut.self, from: data) {
             taken.append(launcher)
         }
         for rawID in raw.keys.sorted() {
-            guard let value = raw[rawID], let record = decode(ThunderstormBackupHotkeyRecord.self, from: value) else { continue }
+            guard let value = raw[rawID], let record = decode(VelaBackupHotkeyRecord.self, from: value) else { continue }
             let entryID = context.remap(rawID)
             guard entryIsHere(entryID) else {
                 outcome.missing += 1
@@ -638,32 +638,32 @@ extension ThunderstormLibraryBackup {
     // MARK: - Favourites
 
     /// Library data a mirrored category keeps in the defaults rather than in
-    /// a library file, so no `ThunderstormLibrary.didChange` follows a change
+    /// a library file, so no `VelaLibrary.didChange` follows a change
     /// to it: the readable copy watches these keys beside the settings
-    /// (`ThunderstormBackupMirror`). A category that keeps its data in the
+    /// (`VelaBackupMirror`). A category that keeps its data in the
     /// defaults adds its key here.
     static var mirroredDefaultsKeys: [String] {
-        [ThunderstormFavoritesStore.storageKey]
+        [VelaFavoritesStore.storageKey]
     }
 
     private static func registerFavorites() {
         registerList(
-            id: ThunderstormBackupCategoryID.favorites,
+            id: VelaBackupCategoryID.favorites,
             order: 110,
             title: { String(localized: "Favorites") },
-            items: { ThunderstormFavoritesStore.shared.keys },
-            bringIn: { (incoming: [String], context: ThunderstormBackupContext) -> ThunderstormBackupOutcome in
-                var outcome = ThunderstormBackupOutcome()
+            items: { VelaFavoritesStore.shared.keys },
+            bringIn: { (incoming: [String], context: VelaBackupContext) -> VelaBackupOutcome in
+                var outcome = VelaBackupOutcome()
                 var wanted: [String] = []
                 for rawID in incoming {
                     let entryID = context.remap(rawID)
-                    guard ThunderstormLibraryBackup.entryIsHere(entryID) else {
+                    guard VelaLibraryBackup.entryIsHere(entryID) else {
                         outcome.missing += 1
                         continue
                     }
                     wanted.append(entryID)
                 }
-                let added = ThunderstormFavoritesStore.shared.add(entryIDs: wanted)
+                let added = VelaFavoritesStore.shared.add(entryIDs: wanted)
                 outcome.added = added
                 outcome.skipped = wanted.count - added
                 return outcome
@@ -677,23 +677,23 @@ extension ThunderstormLibraryBackup {
     /// how often and when, what each query was answered with, and which
     /// fallback each kind of search picked. Replaces this Mac's on import.
     private static func registerLearnedRanking() {
-        register(ThunderstormBackupCategory(
-            id: ThunderstormBackupCategoryID.learnedRanking,
+        register(VelaBackupCategory(
+            id: VelaBackupCategoryID.learnedRanking,
             order: 120,
             title: { String(localized: "Ranking by use") },
             isMirrored: false,
             replacesOnImport: true,
-            localCount: { ThunderstormUsageStore.shared.learnedRankingForBackup().records.count },
+            localCount: { VelaUsageStore.shared.learnedRankingForBackup().records.count },
             export: {
-                let learned = ThunderstormUsageStore.shared.learnedRankingForBackup()
+                let learned = VelaUsageStore.shared.learnedRankingForBackup()
                 var part: [String: Any] = [:]
-                if !learned.records.isEmpty, let records = ThunderstormLibraryBackup.jsonValue(learned.records) {
+                if !learned.records.isEmpty, let records = VelaLibraryBackup.jsonValue(learned.records) {
                     part["records"] = records
                 }
-                if !learned.picks.isEmpty, let picks = ThunderstormLibraryBackup.jsonValue(learned.picks) {
+                if !learned.picks.isEmpty, let picks = VelaLibraryBackup.jsonValue(learned.picks) {
                     part["picks"] = picks
                 }
-                if let data = ThunderstormFallbackLearning.shared.backupData(),
+                if let data = VelaFallbackLearning.shared.backupData(),
                    let picks = try? JSONSerialization.jsonObject(with: data) {
                     part["fallbackPicks"] = picks
                 }
@@ -701,27 +701,27 @@ extension ThunderstormLibraryBackup {
             },
             count: { (($0 as? [String: Any])?["records"] as? [String: Any])?.count ?? 0 },
             restore: { payload, context in
-                ThunderstormLibraryBackup.bringInLearnedRanking(payload, context: context)
+                VelaLibraryBackup.bringInLearnedRanking(payload, context: context)
             }
         ))
     }
 
-    private static func bringInLearnedRanking(_ payload: Any, context: ThunderstormBackupContext) -> ThunderstormBackupOutcome {
-        var outcome = ThunderstormBackupOutcome()
+    private static func bringInLearnedRanking(_ payload: Any, context: VelaBackupContext) -> VelaBackupOutcome {
+        var outcome = VelaBackupOutcome()
         guard let original = payload as? [String: Any] else { return outcome }
         // Keys name items by id and scripts by path: as they read here.
         let part = context.remapJSON(original) as? [String: Any] ?? original
-        var records: [String: ThunderstormUsageRecord] = [:]
+        var records: [String: VelaUsageRecord] = [:]
         for (key, value) in part["records"] as? [String: Any] ?? [:] {
-            if let record = decode(ThunderstormUsageRecord.self, from: value) { records[key] = record }
+            if let record = decode(VelaUsageRecord.self, from: value) { records[key] = record }
         }
-        var picks: [String: [String: ThunderstormQueryPick]] = [:]
+        var picks: [String: [String: VelaQueryPick]] = [:]
         for (query, value) in part["picks"] as? [String: Any] ?? [:] {
-            if let answers = decode([String: ThunderstormQueryPick].self, from: value), !answers.isEmpty { picks[query] = answers }
+            if let answers = decode([String: VelaQueryPick].self, from: value), !answers.isEmpty { picks[query] = answers }
         }
-        ThunderstormUsageStore.shared.replaceLearnedRanking(records: records, picks: picks)
+        VelaUsageStore.shared.replaceLearnedRanking(records: records, picks: picks)
         if let fallbackPicks = part["fallbackPicks"], let data = jsonData(fallbackPicks) {
-            ThunderstormFallbackLearning.shared.replace(withBackupData: data)
+            VelaFallbackLearning.shared.replace(withBackupData: data)
         }
         outcome.replaced = true
         return outcome
@@ -731,15 +731,15 @@ extension ThunderstormLibraryBackup {
 
     private static func registerCalculatorHistory() {
         registerList(
-            id: ThunderstormBackupCategoryID.calculatorHistory,
+            id: VelaBackupCategoryID.calculatorHistory,
             order: 130,
             title: { String(localized: "Calculator history") },
             isMirrored: false,
-            items: { ThunderstormCalculatorHistory.shared.entries },
-            bringIn: { (incoming: [ThunderstormCalculation], _: ThunderstormBackupContext) -> ThunderstormBackupOutcome in
-                let history = ThunderstormCalculatorHistory.shared
+            items: { VelaCalculatorHistory.shared.entries },
+            bringIn: { (incoming: [VelaCalculation], _: VelaBackupContext) -> VelaBackupOutcome in
+                let history = VelaCalculatorHistory.shared
                 var merged = history.entries
-                var outcome = ThunderstormBackupOutcome()
+                var outcome = VelaBackupOutcome()
                 for entry in incoming {
                     if merged.contains(where: { $0.expression == entry.expression && $0.answer == entry.answer }) {
                         outcome.skipped += 1
@@ -764,41 +764,41 @@ extension ThunderstormLibraryBackup {
         var tags: [String: [String]]?
     }
 
-    private static let emojiRecentsKey = "thunderstormEmojiRecents"
-    private static let emojiCountsKey = "thunderstormEmojiCounts"
+    private static let emojiRecentsKey = "velaEmojiRecents"
+    private static let emojiCountsKey = "velaEmojiCounts"
     private static let emojiRecentsLimit = 64
 
     /// The emoji picked lately and how often, and the words added to find
     /// them by.
     private static func registerEmoji() {
-        register(ThunderstormBackupCategory(
-            id: ThunderstormBackupCategoryID.emoji,
+        register(VelaBackupCategory(
+            id: VelaBackupCategoryID.emoji,
             order: 140,
             title: { String(localized: "Emoji history") },
             isMirrored: false,
-            localCount: { (UserDefaults.standard.dictionary(forKey: ThunderstormLibraryBackup.emojiCountsKey) ?? [:]).count },
+            localCount: { (UserDefaults.standard.dictionary(forKey: VelaLibraryBackup.emojiCountsKey) ?? [:]).count },
             export: {
                 let defaults = UserDefaults.standard
                 let part = EmojiPart(
-                    recents: defaults.stringArray(forKey: ThunderstormLibraryBackup.emojiRecentsKey),
-                    counts: defaults.dictionary(forKey: ThunderstormLibraryBackup.emojiCountsKey) as? [String: Int],
-                    tags: ThunderstormEmojiCustomTags.allTags()
+                    recents: defaults.stringArray(forKey: VelaLibraryBackup.emojiRecentsKey),
+                    counts: defaults.dictionary(forKey: VelaLibraryBackup.emojiCountsKey) as? [String: Int],
+                    tags: VelaEmojiCustomTags.allTags()
                 )
                 let isEmpty = (part.recents ?? []).isEmpty && (part.counts ?? [:]).isEmpty && (part.tags ?? [:]).isEmpty
-                return isEmpty ? nil : ThunderstormLibraryBackup.jsonValue(part)
+                return isEmpty ? nil : VelaLibraryBackup.jsonValue(part)
             },
             count: { payload in
                 guard let part = payload as? [String: Any] else { return 0 }
                 return max((part["counts"] as? [String: Any])?.count ?? 0, (part["recents"] as? [Any])?.count ?? 0)
             },
             restore: { payload, _ in
-                ThunderstormLibraryBackup.bringInEmoji(payload)
+                VelaLibraryBackup.bringInEmoji(payload)
             }
         ))
     }
 
-    private static func bringInEmoji(_ payload: Any) -> ThunderstormBackupOutcome {
-        var outcome = ThunderstormBackupOutcome()
+    private static func bringInEmoji(_ payload: Any) -> VelaBackupOutcome {
+        var outcome = VelaBackupOutcome()
         guard let part = decode(EmojiPart.self, from: payload) else { return outcome }
         let defaults = UserDefaults.standard
         // Recent: this Mac's first, then the backup's it does not have.
@@ -817,7 +817,7 @@ extension ThunderstormLibraryBackup {
         defaults.set(counts, forKey: emojiCountsKey)
         for (emoji, tags) in part.tags ?? [:] {
             for tag in tags {
-                if ThunderstormEmojiCustomTags.add(tag, for: emoji) { outcome.added += 1 } else { outcome.skipped += 1 }
+                if VelaEmojiCustomTags.add(tag, for: emoji) { outcome.added += 1 } else { outcome.skipped += 1 }
             }
         }
         return outcome
@@ -843,36 +843,36 @@ extension ThunderstormLibraryBackup {
     private static let clipboardEntrySizeLimit = 1024 * 1024
 
     private static func registerClipboard() {
-        register(ThunderstormBackupCategory(
-            id: ThunderstormBackupCategoryID.clipboardPins,
+        register(VelaBackupCategory(
+            id: VelaBackupCategoryID.clipboardPins,
             order: 150,
             title: { String(localized: "Pinned clipboard items") },
             isMirrored: false,
-            localCount: { ThunderstormLibraryBackup.clipRecords(pinned: true).count },
+            localCount: { VelaLibraryBackup.clipRecords(pinned: true).count },
             export: {
-                let records = ThunderstormLibraryBackup.clipRecords(pinned: true)
-                return records.isEmpty ? nil : ThunderstormLibraryBackup.jsonValue(records)
+                let records = VelaLibraryBackup.clipRecords(pinned: true)
+                return records.isEmpty ? nil : VelaLibraryBackup.jsonValue(records)
             },
             count: { ($0 as? [Any])?.count ?? 0 },
             restore: { payload, _ in
-                await ThunderstormLibraryBackup.bringInClips(ThunderstormLibraryBackup.decodeList(ClipRecord.self, from: payload))
+                await VelaLibraryBackup.bringInClips(VelaLibraryBackup.decodeList(ClipRecord.self, from: payload))
             }
         ))
         // Off for export until ticked: a history holds whatever was copied.
-        register(ThunderstormBackupCategory(
-            id: ThunderstormBackupCategoryID.clipboardHistory,
+        register(VelaBackupCategory(
+            id: VelaBackupCategoryID.clipboardHistory,
             order: 160,
             title: { String(localized: "Clipboard history") },
             exportedByDefault: false,
             isMirrored: false,
-            localCount: { ThunderstormLibraryBackup.clipRecords(pinned: false).count },
+            localCount: { VelaLibraryBackup.clipRecords(pinned: false).count },
             export: {
-                let records = ThunderstormLibraryBackup.clipRecords(pinned: false)
-                return records.isEmpty ? nil : ThunderstormLibraryBackup.jsonValue(records)
+                let records = VelaLibraryBackup.clipRecords(pinned: false)
+                return records.isEmpty ? nil : VelaLibraryBackup.jsonValue(records)
             },
             count: { ($0 as? [Any])?.count ?? 0 },
             restore: { payload, _ in
-                await ThunderstormLibraryBackup.bringInClips(ThunderstormLibraryBackup.decodeList(ClipRecord.self, from: payload))
+                await VelaLibraryBackup.bringInClips(VelaLibraryBackup.decodeList(ClipRecord.self, from: payload))
             }
         ))
     }
@@ -902,11 +902,11 @@ extension ThunderstormLibraryBackup {
 
     /// Through the clipboard's own import: its privacy rules, excluded
     /// apps and history limits apply, and duplicates are skipped.
-    private static func bringInClips(_ records: [ClipRecord]) async -> ThunderstormBackupOutcome {
+    private static func bringInClips(_ records: [ClipRecord]) async -> VelaBackupOutcome {
         let manager = ClipboardManager.shared
         await manager.awaitPersistedHistoryRestoredForSync()
         guard manager.isSafeToExportForSync else {
-            return ThunderstormBackupOutcome(failure: String(localized: "Clipboard history is still loading. Try again in a moment."))
+            return VelaBackupOutcome(failure: String(localized: "Clipboard history is still loading. Try again in a moment."))
         }
         var batch = ClipboardImportReader.Batch()
         for record in records {
@@ -931,8 +931,8 @@ extension ThunderstormLibraryBackup {
     }
 
     /// The clipboard import's counts as an outcome.
-    static func clipboardOutcome(_ summary: ClipboardManager.ImportSummary) -> ThunderstormBackupOutcome {
-        var outcome = ThunderstormBackupOutcome()
+    static func clipboardOutcome(_ summary: ClipboardManager.ImportSummary) -> VelaBackupOutcome {
+        var outcome = VelaBackupOutcome()
         outcome.added = summary.imported
         outcome.skipped = summary.duplicates
         outcome.leftOut = summary.privacy + summary.limited + summary.unsupported
@@ -960,7 +960,7 @@ extension ThunderstormLibraryBackup {
 
 /// One entry's hotkey in a backup, with the entry's name for the Shortcuts
 /// page while the entry itself is not here.
-struct ThunderstormBackupHotkeyRecord: Codable, Sendable {
+struct VelaBackupHotkeyRecord: Codable, Sendable {
     var hotkey: SavedShortcut
     var title: String?
 }

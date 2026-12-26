@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMCPConnection.swift
+//  VelaMCPConnection.swift
 //  Droppy
 //
 //  One MCP server, spoken to as the Model Context Protocol's public
@@ -18,7 +18,7 @@ import DroppyKit
 
 import Foundation
 
-struct ThunderstormMCPError: LocalizedError, Sendable {
+struct VelaMCPError: LocalizedError, Sendable {
     let message: String
     /// The server wants the user to sign in (Settings, the server's page).
     var needsSignIn = false
@@ -27,20 +27,20 @@ struct ThunderstormMCPError: LocalizedError, Sendable {
 }
 
 /// A tool a server offers.
-struct ThunderstormMCPToolInfo: Sendable {
+struct VelaMCPToolInfo: Sendable {
     let name: String
     let description: String
-    let inputSchema: ThunderstormJSON
+    let inputSchema: VelaJSON
 }
 
-actor ThunderstormMCPConnection {
+actor VelaMCPConnection {
     enum Endpoint: Sendable {
         case local(command: String, environment: [String: String])
         case remote(url: URL, headers: [String: String], serverID: UUID, usesOAuth: Bool)
     }
 
     private enum ProcessEvent: Sendable {
-        case message(ThunderstormJSON)
+        case message(VelaJSON)
         case ended(Int32, String)
     }
 
@@ -52,9 +52,9 @@ actor ThunderstormMCPConnection {
     private(set) var isOpen = false
     private var transportOpen = false
 
-    private var process: ThunderstormAIProcess?
+    private var process: VelaAIProcess?
     private var reader: Task<Void, Never>?
-    private var pending: [Int: OneShotContinuation<ThunderstormJSON, any Error>] = [:]
+    private var pending: [Int: OneShotContinuation<VelaJSON, any Error>] = [:]
     private var transmissions: [Int: Task<Void, Never>] = [:]
     private var deadlines: [Int: Task<Void, Never>] = [:]
     private var nextID = 1
@@ -91,8 +91,8 @@ actor ThunderstormMCPConnection {
         guard !isOpen else { return }
         if case .local(let command, let environment) = endpoint {
             let (stream, continuation) = AsyncStream<ProcessEvent>.makeStream()
-            let splitter = ThunderstormMCPLineSplitter()
-            let process = ThunderstormAIProcess(
+            let splitter = VelaMCPLineSplitter()
+            let process = VelaAIProcess(
                 shellCommand: Self.execCommand(command),
                 environment: environment,
                 workingDirectory: FileManager.default.homeDirectoryForCurrentUser
@@ -101,7 +101,7 @@ actor ThunderstormMCPConnection {
                 for line in splitter.feed(text) {
                     guard let data = line.data(using: .utf8),
                           let object = try? JSONSerialization.jsonObject(with: data) else { continue }
-                    continuation.yield(.message(ThunderstormJSON(any: object)))
+                    continuation.yield(.message(VelaJSON(any: object)))
                 }
             }
             process.onExit = { status, tail in
@@ -112,7 +112,7 @@ actor ThunderstormMCPConnection {
             do {
                 try process.start()
             } catch {
-                throw ThunderstormMCPError(message: String(localized: "\(name) could not start."))
+                throw VelaMCPError(message: String(localized: "\(name) could not start."))
             }
             self.process = process
             reader = Task { [weak self] in
@@ -148,7 +148,7 @@ actor ThunderstormMCPConnection {
         isOpen = false
         transportOpen = false
         for id in Array(pending.keys) {
-            finish(id, .failure(ThunderstormMCPError(message: String(localized: "\(name) was stopped."))))
+            finish(id, .failure(VelaMCPError(message: String(localized: "\(name) was stopped."))))
         }
         reader?.cancel()
         reader = nil
@@ -164,7 +164,7 @@ actor ThunderstormMCPConnection {
             request.httpMethod = "DELETE"
             request.setValue(sessionID, forHTTPHeaderField: "Mcp-Session-Id")
             for (header, value) in headers { request.setValue(value, forHTTPHeaderField: header) }
-            Task.detached { _ = try? await ThunderstormAIHTTP.session.data(for: request) }
+            Task.detached { _ = try? await VelaAIHTTP.session.data(for: request) }
         }
         sessionID = nil
     }
@@ -179,21 +179,21 @@ actor ThunderstormMCPConnection {
             ? String(localized: "\(name) stopped.")
             : String(localized: "\(name) stopped.") + " " + String(detail.prefix(300))
         for id in Array(pending.keys) {
-            finish(id, .failure(ThunderstormMCPError(message: message)))
+            finish(id, .failure(VelaMCPError(message: message)))
         }
     }
 
     // MARK: Tools
 
-    func listTools() async throws -> [ThunderstormMCPToolInfo] {
-        var tools: [ThunderstormMCPToolInfo] = []
+    func listTools() async throws -> [VelaMCPToolInfo] {
+        var tools: [VelaMCPToolInfo] = []
         var cursor: String?
         repeat {
-            let params: ThunderstormJSON? = cursor.map { .object(["cursor": .string($0)]) }
+            let params: VelaJSON? = cursor.map { .object(["cursor": .string($0)]) }
             let result = try await request("tools/list", params: params, timeout: 60)
             for tool in result["tools"]?.array ?? [] {
                 guard let name = tool["name"]?.string else { continue }
-                tools.append(ThunderstormMCPToolInfo(
+                tools.append(VelaMCPToolInfo(
                     name: name,
                     description: tool["description"]?.string ?? tool["title"]?.string ?? "",
                     inputSchema: tool["inputSchema"] ?? .object(["type": .string("object"), "properties": .object([:])])
@@ -205,7 +205,7 @@ actor ThunderstormMCPConnection {
     }
 
     /// The tool's answer as text, and whether it reports an error.
-    func callTool(_ name: String, arguments: ThunderstormJSON) async throws -> (text: String, isError: Bool) {
+    func callTool(_ name: String, arguments: VelaJSON) async throws -> (text: String, isError: Bool) {
         let result = try await request("tools/call", params: .object([
             "name": .string(name),
             "arguments": arguments,
@@ -229,26 +229,26 @@ actor ThunderstormMCPConnection {
             }
         }
         if pieces.isEmpty, let structured = result["structuredContent"], !structured.isNull {
-            pieces.append(structured.thunderstormAIString())
+            pieces.append(structured.velaAIString())
         }
         return (pieces.joined(separator: "\n"), result["isError"]?.bool ?? false)
     }
 
     // MARK: JSON-RPC
 
-    func request(_ method: String, params: ThunderstormJSON? = nil, timeout: TimeInterval) async throws -> ThunderstormJSON {
+    func request(_ method: String, params: VelaJSON? = nil, timeout: TimeInterval) async throws -> VelaJSON {
         try Task.checkCancellation()
-        guard transportOpen else { throw ThunderstormMCPError(message: String(localized: "\(name) is not running.")) }
+        guard transportOpen else { throw VelaMCPError(message: String(localized: "\(name) is not running.")) }
         lastUsed = Date()
         let id = nextID
         nextID += 1
-        var body: [String: ThunderstormJSON] = [
+        var body: [String: VelaJSON] = [
             "jsonrpc": .string("2.0"),
             "id": .number(Double(id)),
             "method": .string(method),
         ]
         if let params { body["params"] = params }
-        let message = ThunderstormJSON.object(body)
+        let message = VelaJSON.object(body)
         let serverName = name
         return try await withTaskCancellationHandler {
             try await withOneShotThrowingContinuation { continuation in
@@ -258,7 +258,7 @@ actor ThunderstormMCPConnection {
                     do {
                         try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
                     } catch { return }
-                    self.finish(id, .failure(ThunderstormMCPError(message: String(localized: "\(serverName) did not answer in time."))))
+                    self.finish(id, .failure(VelaMCPError(message: String(localized: "\(serverName) did not answer in time."))))
                 }
             }
         } onCancel: {
@@ -266,13 +266,13 @@ actor ThunderstormMCPConnection {
         }
     }
 
-    private func notify(_ method: String, params: ThunderstormJSON? = nil) async throws {
-        var body: [String: ThunderstormJSON] = ["jsonrpc": .string("2.0"), "method": .string(method)]
+    private func notify(_ method: String, params: VelaJSON? = nil) async throws {
+        var body: [String: VelaJSON] = ["jsonrpc": .string("2.0"), "method": .string(method)]
         if let params { body["params"] = params }
         try await transmit(.object(body))
     }
 
-    private func transmitRequest(_ message: ThunderstormJSON, id: Int) async {
+    private func transmitRequest(_ message: VelaJSON, id: Int) async {
         do {
             try Task.checkCancellation()
             try await transmit(message)
@@ -281,7 +281,7 @@ actor ThunderstormMCPConnection {
         }
     }
 
-    private func finish(_ id: Int, _ result: Result<ThunderstormJSON, Error>, receivedResponse: Bool = false) {
+    private func finish(_ id: Int, _ result: Result<VelaJSON, Error>, receivedResponse: Bool = false) {
         guard let continuation = pending.removeValue(forKey: id) else { return }
         let transmission = transmissions.removeValue(forKey: id)
         if receivedResponse, isLocal {
@@ -307,7 +307,7 @@ actor ThunderstormMCPConnection {
         }
     }
 
-    private func handle(_ message: ThunderstormJSON) async {
+    private func handle(_ message: VelaJSON) async {
         if case .array(let batch) = message {
             for entry in batch { await handle(entry) }
             return
@@ -315,7 +315,7 @@ actor ThunderstormMCPConnection {
         if let method = message["method"]?.string {
             // A request from the server; notifications need no answer.
             guard let id = message["id"], !id.isNull else { return }
-            let reply: ThunderstormJSON = method == "ping"
+            let reply: VelaJSON = method == "ping"
                 ? .object(["jsonrpc": .string("2.0"), "id": id, "result": .object([:])])
                 : .object(["jsonrpc": .string("2.0"), "id": id, "error": .object([
                     "code": .number(-32601),
@@ -324,9 +324,9 @@ actor ThunderstormMCPConnection {
             try? await transmit(reply)
             return
         }
-        guard let id = message["id"]?.thunderstormAIInt ?? message["id"]?.string.flatMap({ Int($0) }) else { return }
+        guard let id = message["id"]?.velaAIInt ?? message["id"]?.string.flatMap({ Int($0) }) else { return }
         if let error = message["error"], !error.isNull {
-            finish(id, .failure(ThunderstormMCPError(message: error["message"]?.string ?? String(localized: "\(name) reported an error."))), receivedResponse: true)
+            finish(id, .failure(VelaMCPError(message: error["message"]?.string ?? String(localized: "\(name) reported an error."))), receivedResponse: true)
         } else {
             finish(id, .success(message["result"] ?? .null), receivedResponse: true)
         }
@@ -334,30 +334,30 @@ actor ThunderstormMCPConnection {
 
     // MARK: Transports
 
-    private func transmit(_ message: ThunderstormJSON) async throws {
+    private func transmit(_ message: VelaJSON) async throws {
         try Task.checkCancellation()
         guard transportOpen else { throw CancellationError() }
         switch endpoint {
         case .local:
-            guard let process else { throw ThunderstormMCPError(message: String(localized: "\(name) is not running.")) }
-            try await process.writeAsync(message.thunderstormAIString() + "\n")
+            guard let process else { throw VelaMCPError(message: String(localized: "\(name) is not running.")) }
+            try await process.writeAsync(message.velaAIString() + "\n")
         case .remote(let url, let headers, let serverID, let usesOAuth):
             try await post(message, to: url, headers: headers, serverID: serverID, usesOAuth: usesOAuth)
         }
     }
 
-    private func post(_ message: ThunderstormJSON, to url: URL, headers: [String: String], serverID: UUID, usesOAuth: Bool) async throws {
+    private func post(_ message: VelaJSON, to url: URL, headers: [String: String], serverID: UUID, usesOAuth: Bool) async throws {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.httpBody = message.thunderstormAIData()
+        request.httpBody = message.velaAIData()
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
         request.setValue(Self.protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
         if let sessionID { request.setValue(sessionID, forHTTPHeaderField: "Mcp-Session-Id") }
         for (header, value) in headers { request.setValue(value, forHTTPHeaderField: header) }
         if usesOAuth {
-            guard let token = try await ThunderstormMCPOAuth.accessToken(serverID: serverID, resource: url) else {
-                throw ThunderstormMCPError(message: String(localized: "Sign in to \(name) in Settings, Vela, AI."), needsSignIn: true)
+            guard let token = try await VelaMCPOAuth.accessToken(serverID: serverID, resource: url) else {
+                throw VelaMCPError(message: String(localized: "Sign in to \(name) in Settings, Vela, AI."), needsSignIn: true)
             }
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         }
@@ -366,9 +366,9 @@ actor ThunderstormMCPConnection {
 
         let answer: (URLSession.AsyncBytes, URLResponse)
         do {
-            answer = try await ThunderstormAIHTTP.session.bytes(for: request)
+            answer = try await VelaAIHTTP.session.bytes(for: request)
         } catch {
-            throw ThunderstormAIHTTP.translate(error)
+            throw VelaAIHTTP.translate(error)
         }
         let (bytes, response) = answer
         try Task.checkCancellation()
@@ -381,7 +381,7 @@ actor ThunderstormMCPConnection {
         case 200..<300:
             break
         case 401:
-            throw ThunderstormMCPError(
+            throw VelaMCPError(
                 message: usesOAuth
                     ? String(localized: "Sign in to \(name) again in Settings, Vela, AI.")
                     : String(localized: "\(name) refused the request. Check its headers in Settings."),
@@ -393,7 +393,7 @@ actor ThunderstormMCPConnection {
                 body.append(byte)
                 if body.count > 16_384 { break }
             }
-            throw ThunderstormAIHTTP.failure(status: http.statusCode, body: body, providerName: name)
+            throw VelaAIHTTP.failure(status: http.statusCode, body: body, providerName: name)
         }
         guard http.statusCode != 202, http.statusCode != 204 else { return }
 
@@ -406,22 +406,22 @@ actor ThunderstormMCPConnection {
                 if payload.first == " " { payload = payload.dropFirst() }
                 guard let data = payload.data(using: .utf8),
                       let object = try? JSONSerialization.jsonObject(with: data) else { continue }
-                let json = ThunderstormJSON(any: object)
+                let json = VelaJSON(any: object)
                 await handle(json)
                 // The answer this POST was for has arrived.
-                if let id = message["id"]?.thunderstormAIInt, pending[id] == nil { break }
+                if let id = message["id"]?.velaAIInt, pending[id] == nil { break }
             }
         } else {
             var body = Data()
             for try await byte in bytes { body.append(byte) }
             guard !body.isEmpty, let object = try? JSONSerialization.jsonObject(with: body) else { return }
-            await handle(ThunderstormJSON(any: object))
+            await handle(VelaJSON(any: object))
         }
     }
 }
 
 /// Lines out of a stream of text, across chunk boundaries.
-final class ThunderstormMCPLineSplitter: @unchecked Sendable {
+final class VelaMCPLineSplitter: @unchecked Sendable {
     private let lock = NSLock()
     private var buffer = ""
 

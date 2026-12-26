@@ -1,19 +1,19 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionStore.swift
+//  VelaExtensionStore.swift
 //  Droppy
 //
-//  Extensions for Thunderstorm: browsing the public extension store,
+//  Extensions for Vela: browsing the public extension store,
 //  installing an extension's prebuilt bundle, the installed ones and their
 //  preferences.
 //
-//  An installed extension is a folder under `…/Thunderstorm/Extensions/
+//  An installed extension is a folder under `…/Vela/Extensions/
 //  Installed/<owner>.<name>` holding the store's bundle (one compiled
 //  script per command, `package.json`, `assets/`) and `store.json`, what the
 //  store said about it when it was installed. Source maps are dropped on
 //  install: they are most of the download and nothing here reads them.
 //
-//  Folders added in developer mode (`ThunderstormExtensionDeveloper`) are
+//  Folders added in developer mode (`VelaExtensionDeveloper`) are
 //  listed beside them and run from where they are.
 //
 
@@ -25,7 +25,7 @@ import Security
 
 // MARK: - Store listings
 
-struct ThunderstormStoreListing: Identifiable, Codable, Hashable, Sendable {
+struct VelaStoreListing: Identifiable, Codable, Hashable, Sendable {
     struct Person: Codable, Hashable, Sendable {
         let name: String?
         let handle: String?
@@ -94,7 +94,7 @@ struct ThunderstormStoreListing: Identifiable, Codable, Hashable, Sendable {
     }
 
     /// Whether `other` is a newer build of the same extension.
-    func isOlder(than other: ThunderstormStoreListing) -> Bool {
+    func isOlder(than other: VelaStoreListing) -> Bool {
         if let mine = commit_sha, let theirs = other.commit_sha {
             return mine != theirs && (other.updated_at ?? 0) >= (updated_at ?? 0)
         }
@@ -102,13 +102,13 @@ struct ThunderstormStoreListing: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
-private struct ThunderstormStorePage: Decodable {
-    let data: [ThunderstormStoreListing]
+private struct VelaStorePage: Decodable {
+    let data: [VelaStoreListing]
 }
 
 // MARK: - Manifests
 
-struct ThunderstormExtensionPreference: Codable, Hashable, Sendable {
+struct VelaExtensionPreference: Codable, Hashable, Sendable {
     struct Option: Codable, Hashable, Sendable {
         let title: String?
         let value: String?
@@ -121,7 +121,7 @@ struct ThunderstormExtensionPreference: Codable, Hashable, Sendable {
     let description: String?
     let placeholder: String?
     let required: Bool?
-    let `default`: ThunderstormJSONValueBox?
+    let `default`: VelaJSONValueBox?
     let data: [Option]?
 
     var displayTitle: String { title ?? label ?? name }
@@ -129,8 +129,8 @@ struct ThunderstormExtensionPreference: Codable, Hashable, Sendable {
 
 /// Decodes any JSON value, for defaults that may be a string, a bool or a
 /// number.
-struct ThunderstormJSONValueBox: Codable, Hashable, Sendable {
-    let value: ThunderstormJSON
+struct VelaJSONValueBox: Codable, Hashable, Sendable {
+    let value: VelaJSON
 
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
@@ -154,7 +154,7 @@ struct ThunderstormJSONValueBox: Codable, Hashable, Sendable {
     func hash(into hasher: inout Hasher) { hasher.combine(String(describing: value)) }
 }
 
-struct ThunderstormExtensionManifest: Codable, Sendable {
+struct VelaExtensionManifest: Codable, Sendable {
     struct Argument: Codable, Hashable, Sendable {
         let name: String
         /// "text", "password" or "dropdown".
@@ -162,7 +162,7 @@ struct ThunderstormExtensionManifest: Codable, Sendable {
         let placeholder: String?
         let required: Bool?
         /// A dropdown's options.
-        let data: [ThunderstormExtensionPreference.Option]?
+        let data: [VelaExtensionPreference.Option]?
     }
 
     struct Command: Codable, Hashable, Sendable {
@@ -174,7 +174,7 @@ struct ThunderstormExtensionManifest: Codable, Sendable {
         let icon: String?
         let keywords: [String]?
         let arguments: [Argument]?
-        let preferences: [ThunderstormExtensionPreference]?
+        let preferences: [VelaExtensionPreference]?
         let disabledByDefault: Bool?
         /// How often a no-view or menu bar command runs in the background:
         /// "90s", "10m", "1h", "1d".
@@ -202,16 +202,16 @@ struct ThunderstormExtensionManifest: Codable, Sendable {
     let description: String?
     let icon: String?
     let commands: [Command]
-    let preferences: [ThunderstormExtensionPreference]?
+    let preferences: [VelaExtensionPreference]?
 }
 
 // MARK: - Installed
 
-struct ThunderstormInstalledExtension: Identifiable, Hashable, Sendable {
+struct VelaInstalledExtension: Identifiable, Hashable, Sendable {
     let id: String
     let directory: URL
-    let manifest: ThunderstormExtensionManifest
-    let listing: ThunderstormStoreListing?
+    let manifest: VelaExtensionManifest
+    let listing: VelaStoreListing?
     /// A folder added in developer mode, run from where it is.
     var isDevelopment = false
     /// Where a source install was built from (a registry's folder).
@@ -244,7 +244,7 @@ struct ThunderstormInstalledExtension: Identifiable, Hashable, Sendable {
 
     /// The commands the launcher offers: view, no-view and menu bar commands
     /// (running a menu bar command puts it in the menu bar).
-    var launchableCommands: [ThunderstormExtensionManifest.Command] {
+    var launchableCommands: [VelaExtensionManifest.Command] {
         manifest.commands.filter { ["view", "no-view", "menu-bar"].contains($0.mode ?? "view") }
     }
 
@@ -255,10 +255,10 @@ struct ThunderstormInstalledExtension: Identifiable, Hashable, Sendable {
 // MARK: - Store
 
 @MainActor
-final class ThunderstormExtensionStore: ObservableObject {
-    static let shared = ThunderstormExtensionStore()
+final class VelaExtensionStore: ObservableObject {
+    static let shared = VelaExtensionStore()
 
-    @Published private(set) var installed: [ThunderstormInstalledExtension] = []
+    @Published private(set) var installed: [VelaInstalledExtension] = []
     /// Bumped each time `installed` is read again from disk: what caches
     /// keyed by an extension's files (its icons) follow, instead of every
     /// library change.
@@ -267,15 +267,15 @@ final class ThunderstormExtensionStore: ObservableObject {
     @Published private(set) var installing: Set<String> = []
     @Published private(set) var lastError: String?
 
-    private let log = Logger(subsystem: "app.getdroppy.Droppy", category: "thunderstorm-extensions")
+    private let log = Logger(subsystem: "app.getdroppy.Droppy", category: "vela-extensions")
     private static let api = URL(string: "https://backend.raycast.com/api/v1/")!
 
     nonisolated static var installedDirectory: URL {
-        ThunderstormExtensionRuntime.baseDirectory.appendingPathComponent("Installed", isDirectory: true)
+        VelaExtensionRuntime.baseDirectory.appendingPathComponent("Installed", isDirectory: true)
     }
 
     nonisolated static var supportDirectory: URL {
-        ThunderstormExtensionRuntime.baseDirectory.appendingPathComponent("Support", isDirectory: true)
+        VelaExtensionRuntime.baseDirectory.appendingPathComponent("Support", isDirectory: true)
     }
 
     private init() {
@@ -291,7 +291,7 @@ final class ThunderstormExtensionStore: ObservableObject {
 
     /// One page (from 1) of the store's most popular extensions, or of those
     /// matching `query`.
-    func listings(matching query: String, page: Int = 1) async throws -> [ThunderstormStoreListing] {
+    func listings(matching query: String, page: Int = 1) async throws -> [VelaStoreListing] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         var components: URLComponents
         let paging = [URLQueryItem(name: "page", value: String(max(page, 1))), URLQueryItem(name: "per_page", value: String(Self.pageSize))]
@@ -303,26 +303,26 @@ final class ThunderstormExtensionStore: ObservableObject {
             components.queryItems = [URLQueryItem(name: "q", value: trimmed)] + paging
         }
         let (data, _) = try await URLSession.shared.data(from: components.url!)
-        let page = try JSONDecoder().decode(ThunderstormStorePage.self, from: data)
+        let page = try JSONDecoder().decode(VelaStorePage.self, from: data)
         return page.data.filter(\.runsOnMac)
     }
 
-    func isInstalled(_ listing: ThunderstormStoreListing) -> Bool {
+    func isInstalled(_ listing: VelaStoreListing) -> Bool {
         installed.contains { $0.id == listing.installID }
     }
 
     // MARK: Installing
 
-    func install(_ listing: ThunderstormStoreListing) async {
+    func install(_ listing: VelaStoreListing) async {
         guard !installing.contains(listing.id) else { return }
         installing.insert(listing.id)
         lastError = nil
         defer { installing.remove(listing.id) }
         do {
-            if !ThunderstormExtensionRuntime.shared.isReady {
-                await ThunderstormExtensionRuntime.shared.install()
-                guard ThunderstormExtensionRuntime.shared.isReady else {
-                    if case .failed(let message) = ThunderstormExtensionRuntime.shared.state {
+            if !VelaExtensionRuntime.shared.isReady {
+                await VelaExtensionRuntime.shared.install()
+                guard VelaExtensionRuntime.shared.isReady else {
+                    if case .failed(let message) = VelaExtensionRuntime.shared.state {
                         throw StoreError.message(message)
                     }
                     throw StoreError.message(String(localized: "The extension runtime could not be installed."))
@@ -367,7 +367,7 @@ final class ThunderstormExtensionStore: ObservableObject {
 
     // MARK: Importing from Raycast
 
-    /// An extension installed in Raycast that Thunderstorm does not have yet.
+    /// An extension installed in Raycast that Vela does not have yet.
     struct RaycastExtension: Identifiable, Hashable, Sendable {
         let id: String
         let folder: URL
@@ -381,7 +381,7 @@ final class ThunderstormExtensionStore: ObservableObject {
             .appendingPathComponent(".config/raycast/extensions", isDirectory: true)
     }
 
-    /// Raycast's installed extensions that are not in Thunderstorm yet, as
+    /// Raycast's installed extensions that are not in Vela yet, as
     /// last read (`refreshImportableRaycastExtensions`). The Extensions page
     /// draws this; it never reads Raycast's folder in a body.
     @Published private(set) var importableRaycast: [RaycastExtension] = []
@@ -399,7 +399,7 @@ final class ThunderstormExtensionStore: ObservableObject {
         let installedIDs = Set(installed.map(\.id))
         importableScan = Task { [weak self] in
             let found = await Task.detached(priority: .utility) {
-                ThunderstormExtensionStore.scanRaycastExtensions(excluding: installedIDs)
+                VelaExtensionStore.scanRaycastExtensions(excluding: installedIDs)
             }.value
             guard !Task.isCancelled, let self else { return }
             if self.importableRaycast != found { self.importableRaycast = found }
@@ -427,7 +427,7 @@ final class ThunderstormExtensionStore: ObservableObject {
 
     @Published private(set) var isImportingFromRaycast = false
 
-    /// Copies every extension installed in Raycast into Thunderstorm, and
+    /// Copies every extension installed in Raycast into Vela, and
     /// the runtime they need if it is not here yet. Returns how many came
     /// across. Preferences stay behind: Raycast keeps them encrypted.
     @discardableResult
@@ -438,27 +438,27 @@ final class ThunderstormExtensionStore: ObservableObject {
         defer { isImportingFromRaycast = false }
         let installedIDs = Set(installed.map(\.id))
         let candidates = await Task.detached(priority: .userInitiated) {
-            ThunderstormExtensionStore.scanRaycastExtensions(excluding: installedIDs)
+            VelaExtensionStore.scanRaycastExtensions(excluding: installedIDs)
         }.value
         guard !candidates.isEmpty else { return 0 }
-        if !ThunderstormExtensionRuntime.shared.isReady {
-            await ThunderstormExtensionRuntime.shared.install()
-            guard ThunderstormExtensionRuntime.shared.isReady else {
-                if case .failed(let message) = ThunderstormExtensionRuntime.shared.state { lastError = message }
+        if !VelaExtensionRuntime.shared.isReady {
+            await VelaExtensionRuntime.shared.install()
+            guard VelaExtensionRuntime.shared.isReady else {
+                if case .failed(let message) = VelaExtensionRuntime.shared.state { lastError = message }
                 return 0
             }
         }
         // Copies and removals of whole folders, away from the main thread.
         let log = self.log
         let imported = await Task.detached(priority: .userInitiated) { () -> Int in
-            try? FileManager.default.createDirectory(at: ThunderstormExtensionStore.installedDirectory, withIntermediateDirectories: true)
+            try? FileManager.default.createDirectory(at: VelaExtensionStore.installedDirectory, withIntermediateDirectories: true)
             var imported = 0
             for candidate in candidates {
-                let destination = ThunderstormExtensionStore.installedDirectory.appendingPathComponent(candidate.id, isDirectory: true)
+                let destination = VelaExtensionStore.installedDirectory.appendingPathComponent(candidate.id, isDirectory: true)
                 do {
                     try? FileManager.default.removeItem(at: destination)
                     try FileManager.default.copyItem(at: candidate.folder, to: destination)
-                    ThunderstormExtensionStore.removeSourceMaps(in: destination)
+                    VelaExtensionStore.removeSourceMaps(in: destination)
                     imported += 1
                 } catch {
                     log.error("Raycast import of \(candidate.id, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
@@ -482,25 +482,25 @@ final class ThunderstormExtensionStore: ObservableObject {
     /// hotkeys, aliases, favourites, hidden state and learned ranking, its
     /// menu bar items, background runs and custom icon. A folder added in
     /// developer mode is only unlinked; the folder itself stays.
-    func uninstall(_ installedExtension: ThunderstormInstalledExtension) {
+    func uninstall(_ installedExtension: VelaInstalledExtension) {
         for command in installedExtension.manifest.commands {
-            let entryID = ThunderstormEntryID.command(ThunderstormExtensionCommandProvider.commandID(installedExtension, command))
-            ThunderstormEntryStore.shared.forget(entryID)
-            ThunderstormUsageStore.shared.forget(identifiers: [entryID])
+            let entryID = VelaEntryID.command(VelaExtensionCommandProvider.commandID(installedExtension, command))
+            VelaEntryStore.shared.forget(entryID)
+            VelaUsageStore.shared.forget(identifiers: [entryID])
         }
-        ThunderstormExtensionMenuBar.shared.forget(installedExtension.id)
-        ThunderstormExtensionBackground.shared.forget(installedExtension.id)
-        ThunderstormExtensionOAuth.removeAll(for: installedExtension)
-        ThunderstormExtensionAI.forget(installedExtension.id)
-        ThunderstormExtensionPreferences.removeAll(for: installedExtension)
-        let dropdownPrefix = ThunderstormExtensionSession.dropdownStorePrefix(installedExtension.id)
+        VelaExtensionMenuBar.shared.forget(installedExtension.id)
+        VelaExtensionBackground.shared.forget(installedExtension.id)
+        VelaExtensionOAuth.removeAll(for: installedExtension)
+        VelaExtensionAI.forget(installedExtension.id)
+        VelaExtensionPreferences.removeAll(for: installedExtension)
+        let dropdownPrefix = VelaExtensionSession.dropdownStorePrefix(installedExtension.id)
         for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(dropdownPrefix) {
             UserDefaults.standard.removeObject(forKey: key)
         }
-        ThunderstormExtensionConfiguration.shared.forget(installedExtension.id)
+        VelaExtensionConfiguration.shared.forget(installedExtension.id)
         try? FileManager.default.removeItem(at: Self.supportDirectory.appendingPathComponent(installedExtension.id))
         if installedExtension.isDevelopment {
-            ThunderstormExtensionDeveloper.shared.unlink(installedExtension)
+            VelaExtensionDeveloper.shared.unlink(installedExtension)
         } else {
             try? FileManager.default.removeItem(at: installedExtension.directory)
         }
@@ -508,11 +508,11 @@ final class ThunderstormExtensionStore: ObservableObject {
     }
 
     /// The store's current listing of `listing`, with a fresh download link.
-    func currentListing(for listing: ThunderstormStoreListing) async throws -> ThunderstormStoreListing? {
+    func currentListing(for listing: VelaStoreListing) async throws -> VelaStoreListing? {
         try await freshListing(for: listing)
     }
 
-    private func freshListing(for listing: ThunderstormStoreListing) async throws -> ThunderstormStoreListing? {
+    private func freshListing(for listing: VelaStoreListing) async throws -> VelaStoreListing? {
         let results = try await listings(matching: listing.name)
         return results.first { $0.id == listing.id }
     }
@@ -523,12 +523,12 @@ final class ThunderstormExtensionStore: ObservableObject {
         let directory = Self.installedDirectory
         let folders = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         let decoder = JSONDecoder()
-        var found = folders.compactMap { folder -> ThunderstormInstalledExtension? in
+        var found = folders.compactMap { folder -> VelaInstalledExtension? in
             guard let data = try? Data(contentsOf: folder.appendingPathComponent("package.json")),
-                  let manifest = try? decoder.decode(ThunderstormExtensionManifest.self, from: data) else { return nil }
+                  let manifest = try? decoder.decode(VelaExtensionManifest.self, from: data) else { return nil }
             let listing = (try? Data(contentsOf: folder.appendingPathComponent("store.json")))
-                .flatMap { try? decoder.decode(ThunderstormStoreListing.self, from: $0) }
-            var installedExtension = ThunderstormInstalledExtension(id: folder.lastPathComponent, directory: folder, manifest: manifest, listing: listing)
+                .flatMap { try? decoder.decode(VelaStoreListing.self, from: $0) }
+            var installedExtension = VelaInstalledExtension(id: folder.lastPathComponent, directory: folder, manifest: manifest, listing: listing)
             if let source = try? String(contentsOf: folder.appendingPathComponent(Self.sourceMarkerName), encoding: .utf8) {
                 installedExtension.sourceFolder = URL(fileURLWithPath: source.trimmingCharacters(in: .whitespacesAndNewlines))
             }
@@ -536,17 +536,17 @@ final class ThunderstormExtensionStore: ObservableObject {
         }
         // Folders added in developer mode, while it is on.
         let takenIDs = Set(found.map(\.id))
-        found += ThunderstormExtensionDeveloper.linkedExtensions().filter { !takenIDs.contains($0.id) }
+        found += VelaExtensionDeveloper.linkedExtensions().filter { !takenIDs.contains($0.id) }
         installed = found.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         revision &+= 1
         if followsRaycast { refreshImportableRaycastExtensions() }
-        if notify { ThunderstormLibrary.notifyChanged() }
+        if notify { VelaLibrary.notifyChanged() }
     }
 
     /// Beside a source install: the folder it was built from.
     nonisolated static let sourceMarkerName = "droppy-source.txt"
 
-    func installedExtension(id: String) -> ThunderstormInstalledExtension? {
+    func installedExtension(id: String) -> VelaInstalledExtension? {
         installed.first { $0.id == id }
     }
 
@@ -597,31 +597,31 @@ final class ThunderstormExtensionStore: ObservableObject {
 /// An extension's preferences and its commands': plain values in
 /// UserDefaults, passwords in the Keychain.
 @MainActor
-enum ThunderstormExtensionPreferences {
-    private static let keychainService = "app.getdroppy.Droppy.ThunderstormExtensions"
+enum VelaExtensionPreferences {
+    private static let keychainService = "app.getdroppy.Droppy.VelaExtensions"
 
-    private static func key(_ installedExtension: ThunderstormInstalledExtension, _ name: String) -> String {
-        "thunderstorm.extension.\(installedExtension.id).\(name)"
+    private static func key(_ installedExtension: VelaInstalledExtension, _ name: String) -> String {
+        "vela.extension.\(installedExtension.id).\(name)"
     }
 
     /// Every preference a command reads: the extension's, then its own.
     static func definitions(
-        for installedExtension: ThunderstormInstalledExtension,
-        command: ThunderstormExtensionManifest.Command?
-    ) -> [ThunderstormExtensionPreference] {
+        for installedExtension: VelaInstalledExtension,
+        command: VelaExtensionManifest.Command?
+    ) -> [VelaExtensionPreference] {
         (installedExtension.manifest.preferences ?? []) + (command?.preferences ?? [])
     }
 
     static func value(
-        _ preference: ThunderstormExtensionPreference,
-        in installedExtension: ThunderstormInstalledExtension
-    ) -> ThunderstormJSON {
+        _ preference: VelaExtensionPreference,
+        in installedExtension: VelaInstalledExtension
+    ) -> VelaJSON {
         if preference.type == "password" {
             if let secret = readSecret(account: key(installedExtension, preference.name)) {
                 return .string(secret)
             }
         } else if let stored = UserDefaults.standard.object(forKey: key(installedExtension, preference.name)) {
-            return ThunderstormJSON(any: stored)
+            return VelaJSON(any: stored)
         }
         if let fallback = preference.default?.value, !fallback.isNull {
             return fallback
@@ -634,9 +634,9 @@ enum ThunderstormExtensionPreferences {
     }
 
     static func setValue(
-        _ value: ThunderstormJSON,
-        for preference: ThunderstormExtensionPreference,
-        in installedExtension: ThunderstormInstalledExtension
+        _ value: VelaJSON,
+        for preference: VelaExtensionPreference,
+        in installedExtension: VelaInstalledExtension
     ) {
         let storageKey = key(installedExtension, preference.name)
         if preference.type == "password" {
@@ -648,9 +648,9 @@ enum ThunderstormExtensionPreferences {
 
     /// Preferences a command needs before it can run.
     static func missingRequired(
-        for installedExtension: ThunderstormInstalledExtension,
-        command: ThunderstormExtensionManifest.Command
-    ) -> [ThunderstormExtensionPreference] {
+        for installedExtension: VelaInstalledExtension,
+        command: VelaExtensionManifest.Command
+    ) -> [VelaExtensionPreference] {
         definitions(for: installedExtension, command: command).filter { preference in
             guard preference.required == true else { return false }
             let value = self.value(preference, in: installedExtension)
@@ -661,10 +661,10 @@ enum ThunderstormExtensionPreferences {
 
     /// The object `getPreferenceValues()` returns.
     static func values(
-        for installedExtension: ThunderstormInstalledExtension,
-        command: ThunderstormExtensionManifest.Command?
-    ) -> [String: ThunderstormJSON] {
-        var values: [String: ThunderstormJSON] = [:]
+        for installedExtension: VelaInstalledExtension,
+        command: VelaExtensionManifest.Command?
+    ) -> [String: VelaJSON] {
+        var values: [String: VelaJSON] = [:]
         for preference in definitions(for: installedExtension, command: command) {
             var value = self.value(preference, in: installedExtension)
             // Text fields that hold a number stay text, as the API defines.
@@ -676,8 +676,8 @@ enum ThunderstormExtensionPreferences {
         return values
     }
 
-    static func removeAll(for installedExtension: ThunderstormInstalledExtension) {
-        let prefix = "thunderstorm.extension.\(installedExtension.id)."
+    static func removeAll(for installedExtension: VelaInstalledExtension) {
+        let prefix = "vela.extension.\(installedExtension.id)."
         for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
             UserDefaults.standard.removeObject(forKey: key)
         }

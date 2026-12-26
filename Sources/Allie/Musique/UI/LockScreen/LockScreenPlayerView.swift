@@ -279,7 +279,11 @@ struct NowPlayingCard: View {
             }
 
             if showProgress && snap.duration > 0 {
-                ProgressBar(elapsed: snap.position, duration: snap.duration)
+                ProgressBar(
+                    elapsed: snap.position,
+                    duration: snap.duration,
+                    isControllable: snap.source.isControllable
+                )
             }
 
             HStack(spacing: 44) {
@@ -450,29 +454,98 @@ private struct ControlGlyph: View {
 private struct ProgressBar: View {
     let elapsed: Double
     let duration: Double
+    var isControllable: Bool = true
+
+    @State private var scrubFraction: Double?
+    @State private var heldFraction: Double?
+    @State private var isHovering = false
+    @State private var holdTask: Task<Void, Never>?
 
     var body: some View {
-        let progress = duration > 0 ? min(1, max(0, elapsed / duration)) : 0
+        let baseProgress = duration > 0 ? min(1, max(0, elapsed / duration)) : 0
+        let activeFraction = scrubFraction ?? heldFraction ?? baseProgress
+        let shownElapsed = duration > 0 ? activeFraction * duration : elapsed
+        let isActive = isControllable && (isHovering || scrubFraction != nil)
+
         VStack(spacing: 4) {
             GeometryReader { geo in
+                let width = max(geo.size.width, 1)
+                let barHeight: CGFloat = isActive ? 6 : 3
+                let thumbSize: CGFloat = isActive ? 10 : 0
+                let fillWidth = max(barHeight, width * activeFraction)
+
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.white.opacity(0.15))
+                        .fill(Color.white.opacity(0.18))
+                        .frame(height: barHeight)
+
                     Capsule()
-                        .fill(Color.white.opacity(0.75))
-                        .frame(width: geo.size.width * progress)
+                        .fill(Color.white.opacity(isActive ? 0.95 : 0.78))
+                        .frame(width: fillWidth, height: barHeight)
+
+                    if isActive {
+                        Circle()
+                            .fill(Color.white)
+                            .frame(width: thumbSize, height: thumbSize)
+                            .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                            .offset(x: min(max(0, width * activeFraction - thumbSize / 2), width - thumbSize))
+                    }
                 }
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .animation(.snappy(duration: 0.18), value: isActive)
+                .onHover { hovering in
+                    isHovering = hovering
+                }
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            guard isControllable, duration > 0 else { return }
+                            let fraction = min(max(value.location.x / width, 0), 1)
+                            scrubFraction = fraction
+                        }
+                        .onEnded { value in
+                            guard isControllable, duration > 0 else { return }
+                            let fraction = min(max(value.location.x / width, 0), 1)
+                            scrubFraction = nil
+                            hold(fraction)
+                            MusicAppController.setPlayerPosition(fraction * duration)
+                        }
+                )
             }
-            .frame(height: 3)
+            .frame(height: 18)
 
             HStack {
-                Text(format(elapsed))
+                Text(format(shownElapsed))
                 Spacer()
                 Text(format(duration))
             }
             .font(.system(size: 11, weight: .medium, design: .rounded))
-            .foregroundStyle(.white.opacity(0.45))
+            .foregroundStyle(.white.opacity(isActive ? 0.75 : 0.45))
             .monospacedDigit()
+        }
+        .onChange(of: duration) { _, _ in
+            holdTask?.cancel()
+            holdTask = nil
+            heldFraction = nil
+        }
+        .onDisappear {
+            holdTask?.cancel()
+            holdTask = nil
+        }
+    }
+
+    private func hold(_ fraction: Double) {
+        heldFraction = fraction
+        holdTask?.cancel()
+        holdTask = Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                if let held = heldFraction, abs(held - fraction) < 0.0001 {
+                    heldFraction = nil
+                }
+            }
         }
     }
 

@@ -1,8 +1,8 @@
-import DroppyKit
+import AllieKit
 import CoreServices
 import Foundation
 
-actor ThunderstormSearchIndex {
+actor VelaSearchIndex {
     private static let searchableUserDirectoryNames = [
         "Applications",
         "Desktop",
@@ -64,12 +64,12 @@ actor ThunderstormSearchIndex {
     /// and cancelling the awaiting task does not free it, because a blocked C
     /// call never sees the cancellation flag. A handful of searches was enough
     /// to park the whole pool, after which every `await` in the app waited
-    /// forever: Thunderstorm sat on "Searching your Mac…" with no rows at all,
+    /// forever: Vela sat on "Searching your Mac…" with no rows at all,
     /// because it could not even get past the first `await` of the next search.
     ///
     /// Serial, so one wedged query costs Spotlight enrichment and nothing else.
     private static let spotlightQueue = DispatchQueue(
-        label: "app.getdroppy.thunderstorm.spotlight",
+        label: "app.getdroppy.vela.spotlight",
         qos: .userInitiated
     )
 
@@ -78,7 +78,7 @@ actor ThunderstormSearchIndex {
     /// only holds the "searching" affordance up over a list that is done.
     private static let spotlightDeadlineSeconds: TimeInterval = 4
 
-    private var cachedQueryResults: [String: [ThunderstormIndexedItem]] = [:]
+    private var cachedQueryResults: [String: [VelaIndexedItem]] = [:]
     private var cachedQueryOrder: [String] = []
     private var cachedScopes: [String]?
     private var activeGeneration = UUID()
@@ -95,7 +95,7 @@ actor ThunderstormSearchIndex {
         cachedQueryOrder.removeAll(keepingCapacity: false)
     }
 
-    func search(matching query: String, limit: Int) async -> [ThunderstormIndexedItem] {
+    func search(matching query: String, limit: Int) async -> [VelaIndexedItem] {
         guard limit > 0 else { return [] }
 
         let normalizedQuery = Self.normalized(query)
@@ -176,15 +176,15 @@ actor ThunderstormSearchIndex {
     nonisolated private static func directRootMatches(
         normalizedQuery: String,
         tokens: [String]
-    ) -> [ThunderstormIndexedItem] {
+    ) -> [VelaIndexedItem] {
         prioritizedRoots()
             .compactMap { makeIndexedItem(forPath: $0.path) }
             .filter { matches(entry: $0, normalizedQuery: normalizedQuery, tokens: tokens) }
     }
 
-    nonisolated private static func uniquedByPath(_ entries: [ThunderstormIndexedItem]) -> [ThunderstormIndexedItem] {
+    nonisolated private static func uniquedByPath(_ entries: [VelaIndexedItem]) -> [VelaIndexedItem] {
         var seenPaths = Set<String>()
-        var uniqueEntries: [ThunderstormIndexedItem] = []
+        var uniqueEntries: [VelaIndexedItem] = []
         uniqueEntries.reserveCapacity(entries.count)
 
         for entry in entries {
@@ -195,7 +195,7 @@ actor ThunderstormSearchIndex {
         return uniqueEntries
     }
 
-    private func cachedResults(for normalizedQuery: String) -> [ThunderstormIndexedItem]? {
+    private func cachedResults(for normalizedQuery: String) -> [VelaIndexedItem]? {
         guard let results = cachedQueryResults[normalizedQuery] else { return nil }
 
         if let cachedIndex = cachedQueryOrder.firstIndex(of: normalizedQuery) {
@@ -205,7 +205,7 @@ actor ThunderstormSearchIndex {
         return results
     }
 
-    private func storeCachedResults(_ results: [ThunderstormIndexedItem], for normalizedQuery: String) {
+    private func storeCachedResults(_ results: [VelaIndexedItem], for normalizedQuery: String) {
         cachedQueryResults[normalizedQuery] = results
 
         if let cachedIndex = cachedQueryOrder.firstIndex(of: normalizedQuery) {
@@ -224,7 +224,7 @@ actor ThunderstormSearchIndex {
         tokens: [String],
         scopes: [String],
         limit: Int
-    ) -> [ThunderstormIndexedItem] {
+    ) -> [VelaIndexedItem] {
         guard limit > 0 else { return [] }
         guard let queryString = makeSpotlightQuery(normalizedQuery: normalizedQuery, tokens: tokens) else {
             return []
@@ -245,7 +245,7 @@ actor ThunderstormSearchIndex {
         guard resultCount > 0 else { return [] }
 
         var seenPaths = Set<String>()
-        var matches: [ThunderstormIndexedItem] = []
+        var matches: [VelaIndexedItem] = []
         matches.reserveCapacity(min(Int(resultCount), limit))
 
         for index in 0..<resultCount {
@@ -346,7 +346,7 @@ actor ThunderstormSearchIndex {
             }
     }
 
-    nonisolated private static func makeIndexedItem(forPath path: String) -> ThunderstormIndexedItem? {
+    nonisolated private static func makeIndexedItem(forPath path: String) -> VelaIndexedItem? {
         let url = URL(fileURLWithPath: path).standardizedFileURL
         let resourceKeys: Set<URLResourceKey> = [
             .isDirectoryKey,
@@ -368,7 +368,7 @@ actor ThunderstormSearchIndex {
     nonisolated private static func makeIndexedItem(
         for url: URL,
         values: URLResourceValues
-    ) -> ThunderstormIndexedItem? {
+    ) -> VelaIndexedItem? {
         let standardizedURL = url.standardizedFileURL
         let path = standardizedURL.path
 
@@ -378,11 +378,11 @@ actor ThunderstormSearchIndex {
 
         let isApp = standardizedURL.pathExtension.lowercased() == "app"
         let isFolder = (values.isDirectory ?? false) && !isPackageDirectory(url: standardizedURL, values: values)
-        let kind: ThunderstormResultKind = isApp ? .app : (isFolder ? .folder : .file)
+        let kind: VelaResultKind = isApp ? .app : (isFolder ? .folder : .file)
         let rawTitle = values.localizedName ?? standardizedURL.deletingPathExtension().lastPathComponent
         let title = isApp ? standardizedURL.deletingPathExtension().lastPathComponent : rawTitle
 
-        return ThunderstormIndexedItem(
+        return VelaIndexedItem(
             path: path,
             title: title,
             kind: kind,
@@ -426,11 +426,11 @@ actor ThunderstormSearchIndex {
     }
 
     nonisolated private static func isVisibleApplicationLink(url: URL, values: URLResourceValues) -> Bool {
-        ThunderstormApplicationVisibility.isVisibleApplicationLink(url: url, values: values)
+        VelaApplicationVisibility.isVisibleApplicationLink(url: url, values: values)
     }
 
     nonisolated private static func matchScore(
-        entry: ThunderstormIndexedItem,
+        entry: VelaIndexedItem,
         normalizedQuery: String,
         tokens: [String]
     ) -> Int {
@@ -499,8 +499,8 @@ actor ThunderstormSearchIndex {
     /// results never reach it, because `makeSpotlightQuery` filters them inside
     /// MDQuery instead.
     ///
-    /// Measured by the `thunderstorm-pre-ranking-filter-proxy` row of
-    /// scripts/tests/thunderstorm_search_index_performance_proxy.mjs: gating the
+    /// Measured by the `vela-pre-ranking-filter-proxy` row of
+    /// scripts/tests/vela_search_index_performance_proxy.mjs: gating the
     /// stem operands here is ~10% off the predicate's own string work, but that
     /// work is 19us per query, so the saving is 1.9us. The `makeIndexedItem` stat
     /// sweep over those same 8 roots, one line above in `directRootMatches`, costs
@@ -513,7 +513,7 @@ actor ThunderstormSearchIndex {
     /// ~16% over 600 candidates, which is why `matchScore` has it. If this ever
     /// grows a call site that feeds it the candidate pool, revisit.
     nonisolated private static func matches(
-        entry: ThunderstormIndexedItem,
+        entry: VelaIndexedItem,
         normalizedQuery: String,
         tokens: [String]
     ) -> Bool {
@@ -533,14 +533,14 @@ actor ThunderstormSearchIndex {
     }
 
     nonisolated private static func topRankedMatches(
-        from matches: [ThunderstormIndexedItem],
+        from matches: [VelaIndexedItem],
         normalizedQuery: String,
         tokens: [String],
         limit: Int
-    ) -> [ThunderstormIndexedItem] {
+    ) -> [VelaIndexedItem] {
         guard limit > 0 else { return [] }
 
-        var rankedMatches: [(entry: ThunderstormIndexedItem, score: Int)] = []
+        var rankedMatches: [(entry: VelaIndexedItem, score: Int)] = []
         rankedMatches.reserveCapacity(min(matches.count, limit))
 
         for entry in matches {
@@ -557,8 +557,8 @@ actor ThunderstormSearchIndex {
     }
 
     nonisolated private static func insert(
-        _ candidate: (entry: ThunderstormIndexedItem, score: Int),
-        into rankedMatches: inout [(entry: ThunderstormIndexedItem, score: Int)],
+        _ candidate: (entry: VelaIndexedItem, score: Int),
+        into rankedMatches: inout [(entry: VelaIndexedItem, score: Int)],
         limit: Int
     ) {
         if rankedMatches.count >= limit,
@@ -591,8 +591,8 @@ actor ThunderstormSearchIndex {
     }
 
     nonisolated private static func isRankedMatch(
-        _ lhs: (entry: ThunderstormIndexedItem, score: Int),
-        higherPriorityThan rhs: (entry: ThunderstormIndexedItem, score: Int)
+        _ lhs: (entry: VelaIndexedItem, score: Int),
+        higherPriorityThan rhs: (entry: VelaIndexedItem, score: Int)
     ) -> Bool {
         if lhs.score != rhs.score {
             return lhs.score > rhs.score
@@ -609,7 +609,7 @@ actor ThunderstormSearchIndex {
         return lhs.entry.path.localizedCaseInsensitiveCompare(rhs.entry.path) == .orderedAscending
     }
 
-    nonisolated private static func kindPriority(_ kind: ThunderstormResultKind) -> Int {
+    nonisolated private static func kindPriority(_ kind: VelaResultKind) -> Int {
         switch kind {
         case .utility:
             return 0
@@ -631,11 +631,11 @@ actor ThunderstormSearchIndex {
     }
 
     nonisolated private static func containsWordPrefix(_ value: String, query: String) -> Bool {
-        ThunderstormStringUtilities.containsWordPrefix(value, query: query)
+        VelaStringUtilities.containsWordPrefix(value, query: query)
     }
 
     nonisolated private static func normalized(_ value: String) -> String {
-        ThunderstormStringUtilities.normalized(value)
+        VelaStringUtilities.normalized(value)
     }
 }
 

@@ -142,8 +142,7 @@ final class AppUpdater {
                 return
             }
 
-            let bestAsset = release.assets.first { $0.name.lowercased().hasSuffix(".dmg") }
-                ?? release.assets.first { $0.name.lowercased().hasSuffix(".zip") }
+            let bestAsset = Self.selectBestAsset(from: release.assets, for: Self.currentArchitecture)
             let info = UpdateInfo(
                 version: remoteVersion,
                 title: release.name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
@@ -339,6 +338,45 @@ final class AppUpdater {
         alert.alertStyle = .informational
         alert.addButton(withTitle: "OK")
         alert.runModal()
+    }
+
+    static var currentArchitecture: String {
+        #if arch(arm64)
+        return "arm64"
+        #else
+        return "x86_64"
+        #endif
+    }
+
+    /// Selects the best release asset for the given architecture (`arm64` or `x86_64`):
+    /// prefers an architecture-matching DMG, then a universal DMG, then matching/universal ZIP.
+    static func selectBestAsset(from assets: [ReleaseAsset], for arch: String) -> ReleaseAsset? {
+        let lowerArch = arch.lowercased()
+        let isArm64 = (lowerArch == "arm64" || lowerArch == "silicon" || lowerArch == "apple-silicon")
+
+        let preferredTokens = isArm64
+            ? ["applesilicon", "apple-silicon", "apple_silicon", "silicon", "arm64"]
+            : ["intel", "x86_64", "x86-64", "x64"]
+        let otherTokens = isArm64
+            ? ["intel", "x86_64", "x86-64", "x64"]
+            : ["applesilicon", "apple-silicon", "apple_silicon", "silicon", "arm64"]
+
+        func matches(_ name: String, tokens: [String]) -> Bool {
+            tokens.contains { name.contains($0) }
+        }
+
+        func pick(ext: String) -> ReleaseAsset? {
+            let candidates = assets.filter { $0.name.lowercased().hasSuffix(ext) }
+            if let exact = candidates.first(where: { matches($0.name.lowercased(), tokens: preferredTokens) }) {
+                return exact
+            }
+            if let universal = candidates.first(where: { !matches($0.name.lowercased(), tokens: otherTokens) }) {
+                return universal
+            }
+            return nil
+        }
+
+        return pick(ext: ".dmg") ?? pick(ext: ".zip")
     }
 
     static func normalizeVersion(_ raw: String) -> String {

@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormHotkeyCatalog.swift
+//  VelaHotkeyCatalog.swift
 //  Droppy
 //
-//  Every launcher entry a hotkey can be given, in groups, for Thunderstorm's
+//  Every launcher entry a hotkey can be given, in groups, for Vela's
 //  section on the Shortcuts page (the only place a hotkey is recorded): your
 //  library, Droppy's and the Mac's commands, Apple Shortcuts, extensions,
 //  System Settings pages, droplet pages and applications.
@@ -23,29 +23,29 @@ import AppKit
 import Foundation
 
 /// One entry a hotkey can be given.
-struct ThunderstormHotkeyEntry {
+struct VelaHotkeyEntry {
     let entryID: String
     let title: String
     var subtitle: String?
 }
 
 /// A titled group of them, one folding group on the Shortcuts page.
-struct ThunderstormHotkeyGroup {
+struct VelaHotkeyGroup {
     let id: String
     let title: String
-    var entries: [ThunderstormHotkeyEntry]
+    var entries: [VelaHotkeyEntry]
 }
 
 @MainActor
-enum ThunderstormHotkeyCatalog {
+enum VelaHotkeyCatalog {
     /// The Shortcuts page section the rows live in.
-    static let sectionID = "shortcuts-thunderstorm"
+    static let sectionID = "shortcuts-vela"
 
     private struct Source {
         let id: String
         let title: String
         let order: Int
-        let entries: @MainActor () -> [ThunderstormHotkeyEntry]
+        let entries: @MainActor () -> [VelaHotkeyEntry]
     }
 
     private struct CommandGroup {
@@ -72,7 +72,7 @@ enum ThunderstormHotkeyCatalog {
         id: String,
         title: String,
         order: Int,
-        entries: @escaping @MainActor () -> [ThunderstormHotkeyEntry]
+        entries: @escaping @MainActor () -> [VelaHotkeyEntry]
     ) {
         sources.removeAll { $0.id == id }
         sources.append(Source(id: id, title: title, order: order, entries: entries))
@@ -95,41 +95,41 @@ enum ThunderstormHotkeyCatalog {
 
     /// The row's id on the Shortcuts page, which is also its search anchor.
     /// A command keeps the id its row had before entries
-    /// ("shortcuts-thunderstorm-quicklink:…").
+    /// ("shortcuts-vela-quicklink:…").
     static func anchorID(forEntryID entryID: String) -> String {
-        let suffix = ThunderstormEntryID.commandID(of: entryID) ?? entryID
+        let suffix = VelaEntryID.commandID(of: entryID) ?? entryID
         return "\(sectionID)-\(suffix)"
     }
 
     // MARK: - Groups
 
-    static func groups() -> [ThunderstormHotkeyGroup] {
-        ThunderstormBootstrap.run()
-        var ordered: [(order: Int, group: ThunderstormHotkeyGroup)] = []
+    static func groups() -> [VelaHotkeyGroup] {
+        VelaBootstrap.run()
+        var ordered: [(order: Int, group: VelaHotkeyGroup)] = []
         var listed: Set<String> = []
 
-        func add(_ id: String, _ title: String, order: Int, _ entries: [ThunderstormHotkeyEntry]) {
-            var kept: [ThunderstormHotkeyEntry] = []
+        func add(_ id: String, _ title: String, order: Int, _ entries: [VelaHotkeyEntry]) {
+            var kept: [VelaHotkeyEntry] = []
             for entry in entries where listed.insert(entry.entryID).inserted {
                 kept.append(entry)
             }
             if let index = ordered.firstIndex(where: { $0.group.id == id }) {
                 ordered[index].group.entries += kept
             } else {
-                ordered.append((order: order, group: ThunderstormHotkeyGroup(id: id, title: title, entries: kept)))
+                ordered.append((order: order, group: VelaHotkeyGroup(id: id, title: title, entries: kept)))
             }
         }
 
         // Commands, split into the library, Apple Shortcuts, extensions,
         // registered families and everything else.
-        var library: [ThunderstormHotkeyEntry] = []
-        var shortcuts: [ThunderstormHotkeyEntry] = []
-        var extensions: [ThunderstormHotkeyEntry] = []
-        var commands: [ThunderstormHotkeyEntry] = []
-        var families: [String: [ThunderstormHotkeyEntry]] = [:]
-        for descriptor in ThunderstormCommandCatalog.shared.launcherDescriptors {
-            let entry = ThunderstormHotkeyEntry(
-                entryID: ThunderstormEntryID.command(descriptor.id),
+        var library: [VelaHotkeyEntry] = []
+        var shortcuts: [VelaHotkeyEntry] = []
+        var extensions: [VelaHotkeyEntry] = []
+        var commands: [VelaHotkeyEntry] = []
+        var families: [String: [VelaHotkeyEntry]] = [:]
+        for descriptor in VelaCommandCatalog.shared.launcherDescriptors {
+            let entry = VelaHotkeyEntry(
+                entryID: VelaEntryID.command(descriptor.id),
                 title: descriptor.title,
                 subtitle: descriptor.subtitle.isEmpty ? nil : descriptor.subtitle
             )
@@ -154,22 +154,22 @@ enum ThunderstormHotkeyCatalog {
         }
 
         add("systemSettings", String(localized: "System Settings"), order: 50, MacSystemSettingsCatalog.allEntries.map { page in
-            ThunderstormHotkeyEntry(
-                entryID: ThunderstormEntryID.setting(page.id),
+            VelaHotkeyEntry(
+                entryID: VelaEntryID.setting(page.id),
                 title: page.title,
                 subtitle: page.subtitle.isEmpty ? nil : page.subtitle
             )
         })
 
-        add("droplets", String(localized: "Droplets"), order: 60, ThunderstormIntegrationCatalog.shared.launcherDescriptors.map { descriptor in
-            ThunderstormHotkeyEntry(
-                entryID: ThunderstormEntryID.integration(descriptor.id),
+        add("droplets", String(localized: "Droplets"), order: 60, VelaIntegrationCatalog.shared.launcherDescriptors.map { descriptor in
+            VelaHotkeyEntry(
+                entryID: VelaEntryID.integration(descriptor.id),
                 title: descriptor.title,
                 subtitle: descriptor.subtitle.isEmpty ? nil : descriptor.subtitle
             )
         })
 
-        add("applications", String(localized: "Applications"), order: 70, ThunderstormHotkeyApplications.shared.entries())
+        add("applications", String(localized: "Applications"), order: 70, VelaHotkeyApplications.shared.entries())
 
         for source in sources {
             add(source.id, source.title, order: source.order, source.entries())
@@ -177,13 +177,13 @@ enum ThunderstormHotkeyCatalog {
 
         // Entries with a hotkey, or asked for from ⌘K, that no list above
         // holds right now: under their kind's group, with their last name.
-        let store = ThunderstormEntryStore.shared
+        let store = VelaEntryStore.shared
         var stragglers = Set(store.hotkeys.keys)
         stragglers.formUnion(requested.keys)
         for entryID in stragglers.sorted() where !listed.contains(entryID) {
-            let title = requested[entryID] ?? ThunderstormEntryResolver.title(for: entryID)
+            let title = requested[entryID] ?? VelaEntryResolver.title(for: entryID)
             let available = isAvailable(entryID)
-            let entry = ThunderstormHotkeyEntry(
+            let entry = VelaHotkeyEntry(
                 entryID: entryID,
                 title: title,
                 subtitle: available ? nil : String(localized: "Not available right now.")
@@ -205,26 +205,26 @@ enum ThunderstormHotkeyCatalog {
     }
 
     private static func isAvailable(_ entryID: String) -> Bool {
-        if ThunderstormEntryResolver.row(for: entryID) != nil { return true }
-        if let id = ThunderstormEntryID.settingID(of: entryID) {
-            return ThunderstormSettingsPages.category(forSearchAnchor: id) != nil
+        if VelaEntryResolver.row(for: entryID) != nil { return true }
+        if let id = VelaEntryID.settingID(of: entryID) {
+            return VelaSettingsPages.category(forSearchAnchor: id) != nil
         }
         return false
     }
 
     private static func fallbackGroup(for entryID: String) -> (id: String, title: String, order: Int) {
-        switch ThunderstormEntryID.kind(of: entryID) {
+        switch VelaEntryID.kind(of: entryID) {
         case .app:
             return ("applications", String(localized: "Applications"), 70)
         case .setting:
-            if let id = ThunderstormEntryID.settingID(of: entryID), MacSystemSettingsCatalog.entry(id: id) != nil {
+            if let id = VelaEntryID.settingID(of: entryID), MacSystemSettingsCatalog.entry(id: id) != nil {
                 return ("systemSettings", String(localized: "System Settings"), 50)
             }
             return ("droppySettings", String(localized: "Allie settings"), 55)
         case .integration:
             return ("droplets", String(localized: "Droplets"), 60)
         case .command:
-            let commandID = ThunderstormEntryID.commandID(of: entryID) ?? ""
+            let commandID = VelaEntryID.commandID(of: entryID) ?? ""
             if let family = commandGroups.first(where: { commandID.hasPrefix($0.prefix) }) {
                 return (family.id, family.title, family.order)
             }
@@ -246,15 +246,15 @@ enum ThunderstormHotkeyCatalog {
 /// lands the Applications group lists the apps that have a hotkey; when it
 /// lands the Shortcuts page rebuilds.
 @MainActor
-final class ThunderstormHotkeyApplications {
-    static let shared = ThunderstormHotkeyApplications()
+final class VelaHotkeyApplications {
+    static let shared = VelaHotkeyApplications()
 
-    private var loaded: [ThunderstormHotkeyEntry]?
+    private var loaded: [VelaHotkeyEntry]?
     private var isLoading = false
 
     private init() {}
 
-    func entries() -> [ThunderstormHotkeyEntry] {
+    func entries() -> [VelaHotkeyEntry] {
         if let loaded { return loaded }
         load()
         return []
@@ -264,16 +264,16 @@ final class ThunderstormHotkeyApplications {
         guard !isLoading else { return }
         isLoading = true
         Task.detached(priority: .utility) {
-            let items = ThunderstormAppIndex.installedApplications()
+            let items = VelaAppIndex.installedApplications()
             let found: [(entryID: String, title: String)] = items.map { item in
                 (
-                    entryID: item.entryID ?? ThunderstormEntryID.app(path: item.path, bundleIdentifier: item.bundleIdentifier),
+                    entryID: item.entryID ?? VelaEntryID.app(path: item.path, bundleIdentifier: item.bundleIdentifier),
                     title: item.title
                 )
             }
             await MainActor.run {
-                let applications = ThunderstormHotkeyApplications.shared
-                applications.loaded = found.map { ThunderstormHotkeyEntry(entryID: $0.entryID, title: $0.title) }
+                let applications = VelaHotkeyApplications.shared
+                applications.loaded = found.map { VelaHotkeyEntry(entryID: $0.entryID, title: $0.title) }
                 applications.isLoading = false
                 ShortcutCatalog.notify()
             }

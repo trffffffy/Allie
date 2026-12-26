@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAICommandLineProvider.swift
+//  VelaAICommandLineProvider.swift
 //  Droppy
 //
 //  Command-line AI tools the user already installed and signed in to, as
@@ -14,7 +14,7 @@ import DroppyKit
 import Combine
 import Foundation
 
-struct ThunderstormAICommandLineTool: Sendable, Identifiable {
+struct VelaAICommandLineTool: Sendable, Identifiable {
     let id: String
     /// The product's own name, shown as is.
     let name: String
@@ -22,13 +22,13 @@ struct ThunderstormAICommandLineTool: Sendable, Identifiable {
     /// What makes it answer once and exit, reading the prompt from stdin.
     let arguments: [String]
 
-    var providerID: String { ThunderstormAIProviderID.commandLinePrefix + id }
+    var providerID: String { VelaAIProviderID.commandLinePrefix + id }
 
     var hasModelCatalog: Bool { id == "claude" || id == "codex" }
 
     /// Keep the provider's own model ids intact, including aliases such as
     /// Claude's `opus[1m]`. Only Default leaves its model choice to the CLI.
-    func arguments(model: String, options: ThunderstormAIOptions, fastServiceTier: String? = nil) throws -> [String] {
+    func arguments(model: String, options: VelaAIOptions, fastServiceTier: String? = nil) throws -> [String] {
         var result = arguments
         let readsPromptFromStandardInput = id == "codex" && result.last == "-"
         if readsPromptFromStandardInput { result.removeLast() }
@@ -57,21 +57,21 @@ struct ThunderstormAICommandLineTool: Sendable, Identifiable {
         return result
     }
 
-    static let all: [ThunderstormAICommandLineTool] = [
-        ThunderstormAICommandLineTool(id: "claude", name: "Claude Code", executable: "claude", arguments: ["-p", "--output-format", "text"]),
-        ThunderstormAICommandLineTool(id: "codex", name: "Codex", executable: "codex", arguments: ["exec", "--skip-git-repo-check", "-"]),
-        ThunderstormAICommandLineTool(id: "gemini", name: "Gemini CLI", executable: "gemini", arguments: []),
+    static let all: [VelaAICommandLineTool] = [
+        VelaAICommandLineTool(id: "claude", name: "Claude Code", executable: "claude", arguments: ["-p", "--output-format", "text"]),
+        VelaAICommandLineTool(id: "codex", name: "Codex", executable: "codex", arguments: ["exec", "--skip-git-repo-check", "-"]),
+        VelaAICommandLineTool(id: "gemini", name: "Gemini CLI", executable: "gemini", arguments: []),
     ]
 
-    static func tool(forProviderID id: String) -> ThunderstormAICommandLineTool? {
+    static func tool(forProviderID id: String) -> VelaAICommandLineTool? {
         all.first { $0.providerID == id }
     }
 }
 
 /// Where each tool is, as the login shell finds it.
 @MainActor
-final class ThunderstormAICommandLineTools: ObservableObject {
-    static let shared = ThunderstormAICommandLineTools()
+final class VelaAICommandLineTools: ObservableObject {
+    static let shared = VelaAICommandLineTools()
 
     /// Found paths by tool id; a missing entry was not found (or not looked for).
     @Published private(set) var paths: [String: String] = [:]
@@ -81,8 +81,8 @@ final class ThunderstormAICommandLineTools: ObservableObject {
     private init() {}
 
     /// The path to run: the user's own when set, else the one found.
-    func path(for tool: ThunderstormAICommandLineTool) -> String? {
-        let override = ThunderstormAISettings.shared.provider(tool.providerID)?.commandPath
+    func path(for tool: VelaAICommandLineTool) -> String? {
+        let override = VelaAISettings.shared.provider(tool.providerID)?.commandPath
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !override.isEmpty {
             let expanded = (override as NSString).expandingTildeInPath
@@ -98,9 +98,9 @@ final class ThunderstormAICommandLineTools: ObservableObject {
 
     /// Catalog discovery may be the first caller, before the Settings
     /// search has finished. Resolve the same executable without racing it.
-    func resolvePath(for tool: ThunderstormAICommandLineTool) async -> String? {
+    func resolvePath(for tool: VelaAICommandLineTool) async -> String? {
         if let resolved = path(for: tool) { return resolved }
-        let override = ThunderstormAISettings.shared.provider(tool.providerID)?.commandPath
+        let override = VelaAISettings.shared.provider(tool.providerID)?.commandPath
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard override.isEmpty, let resolved = await Self.locate(tool.executable) else { return nil }
         paths[tool.id] = resolved
@@ -114,7 +114,7 @@ final class ThunderstormAICommandLineTools: ObservableObject {
         searched = true
         Task { @MainActor in
             var found: [String: String] = [:]
-            for tool in ThunderstormAICommandLineTool.all {
+            for tool in VelaAICommandLineTool.all {
                 if let path = await Self.locate(tool.executable) { found[tool.id] = path }
             }
             self.paths = found
@@ -124,9 +124,9 @@ final class ThunderstormAICommandLineTools: ObservableObject {
 
     @concurrent
     private nonisolated static func locate(_ executable: String) async -> String? {
-        let process = ThunderstormAIProcess(shellCommand: "command -v \"$1\"", arguments: [executable])
-        let collected = ThunderstormAILineCollector()
-        let exit = ThunderstormAIProcessExit()
+        let process = VelaAIProcess(shellCommand: "command -v \"$1\"", arguments: [executable])
+        let collected = VelaAILineCollector()
+        let exit = VelaAIProcessExit()
         process.onOutput = { collected.append($0) }
         process.onExit = { status, _ in exit.finish(status) }
         let watchdog = Task {
@@ -158,7 +158,7 @@ final class ThunderstormAICommandLineTools: ObservableObject {
 }
 
 /// A process may exit while its timeout or cancellation is also arriving.
-private final class ThunderstormAIProcessExit: @unchecked Sendable {
+private final class VelaAIProcessExit: @unchecked Sendable {
     private let lock = NSLock()
     private var result: Int32?
     private var continuation: OneShotContinuation<Int32, Never>?
@@ -186,7 +186,7 @@ private final class ThunderstormAIProcessExit: @unchecked Sendable {
 }
 
 /// Text gathered from a process's output, read once it ended.
-final class ThunderstormAILineCollector: @unchecked Sendable {
+final class VelaAILineCollector: @unchecked Sendable {
     private let lock = NSLock()
     private var storage = ""
 
@@ -207,25 +207,25 @@ final class ThunderstormAILineCollector: @unchecked Sendable {
 
 /// The same discovery protocols Droppy Code uses: Claude's initialize
 /// control response and Codex's app-server model/list. No user turn is sent.
-enum ThunderstormAICommandLineCatalog {
-    private static let claudeEfforts: [ThunderstormAIReasoningEffort] = [.low, .medium, .high, .xhigh, .max]
+enum VelaAICommandLineCatalog {
+    private static let claudeEfforts: [VelaAIReasoningEffort] = [.low, .medium, .high, .xhigh, .max]
 
     /// Claude's primary catalog policy is shared with Droppy Code: these
     /// stable aliases remain selectable while the CLI supplies current
     /// names, capabilities and any additional models for this account.
-    private static let claudeSeed: [ThunderstormAIModelCatalog.Listed] = [
-        .init(id: "default", name: "Default", capabilities: ThunderstormAICapabilities.reasoningEffort.rawValue, detail: "Claude Code's recommended model", reasoningEfforts: claudeEfforts, supportsFastMode: true),
-        .init(id: "opus", name: "Opus", capabilities: ThunderstormAICapabilities.reasoningEffort.rawValue, reasoningEfforts: claudeEfforts, supportsFastMode: true),
-        .init(id: "claude-fable-5-1[1m]", name: "Fable", capabilities: ThunderstormAICapabilities.reasoningEffort.rawValue, detail: "Fable 5.1 · Most capable for your hardest and longest-running tasks", reasoningEfforts: claudeEfforts),
-        .init(id: "sonnet", name: "Sonnet", capabilities: ThunderstormAICapabilities.reasoningEffort.rawValue, reasoningEfforts: claudeEfforts),
+    private static let claudeSeed: [VelaAIModelCatalog.Listed] = [
+        .init(id: "default", name: "Default", capabilities: VelaAICapabilities.reasoningEffort.rawValue, detail: "Claude Code's recommended model", reasoningEfforts: claudeEfforts, supportsFastMode: true),
+        .init(id: "opus", name: "Opus", capabilities: VelaAICapabilities.reasoningEffort.rawValue, reasoningEfforts: claudeEfforts, supportsFastMode: true),
+        .init(id: "claude-fable-5-1[1m]", name: "Fable", capabilities: VelaAICapabilities.reasoningEffort.rawValue, detail: "Fable 5.1 · Most capable for your hardest and longest-running tasks", reasoningEfforts: claudeEfforts),
+        .init(id: "sonnet", name: "Sonnet", capabilities: VelaAICapabilities.reasoningEffort.rawValue, reasoningEfforts: claudeEfforts),
         .init(id: "haiku", name: "Haiku", capabilities: 0, reasoningEfforts: []),
     ]
 
-    static func initialModels(for tool: ThunderstormAICommandLineTool) -> [ThunderstormAIModelCatalog.Listed] {
+    static func initialModels(for tool: VelaAICommandLineTool) -> [VelaAIModelCatalog.Listed] {
         tool.id == "claude" ? claudeSeed : []
     }
 
-    private nonisolated static func mergedClaudeCatalog(_ live: [ThunderstormAIModelCatalog.Listed]) -> [ThunderstormAIModelCatalog.Listed] {
+    private nonisolated static func mergedClaudeCatalog(_ live: [VelaAIModelCatalog.Listed]) -> [VelaAIModelCatalog.Listed] {
         var merged = claudeSeed
         for option in live {
             if let index = merged.firstIndex(where: { $0.id == option.id }) {
@@ -233,7 +233,7 @@ enum ThunderstormAICommandLineCatalog {
                 if option.id != "default", !option.name.isEmpty, option.name != option.id { kept.name = option.name }
                 if let efforts = option.reasoningEfforts, !efforts.isEmpty {
                     kept.reasoningEfforts = efforts
-                    kept.capabilities = ThunderstormAICapabilities.reasoningEffort.rawValue
+                    kept.capabilities = VelaAICapabilities.reasoningEffort.rawValue
                 }
                 if let detail = option.detail, !detail.isEmpty { kept.detail = detail }
                 if option.supportsFastMode == true { kept.supportsFastMode = true }
@@ -247,7 +247,7 @@ enum ThunderstormAICommandLineCatalog {
     }
 
     @concurrent
-    nonisolated static func fetch(tool: ThunderstormAICommandLineTool, path: String) async throws -> [ThunderstormAIModelCatalog.Listed] {
+    nonisolated static func fetch(tool: VelaAICommandLineTool, path: String) async throws -> [VelaAIModelCatalog.Listed] {
         let arguments: [String]
         switch tool.id {
         case "claude":
@@ -257,10 +257,10 @@ enum ThunderstormAICommandLineCatalog {
         default:
             return []
         }
-        let connection = ThunderstormAICatalogConnection(path: path, arguments: arguments, tool: tool)
+        let connection = VelaAICatalogConnection(path: path, arguments: arguments, tool: tool)
         let watchdog = Task {
             do { try await Task.sleep(for: .seconds(20)) } catch { return }
-            connection.stop(ThunderstormAIError(kind: .unavailable, message: String(localized: "\(tool.name) model discovery timed out. Try refreshing again.")))
+            connection.stop(VelaAIError(kind: .unavailable, message: String(localized: "\(tool.name) model discovery timed out. Try refreshing again.")))
         }
         defer {
             watchdog.cancel()
@@ -276,11 +276,11 @@ enum ThunderstormAICommandLineCatalog {
                     "request": .object(["subtype": .string("initialize"), "hooks": .null]),
                 ]))
                 guard let entries = response["models"]?.array else {
-                    throw ThunderstormAIError(kind: .provider, message: String(localized: "Claude Code did not return its models."))
+                    throw VelaAIError(kind: .provider, message: String(localized: "Claude Code did not return its models."))
                 }
                 let models = entries.compactMap(claudeModel)
                 guard !models.isEmpty else {
-                    throw ThunderstormAIError(kind: .provider, message: String(localized: "Claude Code did not return any available models."))
+                    throw VelaAIError(kind: .provider, message: String(localized: "Claude Code did not return any available models."))
                 }
                 return mergedClaudeCatalog(models)
             }
@@ -288,68 +288,68 @@ enum ThunderstormAICommandLineCatalog {
             _ = try await connection.request(id: "initialize", message: .object([
                 "id": .string("initialize"), "method": .string("initialize"),
                 "params": .object([
-                    "clientInfo": .object(["name": .string("droppy-thunderstorm"), "title": .string("Droppy Thunderstorm"), "version": .string(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1")]),
+                    "clientInfo": .object(["name": .string("droppy-vela"), "title": .string("Droppy Vela"), "version": .string(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1")]),
                     "capabilities": .object(["experimentalApi": .bool(true)]),
                 ]),
             ]))
             try await connection.send(.object(["method": .string("initialized")]))
-            var models: [ThunderstormAIModelCatalog.Listed] = []
-            var cursor: ThunderstormJSON = .null
+            var models: [VelaAIModelCatalog.Listed] = []
+            var cursor: VelaJSON = .null
             var seenCursors: Set<String> = []
             for page in 0..<10 {
-                var params: [String: ThunderstormJSON] = [:]
+                var params: [String: VelaJSON] = [:]
                 if !cursor.isNull { params["cursor"] = cursor }
                 let id = "models-\(page)"
                 let response = try await connection.request(id: id, message: .object([
                     "id": .string(id), "method": .string("model/list"), "params": .object(params),
                 ]))
                 guard let entries = response["data"]?.array else {
-                    throw ThunderstormAIError(kind: .provider, message: String(localized: "Codex did not return its models."))
+                    throw VelaAIError(kind: .provider, message: String(localized: "Codex did not return its models."))
                 }
                 models += entries.compactMap(codexModel)
                 cursor = response["nextCursor"] ?? .null
                 if cursor.isNull {
                     guard !models.isEmpty else {
-                        throw ThunderstormAIError(kind: .provider, message: String(localized: "Codex did not return any available models."))
+                        throw VelaAIError(kind: .provider, message: String(localized: "Codex did not return any available models."))
                     }
                     return models
                 }
                 guard let key = cursor.string, seenCursors.insert(key).inserted else { break }
             }
-            throw ThunderstormAIError(kind: .provider, message: String(localized: "Codex did not finish returning its model list."))
+            throw VelaAIError(kind: .provider, message: String(localized: "Codex did not finish returning its model list."))
         } onCancel: {
             connection.stop(CancellationError())
         }
     }
 
-    private nonisolated static func claudeModel(_ entry: ThunderstormJSON) -> ThunderstormAIModelCatalog.Listed? {
+    private nonisolated static func claudeModel(_ entry: VelaJSON) -> VelaAIModelCatalog.Listed? {
         guard let id = entry["value"]?.string, !id.isEmpty else { return nil }
-        let efforts = (entry["supportedEffortLevels"]?.array ?? []).compactMap { $0.string.flatMap(ThunderstormAIReasoningEffort.init(rawValue:)) }
-        return ThunderstormAIModelCatalog.Listed(
+        let efforts = (entry["supportedEffortLevels"]?.array ?? []).compactMap { $0.string.flatMap(VelaAIReasoningEffort.init(rawValue:)) }
+        return VelaAIModelCatalog.Listed(
             id: id,
             name: entry["displayName"]?.string ?? id,
-            capabilities: efforts.isEmpty ? 0 : ThunderstormAICapabilities.reasoningEffort.rawValue,
+            capabilities: efforts.isEmpty ? 0 : VelaAICapabilities.reasoningEffort.rawValue,
             detail: entry["description"]?.string,
             reasoningEfforts: efforts,
             supportsFastMode: entry["supportsFastMode"]?.bool ?? false
         )
     }
 
-    private nonisolated static func codexModel(_ entry: ThunderstormJSON) -> ThunderstormAIModelCatalog.Listed? {
+    private nonisolated static func codexModel(_ entry: VelaJSON) -> VelaAIModelCatalog.Listed? {
         guard entry["hidden"]?.bool != true, let id = entry["id"]?.string, !id.isEmpty else { return nil }
-        let efforts = (entry["supportedReasoningEfforts"]?.array ?? []).compactMap { $0["reasoningEffort"]?.string.flatMap(ThunderstormAIReasoningEffort.init(rawValue:)) }
+        let efforts = (entry["supportedReasoningEfforts"]?.array ?? []).compactMap { $0["reasoningEffort"]?.string.flatMap(VelaAIReasoningEffort.init(rawValue:)) }
         let fastTier = (entry["serviceTiers"]?.array ?? []).lazy.compactMap { tier -> String? in
             guard let id = tier["id"]?.string else { return nil }
             let label = "\(id) \(tier["name"]?.string ?? "")".lowercased()
             return label.contains("fast") || label.contains("priority") ? id : nil
         }.first
-        return ThunderstormAIModelCatalog.Listed(
+        return VelaAIModelCatalog.Listed(
             id: id,
             name: entry["displayName"]?.string ?? id,
-            capabilities: efforts.isEmpty ? 0 : ThunderstormAICapabilities.reasoningEffort.rawValue,
+            capabilities: efforts.isEmpty ? 0 : VelaAICapabilities.reasoningEffort.rawValue,
             detail: entry["description"]?.string,
             reasoningEfforts: efforts,
-            defaultReasoningEffort: entry["defaultReasoningEffort"]?.string.flatMap(ThunderstormAIReasoningEffort.init(rawValue:)),
+            defaultReasoningEffort: entry["defaultReasoningEffort"]?.string.flatMap(VelaAIReasoningEffort.init(rawValue:)),
             supportsFastMode: fastTier != nil,
             fastServiceTier: fastTier
         )
@@ -358,17 +358,17 @@ enum ThunderstormAICommandLineCatalog {
 
 /// A short-lived, bounded JSON-lines connection. A response, process exit,
 /// timeout and cancellation all remove a pending reply under the same lock.
-private final class ThunderstormAICatalogConnection: @unchecked Sendable {
-    private let process: ThunderstormAIProcess
-    private let tool: ThunderstormAICommandLineTool
+private final class VelaAICatalogConnection: @unchecked Sendable {
+    private let process: VelaAIProcess
+    private let tool: VelaAICommandLineTool
     private let lock = NSLock()
     private var buffer = ""
-    private var pending: [String: OneShotContinuation<ThunderstormJSON, any Error>] = [:]
+    private var pending: [String: OneShotContinuation<VelaJSON, any Error>] = [:]
     private var failure: (any Error)?
 
-    init(path: String, arguments: [String], tool: ThunderstormAICommandLineTool) {
+    init(path: String, arguments: [String], tool: VelaAICommandLineTool) {
         self.tool = tool
-        process = ThunderstormAIProcess(shellCommand: "exec " + ThunderstormShell.quoted(path) + " \"$@\"", arguments: arguments)
+        process = VelaAIProcess(shellCommand: "exec " + VelaShell.quoted(path) + " \"$@\"", arguments: arguments)
     }
 
     func start() throws {
@@ -377,12 +377,12 @@ private final class ThunderstormAICatalogConnection: @unchecked Sendable {
             guard let self else { return }
             let detail = tail.split(whereSeparator: \.isNewline).suffix(3).joined(separator: " ")
             let message = String(localized: "\(self.tool.name) model discovery stopped before it finished.")
-            self.stop(ThunderstormAIError(kind: .provider, message: detail.isEmpty ? message : message + " " + String(detail.prefix(300))))
+            self.stop(VelaAIError(kind: .provider, message: detail.isEmpty ? message : message + " " + String(detail.prefix(300))))
         }
         try process.start()
     }
 
-    func request(id: String, message: ThunderstormJSON) async throws -> ThunderstormJSON {
+    func request(id: String, message: VelaJSON) async throws -> VelaJSON {
         try Task.checkCancellation()
         return try await withOneShotThrowingContinuation { continuation in
             lock.lock()
@@ -399,7 +399,7 @@ private final class ThunderstormAICatalogConnection: @unchecked Sendable {
         }
     }
 
-    func send(_ message: ThunderstormJSON) async throws {
+    func send(_ message: VelaJSON) async throws {
         let data = try JSONSerialization.data(withJSONObject: message.foundationValue)
         try await process.writeAsync(String(decoding: data, as: UTF8.self) + "\n")
     }
@@ -422,7 +422,7 @@ private final class ThunderstormAICatalogConnection: @unchecked Sendable {
         buffer += text
         guard buffer.utf8.count <= 4 * 1024 * 1024 else {
             lock.unlock()
-            stop(ThunderstormAIError(kind: .provider, message: String(localized: "\(tool.name) returned a model response that was too large.")))
+            stop(VelaAIError(kind: .provider, message: String(localized: "\(tool.name) returned a model response that was too large.")))
             return
         }
         var lines: [String] = []
@@ -433,10 +433,10 @@ private final class ThunderstormAICatalogConnection: @unchecked Sendable {
         lock.unlock()
         for line in lines {
             guard let data = line.data(using: .utf8), let value = try? JSONSerialization.jsonObject(with: data) else { continue }
-            let message = ThunderstormJSON(any: value)
+            let message = VelaJSON(any: value)
             let id: String?
-            let result: ThunderstormJSON?
-            let error: ThunderstormJSON?
+            let result: VelaJSON?
+            let error: VelaJSON?
             if tool.id == "claude" {
                 guard message["type"]?.string == "control_response" else { continue }
                 id = message["response"]?["request_id"]?.string
@@ -454,11 +454,11 @@ private final class ThunderstormAICatalogConnection: @unchecked Sendable {
             guard let reply else { continue }
             if let error, !error.isNull {
                 let detail = error.string ?? error["message"]?.string ?? String(localized: "Model discovery failed.")
-                reply.resume(throwing: ThunderstormAIError(kind: .provider, message: String(detail.prefix(500))))
+                reply.resume(throwing: VelaAIError(kind: .provider, message: String(detail.prefix(500))))
             } else if let result {
                 reply.resume(returning: result)
             } else {
-                reply.resume(throwing: ThunderstormAIError(kind: .provider, message: String(localized: "\(tool.name) returned an incomplete model response.")))
+                reply.resume(throwing: VelaAIError(kind: .provider, message: String(localized: "\(tool.name) returned an incomplete model response.")))
             }
         }
     }
@@ -466,18 +466,18 @@ private final class ThunderstormAICatalogConnection: @unchecked Sendable {
 
 // MARK: - Client
 
-struct ThunderstormAICommandLineClient: ThunderstormAIProviderClient {
-    let tool: ThunderstormAICommandLineTool
+struct VelaAICommandLineClient: VelaAIProviderClient {
+    let tool: VelaAICommandLineTool
     let path: String
     let fastServiceTier: String?
 
-    init(tool: ThunderstormAICommandLineTool, path: String, fastServiceTier: String? = nil) {
+    init(tool: VelaAICommandLineTool, path: String, fastServiceTier: String? = nil) {
         self.tool = tool
         self.path = path
         self.fastServiceTier = fastServiceTier
     }
 
-    func stream(model: String, messages: [ThunderstormAIMessage], options: ThunderstormAIOptions) -> AsyncThrowingStream<ThunderstormAIStreamEvent, Error> {
+    func stream(model: String, messages: [VelaAIMessage], options: VelaAIOptions) -> AsyncThrowingStream<VelaAIStreamEvent, Error> {
         let tool = self.tool
         let path = self.path
         let systemPrompt = options.systemPrompt
@@ -488,21 +488,21 @@ struct ThunderstormAICommandLineClient: ThunderstormAIProviderClient {
             return AsyncThrowingStream { $0.finish(throwing: error) }
         }
         return AsyncThrowingStream { continuation in
-            let process = ThunderstormAIProcess(
-                shellCommand: "exec " + ThunderstormShell.quoted(path) + " \"$@\"",
+            let process = VelaAIProcess(
+                shellCommand: "exec " + VelaShell.quoted(path) + " \"$@\"",
                 arguments: arguments
             )
             process.onOutput = { text in continuation.yield(.text(text)) }
             process.onExit = { status, errorTail in
                 if status == 0 {
-                    continuation.yield(.finished(ThunderstormAIFinish()))
+                    continuation.yield(.finished(VelaAIFinish()))
                     continuation.finish()
                 } else {
                     let detail = errorTail.split(whereSeparator: \.isNewline).suffix(3).joined(separator: " ")
                     let message = detail.isEmpty
                         ? String(localized: "\(tool.name) stopped with an error.")
                         : String(localized: "\(tool.name) stopped with an error.") + " " + String(detail.prefix(300))
-                    continuation.finish(throwing: ThunderstormAIError(kind: .provider, message: message))
+                    continuation.finish(throwing: VelaAIError(kind: .provider, message: message))
                 }
             }
             let writer = Task.detached(priority: .userInitiated) {
@@ -510,7 +510,7 @@ struct ThunderstormAICommandLineClient: ThunderstormAIProviderClient {
                     // The whole conversation: these tools have large
                     // contexts, and a long chat has to remember how it
                     // began. Built here, since attached files are read in.
-                    var input = ThunderstormAIOnDeviceClient.prompt(from: messages, budget: nil)
+                    var input = VelaAIOnDeviceClient.prompt(from: messages, budget: nil)
                     if let systemPrompt, !systemPrompt.isEmpty {
                         input = systemPrompt + "\n\n" + input
                     }
@@ -526,7 +526,7 @@ struct ThunderstormAICommandLineClient: ThunderstormAIProviderClient {
                     continuation.finish(throwing: CancellationError())
                 } catch {
                     process.terminate()
-                    continuation.finish(throwing: ThunderstormAIError(
+                    continuation.finish(throwing: VelaAIError(
                         kind: .unavailable,
                         message: String(localized: "\(tool.name) could not start.")
                     ))

@@ -1,20 +1,20 @@
 import Foundation
-import DroppyKit
+import AllieKit
 import SwiftUI
 
-enum ThunderstormIntegrationKind: String, Hashable {
+enum VelaIntegrationKind: String, Hashable {
     case widget
     case settings
 }
 
-enum ThunderstormBuiltInSettingsKind: String, Hashable {
+enum VelaBuiltInSettingsKind: String, Hashable {
     case droppyApp
     case dropletsLibrary
 }
 
-struct ThunderstormIntegrationDescriptor: Identifiable, Hashable {
+struct VelaIntegrationDescriptor: Identifiable, Hashable {
     let id: String
-    let kind: ThunderstormIntegrationKind
+    let kind: VelaIntegrationKind
     let title: String
     let subtitle: String
     let detail: String
@@ -23,7 +23,7 @@ struct ThunderstormIntegrationDescriptor: Identifiable, Hashable {
     let preferredBodyHeight: CGFloat
     let extensionTypeRaw: String?
     let shelfWidgetTypeRaw: String?
-    let builtInSettingsKind: ThunderstormBuiltInSettingsKind?
+    let builtInSettingsKind: VelaBuiltInSettingsKind?
     let relatedDescriptorID: String?
 
     var extensionType: ExtensionType? {
@@ -73,7 +73,7 @@ struct ThunderstormIntegrationDescriptor: Identifiable, Hashable {
         }
     }
 
-    var usesMeasuredThunderstormHeight: Bool {
+    var usesMeasuredVelaHeight: Bool {
         guard kind == .widget, let shelfWidgetType else { return false }
 
         switch shelfWidgetType {
@@ -93,7 +93,7 @@ struct ThunderstormIntegrationDescriptor: Identifiable, Hashable {
         default:
             // An external droplet's widget is measured only when it declared a
             // fixed content height; one that asked for the shelf's standard
-            // height has nothing for Thunderstorm to measure against and is
+            // height has nothing for Vela to measure against and is
             // previewed at the list height like Thaw and Agents.
             ShelfWidgetType.assertUnhandledIsDroplet(shelfWidgetType)
             return shelfWidgetType.dropletLayout?.contentHeight != nil

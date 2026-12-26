@@ -1,7 +1,7 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
-struct ThunderstormDropletLibraryItem: Identifiable, Hashable {
+struct VelaDropletLibraryItem: Identifiable, Hashable {
     let extensionType: ExtensionType
     let isInstalled: Bool
 

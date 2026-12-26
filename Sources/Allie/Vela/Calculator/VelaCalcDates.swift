@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCalcDates.swift
+//  VelaCalcDates.swift
 //  Droppy
 //
 //  Date arithmetic: "days till 9 apr", "weeks since 1 jan", "today + 3
@@ -14,7 +14,7 @@ import DroppyKit
 import Foundation
 import os
 
-enum ThunderstormCalcDates {
+enum VelaCalcDates {
     struct Moment {
         let date: Date
         /// Whether a time of day was named (it shows in the answer).
@@ -26,7 +26,7 @@ enum ThunderstormCalcDates {
         now: Date = Date(),
         calendar: Calendar = .autoupdatingCurrent,
         locale: Locale = .autoupdatingCurrent
-    ) -> ThunderstormCalcAnswer? {
+    ) -> VelaCalcAnswer? {
         let text = normalized(query)
         guard !text.isEmpty, mightAnswer(text) else { return nil }
         let parser = Parser(now: now, calendar: calendar, locale: locale)
@@ -113,18 +113,18 @@ enum ThunderstormCalcDates {
 
         // MARK: Unix time
 
-        func unixAnswer(_ text: String) -> ThunderstormCalcAnswer? {
+        func unixAnswer(_ text: String) -> VelaCalcAnswer? {
             let keyword = "(?:unix(?: time| timestamp)?|timestamp|epoch(?: time)?)"
-            if ThunderstormCalcDates.captures("(?:current |the )?(?:unix time|unix timestamp|epoch time)(?: now)?", in: text) != nil {
+            if VelaCalcDates.captures("(?:current |the )?(?:unix time|unix timestamp|epoch time)(?: now)?", in: text) != nil {
                 let seconds = Int64(now.timeIntervalSince1970.rounded(.down))
-                return ThunderstormCalcAnswer(
+                return VelaCalcAnswer(
                     title: String(seconds),
                     subtitle: now.formatted(date: .abbreviated, time: .standard),
                     copyText: String(seconds),
                     label: .unixTime
                 )
             }
-            if let groups = ThunderstormCalcDates.captures("(?:\(keyword) (-?\\d{9,13})|(-?\\d{9,13}) \(keyword)|(\\d{10}|\\d{13}))", in: text),
+            if let groups = VelaCalcDates.captures("(?:\(keyword) (-?\\d{9,13})|(-?\\d{9,13}) \(keyword)|(\\d{10}|\\d{13}))", in: text),
                let digits = groups.compactMap({ $0 }).first, let number = Double(digits) {
                 // Thirteen digits are milliseconds.
                 let seconds = digits.trimmingCharacters(in: CharacterSet(charactersIn: "-")).count >= 13 ? number / 1000 : number
@@ -135,18 +135,18 @@ enum ThunderstormCalcDates {
                           date.timeIntervalSince1970 < 4_102_444_800 else { return nil }
                 }
                 let title = date.formatted(date: .complete, time: .standard)
-                return ThunderstormCalcAnswer(
+                return VelaCalcAnswer(
                     title: title,
                     subtitle: relative(date, hasTime: true),
                     copyText: title,
                     label: .unixTime
                 )
             }
-            if let groups = ThunderstormCalcDates.captures("(?:(.+) (?:to|in|as) \(keyword)|\(keyword) (now|.+))", in: text),
+            if let groups = VelaCalcDates.captures("(?:(.+) (?:to|in|as) \(keyword)|\(keyword) (now|.+))", in: text),
                let phrase = groups.compactMap({ $0 }).first,
                let moment = parseMoment(phrase) {
                 let seconds = Int64(moment.date.timeIntervalSince1970.rounded(.down))
-                return ThunderstormCalcAnswer(
+                return VelaCalcAnswer(
                     title: String(seconds),
                     subtitle: moment.date.formatted(date: .abbreviated, time: .standard),
                     copyText: String(seconds),
@@ -158,14 +158,14 @@ enum ThunderstormCalcDates {
 
         // MARK: ISO 8601
 
-        func isoAnswer(_ text: String) -> ThunderstormCalcAnswer? {
-            if let groups = ThunderstormCalcDates.captures("(.+) (?:to|in|as) iso(?: ?8601)?", in: text),
+        func isoAnswer(_ text: String) -> VelaCalcAnswer? {
+            if let groups = VelaCalcDates.captures("(.+) (?:to|in|as) iso(?: ?8601)?", in: text),
                let phrase = groups.first ?? nil, let moment = parseMoment(phrase) {
                 let formatter = ISO8601DateFormatter()
                 formatter.timeZone = calendar.timeZone
                 formatter.formatOptions = moment.hasTime ? [.withInternetDateTime] : [.withFullDate]
                 let iso = formatter.string(from: moment.date)
-                return ThunderstormCalcAnswer(
+                return VelaCalcAnswer(
                     title: iso,
                     subtitle: moment.date.formatted(date: .complete, time: moment.hasTime ? .shortened : .omitted),
                     copyText: iso,
@@ -180,21 +180,21 @@ enum ThunderstormCalcDates {
 
         private static let countUnits = "days|day|weeks|week|months|month|years|year|hours|hour|minutes|minute|seconds|second|workdays|workday|business days|weekdays"
 
-        func countAnswer(_ text: String) -> ThunderstormCalcAnswer? {
+        func countAnswer(_ text: String) -> VelaCalcAnswer? {
             let units = Self.countUnits
-            if let groups = ThunderstormCalcDates.captures("(?:how many )?(\(units)) (?:left )?(?:till|until|to|before) (.+)", in: text),
+            if let groups = VelaCalcDates.captures("(?:how many )?(\(units)) (?:left )?(?:till|until|to|before) (.+)", in: text),
                let unit = groups[0], let phrase = groups[1], let moment = parseMoment(phrase, preferFuture: true) {
                 return count(unit, from: now, to: moment, label: .timeLeft)
             }
-            if let groups = ThunderstormCalcDates.captures("(?:how many )?(\(units)) (?:since|from|after) (.+)", in: text),
+            if let groups = VelaCalcDates.captures("(?:how many )?(\(units)) (?:since|from|after) (.+)", in: text),
                let unit = groups[0], let phrase = groups[1], let moment = parseMoment(phrase, preferFuture: false) {
                 return count(unit, from: moment.date, to: Moment(date: now, hasTime: moment.hasTime), label: .elapsed)
             }
-            if let groups = ThunderstormCalcDates.captures("(?:how long|time|how much time)? ?(?:left )?(?:till|until) (.+)", in: text),
+            if let groups = VelaCalcDates.captures("(?:how long|time|how much time)? ?(?:left )?(?:till|until) (.+)", in: text),
                let phrase = groups[0], let moment = parseMoment(phrase, preferFuture: true) {
                 return span(from: now, to: moment.date, label: .timeLeft, hasTime: moment.hasTime)
             }
-            if let groups = ThunderstormCalcDates.captures("(?:how long|time) since (.+)", in: text),
+            if let groups = VelaCalcDates.captures("(?:how long|time) since (.+)", in: text),
                let phrase = groups[0], let moment = parseMoment(phrase, preferFuture: false) {
                 return span(from: moment.date, to: now, label: .elapsed, hasTime: moment.hasTime)
             }
@@ -205,15 +205,15 @@ enum ThunderstormCalcDates {
             _ rawUnit: String,
             from start: Date,
             to end: Moment,
-            label: ThunderstormCalcLabel
-        ) -> ThunderstormCalcAnswer? {
+            label: VelaCalcLabel
+        ) -> VelaCalcAnswer? {
             let unit = rawUnit.lowercased()
             // The date the count is about: the one ahead, or the one past.
             let shownDate = label == .elapsed ? start : end.date
             if unit.hasPrefix("workday") || unit.hasPrefix("business") || unit.hasPrefix("weekday") {
                 let days = workdays(between: calendar.startOfDay(for: start), and: calendar.startOfDay(for: end.date))
                 let formatted = days.formatted(.number.locale(locale))
-                return ThunderstormCalcAnswer(
+                return VelaCalcAnswer(
                     title: formatted,
                     subtitle: shownDate.formatted(date: .complete, time: .omitted),
                     copyText: String(days),
@@ -257,7 +257,7 @@ enum ThunderstormCalcDates {
             formatter.zeroFormattingBehavior = .dropAll
             guard let title = formatter.string(from: from, to: to), !title.isEmpty else { return nil }
             let display = title.hasPrefix("-") ? String(title.dropFirst()) : title
-            return ThunderstormCalcAnswer(
+            return VelaCalcAnswer(
                 title: display,
                 subtitle: shownDate.formatted(date: .complete, time: end.hasTime ? .shortened : .omitted),
                 copyText: display,
@@ -285,7 +285,7 @@ enum ThunderstormCalcDates {
         /// Two numbers of one or two digits around a dot or a slash, and
         /// nothing else: "12.5", "3/4".
         static func isBareDayAndMonth(_ text: String) -> Bool {
-            ThunderstormCalcDates.captures("\\d{1,2}[./]\\d{1,2}", in: text) != nil
+            VelaCalcDates.captures("\\d{1,2}[./]\\d{1,2}", in: text) != nil
         }
 
         /// Every way to cut `text` around one of `operators`, leftmost
@@ -307,7 +307,7 @@ enum ThunderstormCalcDates {
         }
 
         /// The time from one moment to another in days, hours and minutes.
-        private func span(from start: Date, to end: Date, label: ThunderstormCalcLabel, hasTime: Bool) -> ThunderstormCalcAnswer? {
+        private func span(from start: Date, to end: Date, label: VelaCalcLabel, hasTime: Bool) -> VelaCalcAnswer? {
             let formatter = DateComponentsFormatter()
             formatter.calendar = calendar
             formatter.unitsStyle = .abbreviated
@@ -317,7 +317,7 @@ enum ThunderstormCalcDates {
             let ordered = start <= end ? (start, end) : (end, start)
             guard let title = formatter.string(from: ordered.0, to: ordered.1), !title.isEmpty else { return nil }
             let target = label == .timeLeft ? end : start
-            return ThunderstormCalcAnswer(
+            return VelaCalcAnswer(
                 title: title,
                 subtitle: target.formatted(date: .complete, time: hasTime ? .shortened : .omitted),
                 copyText: title,
@@ -362,9 +362,9 @@ enum ThunderstormCalcDates {
 
         // MARK: Differences between two dates
 
-        func spanAnswer(_ text: String) -> ThunderstormCalcAnswer? {
+        func spanAnswer(_ text: String) -> VelaCalcAnswer? {
             var pairs: [(String, String)] = []
-            if let groups = ThunderstormCalcDates.captures("(?:days |time )?between (.+) and (.+)", in: text),
+            if let groups = VelaCalcDates.captures("(?:days |time )?between (.+) and (.+)", in: text),
                let a = groups[0], let b = groups[1] {
                 pairs.append((a, b))
             }
@@ -393,7 +393,7 @@ enum ThunderstormCalcDates {
             formatter.allowedUnits = [.day]
             formatter.zeroFormattingBehavior = .dropAll
             let title = formatter.string(from: DateComponents(day: abs(days))) ?? String(abs(days))
-            return ThunderstormCalcAnswer(
+            return VelaCalcAnswer(
                 title: title,
                 subtitle: "\(start.date.formatted(date: .abbreviated, time: .omitted)) → \(end.date.formatted(date: .abbreviated, time: .omitted))",
                 copyText: String(abs(days)),
@@ -403,9 +403,9 @@ enum ThunderstormCalcDates {
 
         // MARK: Date ± duration
 
-        func arithmeticAnswer(_ text: String) -> ThunderstormCalcAnswer? {
+        func arithmeticAnswer(_ text: String) -> VelaCalcAnswer? {
             // "10 workdays from today", "3 weeks after 1 june", "2 days before christmas".
-            if let groups = ThunderstormCalcDates.captures("(.+?) (from|after|before) (.+)", in: text),
+            if let groups = VelaCalcDates.captures("(.+?) (from|after|before) (.+)", in: text),
                let durationText = groups[0], let direction = groups[1], let phrase = groups[2],
                let duration = parseDuration(durationText), let base = parseMoment(phrase, preferFuture: true) {
                 return apply(duration, sign: direction == "before" ? -1 : 1, to: base)
@@ -419,7 +419,7 @@ enum ThunderstormCalcDates {
             return nil
         }
 
-        private func apply(_ duration: DurationParts, sign: Int, to base: Moment) -> ThunderstormCalcAnswer? {
+        private func apply(_ duration: DurationParts, sign: Int, to base: Moment) -> VelaCalcAnswer? {
             var date = base.date
             if duration.workdays != 0 {
                 date = addingWorkdays(sign * duration.workdays, to: calendar.startOfDay(for: date))
@@ -464,14 +464,14 @@ enum ThunderstormCalcDates {
 
         // MARK: Phrases
 
-        func phraseAnswer(_ text: String) -> ThunderstormCalcAnswer? {
+        func phraseAnswer(_ text: String) -> VelaCalcAnswer? {
             // "in 3 hours", "in 2 weeks".
-            if let groups = ThunderstormCalcDates.captures("in (.+)", in: text),
+            if let groups = VelaCalcDates.captures("in (.+)", in: text),
                let durationText = groups[0], let duration = parseDuration(durationText) {
                 return apply(duration, sign: 1, to: Moment(date: now, hasTime: duration.hasTime))
             }
             // "3 days ago", "2 hours from now".
-            if let groups = ThunderstormCalcDates.captures("(.+?) (ago|earlier|from now|later|hence)", in: text),
+            if let groups = VelaCalcDates.captures("(.+?) (ago|earlier|from now|later|hence)", in: text),
                let durationText = groups[0], let direction = groups[1], let duration = parseDuration(durationText) {
                 let sign = direction == "ago" || direction == "earlier" ? -1 : 1
                 return apply(duration, sign: sign, to: Moment(date: now, hasTime: duration.hasTime))
@@ -488,9 +488,9 @@ enum ThunderstormCalcDates {
 
         // MARK: Answers
 
-        func dateAnswer(_ moment: Moment, label: ThunderstormCalcLabel = .date) -> ThunderstormCalcAnswer {
+        func dateAnswer(_ moment: Moment, label: VelaCalcLabel = .date) -> VelaCalcAnswer {
             let title = moment.date.formatted(date: .complete, time: moment.hasTime ? .shortened : .omitted)
-            return ThunderstormCalcAnswer(
+            return VelaCalcAnswer(
                 title: title,
                 subtitle: relative(moment.date, hasTime: moment.hasTime),
                 copyText: title,
@@ -522,7 +522,7 @@ enum ThunderstormCalcDates {
             if let iso = parseISO(text) { return iso }
 
             // "<date> at <time>", "<date> <time>".
-            if let groups = ThunderstormCalcDates.captures("(.+?)(?: at | )(\\d{1,2}(?::\\d{2})? ?(?:am|pm|a\\.m\\.|p\\.m\\.)?|\\d{1,2}:\\d{2}|noon|midnight)", in: text),
+            if let groups = VelaCalcDates.captures("(.+?)(?: at | )(\\d{1,2}(?::\\d{2})? ?(?:am|pm|a\\.m\\.|p\\.m\\.)?|\\d{1,2}:\\d{2}|noon|midnight)", in: text),
                let dayText = groups[0], let timeText = groups[1],
                let day = parseDay(dayText, preferFuture: preferFuture),
                let time = parseTime(timeText) {
@@ -548,7 +548,7 @@ enum ThunderstormCalcDates {
         }
 
         func parseISO(_ text: String) -> Moment? {
-            guard ThunderstormCalcDates.captures("\\d{4}-\\d{2}-\\d{2}(?:[t ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:z|[+-]\\d{2}:?\\d{2})?)?", in: text) != nil else {
+            guard VelaCalcDates.captures("\\d{4}-\\d{2}-\\d{2}(?:[t ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:z|[+-]\\d{2}:?\\d{2})?)?", in: text) != nil else {
                 return nil
             }
             let upper = text.uppercased().replacingOccurrences(of: " ", with: "T")
@@ -565,7 +565,7 @@ enum ThunderstormCalcDates {
                 if let date = formatter.date(from: upper) { return Moment(date: date, hasTime: true) }
             }
             // "2026-10-04T09:30" with no seconds.
-            if let groups = ThunderstormCalcDates.captures("(\\d{4})-(\\d{2})-(\\d{2})(?:t(\\d{2}):(\\d{2}))?", in: text),
+            if let groups = VelaCalcDates.captures("(\\d{4})-(\\d{2})-(\\d{2})(?:t(\\d{2}):(\\d{2}))?", in: text),
                let year = groups[0].flatMap(Int.init), let month = groups[1].flatMap(Int.init), let day = groups[2].flatMap(Int.init) {
                 var components = DateComponents(year: year, month: month, day: day)
                 let hasTime = groups[3] != nil
@@ -597,12 +597,12 @@ enum ThunderstormCalcDates {
             }
 
             // "next friday", "last monday", "this sunday", "friday".
-            if let groups = ThunderstormCalcDates.captures("(?:(next|last|this|coming|previous) )?([a-z\\u00C0-\\u024F]+)", in: text),
+            if let groups = VelaCalcDates.captures("(?:(next|last|this|coming|previous) )?([a-z\\u00C0-\\u024F]+)", in: text),
                let name = groups[1], let weekday = weekdayNumber(name) {
                 return weekdayDate(weekday, qualifier: groups[0], preferFuture: preferFuture)
             }
             // "next week", "last month", "next year".
-            if let groups = ThunderstormCalcDates.captures("(next|last|this) (week|month|year)", in: text),
+            if let groups = VelaCalcDates.captures("(next|last|this) (week|month|year)", in: text),
                let qualifier = groups[0], let unit = groups[1] {
                 let value = qualifier == "next" ? 1 : (qualifier == "last" ? -1 : 0)
                 let component: Calendar.Component = unit == "week" ? .weekOfYear : (unit == "month" ? .month : .year)
@@ -611,13 +611,13 @@ enum ThunderstormCalcDates {
             // "31.1", "31.1.", "31.1.2027", "31.01.27": day first. A year
             // follows a dot of its own, so a decimal ("10.125", "12.500")
             // is never read as day, month and a two digit year.
-            if let groups = ThunderstormCalcDates.captures("(\\d{1,2})\\.(\\d{1,2})(?:\\.(\\d{2,4}))?\\.?", in: text),
+            if let groups = VelaCalcDates.captures("(\\d{1,2})\\.(\\d{1,2})(?:\\.(\\d{2,4}))?\\.?", in: text),
                let day = groups[0].flatMap(Int.init), let month = groups[1].flatMap(Int.init) {
                 return makeDate(day: day, month: month, year: groups[2].flatMap(Int.init), preferFuture: preferFuture)
             }
             // "1/31", "31/1/2027": the Mac's order, unless the first part
             // can only be a day.
-            if let groups = ThunderstormCalcDates.captures("(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?", in: text),
+            if let groups = VelaCalcDates.captures("(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?", in: text),
                let first = groups[0].flatMap(Int.init), let second = groups[1].flatMap(Int.init) {
                 var monthFirst = isMonthFirst
                 if first > 12 { monthFirst = false }
@@ -626,11 +626,11 @@ enum ThunderstormCalcDates {
                 return makeDate(day: day, month: month, year: groups[2].flatMap(Int.init), preferFuture: preferFuture)
             }
             // "9 apr", "9th april 2027", "april 9", "apr 9, 2027".
-            if let groups = ThunderstormCalcDates.captures("(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ([a-z\\u00C0-\\u024F.]+),?(?: (\\d{4}))?", in: text),
+            if let groups = VelaCalcDates.captures("(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ([a-z\\u00C0-\\u024F.]+),?(?: (\\d{4}))?", in: text),
                let day = groups[0].flatMap(Int.init), let monthName = groups[1], let month = monthNumber(monthName) {
                 return makeDate(day: day, month: month, year: groups[2].flatMap(Int.init), preferFuture: preferFuture)
             }
-            if let groups = ThunderstormCalcDates.captures("([a-z\\u00C0-\\u024F.]+) (\\d{1,2})(?:st|nd|rd|th)?,?(?: (\\d{4}))?", in: text),
+            if let groups = VelaCalcDates.captures("([a-z\\u00C0-\\u024F.]+) (\\d{1,2})(?:st|nd|rd|th)?,?(?: (\\d{4}))?", in: text),
                let monthName = groups[0], let month = monthNumber(monthName), let day = groups[1].flatMap(Int.init) {
                 return makeDate(day: day, month: month, year: groups[2].flatMap(Int.init), preferFuture: preferFuture)
             }
@@ -725,7 +725,7 @@ enum ThunderstormCalcDates {
             let text = rawText.replacingOccurrences(of: ".", with: "").trimmingCharacters(in: .whitespaces)
             if text == "noon" || text == "midday" { return (12, 0) }
             if text == "midnight" { return (0, 0) }
-            guard let groups = ThunderstormCalcDates.captures("(\\d{1,2})(?:([:h])(\\d{2})?)? ?(am|pm)?", in: text),
+            guard let groups = VelaCalcDates.captures("(\\d{1,2})(?:([:h])(\\d{2})?)? ?(am|pm)?", in: text),
                   var hour = groups[0].flatMap(Int.init) else { return nil }
             let separator = groups[1]
             let minute = groups[2].flatMap(Int.init) ?? 0
@@ -837,9 +837,9 @@ enum ThunderstormCalcDates {
     }
 }
 
-extension ThunderstormCalcDates.Parser.DurationParts {
+extension VelaCalcDates.Parser.DurationParts {
     var isWithinLimits: Bool {
-        typealias Unit = ThunderstormCalcDates.DurationUnit
+        typealias Unit = VelaCalcDates.DurationUnit
         let parts: [(Int, Unit)] = [
             (years, .years), (months, .months), (weeks, .weeks), (days, .days),
             (hours, .hours), (minutes, .minutes), (seconds, .seconds), (workdays, .workdays),

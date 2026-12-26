@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormLibraryTransfer.swift
+//  VelaLibraryTransfer.swift
 //  Droppy
 //
 //  Quicklinks and snippets to and from a readable JSON file: an array of
@@ -19,7 +19,7 @@ import DroppyKit
 //  `enabled`), the same arrays from another launcher (`url` for `link`,
 //  `title` for `name`, `application` for the app it opens with, and
 //  `{Query}` becomes `{argument}`), and the quicklinks or snippets inside a
-//  Thunderstorm library backup.
+//  Vela library backup.
 //
 
 import AppKit
@@ -27,14 +27,14 @@ import Foundation
 import UniformTypeIdentifiers
 
 @MainActor
-enum ThunderstormLibraryTransfer {
+enum VelaLibraryTransfer {
     // MARK: Quicklinks
 
     /// Asks where, writes the file, and says what happened (nil when the
     /// user cancelled). In the launcher the answer goes to its status pill.
     @discardableResult
     static func exportQuicklinks(inLauncher: Bool) -> String? {
-        let records: [[String: Any]] = ThunderstormQuicklinkStore.shared.sorted.map { quicklink in
+        let records: [[String: Any]] = VelaQuicklinkStore.shared.sorted.map { quicklink in
             var record: [String: Any] = ["name": quicklink.name, "link": quicklink.link]
             if !quicklink.keyword.isEmpty { record["keyword"] = quicklink.keyword }
             if let app = quicklink.preferredAppBundleID { record["app"] = app }
@@ -54,7 +54,7 @@ enum ThunderstormLibraryTransfer {
         guard let data = chooseFile(inLauncher: inLauncher) else { return nil }
         let message: String
         if let incoming = quicklinks(from: data), !incoming.isEmpty {
-            let result = ThunderstormQuicklinkStore.shared.add(importing: incoming)
+            let result = VelaQuicklinkStore.shared.add(importing: incoming)
             message = summary(added: result.added, skipped: result.skipped, kind: .quicklinks)
         } else {
             message = String(localized: "This file holds no quicklinks Vela can read.")
@@ -64,13 +64,13 @@ enum ThunderstormLibraryTransfer {
     }
 
     /// The quicklinks in a file, or nil when it holds none it can read.
-    static func quicklinks(from data: Data) -> [ThunderstormQuicklink]? {
+    static func quicklinks(from data: Data) -> [VelaQuicklink]? {
         guard let objects = objects(in: data, key: "quicklinks") else { return nil }
-        var quicklinks: [ThunderstormQuicklink] = []
+        var quicklinks: [VelaQuicklink] = []
         for object in objects {
             guard let rawLink = (object["link"] as? String) ?? (object["url"] as? String),
                   !rawLink.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
-            let link = ThunderstormPlaceholders.importedTemplate(rawLink)
+            let link = VelaPlaceholders.importedTemplate(rawLink)
             let name = (object["name"] as? String) ?? (object["title"] as? String) ?? ""
             // This format's own keys first, then the ones earlier builds
             // wrote (a readable export, then a library), then another
@@ -90,16 +90,16 @@ enum ThunderstormLibraryTransfer {
                 ?? (object["enabled"] as? Bool)
                 ?? (object["isEnabled"] as? Bool)
                 ?? true
-            quicklinks.append(ThunderstormQuicklink(
-                name: name.isEmpty ? (ThunderstormQuicklinkProvider.host(of: link) ?? link) : name,
+            quicklinks.append(VelaQuicklink(
+                name: name.isEmpty ? (VelaQuicklinkProvider.host(of: link) ?? link) : name,
                 link: link,
                 keyword: (object["keyword"] as? String) ?? "",
                 symbolName: symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil ? nil : $0 },
-                preferredAppBundleID: ThunderstormQuicklinkOpener.bundleID(forApplication: application),
+                preferredAppBundleID: VelaQuicklinkOpener.bundleID(forApplication: application),
                 isActive: isActive,
                 isFallback: (object["fallback"] as? Bool) ?? (object["isFallback"] as? Bool) ?? false,
                 selectionFallback: ((object["whenNothingSelected"] as? String) ?? (object["selectionFallback"] as? String))
-                    .flatMap(ThunderstormQuicklink.SelectionFallback.init(rawValue:)) ?? .ask
+                    .flatMap(VelaQuicklink.SelectionFallback.init(rawValue:)) ?? .ask
             ))
         }
         return quicklinks
@@ -109,7 +109,7 @@ enum ThunderstormLibraryTransfer {
 
     @discardableResult
     static func exportSnippets(inLauncher: Bool) -> String? {
-        let records: [[String: Any]] = ThunderstormSnippetStore.shared.sorted.map { snippet in
+        let records: [[String: Any]] = VelaSnippetStore.shared.sorted.map { snippet in
             var record: [String: Any] = ["name": snippet.name, "text": snippet.text]
             if !snippet.keyword.isEmpty { record["keyword"] = snippet.keyword }
             if snippet.format != .plain { record["format"] = snippet.format.rawValue }
@@ -127,7 +127,7 @@ enum ThunderstormLibraryTransfer {
         guard let data = chooseFile(inLauncher: inLauncher) else { return nil }
         let message: String
         if let incoming = snippets(from: data), !incoming.isEmpty {
-            let result = ThunderstormSnippetStore.shared.add(importing: incoming)
+            let result = VelaSnippetStore.shared.add(importing: incoming)
             message = summary(added: result.added, skipped: result.skipped, kind: .snippets)
         } else {
             message = String(localized: "This file holds no snippets Vela can read.")
@@ -136,21 +136,21 @@ enum ThunderstormLibraryTransfer {
         return message
     }
 
-    static func snippets(from data: Data) -> [ThunderstormSnippet]? {
+    static func snippets(from data: Data) -> [VelaSnippet]? {
         guard let objects = objects(in: data, key: "snippets") else { return nil }
-        var snippets: [ThunderstormSnippet] = []
+        var snippets: [VelaSnippet] = []
         for object in objects {
             guard let rawText = (object["text"] as? String) ?? (object["snippet"] as? String) ?? (object["content"] as? String),
                   !rawText.isEmpty else { continue }
-            let text = ThunderstormPlaceholders.importedTemplate(rawText)
+            let text = VelaPlaceholders.importedTemplate(rawText)
             let name = (object["name"] as? String) ?? (object["title"] as? String) ?? ""
-            snippets.append(ThunderstormSnippet(
-                name: name.isEmpty ? ThunderstormLibraryEditors.suggestedName(for: text) : name,
+            snippets.append(VelaSnippet(
+                name: name.isEmpty ? VelaLibraryEditors.suggestedName(for: text) : name,
                 text: text,
                 keyword: (object["keyword"] as? String) ?? "",
                 isEnabled: (object["enabled"] as? Bool) ?? (object["isEnabled"] as? Bool) ?? true,
                 confirmsBeforeInserting: (object["confirm"] as? Bool) ?? (object["confirmsBeforeInserting"] as? Bool) ?? false,
-                format: (object["format"] as? String).flatMap { ThunderstormSnippet.Format(rawValue: $0.lowercased()) } ?? .plain
+                format: (object["format"] as? String).flatMap { VelaSnippet.Format(rawValue: $0.lowercased()) } ?? .plain
             ))
         }
         return snippets
@@ -175,9 +175,9 @@ enum ThunderstormLibraryTransfer {
         }
         guard skipped > 0 else { return addedSentence }
         return String(
-            localized: "thunderstorm.library.import.already-here-count",
+            localized: "vela.library.import.already-here-count",
             defaultValue: "\(addedSentence) \(skipped) were already here.",
-            comment: "Thunderstorm import summary, after the sentence that says how many were added. First argument: that sentence (\"Added 3 quicklinks.\"); second: how many were already in the library."
+            comment: "Vela import summary, after the sentence that says how many were added. First argument: that sentence (\"Added 3 quicklinks.\"); second: how many were already in the library."
         )
     }
 
@@ -206,7 +206,7 @@ enum ThunderstormLibraryTransfer {
         panel.allowedContentTypes = [.json]
         panel.nameFieldStringValue = suggestedName
         let response = inLauncher
-            ? ThunderstormWindowController.shared.withLauncherBelowModalLevel { panel.runModal() }
+            ? VelaWindowController.shared.withLauncherBelowModalLevel { panel.runModal() }
             : panel.runModal()
         guard response == .OK, let url = panel.url else { return nil }
         let message: String
@@ -226,7 +226,7 @@ enum ThunderstormLibraryTransfer {
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         let response = inLauncher
-            ? ThunderstormWindowController.shared.withLauncherBelowModalLevel { panel.runModal() }
+            ? VelaWindowController.shared.withLauncherBelowModalLevel { panel.runModal() }
             : panel.runModal()
         guard response == .OK, let url = panel.url else { return nil }
         return try? Data(contentsOf: url)
@@ -234,6 +234,6 @@ enum ThunderstormLibraryTransfer {
 
     private static func report(_ message: String, inLauncher: Bool) {
         guard inLauncher else { return }
-        ThunderstormStatus.neutral(message)
+        VelaStatus.neutral(message)
     }
 }

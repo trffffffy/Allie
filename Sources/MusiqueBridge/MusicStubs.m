@@ -1,3 +1,8 @@
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wincomplete-implementation"
+#pragma clang diagnostic ignored "-Wprotocol"
+#pragma clang diagnostic ignored "-Wobjc-property-synthesis"
+
 #import "Music.h"
 
 @implementation MusicApplication @end
@@ -26,3 +31,5 @@
 @implementation MusicMiniplayerWindow @end
 @implementation MusicPlaylistWindow @end
 @implementation MusicVideoWindow @end
+
+#pragma clang diagnostic pop

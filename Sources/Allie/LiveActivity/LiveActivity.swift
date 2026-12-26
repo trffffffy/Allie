@@ -34,11 +34,93 @@ struct NotchLiveActivity: Identifiable, Equatable {
 enum LiveActivityPriority {
     static let lockScreen = 1000
     static let alert = 900
+    static let voiceMemo = 550
     static let converter = 500
     static let timer = 400
     static let media = 300
+    static let agent = 250
     static let extensionActivity = 200
     static let background = 100
+}
+
+/// Well-known IDs for built-in ongoing activities synced into `LiveActivityCenter`.
+enum BuiltInActivityID {
+    static let voiceMemo = "builtin.voiceMemo"
+    static let timer = "builtin.timer"
+    static let music = "builtin.music"
+    static let agent = "builtin.agent"
+    static let ext = "builtin.extension"
+}
+
+enum LiveActivityBubbleSide: Equatable {
+    case leading
+    case trailing
+}
+
+/// Pure, deterministic slot resolver for the main island plus at most two sticky side bubbles:
+/// highest priority in `main`, second on `right` (trailing), third on `left` (leading).
+/// Existing bubbles keep their side until they end or move into `main`.
+struct LiveActivitySlotLayout: Equatable {
+    var main: NotchLiveActivity?
+    var right: NotchLiveActivity?
+    var left: NotchLiveActivity?
+
+    static let empty = LiveActivitySlotLayout()
+
+    static func resolve(
+        activities: [NotchLiveActivity],
+        focusedID: String? = nil,
+        previousRightID: String? = nil,
+        previousLeftID: String? = nil,
+        showsBubbles: Bool = true
+    ) -> LiveActivitySlotLayout {
+        let sorted = activities.sorted {
+            if $0.priority != $1.priority { return $0.priority > $1.priority }
+            if $0.updatedAt != $1.updatedAt { return $0.updatedAt > $1.updatedAt }
+            return $0.id < $1.id
+        }
+        guard !sorted.isEmpty else { return .empty }
+
+        let main: NotchLiveActivity
+        if let focusedID, let focused = sorted.first(where: { $0.id == focusedID }) {
+            main = focused
+        } else {
+            main = sorted[0]
+        }
+
+        guard showsBubbles else {
+            return LiveActivitySlotLayout(main: main, right: nil, left: nil)
+        }
+
+        let candidates = sorted.filter { $0.id != main.id && $0.supportsMinimal }
+        var right: NotchLiveActivity?
+        var left: NotchLiveActivity?
+
+        // Sticky assignment: keep surviving bubbles on the same side so they never reshuffle.
+        if let previousRightID, let keep = candidates.first(where: { $0.id == previousRightID }) {
+            right = keep
+        }
+        if let previousLeftID, previousLeftID != right?.id,
+           let keep = candidates.first(where: { $0.id == previousLeftID }) {
+            left = keep
+        }
+
+        // Fill any free slot with the highest-priority remaining waiting activity (right first, then left).
+        for candidate in candidates {
+            if right != nil && left != nil { break }
+            if candidate.id == right?.id || candidate.id == left?.id { continue }
+            if right == nil {
+                right = candidate
+            } else if left == nil {
+                left = candidate
+            }
+        }
+
+        return LiveActivitySlotLayout(main: main, right: right, left: left)
+    }
+
+    var rightBubble: NotchLiveActivity? { right }
+    var leftBubble: NotchLiveActivity? { left }
 }
 
 /// Registry for live activities. Allie's features (converter, etc.), extensions and demos publish
@@ -155,40 +237,56 @@ extension IslandModel {
             .filter { !dismissedLiveActivityIDs.contains($0.id) }
             .sorted {
                 if $0.priority != $1.priority { return $0.priority > $1.priority }
-                return $0.updatedAt > $1.updatedAt
+                if $0.updatedAt != $1.updatedAt { return $0.updatedAt > $1.updatedAt }
+                return $0.id < $1.id
             }
+    }
+
+    /// Sticky slot layout for the main capsule and at most two side bubbles (right, then left).
+    var liveActivitySlots: LiveActivitySlotLayout {
+        LiveActivitySlotLayout.resolve(
+            activities: visibleLiveActivities,
+            focusedID: focusedLiveActivityID,
+            previousRightID: lastRightBubbleID,
+            previousLeftID: lastLeftBubbleID,
+            showsBubbles: AppSettings.shared.liveActivitySettings.showsMinimalBubbles
+        )
     }
 
     /// What the main capsule shows: a temporary result, the focused bubble, or the top activity.
     var primaryLiveActivity: NotchLiveActivity? {
         if let temporary = temporaryLiveActivity { return temporary }
-        let visible = visibleLiveActivities
-        if let focused = focusedLiveActivityID,
-           let match = visible.first(where: { $0.id == focused }) {
-            return match
-        }
-        return visible.first
+        return liveActivitySlots.main
     }
 
-    /// Secondary activities drawn as detached minimal bubbles trailing the notch.
+    /// Secondary activities drawn as detached minimal bubbles beside the notch (right, then left).
     var minimalLiveActivities: [NotchLiveActivity] {
-        guard AppSettings.shared.liveActivitySettings.showsMinimalBubbles else { return [] }
-        let visible = visibleLiveActivities
-        guard let primary = primaryLiveActivity else { return visible }
-        return visible.filter { $0.id != primary.id && $0.supportsMinimal }
+        let slots = liveActivitySlots
+        return [slots.right, slots.left].compactMap { $0 }
     }
 
     var hasLiveActivityPresentation: Bool {
         primaryLiveActivity != nil
     }
 
-    /// Selects an activity into the main capsule (a bubble tapping/merging) and cleans up the
-    /// drag/bridge state.
+    /// Persists the sticky bubble sides after layout updates so bubbles never reshuffle needlessly.
+    func commitBubbleSlots(_ slots: LiveActivitySlotLayout) {
+        if lastRightBubbleID != slots.right?.id { lastRightBubbleID = slots.right?.id }
+        if lastLeftBubbleID != slots.left?.id { lastLeftBubbleID = slots.left?.id }
+    }
+
+    /// Moves a side bubble's activity into the main compact island without forcing it open.
     func focusLiveActivity(_ id: String) {
+        let slots = liveActivitySlots
+        let previousMainID = slots.main?.id
+        if lastRightBubbleID == id {
+            lastRightBubbleID = previousMainID
+        } else if lastLeftBubbleID == id {
+            lastLeftBubbleID = previousMainID
+        }
         focusedLiveActivityID = id
         bubbleDragOffset = 0
         bubbleMergeProgress = 0
-        onRequestExpand?(id)
     }
 
     func finishBubbleDrag() {

@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormInputSourceSwitcher.swift
+//  VelaInputSourceSwitcher.swift
 //  Droppy
 //
 //  "Keyboard while searching": the launcher switches to a chosen keyboard
@@ -14,8 +14,8 @@ import Carbon
 import Foundation
 
 @MainActor
-final class ThunderstormInputSourceSwitcher {
-    static let shared = ThunderstormInputSourceSwitcher()
+final class VelaInputSourceSwitcher {
+    static let shared = VelaInputSourceSwitcher()
 
     /// One keyboard input source the Mac can switch to.
     struct Source: Identifiable, Hashable {
@@ -53,7 +53,7 @@ final class ThunderstormInputSourceSwitcher {
     /// The launcher opened: switch to the chosen source, remembering the
     /// one in use.
     func apply() {
-        let targetID = ThunderstormPaletteSettings.inputSourceID
+        let targetID = VelaPaletteSettings.inputSourceID
         guard !targetID.isEmpty, appliedSourceID == nil,
               let current = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
               let currentID = Self.string(current, kTISPropertyInputSourceID),

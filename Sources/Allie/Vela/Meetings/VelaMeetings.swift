@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMeetings.swift
+//  VelaMeetings.swift
 //  Droppy
 //
 //  The meetings the launcher shows, and the one clock they run on.
@@ -31,7 +31,7 @@ import Observation
 import os
 
 /// A calendar the Meetings page can switch on and off.
-struct ThunderstormMeetingCalendar: Identifiable, Hashable, Sendable {
+struct VelaMeetingCalendar: Identifiable, Hashable, Sendable {
     let id: String
     let title: String
     let colorHex: String?
@@ -41,13 +41,13 @@ struct ThunderstormMeetingCalendar: Identifiable, Hashable, Sendable {
 
 /// EventKit's store is safe to read from any thread; this box lets one
 /// travel to the background read.
-private final class ThunderstormEventStoreBox: @unchecked Sendable {
+private final class VelaEventStoreBox: @unchecked Sendable {
     let store = EKEventStore()
 }
 
 @MainActor
-final class ThunderstormMeetings: ObservableObject {
-    static let shared = ThunderstormMeetings()
+final class VelaMeetings: ObservableObject {
+    static let shared = VelaMeetings()
 
     enum Access: Equatable {
         case granted
@@ -56,16 +56,16 @@ final class ThunderstormMeetings: ObservableObject {
     }
 
     /// Timed meetings from now to the end of the chosen span, by start.
-    @Published private(set) var meetings: [ThunderstormMeeting] = []
+    @Published private(set) var meetings: [VelaMeeting] = []
     /// Every calendar on this Mac, and Google's when connected.
-    @Published private(set) var calendars: [ThunderstormMeetingCalendar] = []
+    @Published private(set) var calendars: [VelaMeetingCalendar] = []
     @Published private(set) var access: Access = .notAsked
 
     /// How long after a meeting starts auto-join still opens it (a Mac that
     /// woke a moment late).
     static let autoJoinGrace: TimeInterval = 120
 
-    private var storeBox: ThunderstormEventStoreBox?
+    private var storeBox: VelaEventStoreBox?
     private var isStarted = false
     private var observers: [NSObjectProtocol] = []
     private var workspaceObservers: [NSObjectProtocol] = []
@@ -73,15 +73,15 @@ final class ThunderstormMeetings: ObservableObject {
     /// The Meetings switch, followed always: one key, and nothing else in
     /// Droppy's defaults reaches Meetings while it is off.
     private var enabledObserver: DroppyDefaultsKeyObserver?
-    /// The rest of what Meetings reads (`ThunderstormMeetingsSettings
+    /// The rest of what Meetings reads (`VelaMeetingsSettings
     /// .snapshotKeys`), followed only while Meetings is on.
     private var settingsObserver: DroppyDefaultsKeyObserver?
-    private let settingsSignal = ThunderstormMeetingsSettingsSignal()
+    private let settingsSignal = VelaMeetingsSettingsSignal()
     private var storeChangeTask: Task<Void, Never>?
     private var wakeTask: Task<Void, Never>?
     private var attendanceTask: Task<Void, Never>?
     private var fetchGeneration = 0
-    private var snapshot = ThunderstormMeetingsSettings.Snapshot.current
+    private var snapshot = VelaMeetingsSettings.Snapshot.current
     private var wasActive = false
     /// Auto-join only opens meetings that start while it is watching, so a
     /// relaunch in the middle of a meeting never opens it again.
@@ -92,11 +92,11 @@ final class ThunderstormMeetings: ObservableObject {
 
     private init() {}
 
-    /// Whether meetings are read at all: Thunderstorm on, which reads the
-    /// license gate too (`ThunderstormWindowController.isOn`), and Meetings
+    /// Whether meetings are read at all: Vela on, which reads the
+    /// license gate too (`VelaWindowController.isOn`), and Meetings
     /// on. Unlicensed, no calendar is read, announced or auto-joined.
     var isActive: Bool {
-        ThunderstormMeetingsSettings.isEnabled && ThunderstormWindowController.isOn
+        VelaMeetingsSettings.isEnabled && VelaWindowController.isOn
     }
 
     // MARK: - Lifecycle
@@ -112,7 +112,7 @@ final class ThunderstormMeetings: ObservableObject {
         isStarted = true
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { _ in
-            Task { @MainActor in ThunderstormMeetings.shared.scheduleStoreChangeReload() }
+            Task { @MainActor in VelaMeetings.shared.scheduleStoreChangeReload() }
         })
         for name in [
             NSNotification.Name.NSCalendarDayChanged,
@@ -125,14 +125,14 @@ final class ThunderstormMeetings: ObservableObject {
             Notification.Name.licensedFeatureGateDidChange,
         ] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { _ in
-                Task { @MainActor in ThunderstormMeetings.shared.reload() }
+                Task { @MainActor in VelaMeetings.shared.reload() }
             })
         }
         // Only the keys Meetings reads, never every defaults write in
         // Droppy; and while Meetings is off, only its switch. A burst of
         // writes (a backup brought in) is one check.
         let signal = settingsSignal
-        enabledObserver = DroppyDefaultsKeyObserver(keys: [ThunderstormMeetingsSettings.enabledKey]) {
+        enabledObserver = DroppyDefaultsKeyObserver(keys: [VelaMeetingsSettings.enabledKey]) {
             signal.fire()
         }
         followSettingsWhileEnabled()
@@ -141,10 +141,10 @@ final class ThunderstormMeetings: ObservableObject {
             object: nil,
             queue: .main
         ) { _ in
-            Task { @MainActor in ThunderstormMeetings.shared.reload() }
+            Task { @MainActor in VelaMeetings.shared.reload() }
         })
         // Auto-join waits while the Mac is locked or its displays sleep
-        // (`ThunderstormMeetingJoiner.isUnattended`); the person coming back
+        // (`VelaMeetingJoiner.isUnattended`); the person coming back
         // inside auto-join's grace still gets the meeting.
         for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
             workspaceObservers.append(NSWorkspace.shared.notificationCenter.addObserver(
@@ -152,7 +152,7 @@ final class ThunderstormMeetings: ObservableObject {
                 object: nil,
                 queue: .main
             ) { _ in
-                Task { @MainActor in ThunderstormMeetings.shared.attendanceDidChange() }
+                Task { @MainActor in VelaMeetings.shared.attendanceDidChange() }
             })
         }
         distributedObservers.append(DistributedNotificationCenter.default().addObserver(
@@ -160,18 +160,18 @@ final class ThunderstormMeetings: ObservableObject {
             object: nil,
             queue: .main
         ) { _ in
-            Task { @MainActor in ThunderstormMeetings.shared.attendanceDidChange() }
+            Task { @MainActor in VelaMeetings.shared.attendanceDidChange() }
         })
-        Task { @MainActor in ThunderstormMeetings.shared.reload() }
+        Task { @MainActor in VelaMeetings.shared.reload() }
     }
 
-    /// Follows the keys behind `ThunderstormMeetingsSettings.Snapshot` while
+    /// Follows the keys behind `VelaMeetingsSettings.Snapshot` while
     /// Meetings is on, and lets go of them while it is off.
     private func followSettingsWhileEnabled() {
-        if ThunderstormMeetingsSettings.isEnabled {
+        if VelaMeetingsSettings.isEnabled {
             guard settingsObserver == nil else { return }
             let signal = settingsSignal
-            settingsObserver = DroppyDefaultsKeyObserver(keys: ThunderstormMeetingsSettings.snapshotKeys) {
+            settingsObserver = DroppyDefaultsKeyObserver(keys: VelaMeetingsSettings.snapshotKeys) {
                 signal.fire()
             }
         } else {
@@ -189,7 +189,7 @@ final class ThunderstormMeetings: ObservableObject {
         attendanceTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
-            let shared = ThunderstormMeetings.shared
+            let shared = VelaMeetings.shared
             shared.attendanceTask = nil
             shared.runDueWork(now: Date())
         }
@@ -218,17 +218,17 @@ final class ThunderstormMeetings: ObservableObject {
 
         trackGoogleCalendar()
         let now = Date()
-        let rangeEnd = ThunderstormMeetingsSettings.span.end(from: now)
-        let excluded = ThunderstormMeetingsSettings.excludedCalendarIDs
-        let onlyWithLinks = ThunderstormMeetingsSettings.onlyWithLinks
+        let rangeEnd = VelaMeetingsSettings.span.end(from: now)
+        let excluded = VelaMeetingsSettings.excludedCalendarIDs
+        let onlyWithLinks = VelaMeetingsSettings.onlyWithLinks
         let google = googleMeetings(now: now, rangeEnd: rangeEnd, excluded: excluded)
         let googleCalendars = googleCalendarChoices()
-        let box: ThunderstormEventStoreBox? = access == .granted ? eventStore() : nil
+        let box: VelaEventStoreBox? = access == .granted ? eventStore() : nil
 
         Task.detached(priority: .utility) {
-            let local = box.map { ThunderstormMeetings.readCalendars(box: $0, now: now, rangeEnd: rangeEnd, excluded: excluded) }
+            let local = box.map { VelaMeetings.readCalendars(box: $0, now: now, rangeEnd: rangeEnd, excluded: excluded) }
             await MainActor.run {
-                let shared = ThunderstormMeetings.shared
+                let shared = VelaMeetings.shared
                 guard generation == shared.fetchGeneration else { return }
                 shared.apply(
                     local: local?.meetings ?? [],
@@ -242,15 +242,15 @@ final class ThunderstormMeetings: ObservableObject {
     }
 
     private func apply(
-        local: [ThunderstormMeeting],
-        localCalendars: [ThunderstormMeetingCalendar],
-        google: [ThunderstormMeeting],
-        googleCalendars: [ThunderstormMeetingCalendar],
+        local: [VelaMeeting],
+        localCalendars: [VelaMeetingCalendar],
+        google: [VelaMeeting],
+        googleCalendars: [VelaMeetingCalendar],
         onlyWithLinks: Bool
     ) {
         // The Mac's copy first: it names the attendees.
         var seen = Set<String>()
-        var merged: [ThunderstormMeeting] = []
+        var merged: [VelaMeeting] = []
         for meeting in local + google where seen.insert(meeting.key).inserted {
             merged.append(meeting)
         }
@@ -287,9 +287,9 @@ final class ThunderstormMeetings: ObservableObject {
         access = next
     }
 
-    private func eventStore() -> ThunderstormEventStoreBox {
+    private func eventStore() -> VelaEventStoreBox {
         if let storeBox { return storeBox }
-        let box = ThunderstormEventStoreBox()
+        let box = VelaEventStoreBox()
         storeBox = box
         return box
     }
@@ -302,13 +302,13 @@ final class ThunderstormMeetings: ObservableObject {
         storeChangeTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
-            ThunderstormMeetings.shared.reload()
+            VelaMeetings.shared.reload()
         }
     }
 
     fileprivate func settingsMayHaveChanged() {
         followSettingsWhileEnabled()
-        let current = ThunderstormMeetingsSettings.Snapshot.current
+        let current = VelaMeetingsSettings.Snapshot.current
         guard current != snapshot else { return }
         let previous = snapshot
         snapshot = current
@@ -325,7 +325,7 @@ final class ThunderstormMeetings: ObservableObject {
 
     // Plain loops: the launcher asks these from its key handling.
 
-    func meeting(forKey key: String) -> ThunderstormMeeting? {
+    func meeting(forKey key: String) -> VelaMeeting? {
         for meeting in meetings where meeting.key == key {
             return meeting
         }
@@ -334,10 +334,10 @@ final class ThunderstormMeetings: ObservableObject {
 
     /// The meetings whose join card is up: from the lead time before each
     /// starts until it ends. At most two (back-to-back calls).
-    func joinCardMeetings(now: Date = Date()) -> [ThunderstormMeeting] {
+    func joinCardMeetings(now: Date = Date()) -> [VelaMeeting] {
         guard isActive else { return [] }
-        let lead = ThunderstormMeetingsSettings.leadTime
-        var due: [ThunderstormMeeting] = []
+        let lead = VelaMeetingsSettings.leadTime
+        var due: [VelaMeeting] = []
         for meeting in meetings where meeting.isInJoinWindow(at: now, lead: lead) {
             due.append(meeting)
             if due.count == 2 { break }
@@ -346,9 +346,9 @@ final class ThunderstormMeetings: ObservableObject {
     }
 
     /// Meetings that have not ended, by start.
-    func current(now: Date = Date()) -> [ThunderstormMeeting] {
+    func current(now: Date = Date()) -> [VelaMeeting] {
         guard isActive else { return [] }
-        var current: [ThunderstormMeeting] = []
+        var current: [VelaMeeting] = []
         for meeting in meetings where meeting.end > now {
             current.append(meeting)
         }
@@ -357,7 +357,7 @@ final class ThunderstormMeetings: ObservableObject {
 
     /// The meeting "Join Next Meeting" opens: one whose card is up, else
     /// the next to start.
-    func nextToJoin(now: Date = Date()) -> ThunderstormMeeting? {
+    func nextToJoin(now: Date = Date()) -> VelaMeeting? {
         if let due = joinCardMeetings(now: now).first { return due }
         for meeting in current(now: now) where meeting.start > now {
             return meeting
@@ -368,7 +368,7 @@ final class ThunderstormMeetings: ObservableObject {
     private func notifyLauncher() {
         // The launcher rebuilds its empty list (and re-runs a typed query)
         // on this, exactly as for a section switch.
-        NotificationCenter.default.post(name: ThunderstormIdleListPreferences.didChange, object: nil)
+        NotificationCenter.default.post(name: VelaIdleListPreferences.didChange, object: nil)
     }
 
     // MARK: - The clock
@@ -379,7 +379,7 @@ final class ThunderstormMeetings: ObservableObject {
         wakeTask = nil
         guard isActive else { return }
         let now = Date()
-        let lead = ThunderstormMeetingsSettings.leadTime
+        let lead = VelaMeetingsSettings.leadTime
         var next: Date?
         for meeting in meetings {
             for moment in [meeting.start.addingTimeInterval(-lead), meeting.start, meeting.end] where moment > now {
@@ -393,7 +393,7 @@ final class ThunderstormMeetings: ObservableObject {
         wakeTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled else { return }
-            ThunderstormMeetings.shared.momentReached()
+            VelaMeetings.shared.momentReached()
         }
     }
 
@@ -412,25 +412,25 @@ final class ThunderstormMeetings: ObservableObject {
     /// auto-join as a meeting starts. Each happens once per meeting.
     private func runDueWork(now: Date) {
         guard isActive else { return }
-        let lead = ThunderstormMeetingsSettings.leadTime
+        let lead = VelaMeetingsSettings.leadTime
 
-        if ThunderstormMeetingsSettings.notchStyle != .off {
+        if VelaMeetingsSettings.notchStyle != .off {
             for meeting in meetings where !announced.contains(meeting.key) {
                 let cardTime = meeting.start.addingTimeInterval(-lead)
                 // Only as the card appears, never for one already up when
                 // Meetings was turned on.
                 guard cardTime <= now, now < meeting.start, now.timeIntervalSince(cardTime) < 90 else { continue }
                 announced.insert(meeting.key)
-                ThunderstormMeetingNotch.announce(meeting)
+                VelaMeetingNotch.announce(meeting)
                 break
             }
         }
 
-        guard ThunderstormMeetingsSettings.autoJoins, ThunderstormWindowController.isOn else { return }
+        guard VelaMeetingsSettings.autoJoins, VelaWindowController.isOn else { return }
         // Nobody can answer a locked Mac or a dark display: no question, no
         // camera light, nothing opened. The meeting is not marked joined, so
         // unlocking inside the grace still offers it (`attendanceDidChange`).
-        guard !ThunderstormMeetingJoiner.isUnattended else { return }
+        guard !VelaMeetingJoiner.isUnattended else { return }
         let due = meetings.filter { meeting in
             meeting.hasLink
                 && meeting.start <= now
@@ -442,7 +442,7 @@ final class ThunderstormMeetings: ObservableObject {
         // Each opened once: meetings starting together are offered as one.
         for meeting in due { noteJoined(meeting.key) }
         Task { @MainActor in
-            await ThunderstormMeetingJoiner.autoJoin(first)
+            await VelaMeetingJoiner.autoJoin(first)
         }
     }
 
@@ -452,14 +452,14 @@ final class ThunderstormMeetings: ObservableObject {
     func noteJoined(_ key: String) {
         let defaults = UserDefaults.standard
         let now = Date().timeIntervalSince1970
-        var ledger = defaults.dictionary(forKey: ThunderstormMeetingsSettings.joinedLedgerKey) as? [String: Double] ?? [:]
+        var ledger = defaults.dictionary(forKey: VelaMeetingsSettings.joinedLedgerKey) as? [String: Double] ?? [:]
         ledger = ledger.filter { now - $0.value < 3 * 86_400 }
         ledger[key] = now
-        defaults.set(ledger, forKey: ThunderstormMeetingsSettings.joinedLedgerKey)
+        defaults.set(ledger, forKey: VelaMeetingsSettings.joinedLedgerKey)
     }
 
     func hasJoined(_ key: String) -> Bool {
-        let ledger = UserDefaults.standard.dictionary(forKey: ThunderstormMeetingsSettings.joinedLedgerKey) as? [String: Double]
+        let ledger = UserDefaults.standard.dictionary(forKey: VelaMeetingsSettings.joinedLedgerKey) as? [String: Double]
         return ledger?[key] != nil
     }
 
@@ -477,18 +477,18 @@ final class ThunderstormMeetings: ObservableObject {
             }
         } onChange: {
             Task { @MainActor in
-                let shared = ThunderstormMeetings.shared
+                let shared = VelaMeetings.shared
                 shared.isTrackingGoogle = false
                 shared.reload()
             }
         }
     }
 
-    private func googleMeetings(now: Date, rangeEnd: Date, excluded: Set<String>) -> [ThunderstormMeeting] {
+    private func googleMeetings(now: Date, rangeEnd: Date, excluded: Set<String>) -> [VelaMeeting] {
         let auth = GoogleCalendarAuthManager.shared
         guard auth.isConnected else { return [] }
         let account = auth.accountEmail
-        var found: [ThunderstormMeeting] = []
+        var found: [VelaMeeting] = []
         for record in GoogleCalendarManager.shared.events {
             guard !record.isAllDay,
                   record.end > now, record.end > record.start, record.start < rangeEnd,
@@ -498,7 +498,7 @@ final class ThunderstormMeetings: ObservableObject {
             let summary = (record.event.summary ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let notes = record.event.description.map(Self.plainText(fromHTML:))
             let joinURL = record.meetingURL.flatMap(URL.init(string:))
-            found.append(ThunderstormMeeting(
+            found.append(VelaMeeting(
                 key: record.identifier,
                 source: .google,
                 title: summary.isEmpty ? String(localized: "Untitled") : summary,
@@ -519,11 +519,11 @@ final class ThunderstormMeetings: ObservableObject {
         return found
     }
 
-    private func googleCalendarChoices() -> [ThunderstormMeetingCalendar] {
+    private func googleCalendarChoices() -> [VelaMeetingCalendar] {
         guard GoogleCalendarAuthManager.shared.isConnected else { return [] }
-        var choices: [ThunderstormMeetingCalendar] = []
+        var choices: [VelaMeetingCalendar] = []
         for calendar in GoogleCalendarManager.shared.calendars {
-            choices.append(ThunderstormMeetingCalendar(
+            choices.append(VelaMeetingCalendar(
                 id: calendar.listID,
                 title: calendar.title,
                 colorHex: calendar.backgroundColor,
@@ -536,17 +536,17 @@ final class ThunderstormMeetings: ObservableObject {
     // MARK: - EventKit (background)
 
     nonisolated private static func readCalendars(
-        box: ThunderstormEventStoreBox,
+        box: VelaEventStoreBox,
         now: Date,
         rangeEnd: Date,
         excluded: Set<String>
-    ) -> (meetings: [ThunderstormMeeting], calendars: [ThunderstormMeetingCalendar]) {
+    ) -> (meetings: [VelaMeeting], calendars: [VelaMeetingCalendar]) {
         let store = box.store
         let all = store.calendars(for: .event)
-        var choices: [ThunderstormMeetingCalendar] = []
+        var choices: [VelaMeetingCalendar] = []
         var selected: [EKCalendar] = []
         for calendar in all {
-            choices.append(ThunderstormMeetingCalendar(
+            choices.append(VelaMeetingCalendar(
                 id: calendar.calendarIdentifier,
                 title: calendar.title,
                 colorHex: hexString(calendar.cgColor),
@@ -567,7 +567,7 @@ final class ThunderstormMeetings: ObservableObject {
         // Every event that overlaps now to the end of the span, so a meeting
         // already under way is in it too.
         let predicate = store.predicateForEvents(withStart: now, end: rangeEnd, calendars: selected)
-        var found: [(meeting: ThunderstormMeeting, isWritable: Bool)] = []
+        var found: [(meeting: VelaMeeting, isWritable: Bool)] = []
         for event in store.events(matching: predicate) {
             guard let meeting = meeting(from: event, now: now) else { continue }
             found.append((meeting, event.calendar?.allowsContentModifications ?? false))
@@ -580,7 +580,7 @@ final class ThunderstormMeetings: ObservableObject {
         return (collapsed.map(\.meeting), choices)
     }
 
-    nonisolated private static func meeting(from event: EKEvent, now: Date) -> ThunderstormMeeting? {
+    nonisolated private static func meeting(from event: EKEvent, now: Date) -> VelaMeeting? {
         guard let calendar = event.calendar,
               let start = event.startDate,
               let end = event.endDate,
@@ -606,8 +606,8 @@ final class ThunderstormMeetings: ObservableObject {
         let location = nonEmpty(event.location)
 
         let organizerURL = event.organizer?.url
-        var attendees: [ThunderstormMeeting.Attendee] = participants.map { participant in
-            ThunderstormMeeting.Attendee(
+        var attendees: [VelaMeeting.Attendee] = participants.map { participant in
+            VelaMeeting.Attendee(
                 name: displayName(of: participant),
                 status: status(of: participant.participantStatus),
                 isOrganizer: participant.url == organizerURL || participant.participantRole == .chair,
@@ -615,7 +615,7 @@ final class ThunderstormMeetings: ObservableObject {
             )
         }
         if let organizer = event.organizer, !participants.contains(where: { $0.url == organizer.url }) {
-            attendees.insert(ThunderstormMeeting.Attendee(
+            attendees.insert(VelaMeeting.Attendee(
                 name: displayName(of: organizer),
                 status: .accepted,
                 isOrganizer: true,
@@ -628,7 +628,7 @@ final class ThunderstormMeetings: ObservableObject {
             ? source
             : (calendar.title.contains("@") ? calendar.title : nil)
 
-        return ThunderstormMeeting(
+        return VelaMeeting(
             key: CalendarOccurrenceIdentity.occurrenceKey(for: identity),
             source: .calendar,
             title: rawTitle.isEmpty ? String(localized: "Untitled") : rawTitle,
@@ -654,7 +654,7 @@ final class ThunderstormMeetings: ObservableObject {
         return address.lowercased().hasPrefix("mailto:") ? String(address.dropFirst("mailto:".count)) : address
     }
 
-    nonisolated private static func status(of status: EKParticipantStatus) -> ThunderstormMeeting.Attendee.Status {
+    nonisolated private static func status(of status: EKParticipantStatus) -> VelaMeeting.Attendee.Status {
         switch status {
         case .accepted: return .accepted
         case .declined: return .declined
@@ -684,7 +684,7 @@ final class ThunderstormMeetings: ObservableObject {
         return components.url
     }
 
-    nonisolated(unsafe) private static let calendarLinkDateFormatter: DateFormatter = {
+    private static let calendarLinkDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
@@ -749,7 +749,7 @@ final class ThunderstormMeetings: ObservableObject {
 /// Hands a burst of defaults writes to Meetings as one main-actor check.
 /// Key-value observing reports on the thread that wrote, once per write; the
 /// first write of a burst schedules the check and the rest find it pending.
-private final class ThunderstormMeetingsSettingsSignal: Sendable {
+private final class VelaMeetingsSettingsSignal: Sendable {
     private let isPending = OSAllocatedUnfairLock(initialState: false)
 
     func fire() {
@@ -763,7 +763,7 @@ private final class ThunderstormMeetingsSettingsSignal: Sendable {
             // Cleared first: a write landing during the check schedules the
             // next one, and the check reads every value fresh.
             self.isPending.withLock { $0 = false }
-            ThunderstormMeetings.shared.settingsMayHaveChanged()
+            VelaMeetings.shared.settingsMayHaveChanged()
         }
     }
 }

@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIHistoryScreen.swift
+//  VelaAIHistoryScreen.swift
 //  Droppy
 //
 //  Chat history in the launcher: pinned chats, then by day, newest first.
@@ -14,10 +14,10 @@ import Combine
 import SwiftUI
 
 @MainActor
-final class ThunderstormAIHistoryScreen: ThunderstormScreen {
+final class VelaAIHistoryScreen: VelaScreen {
     static let screenID = "ai.history"
 
-    @Published private(set) var sections: [ThunderstormAIHistory.Section] = []
+    @Published private(set) var sections: [VelaAIHistory.Section] = []
     @Published private(set) var selectedID: UUID?
     @Published private(set) var revealToken = 0
     private var observer: AnyCancellable?
@@ -30,16 +30,16 @@ final class ThunderstormAIHistoryScreen: ThunderstormScreen {
             searchPlaceholder: String(localized: "Search chats…")
         )
         refresh()
-        observer = ThunderstormAIHistory.shared.$summaries
+        observer = VelaAIHistory.shared.$summaries
             .dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.refresh() }
     }
 
-    private var rows: [ThunderstormAIConversationSummary] { sections.flatMap(\.conversations) }
+    private var rows: [VelaAIConversationSummary] { sections.flatMap(\.conversations) }
 
     private func refresh() {
-        sections = ThunderstormAIHistory.shared.sections(matching: query)
+        sections = VelaAIHistory.shared.sections(matching: query)
         let ids = rows.map(\.id)
         if selectedID == nil || !ids.contains(selectedID!) {
             selectedID = ids.first
@@ -52,7 +52,7 @@ final class ThunderstormAIHistoryScreen: ThunderstormScreen {
         refresh()
     }
 
-    var selected: ThunderstormAIConversationSummary? {
+    var selected: VelaAIConversationSummary? {
         rows.first { $0.id == selectedID }
     }
 
@@ -68,35 +68,35 @@ final class ThunderstormAIHistoryScreen: ThunderstormScreen {
 
     /// Opens the chat: in the chat screen under this one, or in a new one.
     func open(_ id: UUID? = nil) {
-        guard let id = id ?? selectedID, let session = ThunderstormAIChats.shared.session(for: id) else { return }
-        let palette = ThunderstormWindowController.shared.palette
-        let below = palette.screens.dropLast().last as? ThunderstormAIChatScreen
+        guard let id = id ?? selectedID, let session = VelaAIChats.shared.session(for: id) else { return }
+        let palette = VelaWindowController.shared.palette
+        let below = palette.screens.dropLast().last as? VelaAIChatScreen
         if let below {
             palette.pop()
             below.show(session)
         } else {
-            palette.replaceTop(with: ThunderstormAIChatScreen(session: session))
+            palette.replaceTop(with: VelaAIChatScreen(session: session))
         }
     }
 
     func openInWindow() {
-        guard let id = selectedID, let session = ThunderstormAIChats.shared.session(for: id) else { return }
-        ThunderstormWindowController.shared.close()
-        ThunderstormAIChatWindowController.shared.show(session)
+        guard let id = selectedID, let session = VelaAIChats.shared.session(for: id) else { return }
+        VelaWindowController.shared.close()
+        VelaAIChatWindowController.shared.show(session)
     }
 
     // MARK: Screen
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormAIHistoryView(screen: self))
+        AnyView(VelaAIHistoryView(screen: self))
     }
 
     override func handleKey(_ event: NSEvent) -> Bool {
-        if ThunderstormKeyChord.nextRow.matches(event) {
+        if VelaKeyChord.nextRow.matches(event) {
             move(by: 1)
             return true
         }
-        if ThunderstormKeyChord.previousRow.matches(event) {
+        if VelaKeyChord.previousRow.matches(event) {
             move(by: -1)
             return true
         }
@@ -114,52 +114,52 @@ final class ThunderstormAIHistoryScreen: ThunderstormScreen {
         }
     }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         guard selected != nil else { return nil }
-        return ThunderstormMenuItem(id: "ai.openChat", title: String(localized: "Open Chat"), symbolName: "bubble.left.and.bubble.right", shortcut: ["↵"]) { [weak self] in
+        return VelaMenuItem(id: "ai.openChat", title: String(localized: "Open Chat"), symbolName: "bubble.left.and.bubble.right", shortcut: ["↵"]) { [weak self] in
             self?.open()
         }
     }
 
     override var actionsTitle: String? { selected?.displayTitle }
 
-    override var actions: [ThunderstormMenuItem] {
-        var menu: [ThunderstormMenuItem] = []
+    override var actions: [VelaMenuItem] {
+        var menu: [VelaMenuItem] = []
         if let primary = primaryAction { menu.append(primary) }
         if let conversation = selected {
-            menu.append(ThunderstormMenuItem(id: "ai.window", title: String(localized: "Open in Window"), symbolName: "macwindow", chord: ThunderstormKeyChord("d", [.command])) { [weak self] in
+            menu.append(VelaMenuItem(id: "ai.window", title: String(localized: "Open in Window"), symbolName: "macwindow", chord: VelaKeyChord("d", [.command])) { [weak self] in
                 self?.openInWindow()
             })
-            menu.append(ThunderstormMenuItem(
+            menu.append(VelaMenuItem(
                 id: "ai.pin",
                 title: conversation.isPinned ? String(localized: "Unpin Chat") : String(localized: "Pin Chat"),
                 symbolName: conversation.isPinned ? "pin.slash" : "pin",
                 startsSection: true,
-                chord: ThunderstormKeyChord(".", [.command])
+                chord: VelaKeyChord(".", [.command])
             ) {
-                ThunderstormAIHistory.shared.setPinned(!conversation.isPinned, conversation.id)
+                VelaAIHistory.shared.setPinned(!conversation.isPinned, conversation.id)
             })
-            menu.append(ThunderstormMenuItem(id: "ai.delete", title: String(localized: "Delete Chat"), symbolName: "trash", startsSection: true, chord: ThunderstormKeyChord("x", [.control]), isDestructive: true) {
-                ThunderstormAIHistory.shared.delete(conversation.id)
-                ThunderstormStatus.success(String(localized: "Chat deleted"))
+            menu.append(VelaMenuItem(id: "ai.delete", title: String(localized: "Delete Chat"), symbolName: "trash", startsSection: true, chord: VelaKeyChord("x", [.control]), isDestructive: true) {
+                VelaAIHistory.shared.delete(conversation.id)
+                VelaStatus.success(String(localized: "Chat deleted"))
             })
         }
-        menu.append(ThunderstormMenuItem(id: "ai.deleteAll", title: String(localized: "Delete All Chats…"), symbolName: "trash.slash", startsSection: selected == nil, chord: ThunderstormKeyChord("x", [.control, .shift]), isDestructive: true) {
-            ThunderstormAIChatCommands.confirmDeleteAll(then: nil)
+        menu.append(VelaMenuItem(id: "ai.deleteAll", title: String(localized: "Delete All Chats…"), symbolName: "trash.slash", startsSection: selected == nil, chord: VelaKeyChord("x", [.control, .shift]), isDestructive: true) {
+            VelaAIChatCommands.confirmDeleteAll(then: nil)
         })
         return menu
     }
 }
 
-private struct ThunderstormAIHistoryView: View {
-    @ObservedObject var screen: ThunderstormAIHistoryScreen
+private struct VelaAIHistoryView: View {
+    @ObservedObject var screen: VelaAIHistoryScreen
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         Group {
             if screen.sections.isEmpty {
-                ThunderstormEmptyResults(
+                VelaEmptyResults(
                     text: screen.query.isEmpty ? String(localized: "No chats yet.") : String(localized: "No chats match."),
                     symbolName: "bubble.left.and.bubble.right"
                 )
@@ -175,7 +175,7 @@ private struct ThunderstormAIHistoryView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(screen.sections.enumerated()), id: \.element.id) { offset, section in
-                        ThunderstormSectionHeader(title: section.title, isFirst: offset == 0)
+                        VelaSectionHeader(title: section.title, isFirst: offset == 0)
                         ForEach(section.conversations) { conversation in
                             row(conversation)
                                 .id(conversation.id)
@@ -193,8 +193,8 @@ private struct ThunderstormAIHistoryView: View {
         }
     }
 
-    private func row(_ conversation: ThunderstormAIConversationSummary) -> some View {
-        ThunderstormAIHistoryRow(conversation: conversation, isSelected: conversation.id == screen.selectedID)
+    private func row(_ conversation: VelaAIConversationSummary) -> some View {
+        VelaAIHistoryRow(conversation: conversation, isSelected: conversation.id == screen.selectedID)
             .equatable()
             .onTapGesture(count: 2) { screen.open(conversation.id) }
             .simultaneousGesture(TapGesture().onEnded { screen.select(conversation.id) })
@@ -203,11 +203,11 @@ private struct ThunderstormAIHistoryView: View {
 
 /// One chat in the history. Equatable on what it draws (its index entry),
 /// so a selection step redraws the two rows it moves between.
-private struct ThunderstormAIHistoryRow: View, Equatable {
-    let conversation: ThunderstormAIConversationSummary
+private struct VelaAIHistoryRow: View, Equatable {
+    let conversation: VelaAIConversationSummary
     let isSelected: Bool
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         let lastReply = conversation.preview

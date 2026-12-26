@@ -7,7 +7,6 @@
 //
 
 import Foundation
-@_exported import DroppyKit
 
 /// Unique identifier for an Allie Wing (e.g. `"com.example.my-wing"` or `"weather-plus"`).
 public struct WingID: RawRepresentable, Hashable, Codable, Sendable, CustomStringConvertible {

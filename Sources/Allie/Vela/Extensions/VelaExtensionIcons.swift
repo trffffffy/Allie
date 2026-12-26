@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionIcons.swift
+//  VelaExtensionIcons.swift
 //  Droppy
 //
 //  The built-in icon names an extension uses (`Icon.Star`, `Icon.Trash`),
@@ -12,7 +12,7 @@ import DroppyKit
 import AppKit
 import Foundation
 
-enum ThunderstormExtensionIcons {
+enum VelaExtensionIcons {
     static func symbolName(forIcon name: String) -> String {
         if let mapped = table[name] { return mapped }
         if let cached = cache[name] { return cached }

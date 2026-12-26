@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormClipboardPreview.swift
+//  VelaClipboardPreview.swift
 //  Droppy
 //
 //  The right-hand pane of the Clipboard screen: the highlighted entry in
@@ -18,18 +18,18 @@ import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct ThunderstormClipboardPreview: View {
+struct VelaClipboardPreview: View {
     let item: ClipboardItem
     let title: String
     /// What the entry is, as the listing worked it out
-    /// (`ThunderstormClipboardMatch.kind`): the pane never reads a long clip
+    /// (`VelaClipboardMatch.kind`): the pane never reads a long clip
     /// to find out again.
-    let kind: ThunderstormClipboardKind?
+    let kind: VelaClipboardKind?
     /// Text read out of a copied PDF or image file
-    /// (`ThunderstormClipboardTextIndex`), when that is on.
+    /// (`VelaClipboardTextIndex`), when that is on.
     var recognizedText: String?
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         ScrollView {
@@ -42,7 +42,7 @@ struct ThunderstormClipboardPreview: View {
                 Rectangle()
                     .fill(Style.Ink.divider)
                     .frame(height: Style.Metric.hairline)
-                ThunderstormClipboardFields(item: item, kind: kind)
+                VelaClipboardFields(item: item, kind: kind)
             }
             .padding(Style.Gap.loose)
             .padding(.bottom, Style.Metric.footerHeight)
@@ -67,29 +67,29 @@ struct ThunderstormClipboardPreview: View {
     @ViewBuilder
     private var content: some View {
         if item.isConcealed {
-            ThunderstormClipboardConcealedPreview()
-        } else if kind == .color, let color = ThunderstormClipboardService.colorValue(of: item) {
-            ThunderstormClipboardColorPreview(color: color)
+            VelaClipboardConcealedPreview()
+        } else if kind == .color, let color = VelaClipboardService.colorValue(of: item) {
+            VelaClipboardColorPreview(color: color)
         } else {
             switch item.type {
             case .image:
-                ThunderstormClipboardImagePreview(item: item)
+                VelaClipboardImagePreview(item: item)
             case .file:
-                ThunderstormClipboardFilePreview(path: item.content ?? "")
+                VelaClipboardFilePreview(path: item.content ?? "")
             case .url:
                 if kind == .email {
-                    ThunderstormClipboardTextPreview(text: item.content ?? "", isMonospaced: false)
+                    VelaClipboardTextPreview(text: item.content ?? "", isMonospaced: false)
                 } else {
-                    ThunderstormClipboardLinkPreview(link: item.content ?? "")
+                    VelaClipboardLinkPreview(link: item.content ?? "")
                 }
             case .text:
                 if kind == .link, let link = item.content {
-                    ThunderstormClipboardLinkPreview(link: link.trimmingCharacters(in: .whitespacesAndNewlines))
+                    VelaClipboardLinkPreview(link: link.trimmingCharacters(in: .whitespacesAndNewlines))
                 } else {
-                    ThunderstormClipboardTextPreview(text: item.content ?? "", isMonospaced: Self.looksLikeCode(item))
+                    VelaClipboardTextPreview(text: item.content ?? "", isMonospaced: Self.looksLikeCode(item))
                 }
             case .object, .color:
-                ThunderstormClipboardObjectPreview(item: item)
+                VelaClipboardObjectPreview(item: item)
             }
         }
     }
@@ -132,7 +132,7 @@ struct ThunderstormClipboardPreview: View {
 
 // MARK: - Kinds
 
-private struct ThunderstormClipboardTextPreview: View {
+private struct VelaClipboardTextPreview: View {
     let text: String
     let isMonospaced: Bool
 
@@ -141,42 +141,42 @@ private struct ThunderstormClipboardTextPreview: View {
     private static let shownLength = 8_000
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ThunderstormStyle.Gap.tight) {
+        VStack(alignment: .leading, spacing: VelaStyle.Gap.tight) {
             Text(verbatim: String(text.prefix(Self.shownLength)))
                 .font(isMonospaced
-                    ? .system(size: ThunderstormStyle.scaled(12), design: .monospaced)
-                    : .system(size: ThunderstormStyle.scaled(13)))
-                .foregroundStyle(ThunderstormStyle.Ink.primary)
+                    ? .system(size: VelaStyle.scaled(12), design: .monospaced)
+                    : .system(size: VelaStyle.scaled(13)))
+                .foregroundStyle(VelaStyle.Ink.primary)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
             // Only whether there is more than is shown: a cheap code-unit
             // bound first, then at most `shownLength` characters walked.
-            if ThunderstormClipboardKind.codeUnitCount(text) > Self.shownLength,
+            if VelaClipboardKind.codeUnitCount(text) > Self.shownLength,
                let shownEnd = text.index(text.startIndex, offsetBy: Self.shownLength, limitedBy: text.endIndex),
                shownEnd < text.endIndex {
                 Text("The rest is pasted with it.")
-                    .font(ThunderstormStyle.Fonts.listAccessory)
-                    .foregroundStyle(ThunderstormStyle.Ink.tertiary)
+                    .font(VelaStyle.Fonts.listAccessory)
+                    .foregroundStyle(VelaStyle.Ink.tertiary)
             }
         }
     }
 }
 
-private struct ThunderstormClipboardConcealedPreview: View {
+private struct VelaClipboardConcealedPreview: View {
     var body: some View {
-        HStack(spacing: ThunderstormStyle.Gap.standard) {
+        HStack(spacing: VelaStyle.Gap.standard) {
             Image(systemName: "lock.fill")
-                .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                .foregroundStyle(VelaStyle.Ink.secondary)
             Text("Copied from a password manager. Its content stays hidden here, and pastes as usual.")
-                .font(ThunderstormStyle.Fonts.listAccessory)
-                .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                .font(VelaStyle.Fonts.listAccessory)
+                .foregroundStyle(VelaStyle.Ink.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
-private struct ThunderstormClipboardColorPreview: View {
-    let color: ThunderstormColorValue
+private struct VelaClipboardColorPreview: View {
+    let color: VelaColorValue
 
     private struct Notation {
         let label: String
@@ -192,23 +192,23 @@ private struct ThunderstormClipboardColorPreview: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ThunderstormStyle.Gap.standard) {
-            RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.listRow, style: .continuous)
+        VStack(alignment: .leading, spacing: VelaStyle.Gap.standard) {
+            RoundedRectangle(cornerRadius: VelaStyle.Corner.listRow, style: .continuous)
                 .fill(Color(.sRGB, red: color.red, green: color.green, blue: color.blue, opacity: color.alpha))
-                .frame(height: ThunderstormStyle.scaled(96))
+                .frame(height: VelaStyle.scaled(96))
                 .overlay(
-                    RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.listRow, style: .continuous)
-                        .strokeBorder(ThunderstormStyle.Ink.outline, lineWidth: ThunderstormStyle.Metric.hairline)
+                    RoundedRectangle(cornerRadius: VelaStyle.Corner.listRow, style: .continuous)
+                        .strokeBorder(VelaStyle.Ink.outline, lineWidth: VelaStyle.Metric.hairline)
                 )
             ForEach(notations, id: \.label) { notation in
-                HStack(spacing: ThunderstormStyle.Gap.standard) {
+                HStack(spacing: VelaStyle.Gap.standard) {
                     Text(verbatim: notation.label)
-                        .font(ThunderstormStyle.Fonts.listAccessory)
-                        .foregroundStyle(ThunderstormStyle.Ink.tertiary)
-                        .frame(width: ThunderstormStyle.scaled(40), alignment: .leading)
+                        .font(VelaStyle.Fonts.listAccessory)
+                        .foregroundStyle(VelaStyle.Ink.tertiary)
+                        .frame(width: VelaStyle.scaled(40), alignment: .leading)
                     Text(verbatim: notation.value)
-                        .font(.system(size: ThunderstormStyle.scaled(12), design: .monospaced))
-                        .foregroundStyle(ThunderstormStyle.Ink.primary)
+                        .font(.system(size: VelaStyle.scaled(12), design: .monospaced))
+                        .foregroundStyle(VelaStyle.Ink.primary)
                         .textSelection(.enabled)
                 }
             }
@@ -216,7 +216,7 @@ private struct ThunderstormClipboardColorPreview: View {
     }
 }
 
-private struct ThunderstormClipboardImagePreview: View {
+private struct VelaClipboardImagePreview: View {
     let item: ClipboardItem
 
     @State private var image: NSImage?
@@ -228,15 +228,15 @@ private struct ThunderstormClipboardImagePreview: View {
                     .resizable()
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.listRow, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: VelaStyle.Corner.listRow, style: .continuous))
             } else {
-                RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.listRow, style: .continuous)
-                    .fill(ThunderstormStyle.Ink.iconBackdrop)
-                    .frame(height: ThunderstormStyle.scaled(180))
+                RoundedRectangle(cornerRadius: VelaStyle.Corner.listRow, style: .continuous)
+                    .fill(VelaStyle.Ink.iconBackdrop)
+                    .frame(height: VelaStyle.scaled(180))
                     .overlay(ProgressView().controlSize(.small))
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: ThunderstormStyle.scaled(300))
+        .frame(maxWidth: .infinity, maxHeight: VelaStyle.scaled(300))
         .task(id: item.contentRevision) {
             if let url = item.getImageFileURL() {
                 image = await ThumbnailCache.shared.loadFileThumbnailAsync(
@@ -251,7 +251,7 @@ private struct ThunderstormClipboardImagePreview: View {
     }
 }
 
-private struct ThunderstormClipboardFilePreview: View {
+private struct VelaClipboardFilePreview: View {
     let path: String
 
     @State private var thumbnail: NSImage?
@@ -264,29 +264,29 @@ private struct ThunderstormClipboardFilePreview: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ThunderstormStyle.Gap.standard) {
+        VStack(alignment: .leading, spacing: VelaStyle.Gap.standard) {
             if !FileManager.default.fileExists(atPath: path) {
                 Label {
                     Text("This file is no longer available.")
                 } icon: {
                     Image(systemName: "exclamationmark.triangle")
                 }
-                .font(ThunderstormStyle.Fonts.listAccessory)
-                .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                .font(VelaStyle.Fonts.listAccessory)
+                .foregroundStyle(VelaStyle.Ink.secondary)
             } else if isPlayable {
-                ThunderstormClipboardMediaPlayer(url: url)
-                    .frame(height: ThunderstormStyle.scaled(200))
-                    .clipShape(RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.listRow, style: .continuous))
+                VelaClipboardMediaPlayer(url: url)
+                    .frame(height: VelaStyle.scaled(200))
+                    .clipShape(RoundedRectangle(cornerRadius: VelaStyle.Corner.listRow, style: .continuous))
             } else {
                 Image(nsImage: thumbnail ?? NSWorkspace.shared.icon(forFile: path))
                     .resizable()
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: ThunderstormStyle.scaled(200))
+                    .frame(maxWidth: .infinity, maxHeight: VelaStyle.scaled(200))
             }
             Text(verbatim: (path as NSString).abbreviatingWithTildeInPath)
-                .font(.system(size: ThunderstormStyle.scaled(11), design: .monospaced))
-                .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                .font(.system(size: VelaStyle.scaled(11), design: .monospaced))
+                .foregroundStyle(VelaStyle.Ink.secondary)
                 .lineLimit(3)
                 .truncationMode(.middle)
                 .textSelection(.enabled)
@@ -301,7 +301,7 @@ private struct ThunderstormClipboardFilePreview: View {
     }
 }
 
-private struct ThunderstormClipboardLinkPreview: View {
+private struct VelaClipboardLinkPreview: View {
     let link: String
 
     @State private var pageTitle: String?
@@ -309,8 +309,8 @@ private struct ThunderstormClipboardLinkPreview: View {
     @State private var icon: NSImage?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ThunderstormStyle.Gap.standard) {
-            HStack(alignment: .top, spacing: ThunderstormStyle.Gap.standard) {
+        VStack(alignment: .leading, spacing: VelaStyle.Gap.standard) {
+            HStack(alignment: .top, spacing: VelaStyle.Gap.standard) {
                 Group {
                     if let icon {
                         Image(nsImage: icon)
@@ -319,28 +319,28 @@ private struct ThunderstormClipboardLinkPreview: View {
                     } else {
                         Image(systemName: "globe")
                             .resizable()
-                            .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                            .foregroundStyle(VelaStyle.Ink.secondary)
                     }
                 }
                 .aspectRatio(contentMode: .fit)
-                .frame(width: ThunderstormStyle.scaled(20), height: ThunderstormStyle.scaled(20))
+                .frame(width: VelaStyle.scaled(20), height: VelaStyle.scaled(20))
 
-                VStack(alignment: .leading, spacing: ThunderstormStyle.Gap.hair) {
+                VStack(alignment: .leading, spacing: VelaStyle.Gap.hair) {
                     Text(verbatim: pageTitle ?? host ?? link)
-                        .font(.system(size: ThunderstormStyle.scaled(13), weight: .semibold))
-                        .foregroundStyle(ThunderstormStyle.Ink.primary)
+                        .font(.system(size: VelaStyle.scaled(13), weight: .semibold))
+                        .foregroundStyle(VelaStyle.Ink.primary)
                         .lineLimit(2)
                     if let pageDescription, !pageDescription.isEmpty {
                         Text(verbatim: pageDescription)
-                            .font(ThunderstormStyle.Fonts.listAccessory)
-                            .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                            .font(VelaStyle.Fonts.listAccessory)
+                            .foregroundStyle(VelaStyle.Ink.secondary)
                             .lineLimit(3)
                     }
                 }
             }
             Text(verbatim: link)
-                .font(.system(size: ThunderstormStyle.scaled(11), design: .monospaced))
-                .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                .font(.system(size: VelaStyle.scaled(11), design: .monospaced))
+                .foregroundStyle(VelaStyle.Ink.secondary)
                 .lineLimit(4)
                 .truncationMode(.middle)
                 .textSelection(.enabled)
@@ -361,17 +361,17 @@ private struct ThunderstormClipboardLinkPreview: View {
     }
 }
 
-private struct ThunderstormClipboardObjectPreview: View {
+private struct VelaClipboardObjectPreview: View {
     let item: ClipboardItem
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ThunderstormStyle.Gap.tight) {
+        VStack(alignment: .leading, spacing: VelaStyle.Gap.tight) {
             Text(verbatim: item.sourceApp.map { String(localized: "Copied from \($0)") } ?? String(localized: "Clip"))
-                .font(ThunderstormStyle.Fonts.listTitle)
-                .foregroundStyle(ThunderstormStyle.Ink.primary)
+                .font(VelaStyle.Fonts.listTitle)
+                .foregroundStyle(VelaStyle.Ink.primary)
             Text("Pastes back into apps that understand it.")
-                .font(ThunderstormStyle.Fonts.listAccessory)
-                .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                .font(VelaStyle.Fonts.listAccessory)
+                .foregroundStyle(VelaStyle.Ink.secondary)
         }
     }
 }
@@ -379,9 +379,9 @@ private struct ThunderstormClipboardObjectPreview: View {
 // MARK: - Fields
 
 /// Where the entry came from, when, what it is, and how big.
-private struct ThunderstormClipboardFields: View {
+private struct VelaClipboardFields: View {
     let item: ClipboardItem
-    let kind: ThunderstormClipboardKind?
+    let kind: VelaClipboardKind?
 
     @State private var pixelSize: CGSize?
     @State private var fileSize: Int64?
@@ -399,19 +399,19 @@ private struct ThunderstormClipboardFields: View {
     /// The longest text, in code units, counted on the spot.
     private static let inlineCountLimit = 4_096
 
-    init(item: ClipboardItem, kind: ThunderstormClipboardKind?) {
+    init(item: ClipboardItem, kind: VelaClipboardKind?) {
         self.item = item
         self.kind = kind
         _textCounts = State(initialValue: Self.inlineCounts(of: item))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ThunderstormStyle.Gap.snug) {
+        VStack(alignment: .leading, spacing: VelaStyle.Gap.snug) {
             if let source = item.sourceApp, !source.isEmpty {
                 field(String(localized: "Application"), source)
             }
             field(String(localized: "Copied"), item.date.formatted(date: .abbreviated, time: .shortened))
-            field(String(localized: "Type"), ThunderstormClipboardSearch.typeLabel(forKind: kind))
+            field(String(localized: "Type"), VelaClipboardSearch.typeLabel(forKind: kind))
             if let textCounts {
                 field(String(localized: "Characters"), textCounts.characters.formatted())
                 if textCounts.lines > 1 {
@@ -424,7 +424,7 @@ private struct ThunderstormClipboardFields: View {
             if let fileSize {
                 field(String(localized: "Size"), ByteCountFormatter.string(fromByteCount: fileSize, countStyle: .file))
             }
-            if ThunderstormClipboardScreen.tagsEnabled, let tag = ClipboardManager.shared.getTag(by: item.tagId) {
+            if VelaClipboardScreen.tagsEnabled, let tag = ClipboardManager.shared.getTag(by: item.tagId) {
                 field(String(localized: "Tag"), tag.name)
             }
             if item.isPinned {
@@ -443,7 +443,7 @@ private struct ThunderstormClipboardFields: View {
             return
         }
         let counted: TextCounts
-        if ThunderstormClipboardKind.codeUnitCount(content) <= Self.inlineCountLimit {
+        if VelaClipboardKind.codeUnitCount(content) <= Self.inlineCountLimit {
             counted = Self.tally(content)
         } else {
             counted = await Self.count(content)
@@ -455,7 +455,7 @@ private struct ThunderstormClipboardFields: View {
     /// A short text's counts, worked out now; nil for anything else.
     private static func inlineCounts(of item: ClipboardItem) -> TextCounts? {
         guard !item.isConcealed, item.type == .text, let content = item.content,
-              ThunderstormClipboardKind.codeUnitCount(content) <= inlineCountLimit else { return nil }
+              VelaClipboardKind.codeUnitCount(content) <= inlineCountLimit else { return nil }
         return tally(content)
     }
 
@@ -478,14 +478,14 @@ private struct ThunderstormClipboardFields: View {
     }
 
     private func field(_ title: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: ThunderstormStyle.Gap.standard) {
+        HStack(alignment: .firstTextBaseline, spacing: VelaStyle.Gap.standard) {
             Text(verbatim: title)
-                .font(ThunderstormStyle.Fonts.listAccessory)
-                .foregroundStyle(ThunderstormStyle.Ink.tertiary)
-                .frame(width: ThunderstormStyle.scaled(86), alignment: .leading)
+                .font(VelaStyle.Fonts.listAccessory)
+                .foregroundStyle(VelaStyle.Ink.tertiary)
+                .frame(width: VelaStyle.scaled(86), alignment: .leading)
             Text(verbatim: value)
-                .font(ThunderstormStyle.Fonts.listAccessory)
-                .foregroundStyle(ThunderstormStyle.Ink.primary)
+                .font(VelaStyle.Fonts.listAccessory)
+                .foregroundStyle(VelaStyle.Ink.primary)
                 .lineLimit(2)
                 .textSelection(.enabled)
         }
@@ -538,7 +538,7 @@ private struct ThunderstormClipboardFields: View {
 
 /// A video or a recording, with the system's controls. It never starts on
 /// its own; it stops when the entry is left.
-private struct ThunderstormClipboardMediaPlayer: NSViewRepresentable {
+private struct VelaClipboardMediaPlayer: NSViewRepresentable {
     let url: URL
 
     func makeNSView(context: Context) -> AVPlayerView {

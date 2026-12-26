@@ -1,8 +1,8 @@
-import DroppyKit
+import AllieKit
 import CoreServices
 import Foundation
 
-/// Thunderstorm's in-memory filesystem index: file names answer from RAM.
+/// Vela's in-memory filesystem index: file names answer from RAM.
 ///
 /// - Walks user-facing local folders once (or loads a persisted binary index)
 /// - 64-bit letter bitmask prefilter before string work
@@ -12,19 +12,19 @@ import Foundation
 ///
 /// Cloud Storage stays on Spotlight — walking File Provider domains can
 /// download dataless placeholders.
-actor ThunderstormPathIndex {
+actor VelaPathIndex {
     /// The one corpus in the process. Root search, the launcher droplets'
     /// file search and the Search Files screen all read it: one walk, one
     /// FSEvents stream (`PathIndexFSEventsBridge` serves a single index),
     /// one resident copy.
-    static let shared = ThunderstormPathIndex()
+    static let shared = VelaPathIndex()
 
     /// Compact resident row — normalized strings are derived only for
     /// bitmask survivors / near-misses during rank, not stored ×N in RAM.
     fileprivate struct Entry: Sendable, Equatable {
         let path: String
         let title: String
-        let kind: ThunderstormResultKind
+        let kind: VelaResultKind
         let basenameMask: UInt64
         let pathExtension: String
         let pathUTF8Length: UInt16
@@ -125,12 +125,12 @@ actor ThunderstormPathIndex {
     //
     // A heap census of the running app (2026-09-01, 14 h uptime) put this
     // corpus at ~130 MB resident — 502k Swift string objects for paths and
-    // titles, the entries array and the path map — whether or not Thunderstorm
+    // titles, the entries array and the path map — whether or not Vela
     // had been opened in hours. It was the largest single allocation in the
     // process, ahead of every image cache. The persisted binary index restores
     // it in well under a second, so holding it while nobody searches buys
     // nothing. Ten minutes after the last search or warm the corpus and its
-    // FSEvents stream are released; the next Thunderstorm open warms from disk.
+    // FSEvents stream are released; the next Vela open warms from disk.
     //
     // Correctness across the gap: the FSEvents ID the persisted index is
     // current up to is stored beside it, and the next stream starts from that
@@ -145,7 +145,7 @@ actor ThunderstormPathIndex {
     /// The FSEvents ID to resume from when the next stream starts. Set when a
     /// persisted index is loaded, consumed by `startWatchingIfNeeded`.
     private var resumeEventID: FSEventStreamEventId?
-    private static let resumeEventIDDefaultsKey = "ThunderstormPathIndex.resumeEventID.v1"
+    private static let resumeEventIDDefaultsKey = "VelaPathIndex.resumeEventID.v1"
 
     /// Termination and memory-pressure hooks share the box trick above for the
     /// same reason: `deinit` is nonisolated and cannot touch actor storage.
@@ -382,8 +382,8 @@ actor ThunderstormPathIndex {
     func search(
         matching query: String,
         limit: Int,
-        boosts: ThunderstormPathBoosts = .empty
-    ) async -> [ThunderstormIndexedItem] {
+        boosts: VelaPathBoosts = .empty
+    ) async -> [VelaIndexedItem] {
         // Never block a keystroke on a cold walk — return whatever is already
         // resident (or empty). Warmth is owned by warmIndex / invalidate.
         guard limit > 0, !entries.isEmpty else { return [] }
@@ -405,7 +405,7 @@ actor ThunderstormPathIndex {
 
     /// Splits `.pdf invoice` / `invoice .PDF` into an extension filter + name tokens.
     nonisolated static func parseQuery(_ query: String) -> ParsedQuery? {
-        let normalized = ThunderstormStringUtilities.normalized(query)
+        let normalized = VelaStringUtilities.normalized(query)
         guard !normalized.isEmpty else { return nil }
 
         var extensionFilter: String?
@@ -446,9 +446,9 @@ actor ThunderstormPathIndex {
     nonisolated private static func rank(
         entries: ContiguousArray<Entry>,
         parsed: ParsedQuery,
-        boosts: ThunderstormPathBoosts,
+        boosts: VelaPathBoosts,
         limit: Int
-    ) -> [ThunderstormIndexedItem] {
+    ) -> [VelaIndexedItem] {
         var ranked: [(entry: Entry, score: Int)] = []
         ranked.reserveCapacity(min(entries.count, limit))
         var examined = 0
@@ -520,24 +520,24 @@ actor ThunderstormPathIndex {
 
         return ranked.map { candidate in
             let norms = normalizedBasename(for: candidate.entry)
-            return ThunderstormIndexedItem(
+            return VelaIndexedItem(
                 path: candidate.entry.path,
                 title: candidate.entry.title,
                 kind: candidate.entry.kind,
                 normalizedTitle: norms.title,
                 normalizedStem: norms.stem,
-                normalizedPath: ThunderstormStringUtilities.normalized(candidate.entry.path)
+                normalizedPath: VelaStringUtilities.normalized(candidate.entry.path)
             )
         }
     }
 
     /// Derive title/stem norms on demand (not stored per entry).
     nonisolated private static func normalizedBasename(for entry: Entry) -> (title: String, stem: String) {
-        let title = ThunderstormStringUtilities.normalized(entry.title)
+        let title = VelaStringUtilities.normalized(entry.title)
         if entry.pathExtension.isEmpty {
             return (title, title)
         }
-        let stem = ThunderstormStringUtilities.normalized(
+        let stem = VelaStringUtilities.normalized(
             URL(fileURLWithPath: entry.path).deletingPathExtension().lastPathComponent
         )
         return (title, stem)
@@ -559,8 +559,8 @@ actor ThunderstormPathIndex {
         if normalizedTitle.hasPrefix(normalizedQuery) || normalizedStem.hasPrefix(normalizedQuery) {
             score += 2200
         }
-        if ThunderstormStringUtilities.containsWordPrefix(normalizedTitle, query: normalizedQuery)
-            || ThunderstormStringUtilities.containsWordPrefix(normalizedStem, query: normalizedQuery) {
+        if VelaStringUtilities.containsWordPrefix(normalizedTitle, query: normalizedQuery)
+            || VelaStringUtilities.containsWordPrefix(normalizedStem, query: normalizedQuery) {
             score += 1600
         }
         if normalizedTitle.contains(normalizedQuery) || normalizedStem.contains(normalizedQuery) {
@@ -571,7 +571,7 @@ actor ThunderstormPathIndex {
         // and never for ultra-short queries.
         var normalizedPath: String?
         if score > 0, normalizedQuery.count >= 3 {
-            let path = ThunderstormStringUtilities.normalized(entry.path)
+            let path = VelaStringUtilities.normalized(entry.path)
             normalizedPath = path
             if path.contains(normalizedQuery) {
                 score += 220
@@ -582,7 +582,7 @@ actor ThunderstormPathIndex {
             if normalizedTitle.contains(token) || normalizedStem.contains(token) {
                 score += 120
             } else if token.count >= 3 {
-                let path = normalizedPath ?? ThunderstormStringUtilities.normalized(entry.path)
+                let path = normalizedPath ?? VelaStringUtilities.normalized(entry.path)
                 normalizedPath = path
                 if path.contains(token) {
                     score += 30
@@ -611,7 +611,7 @@ actor ThunderstormPathIndex {
         return !path.dropFirst(home.count + 1).contains("/")
     }
 
-    nonisolated private static func kindBonus(_ kind: ThunderstormResultKind) -> Int {
+    nonisolated private static func kindBonus(_ kind: VelaResultKind) -> Int {
         switch kind {
         case .folder: return 80
         case .file: return 35
@@ -858,7 +858,7 @@ actor ThunderstormPathIndex {
     // MARK: - Persistence (binary .tpi)
 
     nonisolated private static func persistedIndexURL() -> URL {
-        ThunderstormLibrary.storageDirectory.appendingPathComponent("PathIndex.tpi")
+        VelaLibrary.storageDirectory.appendingPathComponent("PathIndex.tpi")
     }
 
     nonisolated private static func loadPersistedIndex() -> (entries: [Entry], eventID: FSEventStreamEventId)? {
@@ -1077,7 +1077,7 @@ actor ThunderstormPathIndex {
 
             guard let path = String(data: pathData, encoding: .utf8),
                   let title = String(data: titleData, encoding: .utf8) else { return nil }
-            let kind: ThunderstormResultKind
+            let kind: VelaResultKind
             switch kindByte {
             case 1: kind = .app
             case 2: kind = .folder
@@ -1259,7 +1259,7 @@ actor ThunderstormPathIndex {
         if isApp { return nil }
         if standardized.pathExtension.lowercased() == "photoslibrary" { return nil }
 
-        let kind: ThunderstormResultKind
+        let kind: VelaResultKind
         if isDirectory && isPackage {
             kind = .file
         } else if isDirectory {
@@ -1270,8 +1270,8 @@ actor ThunderstormPathIndex {
 
         let title = values?.localizedName ?? standardized.lastPathComponent
         let stem = standardized.deletingPathExtension().lastPathComponent
-        let normalizedTitle = ThunderstormStringUtilities.normalized(title)
-        let normalizedStem = ThunderstormStringUtilities.normalized(stem)
+        let normalizedTitle = VelaStringUtilities.normalized(title)
+        let normalizedStem = VelaStringUtilities.normalized(stem)
         return Entry(
             path: path,
             title: title,
@@ -1416,7 +1416,7 @@ actor ThunderstormPathIndex {
     /// Built in a nonisolated context and typed `@Sendable` so the memory
     /// pressure handler cannot inherit actor isolation from its call site.
     private nonisolated static func makeMemoryPressureHandler(
-        index: ThunderstormPathIndex
+        index: VelaPathIndex
     ) -> @Sendable () -> Void {
         { [weak index] in
             guard let index else { return }
@@ -1426,7 +1426,7 @@ actor ThunderstormPathIndex {
 
     /// Critical system memory pressure: hand back the resident corpus and the
     /// FSEvents stream instead of holding tens of megabytes nobody is searching.
-    /// The next Thunderstorm open warms again from the persisted binary index.
+    /// The next Vela open warms again from the persisted binary index.
     /// Only `.critical` — routine `.warning` pressure must not cost the user a
     /// rebuild, which is why idle dormancy stays out of this.
     ///
@@ -1447,8 +1447,8 @@ actor ThunderstormPathIndex {
     ) -> Entry {
         let url = URL(fileURLWithPath: path)
         let stem = url.deletingPathExtension().lastPathComponent
-        let normalizedTitle = ThunderstormStringUtilities.normalized(title)
-        let normalizedStem = ThunderstormStringUtilities.normalized(stem)
+        let normalizedTitle = VelaStringUtilities.normalized(title)
+        let normalizedStem = VelaStringUtilities.normalized(stem)
         return Entry(
             path: path,
             title: title,
@@ -1488,7 +1488,7 @@ actor ThunderstormPathIndex {
         samples: [(path: String, title: String, isFolder: Bool)],
         query: String,
         limit: Int,
-        boosts: ThunderstormPathBoosts = .empty
+        boosts: VelaPathBoosts = .empty
     ) -> [String] {
         guard let parsed = parseQuery(query) else { return [] }
         let entries = ContiguousArray(
@@ -1522,14 +1522,14 @@ private final class PathIndexFSEventsBridge: @unchecked Sendable {
     static let shared = PathIndexFSEventsBridge()
 
     private let lock = NSLock()
-    private weak var index: ThunderstormPathIndex?
+    private weak var index: VelaPathIndex?
     private var generation: UUID?
     private var pendingPaths = Set<String>()
     private var pendingEventID: FSEventStreamEventId?
     private var flushWorkItem: DispatchWorkItem?
     private var deliveryTask: Task<Void, Never>?
 
-    func attach(index: ThunderstormPathIndex, generation: UUID) {
+    func attach(index: VelaPathIndex, generation: UUID) {
         lock.lock()
         defer { lock.unlock() }
         self.index = index
@@ -1541,7 +1541,7 @@ private final class PathIndexFSEventsBridge: @unchecked Sendable {
         flushWorkItem = nil
     }
 
-    func detach(index: ThunderstormPathIndex) {
+    func detach(index: VelaPathIndex) {
         lock.lock()
         defer { lock.unlock() }
         guard self.index === index || self.index == nil else { return }
@@ -1579,7 +1579,7 @@ private final class PathIndexFSEventsBridge: @unchecked Sendable {
         }
         flushWorkItem = work
         DispatchQueue.global(qos: .utility).asyncAfter(
-            deadline: .now() + ThunderstormPathIndex.fseventsCoalesceSeconds,
+            deadline: .now() + VelaPathIndex.fseventsCoalesceSeconds,
             execute: work
         )
     }

@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormUninstallerScreen.swift
+//  VelaUninstallerScreen.swift
 //  Droppy
 //
-//  The uninstaller's two screens in the launcher (`ThunderstormUninstaller`):
+//  The uninstaller's two screens in the launcher (`VelaUninstaller`):
 //
 //  - The review: the app and every leftover file the shared uninstaller
 //    (`AppUninstallScanner`) found, each with a checkbox, its size and its
@@ -22,14 +22,14 @@ import SwiftUI
 // MARK: - The review
 
 @MainActor
-final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
+final class VelaUninstallReviewScreen: VelaScreen {
     static let screenID = "uninstaller.review"
 
-    let review: ThunderstormUninstallReview
+    let review: VelaUninstallReview
     private var reviewObserver: AnyCancellable?
 
     init(appURL: URL) {
-        review = ThunderstormUninstallReview(appURL: appURL)
+        review = VelaUninstallReview(appURL: appURL)
         let name = appURL.deletingPathExtension().lastPathComponent
         super.init(
             id: Self.screenID,
@@ -44,7 +44,7 @@ final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
     }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormUninstallReviewView(review: review))
+        AnyView(VelaUninstallReviewView(review: review))
     }
 
     override func queryDidChange(_ query: String) {
@@ -61,11 +61,11 @@ final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
 
     override func handleKey(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        if ThunderstormKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) {
+        if VelaKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) {
             review.moveHighlight(by: 1)
             return true
         }
-        if ThunderstormKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) {
+        if VelaKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) {
             review.moveHighlight(by: -1)
             return true
         }
@@ -78,8 +78,8 @@ final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
         return false
     }
 
-    override var primaryAction: ThunderstormMenuItem? {
-        ThunderstormMenuItem(
+    override var primaryAction: VelaMenuItem? {
+        VelaMenuItem(
             id: "uninstall",
             title: String(localized: "Move to Trash"),
             symbolName: "trash",
@@ -94,11 +94,11 @@ final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
         review.highlightedItem?.displayName ?? review.appName
     }
 
-    override var actions: [ThunderstormMenuItem] {
-        var items: [ThunderstormMenuItem] = []
+    override var actions: [VelaMenuItem] {
+        var items: [VelaMenuItem] = []
         if let item = review.highlightedItem {
             let isChecked = review.selected.contains(item.id)
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "toggleItem",
                 title: isChecked ? String(localized: "Leave Out") : String(localized: "Include"),
                 symbolName: isChecked ? "circle" : "checkmark.circle",
@@ -108,7 +108,7 @@ final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
                 self?.review.toggle(item.id)
             })
             let url = item.url
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: "reveal",
                 title: String(localized: "Show in Finder"),
                 symbolName: "folder"
@@ -116,7 +116,7 @@ final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             })
         }
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "selectAll",
             title: String(localized: "Select All"),
             symbolName: "checklist.checked",
@@ -125,7 +125,7 @@ final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
         ) { [weak self] in
             self?.review.selectAll(true)
         })
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "deselectAll",
             title: String(localized: "Deselect All"),
             symbolName: "checklist.unchecked",
@@ -134,12 +134,12 @@ final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
             self?.review.selectAll(false)
         })
         if let primary = primaryAction {
-            items.append(ThunderstormMenuItem(
+            items.append(VelaMenuItem(
                 id: primary.id,
                 title: primary.title,
                 symbolName: primary.symbolName,
                 startsSection: true,
-                chord: ThunderstormKeyChord(.returnKey),
+                chord: VelaKeyChord(.returnKey),
                 isDestructive: true,
                 isEnabled: primary.isEnabled,
                 action: primary.action
@@ -154,7 +154,7 @@ final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
         guard !review.isScanning, !review.isRemoving, let shared = review.review else { return }
         let chosen = review.selectedItems
         guard !chosen.isEmpty else {
-            ThunderstormStatus.neutral(String(localized: "Nothing is selected"))
+            VelaStatus.neutral(String(localized: "Nothing is selected"))
             return
         }
         let includesApplication = chosen.contains { $0.kind == .application }
@@ -170,7 +170,7 @@ final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
         case (false, true): title = String(localized: "Quit \(name) and move its files to the Trash?")
         case (false, false): title = String(localized: "Move the files of \(name) to the Trash?")
         }
-        ThunderstormConfirmation.ask(ThunderstormConfirmationQuestion(
+        VelaConfirmation.ask(VelaConfirmationQuestion(
             title: title,
             message: String(localized: "The selected items go to the Trash, so you can put them back."),
             actionTitle: String(localized: "Move to Trash"),
@@ -194,12 +194,12 @@ final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
                 self?.finish(record, appName: name)
             } catch AppUninstaller.RemovalError.didNotQuit {
                 self?.review.endRemoving()
-                ThunderstormStatus.failure(String(localized: "\(name) did not quit. Quit it, then try again."))
+                VelaStatus.failure(String(localized: "\(name) did not quit. Quit it, then try again."))
             } catch AppUninstaller.RemovalError.cancelled {
                 self?.review.endRemoving()
             } catch {
                 self?.review.endRemoving()
-                ThunderstormStatus.failure(String(localized: "Nothing could be moved to the Trash."))
+                VelaStatus.failure(String(localized: "Nothing could be moved to the Trash."))
             }
         }
     }
@@ -207,13 +207,13 @@ final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
     /// Back to the screen below, and the pill with Put Back.
     private func finish(_ record: AppUninstallRecord, appName: String) {
         review.endRemoving()
-        let palette = ThunderstormWindowController.shared.palette
+        let palette = VelaWindowController.shared.palette
         if palette.topScreen === self {
             palette.pop()
-            (palette.topScreen as? ThunderstormUninstallPickerScreen)?.reload()
+            (palette.topScreen as? VelaUninstallPickerScreen)?.reload()
         }
         guard !record.trash.moved.isEmpty else {
-            ThunderstormStatus.failure(String(localized: "Nothing could be moved to the Trash."))
+            VelaStatus.failure(String(localized: "Nothing could be moved to the Trash."))
             return
         }
         HapticFeedback.delete()
@@ -225,12 +225,12 @@ final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
         } else {
             title = String(localized: "Files of \(appName) moved to the Trash")
         }
-        ThunderstormStatus.show(ThunderstormStatusMessage(
+        VelaStatus.show(VelaStatusMessage(
             kind: record.trash.failures.isEmpty ? .success : .failure,
             title: title,
             actionTitle: String(localized: "Put Back"),
             action: {
-                ThunderstormUninstaller.putBack(record)
+                VelaUninstaller.putBack(record)
             }
         ))
     }
@@ -239,7 +239,7 @@ final class ThunderstormUninstallReviewScreen: ThunderstormScreen {
 // MARK: - The chooser
 
 @MainActor
-final class ThunderstormUninstallPickerScreen: ThunderstormScreen {
+final class VelaUninstallPickerScreen: VelaScreen {
     @Published private(set) var apps: [URL] = []
     @Published private(set) var isLoading = true
     @Published var highlightedPath: String?
@@ -250,7 +250,7 @@ final class ThunderstormUninstallPickerScreen: ThunderstormScreen {
 
     init() {
         super.init(
-            id: ThunderstormSystemCommands.uninstallerScreenID,
+            id: VelaSystemCommands.uninstallerScreenID,
             title: String(localized: "Uninstall App"),
             symbolName: "trash.square",
             searchPlaceholder: String(localized: "Search apps…")
@@ -258,7 +258,7 @@ final class ThunderstormUninstallPickerScreen: ThunderstormScreen {
     }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormUninstallPickerView(screen: self))
+        AnyView(VelaUninstallPickerView(screen: self))
     }
 
     override func didAppear() {
@@ -269,7 +269,7 @@ final class ThunderstormUninstallPickerScreen: ThunderstormScreen {
     func reload() {
         Task { @MainActor [weak self] in
             let apps = await Task.detached(priority: .userInitiated) {
-                ThunderstormUninstaller.installedApps()
+                VelaUninstaller.installedApps()
             }.value
             guard let self else { return }
             self.apps = apps
@@ -307,7 +307,7 @@ final class ThunderstormUninstallPickerScreen: ThunderstormScreen {
     }
 
     func open(_ url: URL) {
-        ThunderstormWindowController.shared.push(ThunderstormUninstallReviewScreen(appURL: url))
+        VelaWindowController.shared.push(VelaUninstallReviewScreen(appURL: url))
     }
 
     func icon(for url: URL) -> NSImage {
@@ -320,20 +320,20 @@ final class ThunderstormUninstallPickerScreen: ThunderstormScreen {
 
     override func handleKey(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        if ThunderstormKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) {
+        if VelaKeyChord.nextRow.matches(event) || (event.keyCode == 125 && modifiers.isEmpty) {
             moveHighlight(by: 1)
             return true
         }
-        if ThunderstormKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) {
+        if VelaKeyChord.previousRow.matches(event) || (event.keyCode == 126 && modifiers.isEmpty) {
             moveHighlight(by: -1)
             return true
         }
         return false
     }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         guard let app = highlightedApp else { return nil }
-        return ThunderstormMenuItem(
+        return VelaMenuItem(
             id: "open",
             title: String(localized: "Uninstall…"),
             symbolName: "trash"
@@ -346,11 +346,11 @@ final class ThunderstormUninstallPickerScreen: ThunderstormScreen {
         highlightedApp?.deletingPathExtension().lastPathComponent
     }
 
-    override var actions: [ThunderstormMenuItem] {
+    override var actions: [VelaMenuItem] {
         guard let app = highlightedApp else { return [] }
-        var items: [ThunderstormMenuItem] = []
+        var items: [VelaMenuItem] = []
         if let primary = primaryAction { items.append(primary) }
-        items.append(ThunderstormMenuItem(
+        items.append(VelaMenuItem(
             id: "reveal",
             title: String(localized: "Show in Finder"),
             symbolName: "folder"
@@ -363,14 +363,14 @@ final class ThunderstormUninstallPickerScreen: ThunderstormScreen {
 
 // MARK: - Views
 
-private typealias Tokens = ThunderstormStyle
+private typealias Tokens = VelaStyle
 
 private enum UninstallerMetrics {
-    static var rowHeight: CGFloat { ThunderstormStyle.scaled(46) }
+    static var rowHeight: CGFloat { VelaStyle.scaled(46) }
 }
 
-struct ThunderstormUninstallReviewView: View {
-    @ObservedObject var review: ThunderstormUninstallReview
+struct VelaUninstallReviewView: View {
+    @ObservedObject var review: VelaUninstallReview
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -379,15 +379,15 @@ struct ThunderstormUninstallReviewView: View {
                 .padding(.top, Tokens.Gap.tight)
                 .padding(.bottom, Tokens.Gap.snug)
             if review.isScanning {
-                ThunderstormEmptyResults(
+                VelaEmptyResults(
                     text: String(localized: "Looking for files…"),
                     isSearching: true,
                     symbolName: "magnifyingglass"
                 )
             } else if let refusal = review.refusal {
-                ThunderstormEmptyResults(text: refusal.title(appName: review.appName), symbolName: "hand.raised")
+                VelaEmptyResults(text: refusal.title(appName: review.appName), symbolName: "hand.raised")
             } else if review.visibleItems.isEmpty {
-                ThunderstormEmptyResults(text: String(localized: "No files match"), symbolName: "doc")
+                VelaEmptyResults(text: String(localized: "No files match"), symbolName: "doc")
             } else {
                 list
             }
@@ -441,10 +441,10 @@ struct ThunderstormUninstallReviewView: View {
                 rowsStack
                     .padding(.horizontal, Tokens.Gap.standard)
                     .padding(.bottom, Tokens.Gap.standard)
-                    .thunderstormSuppressesSystemScrollers()
+                    .velaSuppressesSystemScrollers()
             }
-            .thunderstormEdgeDissolve()
-            .thunderstormSlimScrollbar()
+            .velaEdgeDissolve()
+            .velaSlimScrollbar()
             .onChange(of: review.highlightedID) { _, id in
                 guard let id else { return }
                 proxy.scrollTo(id)
@@ -461,7 +461,7 @@ struct ThunderstormUninstallReviewView: View {
     }
 
     private func rowView(for item: AppUninstallItem) -> some View {
-        ThunderstormUninstallItemRow(
+        VelaUninstallItemRow(
             item: item,
             icon: review.icon(for: item),
             size: review.sizes[item.id],
@@ -477,7 +477,7 @@ struct ThunderstormUninstallReviewView: View {
     }
 }
 
-private struct ThunderstormUninstallItemRow: View {
+private struct VelaUninstallItemRow: View {
     let item: AppUninstallItem
     let icon: NSImage
     let size: Int64?
@@ -530,7 +530,7 @@ private struct ThunderstormUninstallItemRow: View {
                 .fill(isHighlighted ? Tokens.Ink.selectedRow : (hovered ? Tokens.Ink.hoveredRow : .clear))
         )
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityValue(Text(verbatim: isChecked ? String(localized: "Included") : String(localized: "Left out")))
@@ -601,28 +601,28 @@ private struct ThunderstormUninstallItemRow: View {
     }
 }
 
-struct ThunderstormUninstallPickerView: View {
-    @ObservedObject var screen: ThunderstormUninstallPickerScreen
+struct VelaUninstallPickerView: View {
+    @ObservedObject var screen: VelaUninstallPickerScreen
 
     var body: some View {
         let visible = screen.visibleApps
         Group {
             if screen.isLoading {
-                ThunderstormEmptyResults(text: String(localized: "Indexing applications…"), isSearching: true)
+                VelaEmptyResults(text: String(localized: "Indexing applications…"), isSearching: true)
             } else if visible.isEmpty {
-                ThunderstormEmptyResults(text: String(localized: "No apps found"), symbolName: "app.dashed")
+                VelaEmptyResults(text: String(localized: "No apps found"), symbolName: "app.dashed")
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 0) {
                             ForEach(visible, id: \.path) { url in
-                                ThunderstormUninstallAppRow(
+                                VelaUninstallAppRow(
                                     url: url,
                                     icon: screen.icon(for: url),
                                     isHighlighted: url.path == screen.highlightedPath
                                 )
                                 .equatable()
-                                .frame(height: ThunderstormLayout.resultsRowHeight)
+                                .frame(height: VelaLayout.resultsRowHeight)
                                 .id(url.path)
                                 .onTapGesture {
                                     screen.highlightedPath = url.path
@@ -632,10 +632,10 @@ struct ThunderstormUninstallPickerView: View {
                         }
                         .padding(.horizontal, Tokens.Gap.standard)
                         .padding(.vertical, Tokens.Gap.tight)
-                        .thunderstormSuppressesSystemScrollers()
+                        .velaSuppressesSystemScrollers()
                     }
-                    .thunderstormEdgeDissolve()
-                    .thunderstormSlimScrollbar()
+                    .velaEdgeDissolve()
+                    .velaSlimScrollbar()
                     .onChange(of: screen.highlightedPath) { _, path in
                         guard let path else { return }
                         proxy.scrollTo(path)
@@ -649,7 +649,7 @@ struct ThunderstormUninstallPickerView: View {
 /// Equatable, so a highlight step redraws the two rows it moves between.
 /// The icon comes from the chooser's cache (`icon(for:)`), one per path, so
 /// it is left out of the comparison: the path decides it.
-private struct ThunderstormUninstallAppRow: View, Equatable {
+private struct VelaUninstallAppRow: View, Equatable {
     let url: URL
     let icon: NSImage
     let isHighlighted: Bool
@@ -685,7 +685,7 @@ private struct ThunderstormUninstallAppRow: View, Equatable {
                 .fill(isHighlighted ? Tokens.Ink.selectedRow : (hovered ? Tokens.Ink.hoveredRow : .clear))
         )
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }

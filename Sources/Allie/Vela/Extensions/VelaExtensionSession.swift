@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionSession.swift
+//  VelaExtensionSession.swift
 //  Droppy
 //
 //  One extension command running: its Node process, the screen it draws,
@@ -8,14 +8,14 @@ import DroppyKit
 //  command makes of Droppy (the clipboard, opening things, questions, the
 //  selected text, a sign-in, launching another command, asking AI).
 //
-//  Most sessions run inside the launcher (`ThunderstormSearchModel` owns one
-//  at a time and draws `ThunderstormExtensionSurface` for it). Two run
+//  Most sessions run inside the launcher (`VelaSearchModel` owns one
+//  at a time and draws `VelaExtensionSurface` for it). Two run
 //  without it:
 //
 //  - `.detached`: a no-view command run in the background, on its interval
 //    or by another command. It never toasts, asks or opens anything.
 //  - `.menuBar`: a menu bar command, drawing into its Command Center tile
-//    (`ThunderstormExtensionMenuBar`). Pressed, it may show a HUD, copy,
+//    (`VelaExtensionMenuBar`). Pressed, it may show a HUD, copy,
 //    open and ask; refreshed on its interval, it is as quiet as `.detached`.
 //
 
@@ -27,12 +27,12 @@ import Foundation
 import OSLog
 
 @MainActor
-final class ThunderstormExtensionSession: ObservableObject, Identifiable {
+final class VelaExtensionSession: ObservableObject, Identifiable {
     struct Toast: Equatable {
         struct Action: Equatable {
             let title: String
             let handler: String?
-            let shortcut: ThunderstormJSON?
+            let shortcut: VelaJSON?
         }
 
         let id: String
@@ -55,7 +55,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
     enum Ending {
         /// Close the launcher (a copy, an open, `closeMainWindow`).
         case closeWindow
-        /// Back to Thunderstorm's own search (`popToRoot`, Escape on the
+        /// Back to Vela's own search (`popToRoot`, Escape on the
         /// command's first screen).
         case popToRoot
     }
@@ -70,21 +70,21 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
     }
 
     let id = UUID()
-    let installedExtension: ThunderstormInstalledExtension
-    let command: ThunderstormExtensionManifest.Command
+    let installedExtension: VelaInstalledExtension
+    let command: VelaExtensionManifest.Command
     let presentation: Presentation
     /// What the command was launched with.
-    private(set) var options = ThunderstormExtensionLaunchOptions()
+    private(set) var options = VelaExtensionLaunchOptions()
 
     /// The screen on top of the command's navigation stack.
-    @Published private(set) var screen: ThunderstormExtensionNode?
+    @Published private(set) var screen: VelaExtensionNode?
     @Published private(set) var depth = 1
     @Published private(set) var selectedItemID: String?
     @Published private(set) var searchText = ""
     @Published private(set) var toast: Toast?
     @Published private(set) var failure: String?
     @Published private(set) var isStarting = true
-    @Published var formValues: [String: ThunderstormJSON] = [:]
+    @Published var formValues: [String: VelaJSON] = [:]
     /// Bumped by a keyboard step, so the list scrolls to follow the keys and
     /// never on a render or a hover.
     @Published private(set) var navigationTick = 0
@@ -123,7 +123,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
     /// controlled search bar).
     var onSearchTextReset: (() -> Void)?
     /// A menu bar command's tree, as it renders.
-    var onRender: ((ThunderstormJSON) -> Void)?
+    var onRender: ((VelaJSON) -> Void)?
     /// Anything the command said or asked, for owners that keep it alive
     /// while it is busy (the menu bar).
     var onActivity: (() -> Void)?
@@ -140,7 +140,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         case exited(Int32)
     }
     /// Each reader closes its descriptor only after its serial read handler.
-    private var openReadEnds: [CommandStream: ThunderstormExtensionOutputReader] = [:]
+    private var openReadEnds: [CommandStream: VelaExtensionOutputReader] = [:]
     private var exitStatus: Int32?
     private var processEvents: AsyncStream<ProcessEvent>.Continuation?
     private var processEventTask: Task<Void, Never>?
@@ -155,10 +155,10 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
     /// Commands whose launcher screen is gone but whose process still has
     /// work to finish (a no-view command that closed the window first, then
     /// copies), kept alive until their process ends.
-    private static var retiring: [ObjectIdentifier: ThunderstormExtensionSession] = [:]
+    private static var retiring: [ObjectIdentifier: VelaExtensionSession] = [:]
     /// Commands waiting for a sign-in in the browser. The launcher steps
     /// aside for the browser; the command keeps running and comes back.
-    private static var signingIn: [ObjectIdentifier: ThunderstormExtensionSession] = [:]
+    private static var signingIn: [ObjectIdentifier: VelaExtensionSession] = [:]
     /// Waiting for a sign-in in the browser: the menu bar leaves it running
     /// rather than unloading it as settled.
     private(set) var isAwaitingSignIn = false
@@ -178,8 +178,8 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
     /// What was sent to the command as its search text lately, so a
     /// controlled search bar's echo of it is not taken for a new value.
     private var recentSearchTexts: [String] = []
-    private let writeQueue = DispatchQueue(label: "app.getdroppy.thunderstorm.extension.stdin")
-    private let log = Logger(subsystem: "app.getdroppy.Droppy", category: "thunderstorm-extensions")
+    private let writeQueue = DispatchQueue(label: "app.getdroppy.vela.extension.stdin")
+    private let log = Logger(subsystem: "app.getdroppy.Droppy", category: "vela-extensions")
 
     var title: String { command.title }
     var extensionTitle: String { installedExtension.title }
@@ -189,8 +189,8 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
     var isRunning: Bool { process != nil && !isShuttingDown }
 
     init(
-        installedExtension: ThunderstormInstalledExtension,
-        command: ThunderstormExtensionManifest.Command,
+        installedExtension: VelaInstalledExtension,
+        command: VelaExtensionManifest.Command,
         presentation: Presentation = .launcher
     ) {
         self.installedExtension = installedExtension
@@ -200,28 +200,28 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
 
     // MARK: - Process
 
-    func start(_ options: ThunderstormExtensionLaunchOptions = ThunderstormExtensionLaunchOptions()) {
+    func start(_ options: VelaExtensionLaunchOptions = VelaExtensionLaunchOptions()) {
         self.options = options
-        let runtime = ThunderstormExtensionRuntime.shared
+        let runtime = VelaExtensionRuntime.shared
         guard runtime.isReady, let node = runtime.nodeURL else {
             fail(String(localized: "Extensions need their runtime. Install it in Settings, Vela, Extensions."))
             reportFinish(succeeded: false)
             return
         }
-        let support = ThunderstormExtensionStore.supportDirectory.appendingPathComponent(installedExtension.id, isDirectory: true)
+        let support = VelaExtensionStore.supportDirectory.appendingPathComponent(installedExtension.id, isDirectory: true)
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
 
         let process = Process()
         process.executableURL = node
-        process.arguments = runtime.nodeOptions + [ThunderstormExtensionRuntime.hostScriptURL.path]
+        process.arguments = runtime.nodeOptions + [VelaExtensionRuntime.hostScriptURL.path]
         process.currentDirectoryURL = installedExtension.directory
         var environment = ProcessInfo.processInfo.environment
         environment["DROPPY_EXT_DIR"] = installedExtension.directory.path
         environment["DROPPY_EXT_COMMAND"] = command.name
         environment["DROPPY_EXT_NAME"] = installedExtension.manifest.name
         environment["DROPPY_EXT_SUPPORT"] = support.path
-        environment["DROPPY_EXT_MODULES"] = ThunderstormExtensionRuntime.modulesDirectory.path
-        environment["DROPPY_EXT_UTILS"] = ThunderstormExtensionRuntime.utilsScriptURL.path
+        environment["DROPPY_EXT_MODULES"] = VelaExtensionRuntime.modulesDirectory.path
+        environment["DROPPY_EXT_UTILS"] = VelaExtensionRuntime.utilsScriptURL.path
         environment["NODE_ENV"] = installedExtension.isDevelopment ? "development" : "production"
         environment["NODE_NO_WARNINGS"] = "1"
         let searchPath = [node.deletingLastPathComponent().path, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
@@ -252,7 +252,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
 
         do {
             for (stream, handle) in [(CommandStream.output, output.fileHandleForReading), (.errors, errors.fileHandleForReading)] {
-                openReadEnds[stream] = try ThunderstormExtensionOutputReader(
+                openReadEnds[stream] = try VelaExtensionOutputReader(
                     handle: handle,
                     onData: Self.processDataHandler(stream, continuation),
                     onEnd: Self.processStreamEndHandler(stream, continuation)
@@ -273,12 +273,12 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         stdinHandle = input.fileHandleForWriting
         for reader in openReadEnds.values { reader.start() }
 
-        let preferences = ThunderstormExtensionPreferences.values(for: installedExtension, command: command)
+        let preferences = VelaExtensionPreferences.values(for: installedExtension, command: command)
         // A command drawn in the launcher picks its colours and icons for the
         // launcher's own appearance (its Dark or Light setting, or Dynamic
         // Glass chrome), not the system's; anything else follows the system.
         let isDark = presentation == .launcher
-            ? ThunderstormWindowController.shared.launcherIsDark
+            ? VelaWindowController.shared.launcherIsDark
             : NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         var launch: [String: Any] = [
             "t": "launch",
@@ -290,7 +290,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
             "owner": installedExtension.listing?.owner?.handle ?? installedExtension.listing?.author?.handle ?? "",
             "extensionName": installedExtension.manifest.name,
             "isDevelopment": installedExtension.isDevelopment,
-            "ai": ThunderstormExtensionAI.hostState(for: installedExtension.id),
+            "ai": VelaExtensionAI.hostState(for: installedExtension.id),
         ]
         if let context = options.launchContext, !context.isNull {
             launch["launchContext"] = context.foundationValue
@@ -302,7 +302,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         // Run by hand once, a command with an interval keeps running in the
         // background from then on.
         if presentation == .launcher, !isBackground {
-            ThunderstormExtensionBackground.shared.noteUserRun(installedExtension, command)
+            VelaExtensionBackground.shared.noteUserRun(installedExtension, command)
         }
     }
 
@@ -383,7 +383,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
             outputBuffer.removeSubrange(outputBuffer.startIndex...newline)
             guard !line.isEmpty,
                   let object = try? JSONSerialization.jsonObject(with: Data(line)) else { continue }
-            handle(ThunderstormJSON(any: object))
+            handle(VelaJSON(any: object))
         }
     }
 
@@ -485,7 +485,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
 
     // MARK: - Messages from the command
 
-    private func handle(_ message: ThunderstormJSON) {
+    private func handle(_ message: VelaJSON) {
         onActivity?()
         switch message["t"]?.string {
         case "ready":
@@ -493,7 +493,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         case "render":
             guard let tree = message["tree"] else { break }
             switch presentation {
-            case .launcher: apply(tree: ThunderstormExtensionNode(json: tree))
+            case .launcher: apply(tree: VelaExtensionNode(json: tree))
             case .menuBar: onRender?(tree)
             case .detached: break
             }
@@ -554,7 +554,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         }
     }
 
-    private func apply(tree: ThunderstormExtensionNode) {
+    private func apply(tree: VelaExtensionNode) {
         isStarting = false
         let navigation = tree.children.first { $0.type == "navigation" }
         let newDepth = navigation?["depth"]?.integer ?? 1
@@ -583,7 +583,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
             // The keyboard starts in the form, the way a form opens.
             focusedFormFieldID = initialFormFocus
         }
-        if let openSubmenuID, ThunderstormExtensionAction.submenu(openSubmenuID, in: actionPanel) == nil {
+        if let openSubmenuID, VelaExtensionAction.submenu(openSubmenuID, in: actionPanel) == nil {
             self.openSubmenuID = nil
         }
         refreshChrome()
@@ -620,10 +620,10 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
     /// A short line after the window closed; never in the background.
     private func showHUD(_ title: String) {
         guard !isBackground else { return }
-        ThunderstormExtensionFeedback.showHUD(title)
+        VelaExtensionFeedback.showHUD(title)
     }
 
-    private func showToast(_ message: ThunderstormJSON) {
+    private func showToast(_ message: VelaJSON) {
         // With the launcher gone, a toast is the confirmation after it.
         if presentation != .launcher || didEnd {
             if message["style"]?.string != "ANIMATED", let title = message["title"]?.string {
@@ -631,7 +631,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
             }
             return
         }
-        func action(_ json: ThunderstormJSON?) -> Toast.Action? {
+        func action(_ json: VelaJSON?) -> Toast.Action? {
             guard let json, !json.isNull, let title = json["title"]?.string else { return nil }
             return Toast.Action(title: title, handler: json["handler"]?.handlerID, shortcut: json["shortcut"])
         }
@@ -681,7 +681,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         storageTasks.removeAll()
     }
 
-    private func respond(to id: Int, method: String, params: ThunderstormJSON) {
+    private func respond(to id: Int, method: String, params: VelaJSON) {
         func reply(_ result: Any? = nil) {
             send(["t": "res", "id": id, "result": result ?? NSNull()])
         }
@@ -695,11 +695,11 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         switch method {
         case "localStorage.getItem", "localStorage.setItem", "localStorage.removeItem", "localStorage.allItems", "localStorage.clear":
             guard process != nil, !isShuttingDown, storageTasks[id] == nil else { return }
-            let directory = ThunderstormExtensionStore.supportDirectory.appendingPathComponent(installedExtension.id, isDirectory: true)
+            let directory = VelaExtensionStore.supportDirectory.appendingPathComponent(installedExtension.id, isDirectory: true)
             storageTasks[id] = Task { [weak self] in
                 defer { self?.storageTasks[id] = nil }
                 do {
-                    let value = try await ThunderstormExtensionLocalStorage.shared.perform(method, params: params, directory: directory)
+                    let value = try await VelaExtensionLocalStorage.shared.perform(method, params: params, directory: directory)
                     try Task.checkCancellation()
                     self?.send(["t": "res", "id": id, "result": value.foundationValue])
                 } catch is CancellationError {
@@ -727,7 +727,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
             let text = params["text"]?.string ?? ""
             if presentation == .launcher { end(.closeWindow) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                ThunderstormTextInsertion.paste(text)
+                VelaTextInsertion.paste(text)
             }
             reply()
         case "clipboard.readText":
@@ -766,14 +766,14 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
             }
             reply()
         case "getSelectedText":
-            if let text = ThunderstormExtensionSystem.selectedText() {
+            if let text = VelaExtensionSystem.selectedText() {
                 reply(text)
             } else {
                 refuse("Unable to get selected text from frontmost application")
             }
         case "getSelectedFinderItems":
             Task { [weak self] in
-                let paths = await ThunderstormExtensionSystem.selectedFinderItems()
+                let paths = await VelaExtensionSystem.selectedFinderItems()
                 guard let self, self.process != nil, !self.isShuttingDown else { return }
                 if let paths {
                     self.send(["t": "res", "id": id, "result": paths.map { ["path": $0] }])
@@ -782,22 +782,22 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
                 }
             }
         case "getFrontmostApplication":
-            if let app = ThunderstormExtensionSystem.frontmostApplication() {
+            if let app = VelaExtensionSystem.frontmostApplication() {
                 reply(app)
             } else {
                 refuse("No frontmost application")
             }
         case "getApplications":
-            reply(ThunderstormExtensionSystem.applications(opening: params["target"]?.string))
+            reply(VelaExtensionSystem.applications(opening: params["target"]?.string))
         case "getDefaultApplication":
-            if let app = ThunderstormExtensionSystem.defaultApplication(for: params["target"]?.string ?? "") {
+            if let app = VelaExtensionSystem.defaultApplication(for: params["target"]?.string ?? "") {
                 reply(app)
             } else {
                 refuse("No application opens this")
             }
         case "confirmAlert":
             guard !isQuiet else { return reply(false) }
-            let accepted = ThunderstormExtensionFeedback.confirm(
+            let accepted = VelaExtensionFeedback.confirm(
                 title: params["title"]?.string ?? "",
                 message: params["message"]?.string,
                 primaryTitle: params["primaryTitle"]?.string,
@@ -807,23 +807,23 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
             // The dialog had the keyboard; the command is still on the
             // launcher, which takes it back.
             if presentation == .launcher, !didEnd,
-               let launcher = ThunderstormWindowController.shared.window, launcher.isVisible {
+               let launcher = VelaWindowController.shared.window, launcher.isVisible {
                 launcher.makeKey()
             }
             reply(accepted)
         case "openPreferences":
             guard !isQuiet else { return reply() }
             if presentation == .launcher { end(.closeWindow) }
-            ThunderstormExtensionFeedback.openPreferences(for: installedExtension)
+            VelaExtensionFeedback.openPreferences(for: installedExtension)
             reply()
         case "metadata":
-            ThunderstormExtensionConfiguration.shared.setSubtitle(params["subtitle"]?.string, installedExtension.id, command.name)
+            VelaExtensionConfiguration.shared.setSubtitle(params["subtitle"]?.string, installedExtension.id, command.name)
             reply()
         case "launchCommand":
             let callerIsInPanel = presentation == .launcher && !didEnd
             // A background run opens nothing: it may start another command
             // only in the background too (`quiet`).
-            if let refusal = ThunderstormExtensionLauncher.launch(
+            if let refusal = VelaExtensionLauncher.launch(
                 request: params,
                 from: installedExtension,
                 callerIsInPanel: callerIsInPanel,
@@ -840,7 +840,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
             }
             authorize(requestID: id, params: params)
         case "oauth.setTokens":
-            ThunderstormExtensionOAuth.setTokens(
+            VelaExtensionOAuth.setTokens(
                 params["tokens"] ?? .null,
                 providerID: params["providerId"]?.string ?? "default",
                 providerName: params["providerName"]?.string,
@@ -848,9 +848,9 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
             )
             reply()
         case "oauth.getTokens":
-            reply(ThunderstormExtensionOAuth.tokens(providerID: params["providerId"]?.string ?? "default", for: installedExtension)?.foundationValue)
+            reply(VelaExtensionOAuth.tokens(providerID: params["providerId"]?.string ?? "default", for: installedExtension)?.foundationValue)
         case "oauth.removeTokens":
-            ThunderstormExtensionOAuth.removeTokens(providerID: params["providerId"]?.string ?? "default", for: installedExtension)
+            VelaExtensionOAuth.removeTokens(providerID: params["providerId"]?.string ?? "default", for: installedExtension)
             reply()
         case "ai.ask":
             askAI(requestID: id, params: params)
@@ -863,7 +863,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         // A Raycast-shaped extension link stays inside Droppy.
         if let url = URL(string: target), url.scheme?.lowercased() == "raycast" {
             if presentation == .launcher { end(.closeWindow) }
-            Task { await ThunderstormDeeplinks.handle(url, origin: .inApp) }
+            Task { await VelaDeeplinks.handle(url, origin: .inApp) }
             return
         }
         let url: URL
@@ -873,7 +873,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
             url = URL(fileURLWithPath: (target as NSString).expandingTildeInPath)
         }
         if presentation == .launcher { end(.closeWindow) }
-        if let application, let appURL = ThunderstormExtensionSystem.applicationURL(named: application) {
+        if let application, let appURL = VelaExtensionSystem.applicationURL(named: application) {
             NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration())
         } else {
             NSWorkspace.shared.open(url)
@@ -924,14 +924,14 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
 
     /// `OAuth.PKCEClient.authorize`: the launcher steps aside for the
     /// browser, and the command comes back when the sign-in is over.
-    private func authorize(requestID id: Int, params: ThunderstormJSON) {
+    private func authorize(requestID id: Int, params: VelaJSON) {
         isAwaitingSignIn = true
         if presentation == .launcher, !didEnd {
-            ThunderstormWindowController.shared.close()
+            VelaWindowController.shared.close()
         }
         let installedExtension = installedExtension
         Task { @MainActor [weak self] in
-            let result = await ThunderstormExtensionOAuth.authorize(params, for: installedExtension)
+            let result = await VelaExtensionOAuth.authorize(params, for: installedExtension)
             guard let self, !self.isShuttingDown else { return }
             self.isAwaitingSignIn = false
             Self.signingIn.removeValue(forKey: ObjectIdentifier(self))
@@ -952,57 +952,57 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
                 return
             }
             // Back on screen where it was: the launcher reopens on it.
-            if wasSetAside || !ThunderstormWindowController.shared.isVisible {
-                ThunderstormExtensionLauncher.reattach(self)
+            if wasSetAside || !VelaWindowController.shared.isVisible {
+                VelaExtensionLauncher.reattach(self)
             }
         }
     }
 
     // MARK: - AI
 
-    /// `AI.ask`: Thunderstorm AI answers, once the extension may ask
-    /// (`ThunderstormExtensionAI`). Each piece of the answer goes back as a
+    /// `AI.ask`: Vela AI answers, once the extension may ask
+    /// (`VelaExtensionAI`). Each piece of the answer goes back as a
     /// `chunk` line as it arrives, then the whole answer as the request's
     /// result. Every reply carries the AI state, so the command's
     /// `environment.canAccess(AI)` follows the extension's answer.
-    private func askAI(requestID id: Int, params: ThunderstormJSON) {
+    private func askAI(requestID id: Int, params: VelaJSON) {
         openAIQuestions.insert(id)
-        guard ThunderstormAI.isEnabled else {
-            return finishAIQuestion(id, error: ThunderstormAIError.disabled.message)
+        guard VelaAI.isEnabled else {
+            return finishAIQuestion(id, error: VelaAIError.disabled.message)
         }
-        switch ThunderstormExtensionAI.decision(for: installedExtension.id) {
+        switch VelaExtensionAI.decision(for: installedExtension.id) {
         case .allowed:
             runAIQuestion(id, params: params)
         case .denied:
-            finishAIQuestion(id, error: ThunderstormExtensionAI.notAllowedMessage(installedExtension))
+            finishAIQuestion(id, error: VelaExtensionAI.notAllowedMessage(installedExtension))
         case nil:
             // Only a command the user started may ask: one in the
             // background never opens a dialog.
             guard !isBackground, presentation != .detached else {
-                return finishAIQuestion(id, error: ThunderstormExtensionAI.needsAnswerMessage(installedExtension))
+                return finishAIQuestion(id, error: VelaExtensionAI.needsAnswerMessage(installedExtension))
             }
-            let launcher = presentation == .launcher && !didEnd ? ThunderstormWindowController.shared.window : nil
-            ThunderstormExtensionAI.requestAccess(for: installedExtension, over: launcher) { [weak self] allowed in
+            let launcher = presentation == .launcher && !didEnd ? VelaWindowController.shared.window : nil
+            VelaExtensionAI.requestAccess(for: installedExtension, over: launcher) { [weak self] allowed in
                 guard let self, self.openAIQuestions.contains(id) else { return }
                 // The dialog had the keyboard; the command is still on the
                 // launcher, which takes it back.
                 if self.presentation == .launcher, !self.didEnd,
-                   let window = ThunderstormWindowController.shared.window, window.isVisible {
+                   let window = VelaWindowController.shared.window, window.isVisible {
                     window.makeKey()
                 }
                 if allowed {
                     self.runAIQuestion(id, params: params)
                 } else {
-                    self.finishAIQuestion(id, error: ThunderstormExtensionAI.notAllowedMessage(self.installedExtension))
+                    self.finishAIQuestion(id, error: VelaExtensionAI.notAllowedMessage(self.installedExtension))
                 }
             }
         }
     }
 
-    private func runAIQuestion(_ id: Int, params: ThunderstormJSON) {
+    private func runAIQuestion(_ id: Int, params: VelaJSON) {
         guard openAIQuestions.contains(id), process != nil, !isShuttingDown else { return }
-        let question = ThunderstormExtensionAI.question(from: params)
-        let events = ThunderstormAI.stream(messages: question.messages, model: question.model, options: question.options)
+        let question = VelaExtensionAI.question(from: params)
+        let events = VelaAI.stream(messages: question.messages, model: question.model, options: question.options)
         aiTasks[id] = Task { @MainActor [weak self] in
             var answer = ""
             do {
@@ -1032,7 +1032,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         var message: [String: Any] = [
             "t": "res",
             "id": id,
-            "ai": ThunderstormExtensionAI.hostState(for: installedExtension.id),
+            "ai": VelaExtensionAI.hostState(for: installedExtension.id),
         ]
         if let error {
             message["error"] = error
@@ -1104,12 +1104,12 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
     }
 
     /// The rows under their section titles, filtered by the search text.
-    var sections: [(title: String?, items: [ThunderstormExtensionNode])] {
+    var sections: [(title: String?, items: [VelaExtensionNode])] {
         guard let screen else { return [] }
         let itemType = screen.type == "grid" ? "grid-item" : "list-item"
         let sectionType = screen.type == "grid" ? "grid-section" : "list-section"
-        var out: [(String?, [ThunderstormExtensionNode])] = []
-        var loose: [ThunderstormExtensionNode] = []
+        var out: [(String?, [VelaExtensionNode])] = []
+        var loose: [VelaExtensionNode] = []
         for child in screen.content {
             if child.type == sectionType {
                 let items = child.descendants(ofType: itemType).filter(matchesSearch)
@@ -1125,9 +1125,9 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         return out
     }
 
-    var items: [ThunderstormExtensionNode] { sections.flatMap(\.items) }
+    var items: [VelaExtensionNode] { sections.flatMap(\.items) }
 
-    private func matchesSearch(_ item: ThunderstormExtensionNode) -> Bool {
+    private func matchesSearch(_ item: VelaExtensionNode) -> Bool {
         guard filtersLocally else { return true }
         let query = searchText.trimmingCharacters(in: .whitespaces).lowercased()
         guard !query.isEmpty else { return true }
@@ -1137,13 +1137,13 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         return query.split(separator: " ").allSatisfy { haystack.contains($0) }
     }
 
-    var selectedItem: ThunderstormExtensionNode? {
+    var selectedItem: VelaExtensionNode? {
         guard let selectedItemID else { return nil }
         return items.first { itemKey($0) == selectedItemID }
     }
 
     /// An item's identity across renders: its own `id`, else its title.
-    func itemKey(_ item: ThunderstormExtensionNode) -> String {
+    func itemKey(_ item: VelaExtensionNode) -> String {
         item.string("id") ?? item.string("title").map { "title:" + $0 } ?? item.id
     }
 
@@ -1205,13 +1205,13 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
     }
 
     /// The dropdown at the end of the search bar (`List.Dropdown`).
-    var searchBarDropdown: ThunderstormExtensionNode? {
+    var searchBarDropdown: VelaExtensionNode? {
         guard searchesInHeader, let accessory = screen?.slot("searchBarAccessory"),
               accessory.type == "dropdown" else { return nil }
         return accessory
     }
 
-    var dropdownItems: [ThunderstormExtensionNode] {
+    var dropdownItems: [VelaExtensionNode] {
         searchBarDropdown?.descendants(ofType: "dropdown-item") ?? []
     }
 
@@ -1254,14 +1254,14 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         refreshChrome()
     }
 
-    private func dropdownStoreKey(_ dropdown: ThunderstormExtensionNode) -> String {
+    private func dropdownStoreKey(_ dropdown: VelaExtensionNode) -> String {
         Self.dropdownStorePrefix(installedExtension.id) + command.name + "." + (dropdown.string("id") ?? "")
     }
 
     /// Where a search bar dropdown that stores its value keeps it, for every
     /// command of an extension.
     static func dropdownStorePrefix(_ extensionID: String) -> String {
-        "thunderstormExtensionDropdown." + extensionID + "."
+        "velaExtensionDropdown." + extensionID + "."
     }
 
     // MARK: - Keyboard
@@ -1309,7 +1309,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
     // MARK: - Actions
 
     /// The action panel for what is highlighted.
-    var actionPanel: ThunderstormExtensionNode? {
+    var actionPanel: VelaExtensionNode? {
         guard let screen else { return nil }
         switch screen.type {
         case "list", "grid":
@@ -1325,21 +1325,21 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         }
     }
 
-    var actions: [ThunderstormExtensionAction] {
-        ThunderstormExtensionAction.flatten(actionPanel)
+    var actions: [VelaExtensionAction] {
+        VelaExtensionAction.flatten(actionPanel)
     }
 
-    var primaryAction: ThunderstormExtensionAction? { actions.first }
+    var primaryAction: VelaExtensionAction? { actions.first }
 
-    var secondaryAction: ThunderstormExtensionAction? { actions.dropFirst().first }
+    var secondaryAction: VelaExtensionAction? { actions.dropFirst().first }
 
     /// The submenu the ⌘K menu is showing, when one is open.
-    var openedSubmenu: ThunderstormExtensionNode? {
-        openSubmenuID.flatMap { ThunderstormExtensionAction.submenu($0, in: actionPanel) }
+    var openedSubmenu: VelaExtensionNode? {
+        openSubmenuID.flatMap { VelaExtensionAction.submenu($0, in: actionPanel) }
     }
 
     /// Opens a submenu's level in the ⌘K menu and tells the command.
-    func openSubmenu(_ node: ThunderstormExtensionNode) {
+    func openSubmenu(_ node: VelaExtensionNode) {
         openSubmenuID = node.id
         if let handler = node.handler("onOpen") { call(handler) }
     }
@@ -1356,9 +1356,9 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         if openSubmenuID != nil { openSubmenuID = nil }
     }
 
-    private static func parentSubmenuID(of id: String, in panel: ThunderstormExtensionNode?) -> String? {
+    private static func parentSubmenuID(of id: String, in panel: VelaExtensionNode?) -> String? {
         guard let panel else { return nil }
-        func search(_ node: ThunderstormExtensionNode, parent: String?) -> String?? {
+        func search(_ node: VelaExtensionNode, parent: String?) -> String?? {
             for child in node.content {
                 if child.id == id { return .some(parent) }
                 if child.type == "action" { continue }
@@ -1375,7 +1375,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         screen?.type == "form" ? ["⌘", "↵"] : ["↵"]
     }
 
-    func perform(_ action: ThunderstormExtensionAction) {
+    func perform(_ action: VelaExtensionAction) {
         openSubmenuID = nil
         let node = action.node
         let handler = node.handler("handler")
@@ -1390,13 +1390,13 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
             }
             if let handler { call(handler, [content]) }
             end(.closeWindow)
-            ThunderstormExtensionFeedback.showHUD(String(localized: "Copied to Clipboard"))
+            VelaExtensionFeedback.showHUD(String(localized: "Copied to Clipboard"))
         case "paste":
             let content = node.string("content") ?? ""
             if let handler { call(handler, [content]) }
             end(.closeWindow)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                ThunderstormTextInsertion.paste(content)
+                VelaTextInsertion.paste(content)
             }
         case "open":
             if let handler { call(handler, [node.string("target") ?? ""]) }
@@ -1434,20 +1434,20 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
             showLocalToast(String(localized: "Nothing to preview."), failure: true)
             return
         }
-        ThunderstormQuickLook.shared.toggle(URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
+        VelaQuickLook.shared.toggle(URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
     }
 
     /// `Action.PickDate`: a date, or none, handed to its `onChange`.
-    private func pickDate(_ node: ThunderstormExtensionNode, handler: String?) {
+    private func pickDate(_ node: VelaExtensionNode, handler: String?) {
         let includesTime = node.string("dateType") != "date"
-        let answer = ThunderstormExtensionFeedback.pickDate(
+        let answer = VelaExtensionFeedback.pickDate(
             title: node.string("title") ?? String(localized: "Pick Date"),
             includesTime: includesTime,
             minimum: node["min"]?.date,
             maximum: node["max"]?.date
         )
         if presentation == .launcher, !didEnd,
-           let launcher = ThunderstormWindowController.shared.window, launcher.isVisible {
+           let launcher = VelaWindowController.shared.window, launcher.isVisible {
             launcher.makeKey()
         }
         guard let answer, let handler else { return }
@@ -1459,8 +1459,8 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         }
     }
 
-    /// `Action.CreateQuicklink`: Thunderstorm's quicklink editor, filled in.
-    private func createQuicklink(_ quicklink: ThunderstormJSON?) {
+    /// `Action.CreateQuicklink`: Vela's quicklink editor, filled in.
+    private func createQuicklink(_ quicklink: VelaJSON?) {
         let application: String?
         if let app = quicklink?["application"], !app.isNull {
             application = app.string ?? app["bundleId"]?.string ?? app["path"]?.string ?? app["name"]?.string
@@ -1469,9 +1469,9 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         }
         var symbol: String?
         if let icon = quicklink?["icon"]?.string, icon.hasPrefix("droppy-icon:") {
-            symbol = ThunderstormExtensionIcons.symbolName(forIcon: String(icon.dropFirst("droppy-icon:".count)))
+            symbol = VelaExtensionIcons.symbolName(forIcon: String(icon.dropFirst("droppy-icon:".count)))
         }
-        ThunderstormLibraryEditors.presentQuicklinkEditor(ThunderstormLibraryEditors.QuicklinkPrefill(
+        VelaLibraryEditors.presentQuicklinkEditor(VelaLibraryEditors.QuicklinkPrefill(
             name: quicklink?["name"]?.string,
             link: quicklink?["link"]?.string,
             application: application,
@@ -1479,9 +1479,9 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
         ))
     }
 
-    /// `Action.CreateSnippet`: Thunderstorm's snippet editor, filled in.
-    private func createSnippet(_ snippet: ThunderstormJSON?) {
-        ThunderstormLibraryEditors.presentSnippetEditor(ThunderstormLibraryEditors.SnippetPrefill(
+    /// `Action.CreateSnippet`: Vela's snippet editor, filled in.
+    private func createSnippet(_ snippet: VelaJSON?) {
+        VelaLibraryEditors.presentSnippetEditor(VelaLibraryEditors.SnippetPrefill(
             name: snippet?["name"]?.string,
             text: snippet?["text"]?.string,
             keyword: snippet?["keyword"]?.string
@@ -1495,9 +1495,9 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
 
     // MARK: - Forms
 
-    var formFields: [ThunderstormExtensionNode] {
+    var formFields: [VelaExtensionNode] {
         guard let screen, screen.type == "form" else { return [] }
-        return screen.content.flatMap { node -> [ThunderstormExtensionNode] in
+        return screen.content.flatMap { node -> [VelaExtensionNode] in
             node.type.hasPrefix("form-") ? [node] : node.descendants(ofType: "form-textfield")
         }
     }
@@ -1514,7 +1514,7 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
     }
 
     /// A field's value before anyone touched it.
-    private static func startingValue(of field: ThunderstormExtensionNode) -> ThunderstormJSON {
+    private static func startingValue(of field: VelaExtensionNode) -> VelaJSON {
         if let value = field["defaultValue"], !value.isNull { return value }
         switch field.type {
         case "form-checkbox": return .bool(false)
@@ -1528,11 +1528,11 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
     }
 
     /// A field's `reset()`: back to its starting value, told to the field.
-    private func resetFormValue(_ field: ThunderstormExtensionNode) {
+    private func resetFormValue(_ field: VelaExtensionNode) {
         setFormValue(Self.startingValue(of: field), for: field)
     }
 
-    func setFormValue(_ value: ThunderstormJSON, for field: ThunderstormExtensionNode) {
+    func setFormValue(_ value: VelaJSON, for field: VelaExtensionNode) {
         guard let id = field.string("id") else { return }
         formValues[id] = value
         if let handler = field.handler("onChange") {
@@ -1543,9 +1543,9 @@ final class ThunderstormExtensionSession: ObservableObject, Identifiable {
 
 /// One pipe, with reads and closure on its own queue. The source's cancel
 /// handler is the only place that closes a watched descriptor.
-private final class ThunderstormExtensionOutputReader: @unchecked Sendable {
+private final class VelaExtensionOutputReader: @unchecked Sendable {
     private let handle: FileHandle
-    private let queue = DispatchQueue(label: "app.getdroppy.thunderstorm.extension.output", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "app.getdroppy.vela.extension.output", qos: .userInitiated)
     private let onData: @Sendable (Data) -> Void
     private let onEnd: @Sendable (String?) -> Void
     // Only touched on queue after initialization.
@@ -1618,21 +1618,21 @@ private final class ThunderstormExtensionOutputReader: @unchecked Sendable {
         onEnd(endError)
     }
 
-    private nonisolated static func readHandler(_ reader: ThunderstormExtensionOutputReader) -> @Sendable () -> Void {
+    private nonisolated static func readHandler(_ reader: VelaExtensionOutputReader) -> @Sendable () -> Void {
         { reader.readAvailable() }
     }
 
-    private nonisolated static func cancelHandler(_ reader: ThunderstormExtensionOutputReader) -> @Sendable () -> Void {
+    private nonisolated static func cancelHandler(_ reader: VelaExtensionOutputReader) -> @Sendable () -> Void {
         { reader.sourceCancelled() }
     }
 }
 
 /// Every command uses this one transaction path. The stable lock file also
 /// coordinates Droppy and DroppyDev, which share the extension support folder.
-private actor ThunderstormExtensionLocalStorage {
-    static let shared = ThunderstormExtensionLocalStorage()
+private actor VelaExtensionLocalStorage {
+    static let shared = VelaExtensionLocalStorage()
 
-    func perform(_ method: String, params: ThunderstormJSON, directory: URL) async throws -> ThunderstormJSON {
+    func perform(_ method: String, params: VelaJSON, directory: URL) async throws -> VelaJSON {
         try Task.checkCancellation()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let lockURL = directory.appendingPathComponent(".local-storage.lock")
@@ -1650,14 +1650,14 @@ private actor ThunderstormExtensionLocalStorage {
         // No suspension inside the read-modify-write transaction.
         try Task.checkCancellation()
         let file = directory.appendingPathComponent("local-storage.json")
-        var items: [String: ThunderstormJSON] = [:]
+        var items: [String: VelaJSON] = [:]
         if method != "localStorage.clear" {
             do {
                 let data = try Data(contentsOf: file)
                 guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                     throw StorageError.invalidFile
                 }
-                items = object.mapValues { ThunderstormJSON(any: $0) }
+                items = object.mapValues { VelaJSON(any: $0) }
             } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
                 // Only an absent file is an empty store. Corrupt or unreadable
                 // contents must never be replaced by an apparent empty store.

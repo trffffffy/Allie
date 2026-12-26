@@ -1,10 +1,10 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
 /// What the launcher's own list is showing. Search is the only mode left:
-/// the clipboard became a screen of its own (`ThunderstormClipboardScreen`),
+/// the clipboard became a screen of its own (`VelaClipboardScreen`),
 /// reached by Tab, its command or its hotkey.
-enum ThunderstormMode: String, CaseIterable, Equatable {
+enum VelaMode: String, CaseIterable, Equatable {
     case search
 
     var title: String {

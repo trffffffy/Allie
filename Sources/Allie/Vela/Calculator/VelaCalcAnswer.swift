@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCalcAnswer.swift
+//  VelaCalcAnswer.swift
 //  Droppy
 //
 //  One answer card: what it shows, what Return copies, and the label at
@@ -12,7 +12,7 @@ import DroppyKit
 
 import Foundation
 
-enum ThunderstormCalcLabel: String, Sendable, CaseIterable {
+enum VelaCalcLabel: String, Sendable, CaseIterable {
     case answer
     case conversion
     case currency
@@ -104,13 +104,13 @@ enum ThunderstormCalcLabel: String, Sendable, CaseIterable {
     }
 }
 
-struct ThunderstormCalcAnswer: Sendable {
+struct VelaCalcAnswer: Sendable {
     let title: String
     let subtitle: String
     /// What Return copies; nil for a card that only explains (incompatible
     /// units).
     let copyText: String?
-    let label: ThunderstormCalcLabel
+    let label: VelaCalcLabel
     /// Set when the card should count as a new one each time this
     /// changes (a colour card's swatch).
     let identity: String?
@@ -122,7 +122,7 @@ struct ThunderstormCalcAnswer: Sendable {
         title: String,
         subtitle: String,
         copyText: String?,
-        label: ThunderstormCalcLabel,
+        label: VelaCalcLabel,
         identity: String? = nil,
         baseScore: Double? = nil
     ) {

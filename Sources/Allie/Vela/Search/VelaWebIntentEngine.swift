@@ -1,12 +1,12 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
 /// Shorthand for the canonical usage-store key vocabulary. Boost lookups and
-/// `ThunderstormSearchResult.id` are built from the same functions so they
+/// `VelaSearchResult.id` are built from the same functions so they
 /// cannot drift apart the way they had.
-private typealias UsageKey = ThunderstormSearchResult.UsageIdentifier
+private typealias UsageKey = VelaSearchResult.UsageIdentifier
 
-enum ThunderstormNoSpaceScriptQuery {
+enum VelaNoSpaceScriptQuery {
     static func hasSearchComplexity(_ query: String, minimumCharacterCount: Int = 4) -> Bool {
         guard query.contains(where: \Character.isWhitespace) == false else { return false }
 
@@ -47,12 +47,12 @@ enum ThunderstormNoSpaceScriptQuery {
 }
 
 @MainActor
-final class ThunderstormWebIntentEngine {
-    static let shared = ThunderstormWebIntentEngine()
+final class VelaWebIntentEngine {
+    static let shared = VelaWebIntentEngine()
 
     struct SearchOutput {
-        let priorityResults: [ThunderstormSearchResult]
-        let trailingResults: [ThunderstormSearchResult]
+        let priorityResults: [VelaSearchResult]
+        let trailingResults: [VelaSearchResult]
     }
 
     private enum ProviderID: String {
@@ -69,7 +69,7 @@ final class ThunderstormWebIntentEngine {
         let title: String
         let symbolName: String
         let prefixes: [String]
-        let commandPatterns: [ThunderstormLocalizedIntentParsing.CommandPattern]
+        let commandPatterns: [VelaLocalizedIntentParsing.CommandPattern]
         let homeURL: URL
         let searchURLBuilder: (String) -> URL?
     }
@@ -79,10 +79,10 @@ final class ThunderstormWebIntentEngine {
         "open", "visit", "go to", "browse", "website"
     ])
     private lazy var directOpenPatterns = [
-        ThunderstormLocalizedIntentParsing.CommandPattern(
+        VelaLocalizedIntentParsing.CommandPattern(
             localizedTemplate: String(
-                localized: "Open \(ThunderstormLocalizedIntentParsing.objectMarker)",
-                comment: "Thunderstorm command pattern. The placeholder is the website or URL to open."
+                localized: "Open \(VelaLocalizedIntentParsing.objectMarker)",
+                comment: "Vela command pattern. The placeholder is the website or URL to open."
             )
         )
     ]
@@ -191,7 +191,7 @@ final class ThunderstormWebIntentEngine {
         ]
     }
 
-    func searchResults(for query: String, usageStore: ThunderstormUsageStore) -> SearchOutput {
+    func searchResults(for query: String, usageStore: VelaUsageStore) -> SearchOutput {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmedQuery.isEmpty == false else {
             return SearchOutput(priorityResults: [], trailingResults: [])
@@ -228,7 +228,7 @@ final class ThunderstormWebIntentEngine {
         return SearchOutput(priorityResults: [], trailingResults: [genericWebResult])
     }
 
-    func isGoogleSearchResult(_ result: ThunderstormSearchResult) -> Bool {
+    func isGoogleSearchResult(_ result: VelaSearchResult) -> Bool {
         guard let url = result.url,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let host = components.host?.lowercased() else {
@@ -238,7 +238,7 @@ final class ThunderstormWebIntentEngine {
         return host.contains("google.") && components.path == "/search"
     }
 
-    func googleSearchQuery(for result: ThunderstormSearchResult) -> String? {
+    func googleSearchQuery(for result: VelaSearchResult) -> String? {
         guard isGoogleSearchResult(result),
               let url = result.url,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
@@ -251,7 +251,7 @@ final class ThunderstormWebIntentEngine {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    func matchesGoogleSearchResult(_ result: ThunderstormSearchResult, normalizedQuery: String) -> Bool {
+    func matchesGoogleSearchResult(_ result: VelaSearchResult, normalizedQuery: String) -> Bool {
         guard let resultQuery = googleSearchQuery(for: result) else { return false }
         return normalize(query: resultQuery) == normalizedQuery
     }
@@ -260,8 +260,8 @@ final class ThunderstormWebIntentEngine {
     /// "https://…", or "open apple.com") earns the Open in Browser row, at
     /// the top of the list. It is never an entry, so never a favourite, and
     /// it carries no usage boost because opening it teaches nothing
-    /// (`ThunderstormFallbacks.open`).
-    private func directURLResult(originalQuery: String) -> ThunderstormSearchResult? {
+    /// (`VelaFallbacks.open`).
+    private func directURLResult(originalQuery: String) -> VelaSearchResult? {
         let explicitCandidate = queryAfterFirstMatchingPrefix(
             in: originalQuery,
             patterns: directOpenPatterns,
@@ -285,14 +285,14 @@ final class ThunderstormWebIntentEngine {
     /// alias (and the argument rows it makes) sits higher.
     nonisolated static let openInBrowserScore: Double = 900_000
 
-    nonisolated static func isOpenInBrowserRow(_ result: ThunderstormSearchResult) -> Bool {
+    nonisolated static func isOpenInBrowserRow(_ result: VelaSearchResult) -> Bool {
         result.kind == .web
             && result.commandID == nil
             && result.symbolName == openInBrowserSymbol
     }
 
-    nonisolated static func openInBrowserRow(for url: URL) -> ThunderstormSearchResult {
-        ThunderstormSearchResult(
+    nonisolated static func openInBrowserRow(for url: URL) -> VelaSearchResult {
+        VelaSearchResult(
             kind: .web,
             title: String(localized: "Open in Browser"),
             subtitle: displayAddress(of: url),
@@ -429,7 +429,7 @@ final class ThunderstormWebIntentEngine {
     /// puts at the end for `text`, or nil when it would put no such row
     /// there (an address, an explicit provider, or a question that earns
     /// the promoted row at the top). The launcher drops that row: the Google
-    /// fallback (`ThunderstormFallbacks`) stands in its place, in the order
+    /// fallback (`VelaFallbacks`) stands in its place, in the order
     /// and with the switch the user gave it.
     func genericTrailingSearchRowID(for text: String) -> String? {
         let trimmedQuery = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -465,8 +465,8 @@ final class ThunderstormWebIntentEngine {
 
     private func explicitProviderResult(
         originalQuery: String,
-        usageStore: ThunderstormUsageStore
-    ) -> ThunderstormSearchResult? {
+        usageStore: VelaUsageStore
+    ) -> VelaSearchResult? {
         for provider in providers {
             guard let originalRemainder = queryAfterFirstMatchingPrefix(
                 in: originalQuery,
@@ -491,9 +491,9 @@ final class ThunderstormWebIntentEngine {
     private func providerSearchResult(
         for provider: SearchProvider,
         query: String,
-        usageStore: ThunderstormUsageStore,
+        usageStore: VelaUsageStore,
         score: Double
-    ) -> ThunderstormSearchResult? {
+    ) -> VelaSearchResult? {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let destinationURL = trimmedQuery.isEmpty
             ? provider.homeURL
@@ -513,7 +513,7 @@ final class ThunderstormWebIntentEngine {
             provider.title
         }
 
-        return ThunderstormSearchResult(
+        return VelaSearchResult(
             kind: .web,
             title: title,
             subtitle: subtitle,
@@ -529,10 +529,10 @@ final class ThunderstormWebIntentEngine {
 
     private func queryAfterFirstMatchingPrefix(
         in query: String,
-        patterns: [ThunderstormLocalizedIntentParsing.CommandPattern],
+        patterns: [VelaLocalizedIntentParsing.CommandPattern],
         prefixes: [String]
     ) -> String? {
-        ThunderstormLocalizedIntentParsing.object(
+        VelaLocalizedIntentParsing.object(
             in: query,
             matching: patterns,
             orLeadingAny: prefixes
@@ -563,18 +563,18 @@ final class ThunderstormWebIntentEngine {
         // and may be returned as one token even under localized segmentation.
         // Keep this fallback script-specific so ordinary Latin app/file queries
         // such as "test" do not become primary web-search results.
-        return ThunderstormNoSpaceScriptQuery.hasSearchComplexity(normalizedQuery)
+        return VelaNoSpaceScriptQuery.hasSearchComplexity(normalizedQuery)
     }
 
     private func normalize(query: String) -> String {
-        ThunderstormStringUtilities.normalized(query)
+        VelaStringUtilities.normalized(query)
             .lowercased()
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
     }
 
     private func hasLeadingAlias(_ alias: String, in normalizedQuery: String) -> Bool {
         let normalizedAlias = normalize(query: alias)
-        return ThunderstormLocalizedIntentParsing.hasLeadingAlias(
+        return VelaLocalizedIntentParsing.hasLeadingAlias(
             normalizedAlias,
             in: normalizedQuery
         )
@@ -597,19 +597,19 @@ final class ThunderstormWebIntentEngine {
         var seen = Set<String>()
         return (resources.map { String(localized: $0) } + resources.map(\.key))
             .filter { alias in
-                let normalizedAlias = ThunderstormStringUtilities.normalized(alias).lowercased()
+                let normalizedAlias = VelaStringUtilities.normalized(alias).lowercased()
                 return normalizedAlias.isEmpty == false && seen.insert(normalizedAlias).inserted
             }
     }
 
     private static func searchCommandPatterns(
         providerTitle: String
-    ) -> [ThunderstormLocalizedIntentParsing.CommandPattern] {
+    ) -> [VelaLocalizedIntentParsing.CommandPattern] {
         [
-            ThunderstormLocalizedIntentParsing.CommandPattern(
+            VelaLocalizedIntentParsing.CommandPattern(
                 localizedTemplate: String(
-                    localized: "Search \(providerTitle) for \(ThunderstormLocalizedIntentParsing.objectMarker)",
-                    comment: "Thunderstorm command pattern. The first placeholder is the exact provider name and the second is the search query."
+                    localized: "Search \(providerTitle) for \(VelaLocalizedIntentParsing.objectMarker)",
+                    comment: "Vela command pattern. The first placeholder is the exact provider name and the second is the search query."
                 )
             )
         ]
@@ -650,13 +650,13 @@ final class ThunderstormWebIntentEngine {
 
 // MARK: - Web settings
 
-/// How Thunderstorm treats the web, set on the Fallbacks and web page
-/// (`ThunderstormFallbacksSettingsPage`). Read from any thread: plain
+/// How Vela treats the web, set on the Fallbacks and web page
+/// (`VelaFallbacksSettingsPage`). Read from any thread: plain
 /// defaults, no state of its own.
-enum ThunderstormWebSettings {
-    static let returnActionKey = "thunderstormWebReturnAction"
-    static let answersWhileTypingKey = "thunderstormWebAnswersWhileTyping"
-    static let googleResultsPageKey = "thunderstormWebReadsGoogleResultsPage"
+enum VelaWebSettings {
+    static let returnActionKey = "velaWebReturnAction"
+    static let answersWhileTypingKey = "velaWebAnswersWhileTyping"
+    static let googleResultsPageKey = "velaWebReadsGoogleResultsPage"
 
     /// What Return does on a web search row. ⌘Return does the other.
     enum ReturnAction: String, CaseIterable, Identifiable {
@@ -695,11 +695,11 @@ enum ThunderstormWebSettings {
 /// The footer's verb and the ⌘K menu's first row for a web row, when it
 /// is not the launcher's usual "Search the Web": the Open in Browser row,
 /// and every web row while Return is set to open the browser.
-enum ThunderstormWebRowVerb {
-    static func verb(for result: ThunderstormSearchResult) -> String? {
+enum VelaWebRowVerb {
+    static func verb(for result: VelaSearchResult) -> String? {
         guard result.kind == .web, result.url != nil else { return nil }
-        if ThunderstormWebIntentEngine.isOpenInBrowserRow(result)
-            || ThunderstormWebSettings.returnAction == .openInBrowser {
+        if VelaWebIntentEngine.isOpenInBrowserRow(result)
+            || VelaWebSettings.returnAction == .openInBrowser {
             return String(localized: "Open in Browser")
         }
         return nil

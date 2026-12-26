@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormColors.swift
+//  VelaColors.swift
 //  Droppy
 //
 //  Colours: a typed colour (#1219ED, rgb(18 25 237), hsl(237 86% 50%),
@@ -16,36 +16,36 @@ import Foundation
 // MARK: - Colours
 
 /// Typed colours answer as a card from the calculator now
-/// (`ThunderstormColors.answer`). The provider keeps its command ids
+/// (`VelaColors.answer`). The provider keeps its command ids
 /// working for anything that stored one.
 @MainActor
-final class ThunderstormColorProvider: ThunderstormLibraryProvider {
-    static let shared = ThunderstormColorProvider()
+final class VelaColorProvider: VelaLibraryProvider {
+    static let shared = VelaColorProvider()
     let commandPrefix = "color"
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] { [] }
+    var commandDescriptors: [VelaCommandDescriptor] { [] }
 
-    func queryResults(for query: String) -> [ThunderstormSearchResult] { [] }
+    func queryResults(for query: String) -> [VelaSearchResult] { [] }
 
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
         let value = payload(of: commandID).removingPercentEncoding ?? payload(of: commandID)
         return {
-            ThunderstormColors.copy(value)
+            VelaColors.copy(value)
         }
     }
 }
 
 @MainActor
-enum ThunderstormColors {
+enum VelaColors {
     /// The card for a typed colour. A hex colour answers as rgb(); any
     /// other notation answers as hex.
-    static func answer(for query: String) -> ThunderstormCalcAnswer? {
+    static func answer(for query: String) -> VelaCalcAnswer? {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let color = ThunderstormColorValue(parsing: trimmed) else { return nil }
+        guard let color = VelaColorValue(parsing: trimmed) else { return nil }
         let typedHex = trimmed.hasPrefix("#")
         let title = typedHex ? color.rgb : color.hex
         let others = typedHex ? [color.hsl, color.oklch] : [color.rgb, color.oklch]
-        return ThunderstormCalcAnswer(
+        return VelaCalcAnswer(
             title: title,
             subtitle: others.joined(separator: " · "),
             copyText: title,
@@ -56,16 +56,16 @@ enum ThunderstormColors {
 
     /// The ⌘K copies on a colour card. Like every ⌘K copy in the
     /// launcher, each one says so and leaves the launcher open.
-    static func copyItems(for color: ThunderstormColorValue) -> [ThunderstormMenuItem] {
+    static func copyItems(for color: VelaColorValue) -> [VelaMenuItem] {
         color.notations.enumerated().map { offset, notation in
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "color.copy.\(notation.id)",
                 title: String(localized: "Copy as \(notation.name)"),
                 symbolName: "doc.on.doc",
                 startsSection: offset == 0
             ) {
                 Self.copy(notation.text)
-                ThunderstormStatus.success(String(localized: "Color copied"))
+                VelaStatus.success(String(localized: "Color copied"))
             }
         }
     }
@@ -79,7 +79,7 @@ enum ThunderstormColors {
 }
 
 /// A colour read from text, in sRGB 0...1.
-struct ThunderstormColorValue: Equatable {
+struct VelaColorValue: Equatable {
     let red: Double
     let green: Double
     let blue: Double

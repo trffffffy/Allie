@@ -1,12 +1,12 @@
 //
-//  ThunderstormQuickActionRunner.swift
+//  VelaQuickActionRunner.swift
 //  Droppy
 //
 //  Runs an AI quick action on the selected text, one at a time:
 //
 //  1. Refuses while AI is off, while another action runs, and while no
 //     model can answer; then reads the selection
-//     (`ThunderstormSelectionCapture`), which refuses password fields,
+//     (`VelaSelectionCapture`), which refuses password fields,
 //     secure input and Droppy's own panels.
 //  2. An action that replaces works out of sight, with its progress in
 //     Droppy's notch and ⌘. to stop it, and puts the result in place when
@@ -24,13 +24,13 @@
 import AppKit
 import Carbon.HIToolbox
 import Combine
-import DroppyKit
+import AllieKit
 import SwiftUI
 
 // MARK: - One run
 
 @MainActor
-final class ThunderstormQuickActionRun: ObservableObject, Identifiable {
+final class VelaQuickActionRun: ObservableObject, Identifiable {
     enum Phase: Equatable {
         case working
         case done
@@ -39,16 +39,16 @@ final class ThunderstormQuickActionRun: ObservableObject, Identifiable {
     }
 
     let id = UUID()
-    let definition: ThunderstormQuickActionDefinition
+    let definition: VelaQuickActionDefinition
     /// The selected text.
     let source: String
-    let target: ThunderstormSelectionTarget
+    let target: VelaSelectionTarget
 
     @Published private(set) var phase: Phase = .working
     /// The result as the panel shows it while it arrives.
     @Published private(set) var text = ""
     /// What changed, word by word, for an action that marks changes.
-    @Published private(set) var changes: [ThunderstormTextDiff.Segment]?
+    @Published private(set) var changes: [VelaTextDiff.Segment]?
     @Published var showsChanges = true
     /// Who answered: the model's name, or "On this Mac".
     @Published var engineName = ""
@@ -61,12 +61,12 @@ final class ThunderstormQuickActionRun: ObservableObject, Identifiable {
 
     /// The finished result, as it goes into place.
     private(set) var result = ""
-    let translationQueue = ThunderstormTranslationQueue()
+    let translationQueue = VelaTranslationQueue()
     var task: Task<Void, Never>?
     private var raw = ""
     private var flushScheduled = false
 
-    init(definition: ThunderstormQuickActionDefinition, source: String, target: ThunderstormSelectionTarget) {
+    init(definition: VelaQuickActionDefinition, source: String, target: VelaSelectionTarget) {
         self.definition = definition
         self.source = source
         self.target = target
@@ -86,7 +86,7 @@ final class ThunderstormQuickActionRun: ObservableObject, Identifiable {
             guard let self else { return }
             self.flushScheduled = false
             guard self.isWorking else { return }
-            self.text = ThunderstormQuickActionPrompts.streamingText(self.raw)
+            self.text = VelaQuickActionPrompts.streamingText(self.raw)
         }
     }
 
@@ -105,16 +105,16 @@ final class ThunderstormQuickActionRun: ObservableObject, Identifiable {
     /// The answer is complete: cleaned up, compared with the selection.
     func complete() async {
         guard isWorking else { return }
-        let finished = ThunderstormQuickActionPrompts.finished(raw, source: source)
+        let finished = VelaQuickActionPrompts.finished(raw, source: source)
         result = finished
         text = finished
         if definition.highlightsChanges {
             let old = source
             let new = finished
             let segments = await Task.detached(priority: .userInitiated) {
-                ThunderstormTextDiff.segments(from: old, to: new)
+                VelaTextDiff.segments(from: old, to: new)
             }.value
-            if let segments, ThunderstormTextDiff.hasVisibleChanges(segments) {
+            if let segments, VelaTextDiff.hasVisibleChanges(segments) {
                 changes = segments
             }
         }
@@ -143,10 +143,10 @@ final class ThunderstormQuickActionRun: ObservableObject, Identifiable {
 // MARK: - The runner
 
 @MainActor
-final class ThunderstormQuickActions {
-    static let shared = ThunderstormQuickActions()
+final class VelaQuickActions {
+    static let shared = VelaQuickActions()
 
-    private(set) var current: ThunderstormQuickActionRun?
+    private(set) var current: VelaQuickActionRun?
     private var isReading = false
     private var stopHotKey: GlobalHotKey?
 
@@ -163,30 +163,30 @@ final class ThunderstormQuickActions {
     // MARK: Starting
 
     func run(commandID: String) {
-        ThunderstormBootstrap.run()
-        guard let definition = ThunderstormQuickActionStore.shared.definition(forCommandID: commandID) else {
-            ThunderstormStatus.failure(String(localized: "Vela could not find that."))
+        VelaBootstrap.run()
+        guard let definition = VelaQuickActionStore.shared.definition(forCommandID: commandID) else {
+            VelaStatus.failure(String(localized: "Vela could not find that."))
             return
         }
         run(definition)
     }
 
-    func run(_ definition: ThunderstormQuickActionDefinition) {
-        guard ThunderstormAI.isEnabled else {
-            ThunderstormStatus.failure(
+    func run(_ definition: VelaQuickActionDefinition) {
+        guard VelaAI.isEnabled else {
+            VelaStatus.failure(
                 String(localized: "Quick actions need AI. Turn it on in Settings."),
-                openSettings: { ThunderstormAISettings.openSettings() }
+                openSettings: { VelaAISettings.openSettings() }
             )
             return
         }
         guard !isBusy else {
-            ThunderstormStatus.failure(String(localized: "A quick action is already running."))
+            VelaStatus.failure(String(localized: "A quick action is already running."))
             return
         }
-        if !definition.isTranslation, ThunderstormQuickActionStore.shared.model(for: definition) == nil {
-            ThunderstormStatus.failure(
+        if !definition.isTranslation, VelaQuickActionStore.shared.model(for: definition) == nil {
+            VelaStatus.failure(
                 String(localized: "No model can answer. Add a provider in Settings, Vela, AI."),
-                openSettings: { ThunderstormAISettings.openSettings() }
+                openSettings: { VelaAISettings.openSettings() }
             )
             return
         }
@@ -194,39 +194,39 @@ final class ThunderstormQuickActions {
         isReading = true
         // A result still waiting in the panel goes; the panel must not hold
         // the keyboard while the selection is read.
-        let panel = ThunderstormQuickActionPanelController.shared
+        let panel = VelaQuickActionPanelController.shared
         let hadPanel = panel.isShowing
         if let waiting = current, !waiting.isWorking { dismiss(waiting) }
         panel.close()
 
         Task { @MainActor in
             if hadPanel { try? await Task.sleep(for: .milliseconds(90)) }
-            let captured = await ThunderstormSelectionCapture.capture()
+            let captured = await VelaSelectionCapture.capture()
             self.isReading = false
             switch captured {
             case .success(let selection):
                 self.start(definition, on: selection)
             case .failure(let failure):
                 if definition.isTranslation, failure == .nothingSelected || failure == .insideDroppy {
-                    ThunderstormTranslatorScreen.open()
+                    VelaTranslatorScreen.open()
                 } else if failure == .needsAccessibility {
-                    ThunderstormStatus.failure(failure.message, openSettings: {
+                    VelaStatus.failure(failure.message, openSettings: {
                         PermissionManager.shared.openAccessibilitySettings()
                     })
                 } else {
-                    ThunderstormStatus.failure(failure.message)
+                    VelaStatus.failure(failure.message)
                 }
             }
         }
     }
 
-    private func start(_ definition: ThunderstormQuickActionDefinition, on selection: ThunderstormCapturedSelection) {
-        let run = ThunderstormQuickActionRun(definition: definition, source: selection.text, target: selection.target)
+    private func start(_ definition: VelaQuickActionDefinition, on selection: VelaCapturedSelection) {
+        let run = VelaQuickActionRun(definition: definition, source: selection.text, target: selection.target)
         current = run
         armStop()
         run.showsPanel = definition.isTranslation || definition.output == .preview
         if run.showsPanel {
-            ThunderstormQuickActionPanelController.shared.show(run)
+            VelaQuickActionPanelController.shared.show(run)
         } else {
             showProgress(run)
         }
@@ -239,26 +239,26 @@ final class ThunderstormQuickActions {
 
     // MARK: Asking a model
 
-    private func ask(_ run: ThunderstormQuickActionRun, model chosen: ThunderstormAIModel? = nil, instructions: String? = nil) {
-        guard let model = chosen ?? ThunderstormQuickActionStore.shared.model(for: run.definition) else {
+    private func ask(_ run: VelaQuickActionRun, model chosen: VelaAIModel? = nil, instructions: String? = nil) {
+        guard let model = chosen ?? VelaQuickActionStore.shared.model(for: run.definition) else {
             run.fail(String(localized: "No model can answer. Add a provider in Settings, Vela, AI."))
             didFinish(run)
             return
         }
         run.engineName = model.name
-        let options = ThunderstormAIOptions(
-            systemPrompt: ThunderstormQuickActionPrompts.systemPrompt(instructions ?? run.definition.instructions),
+        let options = VelaAIOptions(
+            systemPrompt: VelaQuickActionPrompts.systemPrompt(instructions ?? run.definition.instructions),
             reasoningEffort: run.definition.reasoningEffort
         )
-        let stream = ThunderstormAI.text(
-            messages: [.user(ThunderstormQuickActionPrompts.message(for: run.source))],
+        let stream = VelaAI.text(
+            messages: [.user(VelaQuickActionPrompts.message(for: run.source))],
             model: model,
             options: options
         )
         consume(stream, into: run)
     }
 
-    private func consume(_ stream: AsyncThrowingStream<String, Error>, into run: ThunderstormQuickActionRun) {
+    private func consume(_ stream: AsyncThrowingStream<String, Error>, into run: VelaQuickActionRun) {
         run.task = Task { @MainActor [weak self, weak run] in
             do {
                 for try await delta in stream {
@@ -283,17 +283,17 @@ final class ThunderstormQuickActions {
 
     // MARK: Translating
 
-    private func translate(_ run: ThunderstormQuickActionRun) {
-        let plan = ThunderstormTranslation.plan(for: run.source)
+    private func translate(_ run: VelaQuickActionRun) {
+        let plan = VelaTranslation.plan(for: run.source)
         run.note = Self.directionNote(source: plan.source, target: plan.target)
         run.task = Task { @MainActor [weak self, weak run] in
             guard let run else { return }
-            let engine = await ThunderstormTranslation.engine(for: run.source, source: plan.source, target: plan.target)
+            let engine = await VelaTranslation.engine(for: run.source, source: plan.source, target: plan.target)
             guard let self, run.isWorking else { return }
             switch engine {
             case .onDevice:
                 run.engineName = String(localized: "On this Mac")
-                run.translationQueue.job = ThunderstormTranslationJob(
+                run.translationQueue.job = VelaTranslationJob(
                     text: run.source,
                     source: plan.source,
                     target: plan.target
@@ -311,14 +311,14 @@ final class ThunderstormQuickActions {
     }
 
     private func translationEnded(
-        _ run: ThunderstormQuickActionRun,
-        plan: ThunderstormTranslation.Plan,
-        result: Result<ThunderstormTranslationOutput, Error>
+        _ run: VelaQuickActionRun,
+        plan: VelaTranslation.Plan,
+        result: Result<VelaTranslationOutput, Error>
     ) {
         switch result {
         case .success(let output):
             if let source = output.source {
-                ThunderstormTranslationSettings.shared.noteSource(source)
+                VelaTranslationSettings.shared.noteSource(source)
                 run.note = Self.directionNote(source: source, target: plan.target)
             }
             run.setAnswer(output.text)
@@ -327,8 +327,8 @@ final class ThunderstormQuickActions {
                 self?.didFinish(run)
             }
         case .failure(let error):
-            if ThunderstormTranslation.shouldUseModel(after: error),
-               case .model(let model) = ThunderstormTranslation.fallbackEngine() {
+            if VelaTranslation.shouldUseModel(after: error),
+               case .model(let model) = VelaTranslation.fallbackEngine() {
                 run.restartAnswer()
                 askToTranslate(run, model: model, into: plan.target)
             } else if error is CancellationError {
@@ -340,21 +340,21 @@ final class ThunderstormQuickActions {
         }
     }
 
-    private func askToTranslate(_ run: ThunderstormQuickActionRun, model: ThunderstormAIModel, into target: Locale.Language) {
+    private func askToTranslate(_ run: VelaQuickActionRun, model: VelaAIModel, into target: Locale.Language) {
         run.engineName = model.name
-        consume(ThunderstormTranslation.modelStream(run.source, into: target, model: model), into: run)
+        consume(VelaTranslation.modelStream(run.source, into: target, model: model), into: run)
     }
 
     /// "Spanish to English", or the target alone when the source is unclear.
     static func directionNote(source: Locale.Language?, target: Locale.Language) -> String {
-        let targetName = ThunderstormTranslation.displayName(target)
+        let targetName = VelaTranslation.displayName(target)
         guard let source else { return String(localized: "Into \(targetName)") }
-        return String(localized: "\(ThunderstormTranslation.displayName(source)) to \(targetName)")
+        return String(localized: "\(VelaTranslation.displayName(source)) to \(targetName)")
     }
 
     // MARK: Ending
 
-    private func didFinish(_ run: ThunderstormQuickActionRun) {
+    private func didFinish(_ run: VelaQuickActionRun) {
         guard current === run else { return }
         hideProgress()
         disarmStop()
@@ -363,7 +363,7 @@ final class ThunderstormQuickActions {
             guard !run.showsPanel else { return }
             if run.changedNothing {
                 current = nil
-                ThunderstormStatus.neutral(run.definition.kind == .builtIn(.fixGrammar)
+                VelaStatus.neutral(run.definition.kind == .builtIn(.fixGrammar)
                     ? String(localized: "No mistakes found")
                     : String(localized: "Nothing to change"))
                 return
@@ -375,21 +375,21 @@ final class ThunderstormQuickActions {
                 // them, without taking the keyboard from where they are now.
                 run.waitingNote = String(localized: "You switched apps. Return puts it back in \(run.target.applicationName).")
                 run.showsPanel = true
-                ThunderstormQuickActionPanelController.shared.show(run, takesKeyboard: false)
+                VelaQuickActionPanelController.shared.show(run, takesKeyboard: false)
             }
         case .failed(let message):
             guard !run.showsPanel else { return }
             current = nil
-            ThunderstormStatus.failure(message)
+            VelaStatus.failure(message)
         case .cancelled, .working:
             break
         }
     }
 
     /// Puts the result where the selection was, or copies it when it cannot.
-    func replace(_ run: ThunderstormQuickActionRun) async {
+    func replace(_ run: VelaQuickActionRun) async {
         guard run.isDone else { return }
-        let panel = ThunderstormQuickActionPanelController.shared
+        let panel = VelaQuickActionPanelController.shared
         if panel.isShowing(run) {
             panel.close()
             // The app's window takes the keyboard back first.
@@ -397,13 +397,13 @@ final class ThunderstormQuickActions {
         }
         if current === run { current = nil }
         let text = run.result
-        if await ThunderstormSelectionReplacement.replace(text, at: run.target) {
-            ThunderstormStatus.success(run.definition.kind == .builtIn(.fixGrammar)
+        if await VelaSelectionReplacement.replace(text, at: run.target) {
+            VelaStatus.success(run.definition.kind == .builtIn(.fixGrammar)
                 ? String(localized: "Grammar fixed")
                 : String(localized: "Selection replaced"))
         } else {
             Self.copyToClipboard(text)
-            ThunderstormStatus.show(ThunderstormStatusMessage(
+            VelaStatus.show(VelaStatusMessage(
                 kind: .neutral,
                 title: String(localized: "Could not replace the text, so it was copied."),
                 customSymbolName: "doc.on.clipboard"
@@ -412,32 +412,32 @@ final class ThunderstormQuickActions {
     }
 
     /// Copies the result and closes the panel.
-    func copy(_ run: ThunderstormQuickActionRun) {
+    func copy(_ run: VelaQuickActionRun) {
         let text = run.isDone ? run.result : run.text
         guard !text.isEmpty else { return }
         Self.copyToClipboard(text)
         dismiss(run)
-        ThunderstormStatus.success(String(localized: "Result copied"))
+        VelaStatus.success(String(localized: "Result copied"))
     }
 
     /// The same action on the same text again.
-    func retry(_ run: ThunderstormQuickActionRun) {
-        let definition = ThunderstormQuickActionStore.shared.definition(forCommandID: run.definition.commandID) ?? run.definition
-        let selection = ThunderstormCapturedSelection(text: run.source, target: run.target)
+    func retry(_ run: VelaQuickActionRun) {
+        let definition = VelaQuickActionStore.shared.definition(forCommandID: run.definition.commandID) ?? run.definition
+        let selection = VelaCapturedSelection(text: run.source, target: run.target)
         run.cancel()
-        ThunderstormQuickActionPanelController.shared.close()
+        VelaQuickActionPanelController.shared.close()
         if current === run { current = nil }
         hideProgress()
         disarmStop()
-        guard ThunderstormAI.isEnabled else { return }
+        guard VelaAI.isEnabled else { return }
         start(definition, on: selection)
     }
 
     /// Stops a run and takes its panel down.
-    func dismiss(_ run: ThunderstormQuickActionRun) {
+    func dismiss(_ run: VelaQuickActionRun) {
         run.cancel()
-        if ThunderstormQuickActionPanelController.shared.isShowing(run) {
-            ThunderstormQuickActionPanelController.shared.close()
+        if VelaQuickActionPanelController.shared.isShowing(run) {
+            VelaQuickActionPanelController.shared.close()
         }
         if current === run {
             current = nil
@@ -452,7 +452,7 @@ final class ThunderstormQuickActions {
         let showedPanel = run.showsPanel
         dismiss(run)
         if !showedPanel {
-            ThunderstormStatus.neutral(String(localized: "Quick action stopped"))
+            VelaStatus.neutral(String(localized: "Quick action stopped"))
         }
     }
 
@@ -482,10 +482,10 @@ final class ThunderstormQuickActions {
 
     // MARK: Progress in the notch
 
-    private static let hudOwner = DropletID("droppy.thunderstorm.quickactions")
+    private static let hudOwner = DropletID("droppy.vela.quickactions")
     private static let progressHUDID = "quick-action-progress"
 
-    private func showProgress(_ run: ThunderstormQuickActionRun) {
+    private func showProgress(_ run: VelaQuickActionRun) {
         let displayID = DropletSurfaceDisplay.underCursor
         let title = run.definition.progressTitle
         let symbol = run.definition.symbolName
@@ -496,16 +496,16 @@ final class ThunderstormQuickActions {
             priority: .high,
             accessibilityLabel: title,
             isExpanded: true,
-            expandedContentHeight: ThunderstormQuickActionNotchCard.contentHeight,
-            content: { ThunderstormQuickActionNotchStrip(symbol: symbol) },
-            expanded: { ThunderstormQuickActionNotchCard(symbol: symbol, title: title, hint: hint) }
+            expandedContentHeight: VelaQuickActionNotchCard.contentHeight,
+            content: { VelaQuickActionNotchStrip(symbol: symbol) },
+            expanded: { VelaQuickActionNotchCard(symbol: symbol, title: title, hint: hint) }
         )
         let shownInNotch = !DroppyState.shared.isExpanded(for: displayID)
             && DropletHUDPresenter.shared.present(request, from: Self.hudOwner, on: displayID)
         if !shownInNotch {
             // The shelf holds the notch: the line near the bottom of the
             // screen extensions use.
-            ThunderstormExtensionFeedback.showHUD(title)
+            VelaExtensionFeedback.showHUD(title)
         }
     }
 
@@ -516,7 +516,7 @@ final class ThunderstormQuickActions {
 
 // MARK: - In the notch
 
-private struct ThunderstormQuickActionNotchStrip: View {
+private struct VelaQuickActionNotchStrip: View {
     let symbol: String
 
     var body: some View {
@@ -533,7 +533,7 @@ private struct ThunderstormQuickActionNotchStrip: View {
     }
 }
 
-struct ThunderstormQuickActionNotchCard: View {
+struct VelaQuickActionNotchCard: View {
     static let contentHeight: CGFloat = 44
 
     let symbol: String

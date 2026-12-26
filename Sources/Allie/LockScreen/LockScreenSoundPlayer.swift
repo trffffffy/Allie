@@ -18,7 +18,12 @@ final class LockScreenSoundPlayer: LockScreenSoundPlaying {
         case lock = "DynamicNotch_lock"
         case unlock = "DynamicNotch_unlock"
 
-        var fileName: String { rawValue + ".caf" }
+        var candidates: [(name: String, ext: String)] {
+            switch self {
+            case .lock: [("lock", "aiff"), ("DynamicNotch_lock", "caf")]
+            case .unlock: [("unlock", "aiff"), ("DynamicNotch_unlock", "caf")]
+            }
+        }
     }
 
     private let bundle: Bundle
@@ -85,27 +90,29 @@ final class LockScreenSoundPlayer: LockScreenSoundPlaying {
 
     private func soundURL(for asset: Asset) -> URL? {
         let subdirectories: [String?] = [nil, "Sounds", "Resources", "Resources/Sounds"]
-        for subdirectory in subdirectories {
-            if let url = bundle.url(forResource: asset.rawValue, withExtension: "caf", subdirectory: subdirectory) {
+        for candidate in asset.candidates {
+            for subdirectory in subdirectories {
+                if let url = bundle.url(forResource: candidate.name, withExtension: candidate.ext, subdirectory: subdirectory) {
+                    return url
+                }
+            }
+            let fileName = "\(candidate.name).\(candidate.ext)"
+            var urls: [URL] = []
+            if let executable = bundle.executableURL?.deletingLastPathComponent() {
+                urls.append(executable.appendingPathComponent("Sounds/\(fileName)"))
+                urls.append(executable.appendingPathComponent(fileName))
+                urls.append(executable.appendingPathComponent("../Resources/Sounds/\(fileName)"))
+                urls.append(executable.appendingPathComponent("../../../Resources/Sounds/\(fileName)"))
+            }
+            if let resourceURL = bundle.resourceURL {
+                urls.append(resourceURL.appendingPathComponent("Sounds/\(fileName)"))
+                urls.append(resourceURL.appendingPathComponent(fileName))
+            }
+            urls.append(URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("Resources/Sounds/\(fileName)"))
+            for url in urls where FileManager.default.fileExists(atPath: url.path) {
                 return url
             }
-        }
-        // Development / SwiftPM runs: look next to the executable and in the source tree.
-        var candidates: [URL] = []
-        if let executable = bundle.executableURL?.deletingLastPathComponent() {
-            candidates.append(executable.appendingPathComponent("Sounds/\(asset.fileName)"))
-            candidates.append(executable.appendingPathComponent(asset.fileName))
-            candidates.append(executable.appendingPathComponent("../Resources/Sounds/\(asset.fileName)"))
-            candidates.append(executable.appendingPathComponent("../../../Resources/Sounds/\(asset.fileName)"))
-        }
-        if let resourceURL = bundle.resourceURL {
-            candidates.append(resourceURL.appendingPathComponent("Sounds/\(asset.fileName)"))
-            candidates.append(resourceURL.appendingPathComponent(asset.fileName))
-        }
-        candidates.append(URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("Resources/Sounds/\(asset.fileName)"))
-        for url in candidates where FileManager.default.fileExists(atPath: url.path) {
-            return url
         }
         return nil
     }

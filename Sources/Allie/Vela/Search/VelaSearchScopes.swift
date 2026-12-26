@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormSearchScopes.swift
+//  VelaSearchScopes.swift
 //  Droppy
 //
-//  Where Thunderstorm looks for applications and for files, and what it
+//  Where Vela looks for applications and for files, and what it
 //  leaves out of file results. The application folders are a list on the
 //  Search results page, the searched folders and what is left out on the
 //  File search page. Folders are stored with "~" for the home folder, so a
@@ -16,7 +16,7 @@ import Foundation
 // MARK: - Application folders
 
 /// One folder the app index walks, and how deep.
-struct ThunderstormAppScope: Codable, Hashable, Identifiable, Sendable {
+struct VelaAppScope: Codable, Hashable, Identifiable, Sendable {
     /// With "~" for the home folder.
     var path: String
     /// Folder levels below this one the walk still looks into.
@@ -29,31 +29,31 @@ struct ThunderstormAppScope: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-enum ThunderstormAppScopes {
-    static let storageKey = "thunderstormAppScopes"
-    static let didChange = Notification.Name("ThunderstormAppScopes.didChange")
+enum VelaAppScopes {
+    static let storageKey = "velaAppScopes"
+    static let didChange = Notification.Name("VelaAppScopes.didChange")
     static let defaultDepth = 4
     static let depthRange = 1...8
 
     /// The folders macOS installs applications into.
-    static var defaultScopes: [ThunderstormAppScope] {
+    static var defaultScopes: [VelaAppScope] {
         var scopes = [
-            ThunderstormAppScope(path: "/Applications", depth: defaultDepth),
-            ThunderstormAppScope(path: "/Applications/Utilities", depth: defaultDepth),
-            ThunderstormAppScope(path: "/System/Applications", depth: defaultDepth),
-            ThunderstormAppScope(path: "/System/Applications/Utilities", depth: defaultDepth),
-            ThunderstormAppScope(path: "~/Applications", depth: defaultDepth),
+            VelaAppScope(path: "/Applications", depth: defaultDepth),
+            VelaAppScope(path: "/Applications/Utilities", depth: defaultDepth),
+            VelaAppScope(path: "/System/Applications", depth: defaultDepth),
+            VelaAppScope(path: "/System/Applications/Utilities", depth: defaultDepth),
+            VelaAppScope(path: "~/Applications", depth: defaultDepth),
         ]
         if FileManager.default.fileExists(atPath: "/Users/Shared") {
-            scopes.append(ThunderstormAppScope(path: "/Users/Shared", depth: defaultDepth))
+            scopes.append(VelaAppScope(path: "/Users/Shared", depth: defaultDepth))
         }
         return scopes
     }
 
     /// The folders the walk covers now. Safe to read from any thread.
-    static func current() -> [ThunderstormAppScope] {
+    static func current() -> [VelaAppScope] {
         guard let data = UserDefaults.standard.data(forKey: storageKey),
-              let scopes = try? JSONDecoder().decode([ThunderstormAppScope].self, from: data) else {
+              let scopes = try? JSONDecoder().decode([VelaAppScope].self, from: data) else {
             return defaultScopes
         }
         return scopes
@@ -63,10 +63,10 @@ enum ThunderstormAppScopes {
         UserDefaults.standard.data(forKey: storageKey) != nil
     }
 
-    static func set(_ scopes: [ThunderstormAppScope]) {
+    static func set(_ scopes: [VelaAppScope]) {
         var seen = Set<String>()
         let cleaned = scopes
-            .map { ThunderstormAppScope(path: $0.path, depth: min(max($0.depth, depthRange.lowerBound), depthRange.upperBound)) }
+            .map { VelaAppScope(path: $0.path, depth: min(max($0.depth, depthRange.lowerBound), depthRange.upperBound)) }
             .filter { seen.insert($0.path).inserted }
         if let data = try? JSONEncoder().encode(cleaned) {
             UserDefaults.standard.set(data, forKey: storageKey)
@@ -75,10 +75,10 @@ enum ThunderstormAppScopes {
     }
 
     static func add(_ url: URL) {
-        let path = ThunderstormSearchScopePaths.storedPath(for: url)
+        let path = VelaSearchScopePaths.storedPath(for: url)
         var scopes = current()
         guard !scopes.contains(where: { $0.path == path }) else { return }
-        scopes.append(ThunderstormAppScope(path: path, depth: defaultDepth))
+        scopes.append(VelaAppScope(path: path, depth: defaultDepth))
         set(scopes)
     }
 
@@ -87,7 +87,7 @@ enum ThunderstormAppScopes {
     }
 
     static func setDepth(_ depth: Int, for path: String) {
-        set(current().map { $0.path == path ? ThunderstormAppScope(path: path, depth: depth) : $0 })
+        set(current().map { $0.path == path ? VelaAppScope(path: path, depth: depth) : $0 })
     }
 
     static func restoreDefaults() {
@@ -96,7 +96,7 @@ enum ThunderstormAppScopes {
     }
 }
 
-enum ThunderstormSearchScopePaths {
+enum VelaSearchScopePaths {
     /// `url`'s path with "~" for the home folder.
     static func storedPath(for url: URL) -> String {
         let path = url.standardizedFileURL.path
@@ -125,9 +125,9 @@ enum ThunderstormSearchScopePaths {
 /// The home folder does not reach into ~/Library, which belongs to the Mac
 /// and its apps: only a folder chosen inside it (cloud storage, iCloud
 /// Drive) is searched there.
-enum ThunderstormFileScopes {
-    static let storageKey = "thunderstormFileSearchScopes"
-    static let didChange = Notification.Name("ThunderstormFileScopes.didChange")
+enum VelaFileScopes {
+    static let storageKey = "velaFileSearchScopes"
+    static let didChange = Notification.Name("VelaFileScopes.didChange")
 
     static let defaultScopes = [
         "~",
@@ -144,7 +144,7 @@ enum ThunderstormFileScopes {
     static func expandedCurrent() -> [String] {
         var seen = Set<String>()
         return current()
-            .map(ThunderstormSearchScopePaths.expandedPath)
+            .map(VelaSearchScopePaths.expandedPath)
             .filter { seen.insert($0.lowercased()).inserted }
     }
 
@@ -162,7 +162,7 @@ enum ThunderstormFileScopes {
     }
 
     static func add(_ url: URL) {
-        let path = ThunderstormSearchScopePaths.storedPath(for: url)
+        let path = VelaSearchScopePaths.storedPath(for: url)
         let paths = current()
         guard !paths.contains(where: { $0.caseInsensitiveCompare(path) == .orderedSame }) else { return }
         set(paths + [path])
@@ -181,7 +181,7 @@ enum ThunderstormFileScopes {
     /// re-run as for a new exclusion.
     private static func postChange() {
         NotificationCenter.default.post(name: didChange, object: nil)
-        NotificationCenter.default.post(name: ThunderstormFileExclusions.didChange, object: nil)
+        NotificationCenter.default.post(name: VelaFileExclusions.didChange, object: nil)
     }
 }
 
@@ -198,9 +198,9 @@ enum ThunderstormFileScopes {
 ///   without its extension, and what is inside it.
 ///
 /// Case never matters.
-enum ThunderstormFileExclusions {
-    static let storageKey = "thunderstormFileExclusions"
-    static let didChange = Notification.Name("ThunderstormFileExclusions.didChange")
+enum VelaFileExclusions {
+    static let storageKey = "velaFileExclusions"
+    static let didChange = Notification.Name("VelaFileExclusions.didChange")
 
     static func patterns() -> [String] {
         UserDefaults.standard.stringArray(forKey: storageKey) ?? []
@@ -224,14 +224,14 @@ enum ThunderstormFileExclusions {
     }
 
     /// The matcher for the stored list and the searched folders
-    /// (`ThunderstormFileScopes`), rebuilt only when either changes. A file
+    /// (`VelaFileScopes`), rebuilt only when either changes. A file
     /// outside every searched folder is left out like a pattern's.
-    static func matcher() -> ThunderstormFileExclusionMatcher? {
-        ThunderstormFileExclusionMatcher.cached(for: patterns(), scopes: ThunderstormFileScopes.expandedCurrent())
+    static func matcher() -> VelaFileExclusionMatcher? {
+        VelaFileExclusionMatcher.cached(for: patterns(), scopes: VelaFileScopes.expandedCurrent())
     }
 }
 
-final class ThunderstormFileExclusionMatcher: @unchecked Sendable {
+final class VelaFileExclusionMatcher: @unchecked Sendable {
     private enum Rule {
         case pathPrefix(String)
         case pathWildcard(String)
@@ -242,14 +242,14 @@ final class ThunderstormFileExclusionMatcher: @unchecked Sendable {
     private static let cacheLock = NSLock()
     nonisolated(unsafe) private static var cachedPatterns: [String] = []
     nonisolated(unsafe) private static var cachedScopes: [String]?
-    nonisolated(unsafe) private static var cachedMatcher: ThunderstormFileExclusionMatcher?
+    nonisolated(unsafe) private static var cachedMatcher: VelaFileExclusionMatcher?
 
     /// `scopes`: absolute folders a path must sit in, or nil for anywhere.
-    static func cached(for patterns: [String], scopes: [String]? = nil) -> ThunderstormFileExclusionMatcher {
+    static func cached(for patterns: [String], scopes: [String]? = nil) -> VelaFileExclusionMatcher {
         cacheLock.lock()
         defer { cacheLock.unlock() }
         if let cachedMatcher, cachedPatterns == patterns, cachedScopes == scopes { return cachedMatcher }
-        let matcher = ThunderstormFileExclusionMatcher(patterns: patterns, scopes: scopes)
+        let matcher = VelaFileExclusionMatcher(patterns: patterns, scopes: scopes)
         cachedPatterns = patterns
         cachedScopes = scopes
         cachedMatcher = matcher

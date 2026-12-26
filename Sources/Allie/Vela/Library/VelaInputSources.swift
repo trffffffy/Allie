@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormInputSources.swift
+//  VelaInputSources.swift
 //  Droppy
 //
 //  The keyboard input sources the Mac has (the ones in its Input menu), as
@@ -19,8 +19,8 @@ import Carbon
 import Foundation
 
 @MainActor
-final class ThunderstormInputSourceProvider: ThunderstormLibraryProvider {
-    static let shared = ThunderstormInputSourceProvider()
+final class VelaInputSourceProvider: VelaLibraryProvider {
+    static let shared = VelaInputSourceProvider()
 
     static let idPrefix = "inputSource:"
     static let nextCommandID = "inputSource:next"
@@ -28,7 +28,7 @@ final class ThunderstormInputSourceProvider: ThunderstormLibraryProvider {
     let commandPrefix = "inputSource"
 
     /// The sources by name, read once until the Mac's list changes.
-    private var sources: [ThunderstormInputSourceSwitcher.Source]?
+    private var sources: [VelaInputSourceSwitcher.Source]?
     private var observer: NSObjectProtocol?
 
     private init() {}
@@ -41,18 +41,18 @@ final class ThunderstormInputSourceProvider: ThunderstormLibraryProvider {
             queue: .main
         ) { _ in
             withMainThreadIsolation {
-                ThunderstormInputSourceProvider.shared.sources = nil
-                ThunderstormLibrary.notifyChanged()
+                VelaInputSourceProvider.shared.sources = nil
+                VelaLibrary.notifyChanged()
             }
         }
     }
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         let sources = loadedSources()
         // With one source there is nothing to switch to.
         guard sources.count > 1 else { return [] }
         var descriptors = [
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.nextCommandID,
                 title: String(localized: "Next Input Source"),
                 subtitle: String(localized: "Keyboard"),
@@ -63,7 +63,7 @@ final class ThunderstormInputSourceProvider: ThunderstormLibraryProvider {
             ),
         ]
         for source in sources {
-            descriptors.append(ThunderstormCommandDescriptor(
+            descriptors.append(VelaCommandDescriptor(
                 id: Self.idPrefix + source.id,
                 title: source.name,
                 subtitle: String(localized: "Input source"),
@@ -78,16 +78,16 @@ final class ThunderstormInputSourceProvider: ThunderstormLibraryProvider {
 
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
         if commandID == Self.nextCommandID {
-            return { ThunderstormInputSourceProvider.selectNext() }
+            return { VelaInputSourceProvider.selectNext() }
         }
         guard owns(commandID) else { return nil }
         let sourceID = payload(of: commandID)
-        return { ThunderstormInputSourceProvider.select(sourceID: sourceID) }
+        return { VelaInputSourceProvider.select(sourceID: sourceID) }
     }
 
-    private func loadedSources() -> [ThunderstormInputSourceSwitcher.Source] {
+    private func loadedSources() -> [VelaInputSourceSwitcher.Source] {
         if let sources { return sources }
-        let loaded = ThunderstormInputSourceSwitcher.availableSources()
+        let loaded = VelaInputSourceSwitcher.availableSources()
         sources = loaded
         return loaded
     }
@@ -106,7 +106,7 @@ final class ThunderstormInputSourceProvider: ThunderstormLibraryProvider {
 
     static func select(sourceID: String) {
         guard let source = enabledSources().first(where: { identifier(of: $0) == sourceID }) else {
-            ThunderstormStatus.failure(String(localized: "That input source is no longer on this Mac."))
+            VelaStatus.failure(String(localized: "That input source is no longer on this Mac."))
             return
         }
         apply(source)
@@ -116,7 +116,7 @@ final class ThunderstormInputSourceProvider: ThunderstormLibraryProvider {
     static func selectNext() {
         let sources = enabledSources()
         guard sources.count > 1 else {
-            ThunderstormStatus.neutral(String(localized: "This Mac has one input source."))
+            VelaStatus.neutral(String(localized: "This Mac has one input source."))
             return
         }
         var currentID: String?
@@ -129,11 +129,11 @@ final class ThunderstormInputSourceProvider: ThunderstormLibraryProvider {
 
     private static func apply(_ source: TISInputSource) {
         guard TISSelectInputSource(source) == noErr else {
-            ThunderstormStatus.failure(String(localized: "macOS did not switch the input source."))
+            VelaStatus.failure(String(localized: "macOS did not switch the input source."))
             return
         }
         let name = string(source, kTISPropertyLocalizedName) ?? identifier(of: source) ?? ""
-        ThunderstormStatus.success(String(localized: "Keyboard switched to \(name)"))
+        VelaStatus.success(String(localized: "Keyboard switched to \(name)"))
     }
 
     /// The sources the Input menu offers, in its order.

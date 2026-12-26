@@ -1,10 +1,10 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormEmojiSurface.swift
+//  VelaEmojiSurface.swift
 //  Droppy
 //
-//  The in-panel emoji grid Thunderstorm shows when the query starts with the
-//  emoji trigger. It renders inside Thunderstorm's own Dynamic Glass surface
+//  The in-panel emoji grid Vela shows when the query starts with the
+//  emoji trigger. It renders inside Vela's own Dynamic Glass surface
 //  (no separate floating window), with labeled sections (Frequently Used /
 //  Recent / All when idle), driven by the same keyboard the search field
 //  already owns: type to filter, arrows to move, return to pick.
@@ -20,25 +20,25 @@ import ApplicationServices
 import Combine
 import SwiftUI
 
-struct ThunderstormEmojiSurface: View {
-    let layout: ThunderstormEmojiGridLayout
+struct VelaEmojiSurface: View {
+    let layout: VelaEmojiGridLayout
     let selectedIndex: Int
     /// Bumped only by keyboard navigation, so the grid follows arrow keys but
     /// never auto-scrolls on open, typing, or hover.
     let navigationTick: Int
     var onHover: (Int) -> Void
-    var onPick: (ThunderstormEmoji) -> Void
+    var onPick: (VelaEmoji) -> Void
     var onTagsChanged: (() -> Void)?
 
     /// The emoji under the pointer, held here rather than in the search
     /// model: a pointer crossing the grid repaints two cells, not the
     /// launcher. The model takes it once the pointer settles, or at the
-    /// next key (`ThunderstormEmojiActions.handleKey`).
-    @ObservedObject private var pointer = ThunderstormEmojiPointerSelection.shared
+    /// next key (`VelaEmojiActions.handleKey`).
+    @ObservedObject private var pointer = VelaEmojiPointerSelection.shared
 
     private var cellSize: CGFloat {
-        (ThunderstormLayout.emojiGridWidth - CGFloat(ThunderstormSearchModel.emojiColumns - 1) * spacing)
-            / CGFloat(ThunderstormSearchModel.emojiColumns)
+        (VelaLayout.emojiGridWidth - CGFloat(VelaSearchModel.emojiColumns - 1) * spacing)
+            / CGFloat(VelaSearchModel.emojiColumns)
     }
     private let spacing: CGFloat = 6
 
@@ -54,7 +54,7 @@ struct ThunderstormEmojiSurface: View {
     private var columns: [GridItem] {
         Array(
             repeating: GridItem(.fixed(cellSize), spacing: spacing),
-            count: ThunderstormSearchModel.emojiColumns
+            count: VelaSearchModel.emojiColumns
         )
     }
 
@@ -79,8 +79,8 @@ struct ThunderstormEmojiSurface: View {
                                             .padding(.leading, 4)
                                     }
                                     LazyVGrid(columns: columns, spacing: spacing) {
-                                        ForEach(ThunderstormEmojiCellSlots(layout: layout, section: section)) { slot in
-                                            ThunderstormEmojiCell(
+                                        ForEach(VelaEmojiCellSlots(layout: layout, section: section)) { slot in
+                                            VelaEmojiCell(
                                                 emoji: slot.emoji,
                                                 glyph: EmojiPickerPreferences.character(for: slot.emoji),
                                                 index: slot.index,
@@ -96,13 +96,13 @@ struct ThunderstormEmojiSurface: View {
                                     }
                                 }
                             }
-                            .padding(.vertical, ThunderstormLayout.resultsSurfaceVerticalPadding)
+                            .padding(.vertical, VelaLayout.resultsSurfaceVerticalPadding)
                             .padding(.bottom, 56)
                         }
                         // Scroll ONLY on keyboard navigation, never on open, typing,
                         // or hover.
                         .onChange(of: navigationTick) { _, _ in
-                            guard let target = ThunderstormEmojiCellSlots.id(at: selectedIndex, in: layout) else { return }
+                            guard let target = VelaEmojiCellSlots.id(at: selectedIndex, in: layout) else { return }
                             withAnimation(.easeOut(duration: 0.14)) {
                                 proxy.scrollTo(target, anchor: .center)
                             }
@@ -112,10 +112,10 @@ struct ThunderstormEmojiSurface: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-            ThunderstormEmojiSelectionFooter(
+            VelaEmojiSelectionFooter(
                 emoji: layout.emoji(at: shownIndex),
-                style: .thunderstorm,
-                target: ThunderstormEmojiActions.pasteTarget
+                style: .vela,
+                target: VelaEmojiActions.pasteTarget
             )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -130,7 +130,7 @@ struct ThunderstormEmojiSurface: View {
         // footer's button, Return and Tab act on what is highlighted.
         .task(id: pointer.cell) {
             guard let cell = pointer.cell else { return }
-            try? await Task.sleep(nanoseconds: ThunderstormEmojiPointerSelection.settleDelay)
+            try? await Task.sleep(nanoseconds: VelaEmojiPointerSelection.settleDelay)
             guard !Task.isCancelled, pointer.cell == cell else { return }
             guard layout.emoji(at: cell.index)?.character == cell.character else {
                 pointer.reset()
@@ -144,11 +144,11 @@ struct ThunderstormEmojiSurface: View {
 
 /// The emoji the pointer chose in the launcher's grid, until the search model
 /// takes it. Hover counts only after the pointer really moved
-/// (`ThunderstormPointerState.hoverArmed`), so a grid scrolling or opening
+/// (`VelaPointerState.hoverArmed`), so a grid scrolling or opening
 /// under a resting pointer chooses nothing.
 @MainActor
-final class ThunderstormEmojiPointerSelection: ObservableObject {
-    static let shared = ThunderstormEmojiPointerSelection()
+final class VelaEmojiPointerSelection: ObservableObject {
+    static let shared = VelaEmojiPointerSelection()
 
     struct Cell: Equatable {
         let index: Int
@@ -167,7 +167,7 @@ final class ThunderstormEmojiPointerSelection: ObservableObject {
     private init() {}
 
     func point(at index: Int, character: String) {
-        guard ThunderstormPointerState.shared.hoverArmed else { return }
+        guard VelaPointerState.shared.hoverArmed else { return }
         let next = Cell(index: index, character: character)
         guard next != cell, !(cell == nil && next == taken) else { return }
         cell = next
@@ -188,7 +188,7 @@ final class ThunderstormEmojiPointerSelection: ObservableObject {
 
     /// Hands the pointer's emoji to the model before a key acts on the
     /// selection, when it still names the emoji at that place.
-    func commit(to model: ThunderstormSearchModel) {
+    func commit(to model: VelaSearchModel) {
         guard let cell else { return }
         guard model.emojiLayout.emoji(at: cell.index)?.character == cell.character else {
             reset()
@@ -201,25 +201,25 @@ final class ThunderstormEmojiPointerSelection: ObservableObject {
 
 /// One grid cell's identity: its section and its emoji, never its position,
 /// so a filtered grid never hands one emoji's cell to another.
-private struct ThunderstormEmojiCellID: Hashable {
+private struct VelaEmojiCellID: Hashable {
     let section: String?
     let character: String
 }
 
 /// A section's cells over the layout's flat list, without copying it.
-private struct ThunderstormEmojiCellSlots: RandomAccessCollection {
+private struct VelaEmojiCellSlots: RandomAccessCollection {
     struct Slot: Identifiable {
         let index: Int
-        let emoji: ThunderstormEmoji
+        let emoji: VelaEmoji
         let section: String?
-        var id: ThunderstormEmojiCellID { ThunderstormEmojiCellID(section: section, character: emoji.character) }
+        var id: VelaEmojiCellID { VelaEmojiCellID(section: section, character: emoji.character) }
     }
 
-    let flat: [ThunderstormEmoji]
+    let flat: [VelaEmoji]
     let range: Range<Int>
     let section: String?
 
-    init(layout: ThunderstormEmojiGridLayout, section: ThunderstormEmojiGridLayout.SectionRange) {
+    init(layout: VelaEmojiGridLayout, section: VelaEmojiGridLayout.SectionRange) {
         flat = layout.flat
         range = section.range
         self.section = section.title
@@ -233,23 +233,23 @@ private struct ThunderstormEmojiCellSlots: RandomAccessCollection {
     }
 
     /// The scroll target for a flat index.
-    static func id(at index: Int, in layout: ThunderstormEmojiGridLayout) -> ThunderstormEmojiCellID? {
+    static func id(at index: Int, in layout: VelaEmojiGridLayout) -> VelaEmojiCellID? {
         guard let emoji = layout.emoji(at: index),
               let section = layout.sections.first(where: { $0.range.contains(index) }) else { return nil }
-        return ThunderstormEmojiCellID(section: section.title, character: emoji.character)
+        return VelaEmojiCellID(section: section.title, character: emoji.character)
     }
 }
 
 /// One emoji, redrawn only when what it shows changed.
-private struct ThunderstormEmojiCell: View, Equatable {
-    let emoji: ThunderstormEmoji
+private struct VelaEmojiCell: View, Equatable {
+    let emoji: VelaEmoji
     /// The emoji as drawn (with the chosen skin tone).
     let glyph: String
     let index: Int
     let cellSize: CGFloat
     let isSelected: Bool
-    let onHover: (Int, ThunderstormEmoji) -> Void
-    let onPick: (ThunderstormEmoji) -> Void
+    let onHover: (Int, VelaEmoji) -> Void
+    let onPick: (VelaEmoji) -> Void
     let onTagsChanged: (() -> Void)?
 
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -280,7 +280,7 @@ private struct ThunderstormEmojiCell: View, Equatable {
             .accessibilityLabel(Text(verbatim: emoji.name))
             .contextMenu {
                 Button("Add Search Label…") {
-                    ThunderstormEmojiTagging.promptToAddTag(for: emoji) {
+                    VelaEmojiTagging.promptToAddTag(for: emoji) {
                         onTagsChanged?()
                     }
                 }
@@ -289,7 +289,7 @@ private struct ThunderstormEmojiCell: View, Equatable {
     }
 }
 
-enum ThunderstormEmojiGridFade {
+enum VelaEmojiGridFade {
     /// `isDark` is the surface's appearance: the fade lifts the caption off
     /// the grid in the surface's own colour (a black fade under dark caption
     /// ink made it unreadable on a light surface). The launcher and the
@@ -308,21 +308,21 @@ enum ThunderstormEmojiGridFade {
 }
 
 /// Selected-emoji caption floated over the grid with a bottom gradient fade.
-struct ThunderstormEmojiSelectionFooter: View {
+struct VelaEmojiSelectionFooter: View {
     enum Style {
-        case thunderstorm
+        case vela
     }
 
-    let emoji: ThunderstormEmoji?
-    var style: Style = .thunderstorm
+    let emoji: VelaEmoji?
+    var style: Style = .vela
     /// Where Return sends the emoji, named on the trailing edge (the
     /// launcher's grid only).
-    var target: ThunderstormEmojiPasteTarget?
+    var target: VelaEmojiPasteTarget?
 
     private let horizontalPadding: CGFloat
     @Environment(\.colorScheme) private var colorScheme
 
-    init(emoji: ThunderstormEmoji?, style: Style = .thunderstorm, target: ThunderstormEmojiPasteTarget? = nil) {
+    init(emoji: VelaEmoji?, style: Style = .vela, target: VelaEmojiPasteTarget? = nil) {
         self.emoji = emoji
         self.style = style
         self.target = target
@@ -343,11 +343,11 @@ struct ThunderstormEmojiSelectionFooter: View {
 
     private var fadeGradient: some View {
         LinearGradient(
-            stops: ThunderstormEmojiGridFade.bottomStops(isDark: colorScheme == .dark),
+            stops: VelaEmojiGridFade.bottomStops(isDark: colorScheme == .dark),
             startPoint: .top,
             endPoint: .bottom
         )
-        .frame(height: ThunderstormEmojiGridFade.bottomFadeHeight)
+        .frame(height: VelaEmojiGridFade.bottomFadeHeight)
         .frame(maxWidth: .infinity, alignment: .bottom)
     }
 
@@ -361,7 +361,7 @@ struct ThunderstormEmojiSelectionFooter: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(nameColor)
                     .lineLimit(1)
-                let customTags = ThunderstormEmojiCustomTags.tags(for: emoji.character)
+                let customTags = VelaEmojiCustomTags.tags(for: emoji.character)
                 if !customTags.isEmpty {
                     Text(verbatim: customTags.joined(separator: ", "))
                         .font(.system(size: 11))
@@ -371,7 +371,7 @@ struct ThunderstormEmojiSelectionFooter: View {
             }
             Spacer(minLength: 0)
             if emoji != nil, let target {
-                ThunderstormEmojiTargetHints(target: target)
+                VelaEmojiTargetHints(target: target)
                     .layoutPriority(1)
             }
         }
@@ -383,13 +383,13 @@ struct ThunderstormEmojiSelectionFooter: View {
 
     private var nameColor: Color {
         switch style {
-        case .thunderstorm: AdaptiveColors.secondaryTextAuto
+        case .vela: AdaptiveColors.secondaryTextAuto
         }
     }
 
     private var tagsColor: Color {
         switch style {
-        case .thunderstorm: AdaptiveColors.secondaryTextAuto.opacity(0.72)
+        case .vela: AdaptiveColors.secondaryTextAuto.opacity(0.72)
         }
     }
 }
@@ -397,7 +397,7 @@ struct ThunderstormEmojiSelectionFooter: View {
 // MARK: - Where the emoji goes
 
 /// The app a picked emoji lands in, and which key does what there.
-struct ThunderstormEmojiPasteTarget {
+struct VelaEmojiPasteTarget {
     let appName: String?
     let icon: NSImage?
     /// Emoji Picker set to copy: Return copies and ⌘Return pastes.
@@ -405,8 +405,8 @@ struct ThunderstormEmojiPasteTarget {
 }
 
 /// "Paste into Safari ↵   Copy ⌘↵   Keep open ⌥↵", trailing the emoji's name.
-private struct ThunderstormEmojiTargetHints: View {
-    let target: ThunderstormEmojiPasteTarget
+private struct VelaEmojiTargetHints: View {
+    let target: VelaEmojiPasteTarget
 
     var body: some View {
         HStack(spacing: 10) {
@@ -455,7 +455,7 @@ private struct ThunderstormEmojiTargetHints: View {
     private func hint<Label: View>(caps: [String], @ViewBuilder label: () -> Label) -> some View {
         HStack(spacing: 5) {
             label()
-            ThunderstormKeyCaps(caps: caps)
+            VelaKeyCaps(caps: caps)
         }
     }
 }
@@ -463,11 +463,11 @@ private struct ThunderstormEmojiTargetHints: View {
 // MARK: - ⌘Return and ⌥Return
 
 @MainActor
-enum ThunderstormEmojiActions {
+enum VelaEmojiActions {
     /// The footer's answer for the grid on screen now.
-    static var pasteTarget: ThunderstormEmojiPasteTarget {
-        let app = ThunderstormWindowController.shared.pasteTargetApplication
-        return ThunderstormEmojiPasteTarget(
+    static var pasteTarget: VelaEmojiPasteTarget {
+        let app = VelaWindowController.shared.pasteTargetApplication
+        return VelaEmojiPasteTarget(
             appName: app?.localizedName,
             icon: app?.icon,
             returnCopies: EmojiPickerPreferences.copiesToClipboard
@@ -476,9 +476,9 @@ enum ThunderstormEmojiActions {
 
     /// ⌘Return and ⌥Return on the grid; true when the key was one of them.
     /// Return itself stays the launcher's (`commitSelectedEmoji`).
-    static func handleKey(_ event: NSEvent, model: ThunderstormSearchModel) -> Bool {
+    static func handleKey(_ event: NSEvent, model: VelaSearchModel) -> Bool {
         // Whatever the key does, it acts on the emoji the pointer chose.
-        ThunderstormEmojiPointerSelection.shared.commit(to: model)
+        VelaEmojiPointerSelection.shared.commit(to: model)
         guard model.isInEmojiMode, event.keyCode == 36 || event.keyCode == 76 else { return false }
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         guard modifiers == [.command] || modifiers == [.option] else { return false }
@@ -494,24 +494,24 @@ enum ThunderstormEmojiActions {
     }
 
     /// Closes the launcher and puts the emoji on the clipboard.
-    static func copy(_ emoji: ThunderstormEmoji) {
+    static func copy(_ emoji: VelaEmoji) {
         let character = EmojiPickerPreferences.character(for: emoji)
-        ThunderstormEmojiUsage.record(emoji)
-        ThunderstormWindowController.shared.dismissForExternalAction {
+        VelaEmojiUsage.record(emoji)
+        VelaWindowController.shared.dismissForExternalAction {
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
             pasteboard.setString(character, forType: .string)
-            ThunderstormStatus.success(String(localized: "Copied to clipboard"))
+            VelaStatus.success(String(localized: "Copied to clipboard"))
         }
     }
 
     /// Closes the launcher and types the emoji into the app behind it,
     /// whatever Emoji Picker's Return does.
-    static func paste(_ emoji: ThunderstormEmoji) {
+    static func paste(_ emoji: VelaEmoji) {
         let character = EmojiPickerPreferences.character(for: emoji)
-        ThunderstormEmojiUsage.record(emoji)
-        ThunderstormWindowController.shared.dismissForExternalAction {
-            ThunderstormTextInsertion.insert(character)
+        VelaEmojiUsage.record(emoji)
+        VelaWindowController.shared.dismissForExternalAction {
+            VelaTextInsertion.insert(character)
         }
     }
 
@@ -520,24 +520,24 @@ enum ThunderstormEmojiActions {
     /// Accessibility. An app that does not take text that way gets it the
     /// usual way, and the grid closes. The Accessibility calls run off the
     /// main thread, so an app that is slow to answer never stalls the grid.
-    static func pasteKeepingOpen(_ emoji: ThunderstormEmoji) {
+    static func pasteKeepingOpen(_ emoji: VelaEmoji) {
         let character = EmojiPickerPreferences.character(for: emoji)
-        guard let app = ThunderstormWindowController.shared.pasteTargetApplication else {
+        guard let app = VelaWindowController.shared.pasteTargetApplication else {
             paste(emoji)
             return
         }
         let processIdentifier = app.processIdentifier
         let name = app.localizedName
         Task {
-            let inserted = await ThunderstormEmojiAccessibilityInsertion.insert(character, intoProcess: processIdentifier)
+            let inserted = await VelaEmojiAccessibilityInsertion.insert(character, intoProcess: processIdentifier)
             guard inserted else {
                 Self.paste(emoji)
                 return
             }
-            ThunderstormEmojiUsage.record(emoji)
+            VelaEmojiUsage.record(emoji)
             HapticFeedback.copy()
             if let name {
-                ThunderstormStatus.success(String(localized: "Pasted into \(name)"))
+                VelaStatus.success(String(localized: "Pasted into \(name)"))
             }
         }
     }
@@ -546,8 +546,8 @@ enum ThunderstormEmojiActions {
 /// Text into another app's focused field through Accessibility, which works
 /// while that app is not in front. Off the main thread, one insertion at a
 /// time and in order, by process identifier.
-enum ThunderstormEmojiAccessibilityInsertion {
-    private static let queue = DispatchQueue(label: "iordv.Droppy.thunderstorm.emoji-insertion", qos: .userInitiated)
+enum VelaEmojiAccessibilityInsertion {
+    private static let queue = DispatchQueue(label: "iordv.Droppy.vela.emoji-insertion", qos: .userInitiated)
 
     /// How long each check waits for the app. Someone is waiting on a
     /// keystroke, so a short wait.

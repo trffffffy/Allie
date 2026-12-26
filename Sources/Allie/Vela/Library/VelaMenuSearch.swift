@@ -1,12 +1,12 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMenuSearch.swift
+//  VelaMenuSearch.swift
 //  Droppy
 //
-//  The menu bar of the app Thunderstorm opened over, searchable: type
+//  The menu bar of the app Vela opened over, searchable: type
 //  "export" and File › Export as PDF… is a row, with its shortcut. Root
 //  search shows the best few; "Search Menu Items" lists every one, grouped
-//  by menu (`ThunderstormMenuSearchScreen`).
+//  by menu (`VelaMenuSearchScreen`).
 //
 //  Read through Accessibility, off the main thread, when the launcher
 //  opens, and never by opening a menu: each item's title, whether it is
@@ -14,7 +14,7 @@ import DroppyKit
 //  disabled items and anything without a title are left out, and so is the
 //  Apple menu unless Settings says otherwise. A read stops after about a
 //  second or 3,000 items, whichever comes first. Apps on the "left out"
-//  list (Settings, Thunderstorm, Window switcher and menus) are never read.
+//  list (Settings, Vela, Window switcher and menus) are never read.
 //
 
 import AppKit
@@ -22,7 +22,7 @@ import Combine
 import Foundation
 
 /// One item of an app's menus.
-struct ThunderstormMenuItemEntry: Identifiable, Hashable, Sendable {
+struct VelaMenuItemEntry: Identifiable, Hashable, Sendable {
     /// Its place in the read, which is menu order.
     let id: Int
     /// From the top-level menu to the item: ["File", "Export", "PDF…"].
@@ -42,7 +42,7 @@ struct ThunderstormMenuItemEntry: Identifiable, Hashable, Sendable {
     var fullPath: String { path.joined(separator: " › ") }
 }
 
-enum ThunderstormMenuReadOutcome: Sendable, Equatable {
+enum VelaMenuReadOutcome: Sendable, Equatable {
     /// Every menu was read.
     case complete
     /// The time or item limit was reached first.
@@ -53,13 +53,13 @@ enum ThunderstormMenuReadOutcome: Sendable, Equatable {
     case noMenus
 }
 
-struct ThunderstormMenuRead: Sendable {
-    let entries: [ThunderstormMenuItemEntry]
-    let outcome: ThunderstormMenuReadOutcome
+struct VelaMenuRead: Sendable {
+    let entries: [VelaMenuItemEntry]
+    let outcome: VelaMenuReadOutcome
 }
 
 /// How deep a read goes into the menus.
-enum ThunderstormMenuReadDepth: Int, Comparable, Sendable {
+enum VelaMenuReadDepth: Int, Comparable, Sendable {
     /// The menu bar, each menu, and one level of submenus: what an open
     /// reads ahead of a query, cheap enough to do on every open.
     case shallow = 2
@@ -67,7 +67,7 @@ enum ThunderstormMenuReadDepth: Int, Comparable, Sendable {
     /// typed query, which may name an item anywhere.
     case deep = 6
 
-    /// The deepest submenu level read (`ThunderstormMenuReader`).
+    /// The deepest submenu level read (`VelaMenuReader`).
     var levelLimit: Int { rawValue }
 
     static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
@@ -76,8 +76,8 @@ enum ThunderstormMenuReadDepth: Int, Comparable, Sendable {
 // MARK: - Reading
 
 /// Reads and presses an app's menu items through Accessibility. Blocking:
-/// run it on `ThunderstormNavigationWork`.
-enum ThunderstormMenuReader {
+/// run it on `VelaNavigationWork`.
+enum VelaMenuReader {
     static let timeLimit: TimeInterval = 1
     static let itemLimit = 3_000
     private static let messagingTimeout: Float = 0.25
@@ -106,7 +106,7 @@ enum ThunderstormMenuReader {
         let deadline: TimeInterval
         /// The deepest submenu level walked.
         let depthLimit: Int
-        var entries: [ThunderstormMenuItemEntry] = []
+        var entries: [VelaMenuItemEntry] = []
         var isStopped = false
         var didTimeOut = false
 
@@ -116,7 +116,7 @@ enum ThunderstormMenuReader {
         }
 
         var isOverLimit: Bool {
-            entries.count >= ThunderstormMenuReader.itemLimit
+            entries.count >= VelaMenuReader.itemLimit
                 || ProcessInfo.processInfo.systemUptime > deadline
         }
     }
@@ -124,8 +124,8 @@ enum ThunderstormMenuReader {
     static func read(
         pid: pid_t,
         includesAppleMenu: Bool,
-        depth: ThunderstormMenuReadDepth = .deep
-    ) -> ThunderstormMenuRead {
+        depth: VelaMenuReadDepth = .deep
+    ) -> VelaMenuRead {
         let walk = Walk(
             deadline: ProcessInfo.processInfo.systemUptime + timeLimit,
             depthLimit: depth.levelLimit
@@ -134,7 +134,7 @@ enum ThunderstormMenuReader {
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &value)
         guard error == .success, let value, CFGetTypeID(value) == AXUIElementGetTypeID() else {
-            return ThunderstormMenuRead(entries: [], outcome: error == .cannotComplete ? .timedOut : .noMenus)
+            return VelaMenuRead(entries: [], outcome: error == .cannotComplete ? .timedOut : .noMenus)
         }
         let bar = unsafeDowncast(value, to: AXUIElement.self)
         AXUIElementSetMessagingTimeout(bar, messagingTimeout)
@@ -153,13 +153,13 @@ enum ThunderstormMenuReader {
             if walk.isStopped { break }
         }
 
-        let outcome: ThunderstormMenuReadOutcome
+        let outcome: VelaMenuReadOutcome
         if walk.entries.isEmpty {
             outcome = walk.didTimeOut || walk.isStopped ? .timedOut : .noMenus
         } else {
             outcome = walk.isStopped ? .truncated : .complete
         }
-        return ThunderstormMenuRead(entries: walk.entries, outcome: outcome)
+        return VelaMenuRead(entries: walk.entries, outcome: outcome)
     }
 
     private static func walkMenu(_ menu: AXUIElement, path: [String], indexPath: [Int], depth: Int, walk: Walk) {
@@ -180,13 +180,13 @@ enum ThunderstormMenuReader {
                 continue
             }
             let fullPath = path + [title]
-            walk.entries.append(ThunderstormMenuItemEntry(
+            walk.entries.append(VelaMenuItemEntry(
                 id: walk.entries.count,
                 path: fullPath,
                 indexPath: indexPath + [index],
                 shortcut: item.shortcut,
-                normalizedTitle: ThunderstormStringUtilities.normalized(title),
-                normalizedPath: ThunderstormStringUtilities.normalized(fullPath.joined(separator: " "))
+                normalizedTitle: VelaStringUtilities.normalized(title),
+                normalizedPath: VelaStringUtilities.normalized(fullPath.joined(separator: " "))
             ))
         }
     }
@@ -206,7 +206,7 @@ enum ThunderstormMenuReader {
             title: values[1] as? String,
             isEnabled: (values[2] as? NSNumber)?.boolValue ?? true,
             children: values[3] as? [AXUIElement] ?? [],
-            shortcut: ThunderstormMenuShortcut.caps(
+            shortcut: VelaMenuShortcut.caps(
                 character: values[4] as? String,
                 modifiers: (values[5] as? NSNumber)?.intValue,
                 glyph: (values[6] as? NSNumber)?.intValue
@@ -276,7 +276,7 @@ enum ThunderstormMenuReader {
 /// An item's shortcut as key caps, from what Accessibility reports: the
 /// key (a character, or a glyph for keys that type none) and the modifiers
 /// (⌘ unless said otherwise, as the menu draws them).
-enum ThunderstormMenuShortcut {
+enum VelaMenuShortcut {
     static func caps(character: String?, modifiers: Int?, glyph: Int?) -> [String] {
         var key: String?
         if let glyph, glyph > 0 { key = glyphName(glyph) }
@@ -358,14 +358,14 @@ enum ThunderstormMenuShortcut {
 /// beats a title that contains it; several words may also match across the
 /// menus above the item ("file export"). Shallower, shorter items first
 /// among equals, then menu order.
-enum ThunderstormMenuSearchRanking {
+enum VelaMenuSearchRanking {
     struct Match {
-        let entry: ThunderstormMenuItemEntry
+        let entry: VelaMenuItemEntry
         let score: Double
     }
 
-    static func rank(_ entries: [ThunderstormMenuItemEntry], query: String) -> [Match] {
-        let normalizedQuery = ThunderstormStringUtilities.normalized(query)
+    static func rank(_ entries: [VelaMenuItemEntry], query: String) -> [Match] {
+        let normalizedQuery = VelaStringUtilities.normalized(query)
         guard !normalizedQuery.isEmpty else { return entries.map { Match(entry: $0, score: 0) } }
         let words = normalizedQuery.split(separator: " ").map(String.init)
         var matches: [Match] = []
@@ -379,21 +379,21 @@ enum ThunderstormMenuSearchRanking {
         }
     }
 
-    private static func score(_ entry: ThunderstormMenuItemEntry, query: String, words: [String]) -> Double {
+    private static func score(_ entry: VelaMenuItemEntry, query: String, words: [String]) -> Double {
         let title = entry.normalizedTitle
         let base: Double
         if title == query {
             base = 1900
         } else if title.hasPrefix(query) {
             base = 1500
-        } else if ThunderstormStringUtilities.containsWordPrefix(title, query: query) {
+        } else if VelaStringUtilities.containsWordPrefix(title, query: query) {
             base = 1150
-        } else if ThunderstormStringUtilities.initialsMatch(title, query: query) {
+        } else if VelaStringUtilities.initialsMatch(title, query: query) {
             base = 1000
         } else if title.contains(query) {
             base = 700
         } else if words.count > 1,
-                  words.allSatisfy({ ThunderstormStringUtilities.containsWordPrefix(entry.normalizedPath, query: $0) }) {
+                  words.allSatisfy({ VelaStringUtilities.containsWordPrefix(entry.normalizedPath, query: $0) }) {
             base = 900
         } else if words.count > 1, words.allSatisfy({ entry.normalizedPath.contains($0) }) {
             base = 450
@@ -409,8 +409,8 @@ enum ThunderstormMenuSearchRanking {
 /// "Search Menu Items" as a command, the app's menu items as rows of root
 /// search, and the read the screen shows.
 @MainActor
-final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibraryProvider, ThunderstormPanelCommandProviding {
-    static let shared = ThunderstormMenuSearchProvider()
+final class VelaMenuSearchProvider: ObservableObject, VelaLibraryProvider, VelaPanelCommandProviding {
+    static let shared = VelaMenuSearchProvider()
 
     static let searchCommandID = "menu:search"
     /// An item's row in root search: `menu:item|<pid>|<index path>`.
@@ -428,13 +428,13 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
         /// The app is on the "left out" list.
         case excluded
         case reading
-        case read(ThunderstormMenuReadOutcome)
+        case read(VelaMenuReadOutcome)
     }
 
     let commandPrefix = "menu"
 
     @Published private(set) var state: State = .noApp
-    @Published private(set) var entries: [ThunderstormMenuItemEntry] = []
+    @Published private(set) var entries: [VelaMenuItemEntry] = []
     private(set) var pid: pid_t?
     private(set) var appName = ""
     private(set) var bundleID: String?
@@ -442,17 +442,17 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
     /// The app the launcher opened over (`noteTarget`), read when asked.
     private var target: NSRunningApplication?
     /// How deep the entries on hand go.
-    private var entriesDepth: ThunderstormMenuReadDepth?
+    private var entriesDepth: VelaMenuReadDepth?
     /// The read under way, if any.
-    private var inFlight: (pid: pid_t, depth: ThunderstormMenuReadDepth, includesAppleMenu: Bool)?
+    private var inFlight: (pid: pid_t, depth: VelaMenuReadDepth, includesAppleMenu: Bool)?
     private var generation = 0
-    private var cache: [pid_t: (read: ThunderstormMenuRead, includesAppleMenu: Bool, depth: ThunderstormMenuReadDepth, at: Date)] = [:]
+    private var cache: [pid_t: (read: VelaMenuRead, includesAppleMenu: Bool, depth: VelaMenuReadDepth, at: Date)] = [:]
 
     private init() {}
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         [
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.searchCommandID,
                 title: String(localized: "Search Menu Items"),
                 subtitle: String(localized: "Menu bar"),
@@ -503,7 +503,7 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
     /// the windows, both for root search's rows (they answer queries of two
     /// characters or more).
     func prefetch() {
-        ThunderstormWindowSwitcherInventory.shared.prefetchForLauncher()
+        VelaWindowSwitcherInventory.shared.prefetchForLauncher()
         load(target, force: false, depth: .shallow)
     }
 
@@ -520,16 +520,16 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
 
     private func freshCache(
         for pid: pid_t,
-        depth: ThunderstormMenuReadDepth
-    ) -> (read: ThunderstormMenuRead, includesAppleMenu: Bool, depth: ThunderstormMenuReadDepth, at: Date)? {
+        depth: VelaMenuReadDepth
+    ) -> (read: VelaMenuRead, includesAppleMenu: Bool, depth: VelaMenuReadDepth, at: Date)? {
         guard let cached = cache[pid],
-              cached.includesAppleMenu == ThunderstormNavigationSettings.menuSearchIncludesAppleMenu,
+              cached.includesAppleMenu == VelaNavigationSettings.menuSearchIncludesAppleMenu,
               cached.depth >= depth,
               Date().timeIntervalSince(cached.at) < Self.cacheLifetime else { return nil }
         return cached
     }
 
-    private func load(_ app: NSRunningApplication?, force: Bool, depth: ThunderstormMenuReadDepth) {
+    private func load(_ app: NSRunningApplication?, force: Bool, depth: VelaMenuReadDepth) {
         guard let app, !app.isTerminated,
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
             generation += 1
@@ -550,7 +550,7 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
             entriesDepth = nil
             if !entries.isEmpty { entries = [] }
         }
-        if ThunderstormMenuSearchExclusions.shared.contains(app.bundleIdentifier) {
+        if VelaMenuSearchExclusions.shared.contains(app.bundleIdentifier) {
             generation += 1
             inFlight = nil
             entriesDepth = nil
@@ -566,7 +566,7 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
             state = .notAllowed
             return
         }
-        let includesAppleMenu = ThunderstormNavigationSettings.menuSearchIncludesAppleMenu
+        let includesAppleMenu = VelaNavigationSettings.menuSearchIncludesAppleMenu
         if !force {
             // What is on hand already goes deep enough.
             if let entriesDepth, entriesDepth >= depth, case .read = state,
@@ -599,8 +599,8 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
         // are what the user asked for.
         let qos: DispatchQoS = depth == .shallow ? .utility : .userInitiated
         Task { [weak self] in
-            let read = await ThunderstormNavigationWork.run(qos: qos) {
-                ThunderstormMenuReader.read(pid: targetPID, includesAppleMenu: includesAppleMenu, depth: depth)
+            let read = await VelaNavigationWork.run(qos: qos) {
+                VelaMenuReader.read(pid: targetPID, includesAppleMenu: includesAppleMenu, depth: depth)
             }
             guard let self, self.generation == token else { return }
             self.inFlight = nil
@@ -615,7 +615,7 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
         }
     }
 
-    private func remember(_ read: ThunderstormMenuRead, pid: pid_t, includesAppleMenu: Bool, depth: ThunderstormMenuReadDepth) {
+    private func remember(_ read: VelaMenuRead, pid: pid_t, includesAppleMenu: Bool, depth: VelaMenuReadDepth) {
         cache[pid] = (read, includesAppleMenu, depth, Date())
         cache = cache.filter { NSRunningApplication(processIdentifier: $0.key)?.isTerminated == false }
         if cache.count > 6, let oldest = cache.min(by: { $0.value.at < $1.value.at })?.key {
@@ -630,12 +630,12 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
     /// enough for such rows. Nil otherwise: then nothing searches again for
     /// them, least of all a full search behind a screen nobody sees.
     static var launcherQueryForLateRows: String? {
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         guard controller.isVisible, !controller.isClosing,
               controller.palette.topScreen == nil, controller.palette.argumentBar == nil,
               let model = controller.rootSearchModel, model.extensionSession == nil,
-              ThunderstormSearchSources.shared.isEnabled(.library),
-              ThunderstormStringUtilities.normalized(model.query).count >= 2 else { return nil }
+              VelaSearchSources.shared.isEnabled(.library),
+              VelaStringUtilities.normalized(model.query).count >= 2 else { return nil }
         return model.query
     }
 
@@ -644,7 +644,7 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
     /// rows could answer it (`launcherQueryForLateRows`).
     static func requeryLauncherForLateRows() {
         guard launcherQueryForLateRows != nil,
-              let model = ThunderstormWindowController.shared.rootSearchModel else { return }
+              let model = VelaWindowController.shared.rootSearchModel else { return }
         model.refreshForLateLibraryResults()
     }
 
@@ -652,21 +652,21 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
 
     func leaveOutCurrentApp() {
         guard let bundleID else { return }
-        ThunderstormMenuSearchExclusions.shared.add(bundleID)
+        VelaMenuSearchExclusions.shared.add(bundleID)
         if let pid { cache.removeValue(forKey: pid) }
         reload()
     }
 
     func includeCurrentApp() {
         guard let bundleID else { return }
-        ThunderstormMenuSearchExclusions.shared.remove(bundleID)
+        VelaMenuSearchExclusions.shared.remove(bundleID)
         reload()
     }
 
     // MARK: Root search
 
-    func queryResults(for query: String) -> [ThunderstormSearchResult] {
-        guard pid != nil, ThunderstormStringUtilities.normalized(query).count >= 2 else { return [] }
+    func queryResults(for query: String) -> [VelaSearchResult] {
+        guard pid != nil, VelaStringUtilities.normalized(query).count >= 2 else { return [] }
         // A typed query may name an item at any depth: read the rest of the
         // menus, after this keystroke. Its rows join the list when they land
         // (`requeryLauncherForLateRows`).
@@ -675,9 +675,9 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
         }
         guard let pid, case .read = state, !entries.isEmpty else { return [] }
         let appName = self.appName
-        return ThunderstormMenuSearchRanking.rank(entries, query: query)
+        return VelaMenuSearchRanking.rank(entries, query: query)
             .prefix(Self.rootLimit)
-            .map { match -> ThunderstormSearchResult in
+            .map { match -> VelaSearchResult in
                 let entry = match.entry
                 var subtitle = ([appName] + entry.path.dropLast()).joined(separator: " › ")
                 if !entry.shortcut.isEmpty {
@@ -698,7 +698,7 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
         if commandID == Self.searchCommandID {
             return {
-                ThunderstormWindowController.shared.toggleStandaloneScreen(id: ThunderstormMenuSearchScreen.screenID)
+                VelaWindowController.shared.toggleStandaloneScreen(id: VelaMenuSearchScreen.screenID)
             }
         }
         guard commandID.hasPrefix(Self.rowPrefix) else { return nil }
@@ -708,7 +708,7 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
         let path = itemPID == pid ? (entries.first { $0.indexPath == indexPath }?.path ?? []) : []
         let appName = self.appName
         return {
-            ThunderstormMenuPressing.press(pid: itemPID, indexPath: indexPath, path: path, appName: appName)
+            VelaMenuPressing.press(pid: itemPID, indexPath: indexPath, path: path, appName: appName)
         }
     }
 
@@ -717,8 +717,8 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
     func panelAction(for commandID: String) -> (@MainActor () -> Void)? {
         guard commandID == Self.searchCommandID else { return nil }
         return {
-            ThunderstormMenuSearchProvider.shared.requestDeepRead()
-            ThunderstormWindowController.shared.push(ThunderstormMenuSearchScreen())
+            VelaMenuSearchProvider.shared.requestDeepRead()
+            VelaWindowController.shared.push(VelaMenuSearchScreen())
         }
     }
 
@@ -735,14 +735,14 @@ final class ThunderstormMenuSearchProvider: ObservableObject, ThunderstormLibrar
 
 /// Runs a menu item in its app.
 @MainActor
-enum ThunderstormMenuPressing {
+enum VelaMenuPressing {
     /// The app comes to the front (the launcher has already handed the
     /// foreground back to it when it closed), then the item is pressed off
     /// the main thread. A pill says so when the app has quit or the item is
     /// gone.
     static func press(pid: pid_t, indexPath: [Int], path: [String], appName: String) {
         guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else {
-            ThunderstormStatus.failure(String(localized: "\(appName) has quit."))
+            VelaStatus.failure(String(localized: "\(appName) has quit."))
             return
         }
         let isInFront = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
@@ -753,24 +753,24 @@ enum ThunderstormMenuPressing {
             if !isInFront {
                 try? await Task.sleep(for: .milliseconds(150))
             }
-            let pressed = await ThunderstormNavigationWork.run {
-                ThunderstormMenuReader.press(pid: pid, indexPath: indexPath, path: path)
+            let pressed = await VelaNavigationWork.run {
+                VelaMenuReader.press(pid: pid, indexPath: indexPath, path: path)
             }
             if !pressed {
-                ThunderstormStatus.failure(String(localized: "That menu item is no longer available."))
+                VelaStatus.failure(String(localized: "That menu item is no longer available."))
             }
         }
     }
 
     /// Runs `entry` from the screen: the launcher steps aside, the app
     /// comes back to the front, and the item is pressed.
-    static func run(_ entry: ThunderstormMenuItemEntry) {
-        let provider = ThunderstormMenuSearchProvider.shared
+    static func run(_ entry: VelaMenuItemEntry) {
+        let provider = VelaMenuSearchProvider.shared
         guard let pid = provider.pid else { return }
         let appName = provider.appName
         let indexPath = entry.indexPath
         let path = entry.path
-        ThunderstormWindowController.shared.dismissForExternalAction {
+        VelaWindowController.shared.dismissForExternalAction {
             press(pid: pid, indexPath: indexPath, path: path, appName: appName)
         }
     }

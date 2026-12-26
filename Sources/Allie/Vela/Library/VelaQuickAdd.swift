@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormQuickAdd.swift
+//  VelaQuickAdd.swift
 //  Droppy
 //
 //  "todo buy milk" adds a task without opening To Do: the row reads
@@ -10,17 +10,17 @@ import DroppyKit
 import Foundation
 
 @MainActor
-final class ThunderstormQuickAddProvider: ThunderstormLibraryProvider {
-    static let shared = ThunderstormQuickAddProvider()
+final class VelaQuickAddProvider: VelaLibraryProvider {
+    static let shared = VelaQuickAddProvider()
     let commandPrefix = "quickadd"
 
     private static let taskWords: Set<String> = ["todo", "task", "remind", "add"]
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] { [] }
+    var commandDescriptors: [VelaCommandDescriptor] { [] }
 
-    func queryResults(for query: String) -> [ThunderstormSearchResult] {
+    func queryResults(for query: String) -> [VelaSearchResult] {
         guard isToDoActive,
-              let split = ThunderstormLibraryScoring.splitArgument(query),
+              let split = VelaLibraryScoring.splitArgument(query),
               Self.taskWords.contains(split.head.lowercased()) else { return [] }
         let encoded = split.rest.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? split.rest
         return [

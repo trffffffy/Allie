@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormMeetingsSettings.swift
+//  VelaMeetingsSettings.swift
 //  Droppy
 //
 //  Calendar, meetings and camera: what is stored and what it starts as.
@@ -13,29 +13,29 @@ import DroppyKit
 
 import Foundation
 
-enum ThunderstormMeetingsSettings {
+enum VelaMeetingsSettings {
     // MARK: - Keys
 
-    static let enabledKey = "thunderstormMeetingsEnabled"
-    static let leadMinutesKey = "thunderstormMeetingsLeadMinutes"
-    static let upcomingCountKey = "thunderstormMeetingsUpcomingCount"
-    static let rangeKey = "thunderstormMeetingsRange"
-    static let onlyWithLinksKey = "thunderstormMeetingsOnlyWithLinks"
+    static let enabledKey = "velaMeetingsEnabled"
+    static let leadMinutesKey = "velaMeetingsLeadMinutes"
+    static let upcomingCountKey = "velaMeetingsUpcomingCount"
+    static let rangeKey = "velaMeetingsRange"
+    static let onlyWithLinksKey = "velaMeetingsOnlyWithLinks"
     /// The calendars switched OFF, by calendar id, so a calendar added later
     /// shows up on.
-    static let excludedCalendarsKey = "thunderstormMeetingsExcludedCalendars"
-    static let nativeAppsKey = "thunderstormMeetingsNativeApps"
+    static let excludedCalendarsKey = "velaMeetingsExcludedCalendars"
+    static let nativeAppsKey = "velaMeetingsNativeApps"
     /// A browser's bundle identifier; empty for the Mac's default browser.
-    static let browserKey = "thunderstormMeetingsBrowser"
-    static let autoJoinKey = "thunderstormMeetingsAutoJoin"
-    static let autoJoinAsksKey = "thunderstormMeetingsAutoJoinAsks"
-    static let cameraCheckKey = "thunderstormMeetingsCameraCheck"
-    static let notchKey = "thunderstormMeetingsNotch"
-    static let cameraMirrorKey = "thunderstormCameraMirror"
-    static let cameraDeviceKey = "thunderstormCameraDevice"
+    static let browserKey = "velaMeetingsBrowser"
+    static let autoJoinKey = "velaMeetingsAutoJoin"
+    static let autoJoinAsksKey = "velaMeetingsAutoJoinAsks"
+    static let cameraCheckKey = "velaMeetingsCameraCheck"
+    static let notchKey = "velaMeetingsNotch"
+    static let cameraMirrorKey = "velaCameraMirror"
+    static let cameraDeviceKey = "velaCameraDevice"
     /// Occurrence key -> when it was joined or offered, so auto-join opens
     /// each meeting once. Bookkeeping, never backed up.
-    static let joinedLedgerKey = "thunderstormMeetingsJoined"
+    static let joinedLedgerKey = "velaMeetingsJoined"
 
     /// Switches only the person may turn on: reading calendars at all, which
     /// calendars, joining on its own, joining without asking, the camera.
@@ -195,13 +195,13 @@ enum ThunderstormMeetingsSettings {
 
         static var current: Snapshot {
             Snapshot(
-                isEnabled: ThunderstormMeetingsSettings.isEnabled,
-                leadMinutes: ThunderstormMeetingsSettings.leadMinutes,
-                span: ThunderstormMeetingsSettings.span,
-                onlyWithLinks: ThunderstormMeetingsSettings.onlyWithLinks,
-                excludedCalendarIDs: ThunderstormMeetingsSettings.excludedCalendarIDs,
-                autoJoins: ThunderstormMeetingsSettings.autoJoins,
-                notchStyle: ThunderstormMeetingsSettings.notchStyle
+                isEnabled: VelaMeetingsSettings.isEnabled,
+                leadMinutes: VelaMeetingsSettings.leadMinutes,
+                span: VelaMeetingsSettings.span,
+                onlyWithLinks: VelaMeetingsSettings.onlyWithLinks,
+                excludedCalendarIDs: VelaMeetingsSettings.excludedCalendarIDs,
+                autoJoins: VelaMeetingsSettings.autoJoins,
+                notchStyle: VelaMeetingsSettings.notchStyle
             )
         }
 

@@ -1,5 +1,5 @@
 import AppKit
-import DroppyKit
+import AllieKit
 import SwiftUI
 
 // MARK: - Settings environment mirrors
@@ -657,7 +657,7 @@ enum ExtensionDetailPresentationMode {
 }
 
 enum BuiltInDropletPageHost {
-    case thunderstorm
+    case vela
 }
 
 enum BuiltInDropletSettingsPages {

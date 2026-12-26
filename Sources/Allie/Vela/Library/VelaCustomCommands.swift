@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCustomCommands.swift
+//  VelaCustomCommands.swift
 //  Droppy
 //
 //  Shell commands of the user's own, with no script file: a name, the
@@ -8,7 +8,7 @@ import DroppyKit
 //  arguments (named, required or optional, text or secret), and whether it
 //  asks before running (on unless turned off), shows its output in a window,
 //  shows in the launcher and is on at all. They are made and edited in
-//  Settings, Thunderstorm, Scripts and notes; "Create Shell Command" in the
+//  Settings, Vela, Scripts and notes; "Create Shell Command" in the
 //  launcher starts a new one there.
 //
 //  Only the name is searchable. The values typed for the arguments reach
@@ -20,7 +20,7 @@ import DroppyKit
 //  Shell commands as a whole are off until the user turns them on, and so
 //  is the "Shell" fallback that runs whatever was typed. This file also
 //  registers the package's row actions, its Shortcuts page group and the
-//  inline script schedule (`ThunderstormShellCommandsFeature`).
+//  inline script schedule (`VelaShellCommandsFeature`).
 //
 
 import AppKit
@@ -29,7 +29,7 @@ import Foundation
 
 // MARK: - A command
 
-struct ThunderstormCustomCommand: Codable, Identifiable, Hashable, Sendable {
+struct VelaCustomCommand: Codable, Identifiable, Hashable, Sendable {
     struct Argument: Codable, Identifiable, Hashable, Sendable {
         var id: UUID
         var name: String
@@ -108,8 +108,8 @@ struct ThunderstormCustomCommand: Codable, Identifiable, Hashable, Sendable {
         created = try container.decodeIfPresent(Date.self, forKey: .created) ?? Date()
     }
 
-    var commandID: String { ThunderstormCustomCommandProvider.commandID(for: id) }
-    var entryID: String { ThunderstormEntryID.command(commandID) }
+    var commandID: String { VelaCustomCommandProvider.commandID(for: id) }
+    var entryID: String { VelaEntryID.command(commandID) }
 
     var displayName: String {
         name.trimmingCharacters(in: .whitespaces).isEmpty ? String(localized: "New command") : name
@@ -122,7 +122,7 @@ struct ThunderstormCustomCommand: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// Its icon when that is an SF Symbol, the terminal otherwise (an emoji
-    /// is drawn by `ThunderstormCommandIcons`).
+    /// is drawn by `VelaCommandIcons`).
     var symbolName: String {
         let trimmed = icon.trimmingCharacters(in: .whitespaces)
         if !trimmed.isEmpty, NSImage(systemSymbolName: trimmed, accessibilityDescription: nil) != nil {
@@ -141,12 +141,12 @@ struct ThunderstormCustomCommand: Codable, Identifiable, Hashable, Sendable {
 // MARK: - The store
 
 @MainActor
-final class ThunderstormCustomCommandStore: ObservableObject {
-    static let shared = ThunderstormCustomCommandStore()
+final class VelaCustomCommandStore: ObservableObject {
+    static let shared = VelaCustomCommandStore()
 
-    private static let file = ThunderstormJSONFile<[ThunderstormCustomCommand]>(name: "ShellCommands.json")
+    private static let file = VelaJSONFile<[VelaCustomCommand]>(name: "ShellCommands.json")
 
-    @Published private(set) var commands: [ThunderstormCustomCommand]
+    @Published private(set) var commands: [VelaCustomCommand]
 
     /// New commands nothing has been typed into yet: kept for their page,
     /// never written to the library until they hold a name or a command.
@@ -156,23 +156,23 @@ final class ThunderstormCustomCommandStore: ObservableObject {
         commands = Self.file.load() ?? []
     }
 
-    func command(id: UUID) -> ThunderstormCustomCommand? {
+    func command(id: UUID) -> VelaCustomCommand? {
         commands.first { $0.id == id }
     }
 
-    func command(forCommandID commandID: String) -> ThunderstormCustomCommand? {
-        guard let id = ThunderstormCustomCommandProvider.commandUUID(in: commandID) else { return nil }
+    func command(forCommandID commandID: String) -> VelaCustomCommand? {
+        guard let id = VelaCustomCommandProvider.commandUUID(in: commandID) else { return nil }
         return command(id: id)
     }
 
-    private static func isBlank(_ command: ThunderstormCustomCommand) -> Bool {
+    private static func isBlank(_ command: VelaCustomCommand) -> Bool {
         command.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && command.command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    func save(_ command: ThunderstormCustomCommand) {
+    func save(_ command: VelaCustomCommand) {
         var command = command
-        command.arguments = Array(command.arguments.prefix(ThunderstormCustomCommand.maximumArguments))
+        command.arguments = Array(command.arguments.prefix(VelaCustomCommand.maximumArguments))
         let isNew: Bool
         if let index = commands.firstIndex(where: { $0.id == command.id }) {
             guard commands[index] != command else { return }
@@ -190,7 +190,7 @@ final class ThunderstormCustomCommandStore: ObservableObject {
         }
         unsavedBlankIDs.remove(command.id)
         persist()
-        ThunderstormCommandIcons.forget(commandID: command.commandID)
+        VelaCommandIcons.forget(commandID: command.commandID)
     }
 
     /// Removes the command and everything kept for it: alias, hotkey,
@@ -201,8 +201,8 @@ final class ThunderstormCustomCommandStore: ObservableObject {
         // Never written anywhere: only the page's copy goes.
         if unsavedBlankIDs.remove(id) != nil { return }
         persist()
-        ThunderstormEntryStore.shared.forget(command.entryID)
-        ThunderstormCommandIcons.forget(commandID: command.commandID)
+        VelaEntryStore.shared.forget(command.entryID)
+        VelaCommandIcons.forget(commandID: command.commandID)
     }
 
     /// Adds commands from a backup; one with the same name and command as
@@ -210,7 +210,7 @@ final class ThunderstormCustomCommandStore: ObservableObject {
     /// touches the switch that allows shell commands. Returns how many
     /// were added.
     @discardableResult
-    func merge(_ incoming: [ThunderstormCustomCommand]) -> Int {
+    func merge(_ incoming: [VelaCustomCommand]) -> Int {
         var added = 0
         for var command in incoming where command.isComplete {
             let duplicate = commands.contains {
@@ -218,7 +218,7 @@ final class ThunderstormCustomCommandStore: ObservableObject {
             }
             guard !duplicate else { continue }
             if commands.contains(where: { $0.id == command.id }) { command.id = UUID() }
-            command.arguments = Array(command.arguments.prefix(ThunderstormCustomCommand.maximumArguments))
+            command.arguments = Array(command.arguments.prefix(VelaCustomCommand.maximumArguments))
             commands.append(command)
             added += 1
         }
@@ -228,15 +228,15 @@ final class ThunderstormCustomCommandStore: ObservableObject {
 
     private func persist() {
         Self.file.save(unsavedBlankIDs.isEmpty ? commands : commands.filter { !unsavedBlankIDs.contains($0.id) })
-        ThunderstormLibrary.notifyChanged()
+        VelaLibrary.notifyChanged()
     }
 }
 
 // MARK: - In the launcher
 
 @MainActor
-final class ThunderstormCustomCommandProvider: ThunderstormLibraryProvider, ThunderstormArgumentProviding {
-    static let shared = ThunderstormCustomCommandProvider()
+final class VelaCustomCommandProvider: VelaLibraryProvider, VelaArgumentProviding {
+    static let shared = VelaCustomCommandProvider()
     let commandPrefix = "shell"
 
     /// "Create Shell Command".
@@ -247,16 +247,16 @@ final class ThunderstormCustomCommandProvider: ThunderstormLibraryProvider, Thun
     nonisolated static func commandID(for id: UUID) -> String { "shell:" + id.uuidString }
 
     static func commandUUID(in commandID: String) -> UUID? {
-        let base = ThunderstormEntryID.baseCommandID(commandID)
+        let base = VelaEntryID.baseCommandID(commandID)
         guard base.hasPrefix("shell:") else { return nil }
         return UUID(uuidString: String(base.dropFirst("shell:".count)))
     }
 
-    private var store: ThunderstormCustomCommandStore { .shared }
+    private var store: VelaCustomCommandStore { .shared }
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         var descriptors = [
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.importScriptsCommandID,
                 title: String(localized: "Import Raycast Scripts"),
                 subtitle: String(localized: "Script commands"),
@@ -267,8 +267,8 @@ final class ThunderstormCustomCommandProvider: ThunderstormLibraryProvider, Thun
             ),
         ]
         // Nothing about shell commands shows until they are allowed.
-        guard ThunderstormShellSettings.shared.allowsShellCommands else { return descriptors }
-        descriptors.append(ThunderstormCommandDescriptor(
+        guard VelaShellSettings.shared.allowsShellCommands else { return descriptors }
+        descriptors.append(VelaCommandDescriptor(
             id: Self.newCommandID,
             title: String(localized: "Create Shell Command"),
             subtitle: String(localized: "Shell commands"),
@@ -278,7 +278,7 @@ final class ThunderstormCustomCommandProvider: ThunderstormLibraryProvider, Thun
             rankingBias: 22
         ))
         for command in store.commands where command.isEnabled && command.isComplete {
-            descriptors.append(ThunderstormCommandDescriptor(
+            descriptors.append(VelaCommandDescriptor(
                 id: command.commandID,
                 title: command.name,
                 // Only the name is searchable: never the command's text.
@@ -295,33 +295,33 @@ final class ThunderstormCustomCommandProvider: ThunderstormLibraryProvider, Thun
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
         switch commandID {
         case Self.newCommandID:
-            return { ThunderstormShellCommandSettingsLink.createCommand() }
+            return { VelaShellCommandSettingsLink.createCommand() }
         case Self.importScriptsCommandID:
-            return { ThunderstormScriptImport.chooseAndImport() }
+            return { VelaScriptImport.chooseAndImport() }
         default:
             guard let command = store.command(forCommandID: commandID) else { return nil }
-            return { ThunderstormCustomCommands.run(command, arguments: []) }
+            return { VelaCustomCommands.run(command, arguments: []) }
         }
     }
 
-    func argumentRequest(for commandID: String) -> ThunderstormArgumentRequest? {
+    func argumentRequest(for commandID: String) -> VelaArgumentRequest? {
         guard let command = store.command(forCommandID: commandID), !command.arguments.isEmpty else { return nil }
         let arguments = command.arguments.enumerated().map { index, argument in
-            ThunderstormArgument(
+            VelaArgument(
                 id: "argument\(index + 1)",
                 placeholder: argument.name.isEmpty ? String(localized: "Argument") : argument.name,
                 kind: argument.isSecret ? .secret : .text,
                 isRequired: argument.isRequired
             )
         }
-        return ThunderstormArgumentRequest(
+        return VelaArgumentRequest(
             commandID: command.commandID,
             title: command.name,
             symbolName: command.symbolName,
             arguments: arguments,
             actionTitle: String(localized: "Run")
         ) { values in
-            ThunderstormCustomCommands.run(command, arguments: values.ordered)
+            VelaCustomCommands.run(command, arguments: values.ordered)
         }
     }
 }
@@ -329,59 +329,59 @@ final class ThunderstormCustomCommandProvider: ThunderstormLibraryProvider, Thun
 // MARK: - Running
 
 @MainActor
-enum ThunderstormCustomCommands {
+enum VelaCustomCommands {
     /// Runs `command` with `arguments` as $1, $2, $3: after a glass dialog
     /// unless it was told not to ask, in its working folder, which must
     /// exist.
-    static func run(_ command: ThunderstormCustomCommand, arguments: [String]) {
-        guard ThunderstormShellSettings.shared.allowsShellCommands else {
-            ThunderstormCommandRunner.reportShellCommandsOff()
+    static func run(_ command: VelaCustomCommand, arguments: [String]) {
+        guard VelaShellSettings.shared.allowsShellCommands else {
+            VelaCommandRunner.reportShellCommandsOff()
             return
         }
         // The command as it is now, in case it was edited since its row was drawn.
-        let current = ThunderstormCustomCommandStore.shared.command(id: command.id) ?? command
+        let current = VelaCustomCommandStore.shared.command(id: command.id) ?? command
         guard current.isEnabled, current.isComplete else { return }
         guard current.confirmsBeforeRunning else {
             launch(current, arguments: arguments)
             return
         }
         Task { @MainActor in
-            guard await ThunderstormCommandRunner.confirm(
+            guard await VelaCommandRunner.confirm(
                 title: current.name,
-                detail: ThunderstormCustomCommands.preview(of: current)
+                detail: VelaCustomCommands.preview(of: current)
             ) else { return }
-            ThunderstormCustomCommands.launch(current, arguments: arguments)
+            VelaCustomCommands.launch(current, arguments: arguments)
         }
     }
 
     /// The "Shell" fallback: what was typed, in the login shell, with the
     /// output window.
     static func runTypedText(_ text: String) {
-        guard ThunderstormShellSettings.shared.allowsShellCommands else {
-            ThunderstormCommandRunner.reportShellCommandsOff()
+        guard VelaShellSettings.shared.allowsShellCommands else {
+            VelaCommandRunner.reportShellCommandsOff()
             return
         }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let title = trimmed.count > 60 ? String(trimmed.prefix(59)) + "…" : trimmed
-        ThunderstormCommandRunner.launch(ThunderstormCommandInvocation(
+        VelaCommandRunner.launch(VelaCommandInvocation(
             commandID: nil,
             title: title,
             displayCommand: trimmed,
             symbolName: "terminal",
             body: trimmed,
-            positional: ["thunderstorm"],
+            positional: ["vela"],
             workingDirectory: FileManager.default.homeDirectoryForCurrentUser,
             presentation: .outputWindow
         ))
     }
 
-    private static func launch(_ command: ThunderstormCustomCommand, arguments: [String]) {
+    private static func launch(_ command: VelaCustomCommand, arguments: [String]) {
         let folder = command.workingDirectory
-        guard ThunderstormCommandRunner.checkWorkingFolder(folder, title: command.name) else { return }
+        guard VelaCommandRunner.checkWorkingFolder(folder, title: command.name) else { return }
         var values = Array(arguments.prefix(command.arguments.count))
         while values.count < command.arguments.count { values.append("") }
-        ThunderstormCommandRunner.launch(ThunderstormCommandInvocation(
+        VelaCommandRunner.launch(VelaCommandInvocation(
             commandID: command.commandID,
             title: command.name,
             displayCommand: command.command,
@@ -395,7 +395,7 @@ enum ThunderstormCustomCommands {
 
     /// What the confirmation shows: the command itself, and where it runs
     /// when that is not home.
-    private static func preview(of command: ThunderstormCustomCommand) -> String {
+    private static func preview(of command: VelaCustomCommand) -> String {
         var text = command.command.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.count > 400 { text = String(text.prefix(399)) + "…" }
         if !command.workingFolder.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -409,69 +409,69 @@ enum ThunderstormCustomCommands {
 // MARK: - Registration
 
 /// Package "Script and shell commands", registered once from
-/// `ThunderstormBootstrap.run()`.
+/// `VelaBootstrap.run()`.
 @MainActor
-enum ThunderstormShellCommandsFeature {
+enum VelaShellCommandsFeature {
     static func register() {
         // "Use “text” with Shell": off until switched on, and only listed
         // while shell commands are allowed.
-        ThunderstormFallbacks.register(ThunderstormFallback(
+        VelaFallbacks.register(VelaFallback(
             id: "shell.run",
             name: { String(localized: "Shell") },
             symbolName: { "terminal" },
             order: 40,
             isOnByDefault: false,
-            isAvailable: { ThunderstormShellSettings.shared.allowsShellCommands },
+            isAvailable: { VelaShellSettings.shared.allowsShellCommands },
             detail: { String(localized: "Runs what you typed in your login shell, with its output in a window.") },
             run: { text in
-                ThunderstormWindowController.shared.dismissForExternalAction {
-                    ThunderstormCustomCommands.runTypedText(text)
+                VelaWindowController.shared.dismissForExternalAction {
+                    VelaCustomCommands.runTypedText(text)
                 }
             }
         ))
 
-        ThunderstormHotkeyCatalog.registerCommandGroup(
+        VelaHotkeyCatalog.registerCommandGroup(
             prefix: "shell:",
             id: "shellCommands",
             title: String(localized: "Shell commands"),
             order: 15
         )
 
-        ThunderstormRowActions.register(id: "shellCommands.running", placement: .primary) { result, _ in
-            ThunderstormShellCommandsFeature.runningActions(for: result)
+        VelaRowActions.register(id: "shellCommands.running", placement: .primary) { result, _ in
+            VelaShellCommandsFeature.runningActions(for: result)
         }
-        ThunderstormRowActions.register(id: "shellCommands.edit", placement: .secondary) { result, _ in
-            ThunderstormShellCommandsFeature.editActions(for: result)
+        VelaRowActions.register(id: "shellCommands.edit", placement: .secondary) { result, _ in
+            VelaShellCommandsFeature.editActions(for: result)
         }
 
         // The first read of the scripts folder, off the main thread, so the
         // first search never waits on it. Any inline schedule that is on
         // starts once it lands.
-        ThunderstormScriptCommandProvider.shared.scanIfNeeded()
+        VelaScriptCommandProvider.shared.scanIfNeeded()
     }
 
     /// While a command of this row runs: its window and Stop.
-    private static func runningActions(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
+    private static func runningActions(for result: VelaSearchResult) -> [VelaMenuItem] {
         guard let commandID = result.commandID,
-              let run = ThunderstormCommandActivity.shared.runningRun(forCommandID: ThunderstormEntryID.baseCommandID(commandID)) else {
+              let run = VelaCommandActivity.shared.runningRun(forCommandID: VelaEntryID.baseCommandID(commandID)) else {
             return []
         }
         return [
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "shellCommands.showOutput",
                 title: String(localized: "Show Output"),
                 symbolName: "text.alignleft",
                 startsSection: true,
-                chord: ThunderstormKeyChord("o", [.command])
+                chord: VelaKeyChord("o", [.command])
             ) {
-                ThunderstormWindowController.shared.close()
-                ThunderstormCommandOutputWindows.show(run)
+                VelaWindowController.shared.close()
+                VelaCommandOutputWindows.show(run)
             },
-            ThunderstormMenuItem(
+            VelaMenuItem(
                 id: "shellCommands.stop",
                 title: String(localized: "Stop Command"),
                 symbolName: "stop.circle",
-                chord: ThunderstormKeyChord(".", [.command])
+                chord: VelaKeyChord(".", [.command])
             ) {
                 run.stop()
             },
@@ -479,55 +479,55 @@ enum ThunderstormShellCommandsFeature {
     }
 
     /// A script's file, a command's settings, an inline script's schedule.
-    private static func editActions(for result: ThunderstormSearchResult) -> [ThunderstormMenuItem] {
+    private static func editActions(for result: VelaSearchResult) -> [VelaMenuItem] {
         guard let commandID = result.commandID else { return [] }
-        let base = ThunderstormEntryID.baseCommandID(commandID)
-        if let script = ThunderstormScriptCommandProvider.shared.script(forCommandID: base) {
+        let base = VelaEntryID.baseCommandID(commandID)
+        if let script = VelaScriptCommandProvider.shared.script(forCommandID: base) {
             var items = [
-                ThunderstormMenuItem(
+                VelaMenuItem(
                     id: "shellCommands.revealScript",
                     title: String(localized: "Show Script in Finder"),
                     symbolName: "folder",
                     startsSection: true,
-                    chord: ThunderstormKeyChord(.returnKey, [.command])
+                    chord: VelaKeyChord(.returnKey, [.command])
                 ) {
-                    ThunderstormWindowController.shared.close()
+                    VelaWindowController.shared.close()
                     NSWorkspace.shared.activateFileViewerSelecting([script.url])
                 },
-                ThunderstormMenuItem(
+                VelaMenuItem(
                     id: "shellCommands.editScript",
                     title: String(localized: "Edit Script"),
                     symbolName: "pencil",
-                    chord: ThunderstormKeyChord("e", [.command])
+                    chord: VelaKeyChord("e", [.command])
                 ) {
-                    ThunderstormWindowController.shared.close()
-                    ThunderstormShellCommandSettingsLink.openInTextEditor(script.url)
+                    VelaWindowController.shared.close()
+                    VelaShellCommandSettingsLink.openInTextEditor(script.url)
                 },
             ]
-            if ThunderstormInlineScripts.canSchedule(script) {
-                let isOn = ThunderstormInlineScripts.shared.isEnabled(script)
-                items.append(ThunderstormMenuItem(
+            if VelaInlineScripts.canSchedule(script) {
+                let isOn = VelaInlineScripts.shared.isEnabled(script)
+                items.append(VelaMenuItem(
                     id: "shellCommands.inlineSchedule",
                     title: isOn
                         ? String(localized: "Stop Refreshing on Schedule")
                         : String(localized: "Refresh on Schedule"),
                     symbolName: isOn ? "clock.badge.xmark" : "clock.arrow.circlepath"
                 ) {
-                    ThunderstormInlineScripts.shared.setEnabled(!isOn, for: script)
+                    VelaInlineScripts.shared.setEnabled(!isOn, for: script)
                 })
             }
             return items
         }
-        if let command = ThunderstormCustomCommandStore.shared.command(forCommandID: base) {
-            return [ThunderstormMenuItem(
+        if let command = VelaCustomCommandStore.shared.command(forCommandID: base) {
+            return [VelaMenuItem(
                 id: "shellCommands.editCommand",
                 title: String(localized: "Edit Command…"),
                 symbolName: "pencil",
                 startsSection: true,
-                chord: ThunderstormKeyChord("e", [.command])
+                chord: VelaKeyChord("e", [.command])
             ) {
-                ThunderstormWindowController.shared.close()
-                ThunderstormShellCommandSettingsLink.open(command: command.id, title: command.displayName)
+                VelaWindowController.shared.close()
+                VelaShellCommandSettingsLink.open(command: command.id, title: command.displayName)
             }]
         }
         return []

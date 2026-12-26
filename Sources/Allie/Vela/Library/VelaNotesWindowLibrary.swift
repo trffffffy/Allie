@@ -1,9 +1,9 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormNotesWindowLibrary.swift
+//  VelaNotesWindowLibrary.swift
 //  Droppy
 //
-//  The notes folder as Thunderstorm knows it: every Markdown note in the
+//  The notes folder as Vela knows it: every Markdown note in the
 //  folder the user chose, newest first, and a search through what each one
 //  says. The launcher's note rows and the notes window's note switcher both
 //  read it, so they always agree on what is there.
@@ -18,7 +18,7 @@ import DroppyKit
 //    note's modification date, and let go after a few quiet minutes so an
 //    idle Droppy does not hold the folder in memory.
 //  - Making, renaming and trashing a note live here too
-//    (`ThunderstormNotesFiles`), so the launcher and the window name and move
+//    (`VelaNotesFiles`), so the launcher and the window name and move
 //    files the same way. A note's file name is its title.
 //
 
@@ -29,7 +29,7 @@ import Foundation
 // MARK: - A note
 
 /// One note in the folder. The file name without its extension is the title.
-struct ThunderstormNoteRecord: Sendable, Hashable, Identifiable {
+struct VelaNoteRecord: Sendable, Hashable, Identifiable {
     let url: URL
     let title: String
     let modified: Date
@@ -39,8 +39,8 @@ struct ThunderstormNoteRecord: Sendable, Hashable, Identifiable {
 }
 
 /// A note a search found, with the line it was found on.
-struct ThunderstormNoteMatch: Sendable, Hashable, Identifiable {
-    let record: ThunderstormNoteRecord
+struct VelaNoteMatch: Sendable, Hashable, Identifiable {
+    let record: VelaNoteRecord
     /// The text around the first hit, or empty when only the title matched.
     let excerpt: String
 
@@ -50,14 +50,14 @@ struct ThunderstormNoteMatch: Sendable, Hashable, Identifiable {
 // MARK: - The folder
 
 @MainActor
-final class ThunderstormNotesLibrary: ObservableObject {
-    static let shared = ThunderstormNotesLibrary()
+final class VelaNotesLibrary: ObservableObject {
+    static let shared = VelaNotesLibrary()
 
     /// Every note in the folder, the most recently edited first.
-    @Published private(set) var notes: [ThunderstormNoteRecord] = []
+    @Published private(set) var notes: [VelaNoteRecord] = []
 
     /// What a search read, shared with the detached tasks that read it.
-    let contents = ThunderstormNotesContentCache()
+    let contents = VelaNotesContentCache()
 
     /// Bumped whenever the list of notes changes, so an answer kept for a
     /// query knows it is out of date.
@@ -92,9 +92,9 @@ final class ThunderstormNotesLibrary: ObservableObject {
 
     private init() {}
 
-    var folder: URL? { ThunderstormMarkdownNotesProvider.shared.folder }
+    var folder: URL? { VelaMarkdownNotesProvider.shared.folder }
 
-    func record(for url: URL) -> ThunderstormNoteRecord? {
+    func record(for url: URL) -> VelaNoteRecord? {
         let path = url.standardizedFileURL.path
         return notes.first { $0.id == path }
     }
@@ -135,14 +135,14 @@ final class ThunderstormNotesLibrary: ObservableObject {
         let generation = walkGeneration
         walkTask?.cancel()
         walkTask = Task.detached(priority: .utility) {
-            let records = ThunderstormNotesFiles.walk(folder)
+            let records = VelaNotesFiles.walk(folder)
             await MainActor.run {
-                ThunderstormNotesLibrary.shared.finishWalk(records, generation: generation)
+                VelaNotesLibrary.shared.finishWalk(records, generation: generation)
             }
         }
     }
 
-    private func finishWalk(_ records: [ThunderstormNoteRecord], generation: Int) {
+    private func finishWalk(_ records: [VelaNoteRecord], generation: Int) {
         guard generation == walkGeneration else { return }
         walkTask = nil
         indexedAt = Date()
@@ -189,7 +189,7 @@ final class ThunderstormNotesLibrary: ObservableObject {
 
     /// The notes window saved the note at `url` in place: its row takes the
     /// new date and size and moves to the top, without a walk of the folder.
-    func noteWasSaved(_ metadata: ThunderstormNotesSavedFile) {
+    func noteWasSaved(_ metadata: VelaNotesSavedFile) {
         let saved = metadata.url.standardizedFileURL
         let path = saved.path
         // A walk under way read the folder before this save: let a walk
@@ -217,7 +217,7 @@ final class ThunderstormNotesLibrary: ObservableObject {
         let old = notes[index]
         var updated = notes
         updated.remove(at: index)
-        let record = ThunderstormNoteRecord(url: old.url, title: old.title, modified: modified, size: metadata.size ?? old.size)
+        let record = VelaNoteRecord(url: old.url, title: old.title, modified: modified, size: metadata.size ?? old.size)
         let position = updated.firstIndex { $0.modified <= modified } ?? updated.endIndex
         updated.insert(record, at: position)
         notes = updated
@@ -283,15 +283,15 @@ final class ThunderstormNotesLibrary: ObservableObject {
 
     /// The notes whose title or text holds every word of `query`, newest
     /// first, at most `limit`. The text is read in full, off the main thread.
-    func search(_ query: String, limit: Int) async -> [ThunderstormNoteMatch] {
-        let tokens = ThunderstormNotesFiles.searchTokens(of: query)
+    func search(_ query: String, limit: Int) async -> [VelaNoteMatch] {
+        let tokens = VelaNotesFiles.searchTokens(of: query)
         guard !tokens.isEmpty else { return [] }
         refreshIfStale()
         let records = notes
         let cache = contents
         scheduleContentPurge()
         return await withCancellableDetachedOperation(priority: .userInitiated) {
-            ThunderstormNotesFiles.search(tokens: tokens, in: records, cache: cache, limit: limit)
+            VelaNotesFiles.search(tokens: tokens, in: records, cache: cache, limit: limit)
         }
     }
 
@@ -310,7 +310,7 @@ final class ThunderstormNotesLibrary: ObservableObject {
 /// The text of the notes a search read, by path, kept while the note's
 /// modification date stays the same. Touched from detached search tasks,
 /// so every access holds the lock.
-final class ThunderstormNotesContentCache: @unchecked Sendable {
+final class VelaNotesContentCache: @unchecked Sendable {
     private struct Entry {
         let modified: Date
         let text: NSString
@@ -324,14 +324,14 @@ final class ThunderstormNotesContentCache: @unchecked Sendable {
     /// Above this, a search still reads every note but keeps no more.
     private static let byteBudget = 24 * 1024 * 1024
 
-    func text(for record: ThunderstormNoteRecord) -> NSString? {
+    func text(for record: VelaNoteRecord) -> NSString? {
         lock.lock()
         defer { lock.unlock() }
         guard let entry = entries[record.id], entry.modified == record.modified else { return nil }
         return entry.text
     }
 
-    func store(_ text: NSString, bytes: Int, for record: ThunderstormNoteRecord) {
+    func store(_ text: NSString, bytes: Int, for record: VelaNoteRecord) {
         lock.lock()
         defer { lock.unlock() }
         if let old = entries.removeValue(forKey: record.id) {
@@ -363,7 +363,7 @@ final class ThunderstormNotesContentCache: @unchecked Sendable {
 
 /// Reading, naming, making, renaming and trashing notes. Nothing here
 /// touches a file outside the notes folder.
-enum ThunderstormNotesFiles {
+enum VelaNotesFiles {
     static let noteExtensions: Set<String> = ["md", "markdown", "txt"]
     static let maximumNotes = 5000
     /// A note bigger than this is searched by its first 4 MB.
@@ -371,7 +371,7 @@ enum ThunderstormNotesFiles {
 
     // MARK: Walking and reading
 
-    static func walk(_ folder: URL) -> [ThunderstormNoteRecord] {
+    static func walk(_ folder: URL) -> [VelaNoteRecord] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .contentModificationDateKey, .fileSizeKey]
         guard let enumerator = FileManager.default.enumerator(
             at: folder,
@@ -379,13 +379,13 @@ enum ThunderstormNotesFiles {
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else { return [] }
         let keySet = Set(keys)
-        var records: [ThunderstormNoteRecord] = []
+        var records: [VelaNoteRecord] = []
         while let url = enumerator.nextObject() as? URL {
             if Task.isCancelled { break }
             guard noteExtensions.contains(url.pathExtension.lowercased()) else { continue }
             let values = try? url.resourceValues(forKeys: keySet)
             guard values?.isRegularFile == true else { continue }
-            records.append(ThunderstormNoteRecord(
+            records.append(VelaNoteRecord(
                 url: url.standardizedFileURL,
                 title: url.deletingPathExtension().lastPathComponent,
                 modified: values?.contentModificationDate ?? .distantPast,
@@ -397,7 +397,7 @@ enum ThunderstormNotesFiles {
     }
 
     /// The note as text for a search: UTF-8, or the closest reading of it.
-    static func searchText(of record: ThunderstormNoteRecord) -> (text: NSString, bytes: Int)? {
+    static func searchText(of record: VelaNoteRecord) -> (text: NSString, bytes: Int)? {
         guard let handle = try? FileHandle(forReadingFrom: record.url) else { return nil }
         defer { try? handle.close() }
         guard let data = try? handle.read(upToCount: searchByteLimit) else { return ("", 0) }
@@ -427,12 +427,12 @@ enum ThunderstormNotesFiles {
 
     static func search(
         tokens: [String],
-        in records: [ThunderstormNoteRecord],
-        cache: ThunderstormNotesContentCache,
+        in records: [VelaNoteRecord],
+        cache: VelaNotesContentCache,
         limit: Int
-    ) -> [ThunderstormNoteMatch] {
+    ) -> [VelaNoteMatch] {
         let options: NSString.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        var matches: [ThunderstormNoteMatch] = []
+        var matches: [VelaNoteMatch] = []
         for record in records {
             if Task.isCancelled || matches.count >= limit { break }
             let title = record.title as NSString
@@ -465,7 +465,7 @@ enum ThunderstormNotesFiles {
             if let firstHit, let text {
                 hitLine = Self.excerpt(of: text, around: firstHit)
             }
-            matches.append(ThunderstormNoteMatch(record: record, excerpt: hitLine))
+            matches.append(VelaNoteMatch(record: record, excerpt: hitLine))
         }
         return matches
     }

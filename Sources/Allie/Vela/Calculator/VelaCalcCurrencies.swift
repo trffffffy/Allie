@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormCalcCurrencies.swift
+//  VelaCalcCurrencies.swift
 //  Droppy
 //
 //  The money the calculator understands: every common ISO 4217 currency by
@@ -14,7 +14,7 @@ import DroppyKit
 
 import Foundation
 
-enum ThunderstormCalcCurrencies {
+enum VelaCalcCurrencies {
     /// What the lexer looks up.
     struct Index: Sendable {
         /// Lowercased names and codes.

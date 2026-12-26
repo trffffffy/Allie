@@ -1,14 +1,14 @@
 import AppKit
 import AVFoundation
 import CoreImage
-import DroppyKit
+import AllieKit
 import SwiftUI
 import Vision
 
 // MARK: - Helper environment & modifiers
 
 private struct ExtensionDetailHeroTypeKey: EnvironmentKey {
-    static let defaultValue: ExtensionType = .thunderstorm
+    static let defaultValue: ExtensionType = .vela
 }
 
 extension EnvironmentValues {
@@ -21,7 +21,7 @@ extension EnvironmentValues {
 extension ExtensionType {
     var categoryColor: Color {
         switch self {
-        case .thunderstorm: return .orange
+        case .vela: return .orange
         case .weather: return .blue
         case .systemStats: return .green
         case .appleMusic, .spotify, .lyrics, .kaset: return .pink
@@ -46,18 +46,18 @@ extension View {
 // MARK: - Generic reusable extension info view
 
 struct ExtensionInfoView: View {
-    var extensionType: ExtensionType = .thunderstorm
+    var extensionType: ExtensionType = .vela
     var title: String? = nil
     var subtitle: String? = nil
 
-    init(extensionType: ExtensionType = .thunderstorm, title: String? = nil, subtitle: String? = nil, installCount _: Int? = nil, settingsSections _: AnyView? = nil) {
+    init(extensionType: ExtensionType = .vela, title: String? = nil, subtitle: String? = nil, installCount _: Int? = nil, settingsSections _: AnyView? = nil) {
         self.extensionType = extensionType
         self.title = title
         self.subtitle = subtitle
     }
 
     init(_ _: Any? = nil, _ _: Any? = nil, _ _: Any? = nil) {
-        self.extensionType = .thunderstorm
+        self.extensionType = .vela
     }
 
     var body: some View {
@@ -246,8 +246,8 @@ typealias KasetDropletSettingsSection = ExtensionInfoView
     @Published var invisiRecordShortcut: VelaSavedShortcut? = nil
     private init() {}
     var syncRecordingsSnapshot: [VoiceRecordingInfoItem] { [] }
-    func runQuickRecordFromThunderstorm() {}
-    func runInvisiRecordFromThunderstorm() {}
+    func runQuickRecordFromVela() {}
+    func runInvisiRecordFromVela() {}
 }
 @MainActor final class ElementCaptureManager: ObservableObject {
     static let shared = ElementCaptureManager()
@@ -528,15 +528,15 @@ enum DroppyWebLink {
     }
 }
 
-enum ThunderstormEmojiUsage {
+enum VelaEmojiUsage {
     static func record(_ _: String) {}
-    static func record(_ _: ThunderstormEmoji) {}
+    static func record(_ _: VelaEmoji) {}
     static func counts() -> [String: Int] { [:] }
 }
 
-enum ThunderstormEmojiTagging {
+enum VelaEmojiTagging {
     static func tags(for _: String) -> [String] { [] }
-    @MainActor static func promptToAddTag(for _: ThunderstormEmoji, completion: (() -> Void)? = nil) {
+    @MainActor static func promptToAddTag(for _: VelaEmoji, completion: (() -> Void)? = nil) {
         completion?()
     }
 }

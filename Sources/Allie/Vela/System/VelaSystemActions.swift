@@ -1,13 +1,13 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormSystemActions.swift
+//  VelaSystemActions.swift
 //  Droppy
 //
-//  What the Mac's own commands do when Thunderstorm runs them: power and
+//  What the Mac's own commands do when Vela runs them: power and
 //  lock, eject, quitting apps, the desktop, opening the Trash, media keys
 //  and the volume. The commands themselves (titles, ids, which ones ask
-//  first) are `ThunderstormSystemCommands`; the launcher's own switches
-//  (Bluetooth, Wi-Fi and the rest) are `ThunderstormSystemToggles`, and Dark
+//  first) are `VelaSystemCommands`; the launcher's own switches
+//  (Bluetooth, Wi-Fi and the rest) are `VelaSystemToggles`, and Dark
 //  Mode, hidden files, Empty Trash and the screen saver are Droppy's shared
 //  `SystemQuickToggleRunner`.
 //
@@ -15,7 +15,7 @@ import DroppyKit
 import AppKit
 import Foundation
 
-enum ThunderstormSystemActions {
+enum VelaSystemActions {
     // MARK: Power
 
     /// What System Events is asked to do.
@@ -74,7 +74,7 @@ enum ThunderstormSystemActions {
     // MARK: Devices / apps
 
     /// Resource keys needed to decide whether a mounted volume can be ejected.
-    /// Shared with `ThunderstormSearchService` so the eject list and the
+    /// Shared with `VelaSearchService` so the eject list and the
     /// "Eject All" action always agree on which volumes qualify.
     static let ejectableVolumeKeys: [URLResourceKey] = [
         .volumeIsRemovableKey,
@@ -181,7 +181,7 @@ enum ThunderstormSystemActions {
             "/Applications/Mission Control.app/Contents/MacOS/Mission Control",
         ]
         guard let path = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
-            ThunderstormStatus.failure(String(localized: "Show Desktop is not available on this Mac."))
+            VelaStatus.failure(String(localized: "Show Desktop is not available on this Mac."))
             return
         }
         let process = Process()
@@ -190,7 +190,7 @@ enum ThunderstormSystemActions {
         do {
             try process.run()
         } catch {
-            ThunderstormStatus.failure(String(localized: "Show Desktop is not available on this Mac."))
+            VelaStatus.failure(String(localized: "Show Desktop is not available on this Mac."))
         }
     }
 
@@ -226,7 +226,7 @@ enum ThunderstormSystemActions {
     static let finderBundleIdentifier = "com.apple.finder"
 
     /// Finder's Get Info window for `url`, in front.
-    static func showInfoInFinder(for url: URL) async -> ThunderstormAppleScriptOutcome {
+    static func showInfoInFinder(for url: URL) async -> VelaAppleScriptOutcome {
         let path = appleScriptLiteral(url.standardizedFileURL.path)
         return await runAppleScript("""
         tell application "Finder"
@@ -305,13 +305,13 @@ enum ThunderstormSystemActions {
             && defaults.preference(AppPreferenceKey.enableVolumeHUDReplacement, default: PreferenceDefault.enableVolumeHUDReplacement)
         guard !hudShows else { return }
         if isMuted || volume <= 0.001 {
-            ThunderstormStatus.show(ThunderstormStatusMessage(
+            VelaStatus.show(VelaStatusMessage(
                 kind: .success,
                 title: String(localized: "Muted"),
                 customSymbolName: "speaker.slash.fill"
             ))
         } else {
-            ThunderstormStatus.show(ThunderstormStatusMessage(
+            VelaStatus.show(VelaStatusMessage(
                 kind: .success,
                 title: String(localized: "Volume \(percentText(volume))"),
                 customSymbolName: "speaker.wave.2.fill"
@@ -327,17 +327,17 @@ enum ThunderstormSystemActions {
     // MARK: - AppleScript
 
     /// Runs `source` off the main thread and hands back what it returned.
-    static func runAppleScript(_ source: String) async -> ThunderstormAppleScriptOutcome {
+    static func runAppleScript(_ source: String) async -> VelaAppleScriptOutcome {
         await withOneShotContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                let outcome = AppleScriptRuntime.execute { () -> ThunderstormAppleScriptOutcome in
+                let outcome = AppleScriptRuntime.execute { () -> VelaAppleScriptOutcome in
                     var error: NSDictionary?
                     let result = NSAppleScript(source: source)?.executeAndReturnError(&error)
                     if let error {
                         let number = (error[NSAppleScript.errorNumber] as? NSNumber)?.intValue ?? -1
-                        return ThunderstormAppleScriptOutcome(output: nil, errorNumber: number)
+                        return VelaAppleScriptOutcome(output: nil, errorNumber: number)
                     }
-                    return ThunderstormAppleScriptOutcome(output: result?.stringValue, errorNumber: nil)
+                    return VelaAppleScriptOutcome(output: result?.stringValue, errorNumber: nil)
                 }
                 continuation.resume(returning: outcome)
             }
@@ -355,15 +355,15 @@ enum ThunderstormSystemActions {
     /// The pill for an AppleScript that failed: the Automation switch when
     /// macOS refused Droppy, the plain reason otherwise.
     @MainActor
-    static func reportFailure(_ outcome: ThunderstormAppleScriptOutcome, controlling appName: String, otherwise reason: String) {
+    static func reportFailure(_ outcome: VelaAppleScriptOutcome, controlling appName: String, otherwise reason: String) {
         if outcome.isNotPermitted {
-            ThunderstormStatus.failure(
+            VelaStatus.failure(
                 String(localized: "Allie needs permission to control \(appName).")
             ) {
                 openPrivacySettings("Privacy_Automation")
             }
         } else {
-            ThunderstormStatus.failure(reason)
+            VelaStatus.failure(reason)
         }
     }
 
@@ -387,7 +387,7 @@ enum ThunderstormSystemActions {
 }
 
 /// What an AppleScript run by the launcher answered.
-struct ThunderstormAppleScriptOutcome: Sendable {
+struct VelaAppleScriptOutcome: Sendable {
     let output: String?
     /// The script's error number, nil when it ran.
     let errorNumber: Int?

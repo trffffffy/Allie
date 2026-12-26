@@ -1,5 +1,5 @@
 import AppKit
-import DroppyKit
+import AllieKit
 import QuickLookThumbnailing
 import SwiftUI
 

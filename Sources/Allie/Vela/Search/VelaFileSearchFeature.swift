@@ -1,37 +1,37 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormFileSearchFeature.swift
+//  VelaFileSearchFeature.swift
 //  Droppy
 //
-//  File search, plugged into the launcher from `ThunderstormBootstrap`:
+//  File search, plugged into the launcher from `VelaBootstrap`:
 //
-//  - the Search Files screen (`ThunderstormScreens`), opened by the
+//  - the Search Files screen (`VelaScreens`), opened by the
 //    "Search Files" command, which hotkeys, deeplinks and aliases reach
 //    like any command, and by Space on the empty root search;
 //  - the "Search files" fallback, which opens the screen with what was
 //    typed;
 //  - the file actions every file row of root search gains
-//    (`ThunderstormFileActions`);
+//    (`VelaFileActions`);
 //  - recognized text in images and PDFs, resumed when it is on
-//    (`ThunderstormFileTextIndex`).
+//    (`VelaFileTextIndex`).
 //
 
 import AppKit
 import Foundation
 
 @MainActor
-enum ThunderstormFileSearchFeature {
+enum VelaFileSearchFeature {
     /// The settings-search anchor of the File search page's first row.
-    static let settingsAnchor = "droplet-thunderstorm-searched-folders"
+    static let settingsAnchor = "droplet-vela-searched-folders"
 
     private static var scopesObserver: NSObjectProtocol?
 
     static func register() {
-        ThunderstormScreens.register(id: ThunderstormFileSearchScreen.screenID) {
-            ThunderstormFileSearchScreen()
+        VelaScreens.register(id: VelaFileSearchScreen.screenID) {
+            VelaFileSearchScreen()
         }
 
-        ThunderstormFallbacks.register(ThunderstormFallback(
+        VelaFallbacks.register(VelaFallback(
             id: "files.search",
             name: { String(localized: "Search files") },
             symbolName: { "doc.text.magnifyingglass" },
@@ -39,38 +39,38 @@ enum ThunderstormFileSearchFeature {
             isOnByDefault: true,
             detail: { String(localized: "Opens Search Files with what you typed.") },
             run: { text in
-                ThunderstormWindowController.shared.push(ThunderstormFileSearchScreen(query: text))
+                VelaWindowController.shared.push(VelaFileSearchScreen(query: text))
             }
         ))
 
-        ThunderstormFileActions.register()
+        VelaFileActions.register()
 
         // Recognition follows the searched folders and what is left out
         // (a change to the folders posts this too).
         if scopesObserver == nil {
             scopesObserver = NotificationCenter.default.addObserver(
-                forName: ThunderstormFileExclusions.didChange,
+                forName: VelaFileExclusions.didChange,
                 object: nil,
                 queue: .main
             ) { _ in
                 withMainThreadIsolation {
-                    guard ThunderstormFileSearchSettings.shared.recognizesText else { return }
-                    ThunderstormFileTextIndex.settingsChanged()
+                    guard VelaFileSearchSettings.shared.recognizesText else { return }
+                    VelaFileTextIndex.settingsChanged()
                 }
             }
         }
-        if ThunderstormFileSearchSettings.shared.recognizesText {
-            ThunderstormFileTextIndex.settingsChanged()
+        if VelaFileSearchSettings.shared.recognizesText {
+            VelaFileTextIndex.settingsChanged()
         }
     }
 
-    /// Settings, Thunderstorm, File search.
+    /// Settings, Vela, File search.
     static func openSettings() {
-        ThunderstormWindowController.shared.close()
-        if let category = ThunderstormSettingsPages.category(forSearchAnchor: settingsAnchor) {
+        VelaWindowController.shared.close()
+        if let category = VelaSettingsPages.category(forSearchAnchor: settingsAnchor) {
             AppDelegate.openVelaSettingsPage(pageID: category.id, title: category.title)
         } else {
-            AppDelegate.openVelaSettingsPage(pageID: ThunderstormSettingsPages.files, title: "File search")
+            AppDelegate.openVelaSettingsPage(pageID: VelaSettingsPages.files, title: "File search")
         }
     }
 }
@@ -81,17 +81,17 @@ enum ThunderstormFileSearchFeature {
 /// launcher; its hotkey or deeplink opens it on its own, and pressed again
 /// closes it.
 @MainActor
-final class ThunderstormFileSearchProvider: ThunderstormPanelCommandProviding {
-    static let shared = ThunderstormFileSearchProvider()
+final class VelaFileSearchProvider: VelaPanelCommandProviding {
+    static let shared = VelaFileSearchProvider()
     static let searchCommandID = "filesearch:search"
 
     let commandPrefix = "filesearch"
 
     private init() {}
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         [
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.searchCommandID,
                 title: String(localized: "Search Files"),
                 subtitle: String(localized: "Files"),
@@ -106,12 +106,12 @@ final class ThunderstormFileSearchProvider: ThunderstormPanelCommandProviding {
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
         guard commandID == Self.searchCommandID else { return nil }
         return {
-            ThunderstormWindowController.shared.toggleStandaloneScreen(id: ThunderstormFileSearchScreen.screenID)
+            VelaWindowController.shared.toggleStandaloneScreen(id: VelaFileSearchScreen.screenID)
         }
     }
 
     func panelAction(for commandID: String) -> (@MainActor () -> Void)? {
         guard commandID == Self.searchCommandID else { return nil }
-        return { ThunderstormWindowController.shared.push(ThunderstormFileSearchScreen()) }
+        return { VelaWindowController.shared.push(VelaFileSearchScreen()) }
     }
 }

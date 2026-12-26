@@ -1,10 +1,10 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormClipboardTextIndex.swift
+//  VelaClipboardTextIndex.swift
 //  Droppy
 //
 //  "Find clips by their text" for the launcher's Clipboard screen. Off
-//  until the user turns it on (Settings, Thunderstorm, Clipboard). While it
+//  until the user turns it on (Settings, Vela, Clipboard). While it
 //  is on, the text in every PDF and image file the clipboard holds is read
 //  on this Mac, one file at a time at background priority: a PDF's own text
 //  first, and Vision's text recognition (Droppy's OCR) for an image or a
@@ -17,7 +17,7 @@ import DroppyKit
 //
 //  What it read before is loaded off the main thread, and reading waits
 //  while the Mac runs on battery or in low power mode, as file search's
-//  recognized text does (`ThunderstormFileTextIndex.shouldWaitForPower`).
+//  recognized text does (`VelaFileTextIndex.shouldWaitForPower`).
 //  It carries on when Low Power Mode or Droppy's low battery mode turns off,
 //  and when the Clipboard screen opens on power again, since plugging in
 //  posts nothing it hears.
@@ -30,11 +30,11 @@ import PDFKit
 import UniformTypeIdentifiers
 
 @MainActor
-final class ThunderstormClipboardTextIndex: ObservableObject {
-    static let shared = ThunderstormClipboardTextIndex()
+final class VelaClipboardTextIndex: ObservableObject {
+    static let shared = VelaClipboardTextIndex()
 
     /// The switch, off until turned on.
-    static let enabledKey = "thunderstormClipboardSearchesRecognizedText"
+    static let enabledKey = "velaClipboardSearchesRecognizedText"
 
     static var isEnabled: Bool {
         UserDefaults.standard.bool(forKey: enabledKey)
@@ -86,7 +86,7 @@ final class ThunderstormClipboardTextIndex: ObservableObject {
 
     /// Starts reading when the switch is on. Safe to call again.
     func startIfEnabled() {
-        guard ThunderstormWindowController.isOn, Self.isEnabled, !isRunning else { return }
+        guard VelaWindowController.isOn, Self.isEnabled, !isRunning else { return }
         isRunning = true
         sweepGeneration &+= 1
         historyObserver = ClipboardManager.shared.$history
@@ -119,7 +119,7 @@ final class ThunderstormClipboardTextIndex: ObservableObject {
     /// the Mac no longer runs on battery or in a low power mode. Cheap when
     /// nothing waits: the Clipboard screen asks each time it opens.
     func resumeIfPowerReturned() {
-        guard isRunning, isWaitingForPower, !ThunderstormFileTextIndex.shouldWaitForPower else { return }
+        guard isRunning, isWaitingForPower, !VelaFileTextIndex.shouldWaitForPower else { return }
         isWaitingForPower = false
         scheduleSweep()
     }
@@ -209,7 +209,7 @@ final class ThunderstormClipboardTextIndex: ObservableObject {
                 // Laptops on battery wait for power: the pass carries on
                 // once the Mac is back on it (`resumeIfPowerReturned`), or
                 // with the next change to the history.
-                if ThunderstormFileTextIndex.shouldWaitForPower {
+                if VelaFileTextIndex.shouldWaitForPower {
                     heldForPower = true
                     break
                 }
@@ -280,7 +280,7 @@ final class ThunderstormClipboardTextIndex: ObservableObject {
     // MARK: - On disk
 
     private static var fileURL: URL {
-        ThunderstormLibrary.storageDirectory.appendingPathComponent(fileName)
+        VelaLibrary.storageDirectory.appendingPathComponent(fileName)
     }
 
     /// Reads what was stored off the main thread (it can be several

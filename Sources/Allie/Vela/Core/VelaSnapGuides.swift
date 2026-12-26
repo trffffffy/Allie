@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormSnapGuides.swift
+//  VelaSnapGuides.swift
 //  Droppy
 //
 //  The two guide lines a dragged launcher snaps to: one down the middle of
@@ -13,14 +13,14 @@ import DroppyKit
 import AppKit
 
 @MainActor
-final class ThunderstormSnapGuides {
+final class VelaSnapGuides {
     private var vertical: NSPanel?
     private var horizontal: NSPanel?
     private var lastSnap: (centre: Bool, height: Bool) = (false, false)
 
     /// Shows the guides `snap` sits on, on the screen with `visibleFrame`,
     /// just under `launcher`. A guide newly reached ticks once.
-    func update(for snap: ThunderstormPlacement.Snap, in visibleFrame: NSRect, below launcher: NSWindow) {
+    func update(for snap: VelaPlacement.Snap, in visibleFrame: NSRect, below launcher: NSWindow) {
         let reachedCentre = snap.centredHorizontally && !lastSnap.centre
         let reachedHeight = snap.atDefaultHeight && !lastSnap.height
         if reachedCentre || reachedHeight {

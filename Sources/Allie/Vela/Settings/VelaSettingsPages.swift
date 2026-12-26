@@ -1,5 +1,5 @@
 //
-//  ThunderstormSettingsPages.swift
+//  VelaSettingsPages.swift
 //  Vela's settings categories and pages inside Allie's Settings navigation.
 //
 
@@ -13,58 +13,58 @@ struct VelaSettingsCategory: Identifiable {
 }
 
 @MainActor
-enum ThunderstormSettingsPages {
+enum VelaSettingsPages {
     static let categories: [VelaSettingsCategory] = [
         // First: the one people come looking for.
         // Alpha: early, and in testing (Jordy, 2026-09-27).
         VelaSettingsCategory(id: extensions, title: "Extensions",
                  subtitle: "Install extensions from the store, or import yours from Raycast.",
-                 icon: "SettingsTabIconThunderstormExtensions"),
+                 icon: "SettingsTabIconVelaExtensions"),
         VelaSettingsCategory(id: "results", title: "Search results",
                  subtitle: "What a search shows, and which droplets feed it.",
-                 icon: "SettingsTabIconThunderstormResults"),
+                 icon: "SettingsTabIconVelaResults"),
         VelaSettingsCategory(id: "systemPages", title: "System Settings pages",
                  subtitle: "Which pages of System Settings a search can open.",
-                 icon: "SettingsTabIconThunderstormSystemPages"),
+                 icon: "SettingsTabIconVelaSystemPages"),
         VelaSettingsCategory(id: "aliases", title: "Aliases and hidden items",
                  subtitle: "Other names to find things by, and what search leaves out.",
-                 icon: "SettingsTabIconThunderstormAliases"),
+                 icon: "SettingsTabIconVelaAliases"),
         VelaSettingsCategory(id: fallbacks, title: "Fallbacks and web",
                  subtitle: "What a search ends with, and how web results open.",
-                 icon: "SettingsTabIconThunderstormResults"),
+                 icon: "SettingsTabIconVelaResults"),
         VelaSettingsCategory(id: files, title: "File search",
                  subtitle: "Where files are searched, and what is read or left out.",
-                 icon: "SettingsTabIconThunderstormResults"),
+                 icon: "SettingsTabIconVelaResults"),
         VelaSettingsCategory(id: "quicklinks", title: "Quicklinks",
                  subtitle: "Websites, searches and folders you open by name.",
-                 icon: "SettingsTabIconThunderstormQuicklinks"),
+                 icon: "SettingsTabIconVelaQuicklinks"),
         VelaSettingsCategory(id: "snippets", title: "Snippets",
                  subtitle: "Text you paste from Vela or expand as you type.",
-                 icon: "SettingsTabIconThunderstormSnippets"),
+                 icon: "SettingsTabIconVelaSnippets"),
         VelaSettingsCategory(id: "scripts", title: "Scripts and notes",
                  subtitle: "Shell commands, script commands and your notes folder.",
-                 icon: "SettingsTabIconThunderstormScripts"),
+                 icon: "SettingsTabIconVelaScripts"),
         VelaSettingsCategory(id: "windows", title: "Window management",
                  subtitle: "Move windows, save layouts and keep workspaces.",
-                 icon: "SettingsTabIconThunderstormWindows"),
+                 icon: "SettingsTabIconVelaWindows"),
         VelaSettingsCategory(id: navigation, title: "Window switcher and menus",
                  subtitle: "Jump to any window and search the menus of the app in front.",
-                 icon: "SettingsTabIconThunderstormWindows"),
+                 icon: "SettingsTabIconVelaWindows"),
         VelaSettingsCategory(id: clipboard, title: "Clipboard",
                  subtitle: "Clipboard history in the launcher, and pasting in sequence.",
                  icon: "SettingsTabIconClipboard"),
-        VelaSettingsCategory(id: ThunderstormAISettingsPage.categoryID, title: "AI",
+        VelaSettingsCategory(id: VelaAISettingsPage.categoryID, title: "AI",
                  subtitle: "Chat with a model on this Mac or one you add.",
-                 icon: "SettingsTabIconThunderstormAI"),
-        VelaSettingsCategory(id: ThunderstormQuickActionsSettingsPage.categoryID, title: "AI quick actions",
+                 icon: "SettingsTabIconVelaAI"),
+        VelaSettingsCategory(id: VelaQuickActionsSettingsPage.categoryID, title: "AI quick actions",
                  subtitle: "Fix, rewrite, sum up and translate the text you select.",
-                 icon: "SettingsTabIconThunderstormQuickActions"),
+                 icon: "SettingsTabIconVelaQuickActions"),
         VelaSettingsCategory(id: meetings, title: "Meetings and camera",
                  subtitle: "Join meetings from the launcher, and a quick camera check.",
                  icon: "SettingsTabIconPermCalendars"),
         VelaSettingsCategory(id: "backup", title: "Backup",
                  subtitle: "Save your library to a file, or bring one in.",
-                 icon: "SettingsTabIconThunderstormBackup"),
+                 icon: "SettingsTabIconVelaBackup"),
         VelaSettingsCategory(id: general, title: "General",
                  subtitle: "How the launcher looks, opens and answers keys.",
                  icon: "SettingsTabIconGeneral"),
@@ -84,74 +84,74 @@ enum ThunderstormSettingsPages {
 
     /// Rows settings search finds on a category page, by anchor id.
     static let searchAnchorPages: [String: String] = [
-        "droplet-thunderstorm-system-commands": "results",
-        "droplet-thunderstorm-suggestions": "results",
-        "droplet-thunderstorm-app-folders": "results",
-        "droplet-thunderstorm-left-out": files,
-        "droplet-thunderstorm-reset-ranking": "results",
-        "droplet-thunderstorm-hidden-items": "aliases",
-        "droplet-thunderstorm-interface-size": general,
-        "droplet-thunderstorm-transparency": general,
-        "droplet-thunderstorm-appearance": general,
-        "droplet-thunderstorm-open-on": general,
-        "droplet-thunderstorm-favorites-strip": general,
-        "droplet-thunderstorm-escape-key": general,
-        "droplet-thunderstorm-return-to-root": general,
-        "droplet-thunderstorm-keyboard-while-searching": general,
-        "droplet-thunderstorm-open-with": general,
-        "droplet-thunderstorm-fallbacks": fallbacks,
-        "droplet-thunderstorm-fallback-learning": fallbacks,
-        "droplet-thunderstorm-web-return": fallbacks,
-        "droplet-thunderstorm-web-answers": fallbacks,
-        "droplet-thunderstorm-google-page": fallbacks,
-        "droplet-thunderstorm-snippet-expansion": "snippets",
-        "droplet-thunderstorm-snippet-delimiter": "snippets",
-        "droplet-thunderstorm-snippets-folder": "snippets",
-        "droplet-thunderstorm-shell-commands": "scripts",
-        "droplet-thunderstorm-shell-setup": "scripts",
-        "droplet-thunderstorm-custom-commands": "scripts",
-        "droplet-thunderstorm-import-scripts": "scripts",
-        "droplet-thunderstorm-inline-scripts": "scripts",
-        "droplet-thunderstorm-extensions-enabled": extensions,
-        "droplet-thunderstorm-extension-updates": extensions,
-        "droplet-thunderstorm-extension-menu-bar": extensions,
-        "droplet-thunderstorm-extension-developer": extensions,
-        "droplet-thunderstorm-window-commands": "windows",
-        "droplet-thunderstorm-window-repeat": "windows",
-        "droplet-thunderstorm-window-gap": "windows",
-        "droplet-thunderstorm-window-spaces": "windows",
-        "droplet-thunderstorm-window-layouts": "windows",
-        "droplet-thunderstorm-workspaces": "windows",
-        "droplet-thunderstorm-return-copies": clipboard,
-        "droplet-thunderstorm-clipboard-text": clipboard,
-        "droplet-thunderstorm-clipboard-history": clipboard,
-        "droplet-thunderstorm-searched-folders": files,
-        "droplet-thunderstorm-file-contents": files,
-        "droplet-thunderstorm-recognized-text": files,
-        "droplet-thunderstorm-ai-enabled": ThunderstormAISettingsPage.categoryID,
-        "droplet-thunderstorm-ai-models": ThunderstormAISettingsPage.categoryID,
-        "droplet-thunderstorm-ai-providers": ThunderstormAISettingsPage.categoryID,
-        "droplet-thunderstorm-ai-command-line": ThunderstormAISettingsPage.categoryID,
-        "droplet-thunderstorm-ai-chats": ThunderstormAISettingsPage.categoryID,
-        "droplet-thunderstorm-ai-instructions": ThunderstormAISettingsPage.categoryID,
-        "droplet-thunderstorm-ai-web-search": ThunderstormAISettingsPage.categoryID,
-        "droplet-thunderstorm-ai-mcp": ThunderstormAISettingsPage.categoryID,
-        "droplet-thunderstorm-ai-quick-actions": ThunderstormQuickActionsSettingsPage.categoryID,
-        "droplet-thunderstorm-ai-custom-actions": ThunderstormQuickActionsSettingsPage.categoryID,
-        "droplet-thunderstorm-ai-translation": ThunderstormQuickActionsSettingsPage.categoryID,
-        "droplet-thunderstorm-meetings": meetings,
-        "droplet-thunderstorm-meetings-join-card": meetings,
-        "droplet-thunderstorm-meetings-calendars": meetings,
-        "droplet-thunderstorm-meetings-joining": meetings,
-        "droplet-thunderstorm-meetings-auto-join": meetings,
-        "droplet-thunderstorm-meetings-notch": meetings,
-        "droplet-thunderstorm-camera-mirror": meetings,
-        "droplet-thunderstorm-window-switcher": navigation,
-        "droplet-thunderstorm-menu-apple": navigation,
-        "droplet-thunderstorm-menu-apps": navigation,
-        "droplet-thunderstorm-backup": "backup",
-        "droplet-thunderstorm-raycast-import": "backup",
-        "droplet-thunderstorm-backup-mirror": "backup",
+        "droplet-vela-system-commands": "results",
+        "droplet-vela-suggestions": "results",
+        "droplet-vela-app-folders": "results",
+        "droplet-vela-left-out": files,
+        "droplet-vela-reset-ranking": "results",
+        "droplet-vela-hidden-items": "aliases",
+        "droplet-vela-interface-size": general,
+        "droplet-vela-transparency": general,
+        "droplet-vela-appearance": general,
+        "droplet-vela-open-on": general,
+        "droplet-vela-favorites-strip": general,
+        "droplet-vela-escape-key": general,
+        "droplet-vela-return-to-root": general,
+        "droplet-vela-keyboard-while-searching": general,
+        "droplet-vela-open-with": general,
+        "droplet-vela-fallbacks": fallbacks,
+        "droplet-vela-fallback-learning": fallbacks,
+        "droplet-vela-web-return": fallbacks,
+        "droplet-vela-web-answers": fallbacks,
+        "droplet-vela-google-page": fallbacks,
+        "droplet-vela-snippet-expansion": "snippets",
+        "droplet-vela-snippet-delimiter": "snippets",
+        "droplet-vela-snippets-folder": "snippets",
+        "droplet-vela-shell-commands": "scripts",
+        "droplet-vela-shell-setup": "scripts",
+        "droplet-vela-custom-commands": "scripts",
+        "droplet-vela-import-scripts": "scripts",
+        "droplet-vela-inline-scripts": "scripts",
+        "droplet-vela-extensions-enabled": extensions,
+        "droplet-vela-extension-updates": extensions,
+        "droplet-vela-extension-menu-bar": extensions,
+        "droplet-vela-extension-developer": extensions,
+        "droplet-vela-window-commands": "windows",
+        "droplet-vela-window-repeat": "windows",
+        "droplet-vela-window-gap": "windows",
+        "droplet-vela-window-spaces": "windows",
+        "droplet-vela-window-layouts": "windows",
+        "droplet-vela-workspaces": "windows",
+        "droplet-vela-return-copies": clipboard,
+        "droplet-vela-clipboard-text": clipboard,
+        "droplet-vela-clipboard-history": clipboard,
+        "droplet-vela-searched-folders": files,
+        "droplet-vela-file-contents": files,
+        "droplet-vela-recognized-text": files,
+        "droplet-vela-ai-enabled": VelaAISettingsPage.categoryID,
+        "droplet-vela-ai-models": VelaAISettingsPage.categoryID,
+        "droplet-vela-ai-providers": VelaAISettingsPage.categoryID,
+        "droplet-vela-ai-command-line": VelaAISettingsPage.categoryID,
+        "droplet-vela-ai-chats": VelaAISettingsPage.categoryID,
+        "droplet-vela-ai-instructions": VelaAISettingsPage.categoryID,
+        "droplet-vela-ai-web-search": VelaAISettingsPage.categoryID,
+        "droplet-vela-ai-mcp": VelaAISettingsPage.categoryID,
+        "droplet-vela-ai-quick-actions": VelaQuickActionsSettingsPage.categoryID,
+        "droplet-vela-ai-custom-actions": VelaQuickActionsSettingsPage.categoryID,
+        "droplet-vela-ai-translation": VelaQuickActionsSettingsPage.categoryID,
+        "droplet-vela-meetings": meetings,
+        "droplet-vela-meetings-join-card": meetings,
+        "droplet-vela-meetings-calendars": meetings,
+        "droplet-vela-meetings-joining": meetings,
+        "droplet-vela-meetings-auto-join": meetings,
+        "droplet-vela-meetings-notch": meetings,
+        "droplet-vela-camera-mirror": meetings,
+        "droplet-vela-window-switcher": navigation,
+        "droplet-vela-menu-apple": navigation,
+        "droplet-vela-menu-apps": navigation,
+        "droplet-vela-backup": "backup",
+        "droplet-vela-raycast-import": "backup",
+        "droplet-vela-backup-mirror": "backup",
     ]
 
     static func category(forSearchAnchor id: String) -> VelaSettingsCategory? {
@@ -165,41 +165,41 @@ enum ThunderstormSettingsPages {
 
     /// The Extensions page searches the store from the toolbar.
     static func toolbar(id: String) -> AnyView? {
-        id == extensions ? AnyView(ThunderstormExtensionStoreToolbar()) : nil
+        id == extensions ? AnyView(VelaExtensionStoreToolbar()) : nil
     }
 
     static func page(id: String) -> AnyView? {
-        if let page = ThunderstormAISettingsPage.page(id: id) { return page }
-        if let page = ThunderstormQuickActionsSettingsPage.page(id: id) { return page }
+        if let page = VelaAISettingsPage.page(id: id) { return page }
+        if let page = VelaQuickActionsSettingsPage.page(id: id) { return page }
         if id.hasPrefix("extension:") {
-            return AnyView(ThunderstormInstalledExtensionPage(extensionID: String(id.dropFirst("extension:".count))))
+            return AnyView(VelaInstalledExtensionPage(extensionID: String(id.dropFirst("extension:".count))))
         }
         if let uuid = entryID(id, prefix: "quicklink:") {
-            return AnyView(ThunderstormQuicklinkPage(id: uuid))
+            return AnyView(VelaQuicklinkPage(id: uuid))
         }
         if let uuid = entryID(id, prefix: "snippet:") {
-            return AnyView(ThunderstormSnippetPage(id: uuid))
+            return AnyView(VelaSnippetPage(id: uuid))
         }
-        if let uuid = entryID(id, prefix: ThunderstormShellCommandSettingsLink.pagePrefix) {
-            return AnyView(ThunderstormShellCommandPage(id: uuid))
+        if let uuid = entryID(id, prefix: VelaShellCommandSettingsLink.pagePrefix) {
+            return AnyView(VelaShellCommandPage(id: uuid))
         }
-        if id == ThunderstormBackupImportPage.pageID { return AnyView(ThunderstormBackupImportPage()) }
+        if id == VelaBackupImportPage.pageID { return AnyView(VelaBackupImportPage()) }
         switch id {
-        case "results": return AnyView(ThunderstormSearchSourcesSettingsSection())
-        case "systemPages": return AnyView(ThunderstormSystemSettingsPagesSection())
-        case "aliases": return AnyView(ThunderstormAppAliasSettingsSection())
-        case extensions: return AnyView(ThunderstormExtensionsSettingsPage())
-        case "quicklinks": return AnyView(ThunderstormQuicklinksPage())
-        case "snippets": return AnyView(ThunderstormSnippetsPage())
-        case "scripts": return AnyView(ThunderstormFoldersPage())
-        case "backup": return AnyView(ThunderstormBackupPage())
-        case general: return AnyView(ThunderstormGeneralSettingsPage())
-        case fallbacks: return AnyView(ThunderstormFallbacksSettingsPage())
-        case "windows": return AnyView(ThunderstormWindowSettingsPage())
-        case clipboard: return AnyView(ThunderstormClipboardSettingsPage())
-        case files: return AnyView(ThunderstormFileSearchSettingsPage())
-        case meetings: return AnyView(ThunderstormMeetingsSettingsPage())
-        case navigation: return AnyView(ThunderstormNavigationSettingsPage())
+        case "results": return AnyView(VelaSearchSourcesSettingsSection())
+        case "systemPages": return AnyView(VelaSystemSettingsPagesSection())
+        case "aliases": return AnyView(VelaAppAliasSettingsSection())
+        case extensions: return AnyView(VelaExtensionsSettingsPage())
+        case "quicklinks": return AnyView(VelaQuicklinksPage())
+        case "snippets": return AnyView(VelaSnippetsPage())
+        case "scripts": return AnyView(VelaFoldersPage())
+        case "backup": return AnyView(VelaBackupPage())
+        case general: return AnyView(VelaGeneralSettingsPage())
+        case fallbacks: return AnyView(VelaFallbacksSettingsPage())
+        case "windows": return AnyView(VelaWindowSettingsPage())
+        case clipboard: return AnyView(VelaClipboardSettingsPage())
+        case files: return AnyView(VelaFileSearchSettingsPage())
+        case meetings: return AnyView(VelaMeetingsSettingsPage())
+        case navigation: return AnyView(VelaNavigationSettingsPage())
         default: return nil
         }
     }
@@ -211,10 +211,10 @@ enum ThunderstormSettingsPages {
 }
 
 /// Settings links route into Allie's existing Vela settings navigation.
-struct ThunderstormSettingsCategoryLinks: View {
+struct VelaSettingsCategoryLinks: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(ThunderstormSettingsPages.categories) { category in
+            ForEach(VelaSettingsPages.categories) { category in
                 Button {
                     AppDelegate.openVelaSettingsPage(pageID: category.id, title: category.title)
                 } label: {

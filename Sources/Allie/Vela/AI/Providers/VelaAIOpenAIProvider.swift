@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIOpenAIProvider.swift
+//  VelaAIOpenAIProvider.swift
 //  Droppy
 //
 //  Two wires from OpenAI's public API reference:
@@ -17,22 +17,22 @@ import DroppyKit
 import Foundation
 
 /// Every provider streams the same events for the same messages.
-protocol ThunderstormAIProviderClient: Sendable {
-    func stream(model: String, messages: [ThunderstormAIMessage], options: ThunderstormAIOptions) -> AsyncThrowingStream<ThunderstormAIStreamEvent, Error>
+protocol VelaAIProviderClient: Sendable {
+    func stream(model: String, messages: [VelaAIMessage], options: VelaAIOptions) -> AsyncThrowingStream<VelaAIStreamEvent, Error>
 }
 
-extension ThunderstormAIProviderClient {
+extension VelaAIProviderClient {
     /// Runs `body` as the stream's producer; cancelling the consumer cancels it.
     func makeStream(
-        _ body: @escaping @Sendable (AsyncThrowingStream<ThunderstormAIStreamEvent, Error>.Continuation) async throws -> Void
-    ) -> AsyncThrowingStream<ThunderstormAIStreamEvent, Error> {
+        _ body: @escaping @Sendable (AsyncThrowingStream<VelaAIStreamEvent, Error>.Continuation) async throws -> Void
+    ) -> AsyncThrowingStream<VelaAIStreamEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     try await body(continuation)
                     continuation.finish()
                 } catch {
-                    continuation.finish(throwing: ThunderstormAIHTTP.translate(error))
+                    continuation.finish(throwing: VelaAIHTTP.translate(error))
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
@@ -40,7 +40,7 @@ extension ThunderstormAIProviderClient {
     }
 }
 
-enum ThunderstormAIDataURL {
+enum VelaAIDataURL {
     static func make(mimeType: String, data: Data) -> String {
         "data:" + mimeType + ";base64," + data.base64EncodedString()
     }
@@ -48,41 +48,41 @@ enum ThunderstormAIDataURL {
 
 // MARK: - OpenAI (Responses)
 
-struct ThunderstormAIOpenAIResponsesClient: ThunderstormAIProviderClient {
+struct VelaAIOpenAIResponsesClient: VelaAIProviderClient {
     let baseURL: String
     let apiKey: String
     let providerName: String
-    let capabilities: ThunderstormAICapabilities
+    let capabilities: VelaAICapabilities
 
-    func stream(model: String, messages: [ThunderstormAIMessage], options: ThunderstormAIOptions) -> AsyncThrowingStream<ThunderstormAIStreamEvent, Error> {
+    func stream(model: String, messages: [VelaAIMessage], options: VelaAIOptions) -> AsyncThrowingStream<VelaAIStreamEvent, Error> {
         makeStream { continuation in
             let body = requestBody(model: model, messages: messages, options: options)
-            let request = ThunderstormAIHTTP.request(
-                try ThunderstormAIHTTP.url(baseURL, "/responses"),
+            let request = VelaAIHTTP.request(
+                try VelaAIHTTP.url(baseURL, "/responses"),
                 headers: ["Authorization": "Bearer " + apiKey, "Accept": "text/event-stream"],
                 json: body
             )
-            var finish = ThunderstormAIFinish()
+            var finish = VelaAIFinish()
             var sawToolCall = false
-            for try await event in ThunderstormAIHTTP.events(request, providerName: providerName) {
+            for try await event in VelaAIHTTP.events(request, providerName: providerName) {
                 switch event["type"]?.string ?? "" {
                 case "response.output_text.delta":
                     if let delta = event["delta"]?.string { continuation.yield(.text(delta)) }
                 case "response.reasoning_summary_text.delta":
                     if let delta = event["delta"]?.string { continuation.yield(.reasoning(delta)) }
                 case "response.reasoning_summary_part.added":
-                    if (event["summary_index"]?.thunderstormAIInt ?? 0) > 0 { continuation.yield(.reasoning("\n\n")) }
+                    if (event["summary_index"]?.velaAIInt ?? 0) > 0 { continuation.yield(.reasoning("\n\n")) }
                 case "response.output_text.annotation.added":
                     let annotation = event["annotation"]
                     if annotation?["type"]?.string == "url_citation", let url = annotation?["url"]?.string {
-                        continuation.yield(.source(ThunderstormAISource(title: annotation?["title"]?.string ?? url, url: url)))
+                        continuation.yield(.source(VelaAISource(title: annotation?["title"]?.string ?? url, url: url)))
                     }
                 case "response.output_item.done":
                     let item = event["item"]
                     switch item?["type"]?.string {
                     case "function_call":
                         sawToolCall = true
-                        continuation.yield(.toolCall(ThunderstormAIToolCall(
+                        continuation.yield(.toolCall(VelaAIToolCall(
                             id: item?["call_id"]?.string ?? UUID().uuidString,
                             name: item?["name"]?.string ?? "",
                             arguments: item?["arguments"]?.string ?? "{}"
@@ -94,8 +94,8 @@ struct ThunderstormAIOpenAIResponsesClient: ThunderstormAIProviderClient {
                     }
                 case "response.completed", "response.incomplete":
                     let response = event["response"]
-                    finish.inputTokens = response?["usage"]?["input_tokens"]?.thunderstormAIInt
-                    finish.outputTokens = response?["usage"]?["output_tokens"]?.thunderstormAIInt
+                    finish.inputTokens = response?["usage"]?["input_tokens"]?.velaAIInt
+                    finish.outputTokens = response?["usage"]?["output_tokens"]?.velaAIInt
                     if response?["incomplete_details"]?["reason"]?.string == "max_output_tokens" {
                         finish.reason = .maxTokens
                     } else if response?["incomplete_details"]?["reason"]?.string == "content_filter" {
@@ -103,10 +103,10 @@ struct ThunderstormAIOpenAIResponsesClient: ThunderstormAIProviderClient {
                     }
                 case "response.failed":
                     let message = event["response"]?["error"]?["message"]?.string ?? String(localized: "\(providerName) could not answer.")
-                    throw ThunderstormAIError(kind: .provider, message: message)
+                    throw VelaAIError(kind: .provider, message: message)
                 case "error":
                     let message = event["message"]?.string ?? event["error"]?["message"]?.string ?? String(localized: "\(providerName) could not answer.")
-                    throw ThunderstormAIError(kind: .provider, message: message)
+                    throw VelaAIError(kind: .provider, message: message)
                 default:
                     break
                 }
@@ -116,12 +116,12 @@ struct ThunderstormAIOpenAIResponsesClient: ThunderstormAIProviderClient {
         }
     }
 
-    private func requestBody(model: String, messages: [ThunderstormAIMessage], options: ThunderstormAIOptions) -> ThunderstormJSON {
-        var input: [ThunderstormJSON] = []
+    private func requestBody(model: String, messages: [VelaAIMessage], options: VelaAIOptions) -> VelaJSON {
+        var input: [VelaJSON] = []
         for message in messages {
             switch message.role {
             case .user:
-                var content: [ThunderstormJSON] = []
+                var content: [VelaJSON] = []
                 var text = message.text
                 for attachment in message.attachments {
                     switch attachment.kind {
@@ -129,7 +129,7 @@ struct ThunderstormAIOpenAIResponsesClient: ThunderstormAIProviderClient {
                         if let data = attachment.data() {
                             content.append(.object([
                                 "type": .string("input_image"),
-                                "image_url": .string(ThunderstormAIDataURL.make(mimeType: attachment.mimeType, data: data)),
+                                "image_url": .string(VelaAIDataURL.make(mimeType: attachment.mimeType, data: data)),
                             ]))
                         }
                     case .pdf where capabilities.contains(.pdfs):
@@ -137,7 +137,7 @@ struct ThunderstormAIOpenAIResponsesClient: ThunderstormAIProviderClient {
                             content.append(.object([
                                 "type": .string("input_file"),
                                 "filename": .string(attachment.name),
-                                "file_data": .string(ThunderstormAIDataURL.make(mimeType: "application/pdf", data: data)),
+                                "file_data": .string(VelaAIDataURL.make(mimeType: "application/pdf", data: data)),
                             ]))
                         }
                     default:
@@ -167,7 +167,7 @@ struct ThunderstormAIOpenAIResponsesClient: ThunderstormAIProviderClient {
             }
         }
 
-        var body: [String: ThunderstormJSON] = [
+        var body: [String: VelaJSON] = [
             "model": .string(model),
             "input": .array(input),
             "stream": .bool(true),
@@ -177,7 +177,7 @@ struct ThunderstormAIOpenAIResponsesClient: ThunderstormAIProviderClient {
             body["instructions"] = .string(system)
         }
         if capabilities.contains(.reasoningEffort) {
-            var reasoning: [String: ThunderstormJSON] = ["summary": .string("auto")]
+            var reasoning: [String: VelaJSON] = ["summary": .string("auto")]
             if options.reasoningEffort != .automatic {
                 reasoning["effort"] = .string(options.reasoningEffort.rawValue)
             }
@@ -188,7 +188,7 @@ struct ThunderstormAIOpenAIResponsesClient: ThunderstormAIProviderClient {
         if let maxTokens = options.maxOutputTokens {
             body["max_output_tokens"] = .number(Double(maxTokens))
         }
-        var tools: [ThunderstormJSON] = options.tools.map { tool in
+        var tools: [VelaJSON] = options.tools.map { tool in
             .object([
                 "type": .string("function"),
                 "name": .string(tool.name),
@@ -206,15 +206,15 @@ struct ThunderstormAIOpenAIResponsesClient: ThunderstormAIProviderClient {
 
 // MARK: - Chat Completions (OpenRouter, compatible servers)
 
-struct ThunderstormAIChatCompletionsClient: ThunderstormAIProviderClient {
+struct VelaAIChatCompletionsClient: VelaAIProviderClient {
     let baseURL: String
     let apiKey: String?
     let providerName: String
-    let capabilities: ThunderstormAICapabilities
+    let capabilities: VelaAICapabilities
     /// OpenRouter's own fields: its web plugin and reasoning switch.
     let isOpenRouter: Bool
 
-    func stream(model: String, messages: [ThunderstormAIMessage], options: ThunderstormAIOptions) -> AsyncThrowingStream<ThunderstormAIStreamEvent, Error> {
+    func stream(model: String, messages: [VelaAIMessage], options: VelaAIOptions) -> AsyncThrowingStream<VelaAIStreamEvent, Error> {
         makeStream { continuation in
             var headers = ["Accept": "text/event-stream"]
             if let apiKey, !apiKey.isEmpty { headers["Authorization"] = "Bearer " + apiKey }
@@ -222,22 +222,22 @@ struct ThunderstormAIChatCompletionsClient: ThunderstormAIProviderClient {
                 headers["HTTP-Referer"] = "https://getdroppy.app"
                 headers["X-Title"] = "Droppy"
             }
-            let request = ThunderstormAIHTTP.request(
-                try ThunderstormAIHTTP.url(baseURL, "/chat/completions"),
+            let request = VelaAIHTTP.request(
+                try VelaAIHTTP.url(baseURL, "/chat/completions"),
                 headers: headers,
                 json: requestBody(model: model, messages: messages, options: options)
             )
-            var finish = ThunderstormAIFinish()
+            var finish = VelaAIFinish()
             var calls: [Int: (id: String, name: String, arguments: String)] = [:]
-            var splitter = ThunderstormAIThinkTagSplitter()
+            var splitter = VelaAIThinkTagSplitter()
             var searched = false
-            for try await chunk in ThunderstormAIHTTP.events(request, providerName: providerName) {
+            for try await chunk in VelaAIHTTP.events(request, providerName: providerName) {
                 if let message = chunk["error"]?["message"]?.string {
-                    throw ThunderstormAIError(kind: .provider, message: message)
+                    throw VelaAIError(kind: .provider, message: message)
                 }
                 if let usage = chunk["usage"], !usage.isNull {
-                    finish.inputTokens = usage["prompt_tokens"]?.thunderstormAIInt
-                    finish.outputTokens = usage["completion_tokens"]?.thunderstormAIInt
+                    finish.inputTokens = usage["prompt_tokens"]?.velaAIInt
+                    finish.outputTokens = usage["completion_tokens"]?.velaAIInt
                 }
                 guard let choice = chunk["choices"]?.array?.first else { continue }
                 let delta = choice["delta"]
@@ -255,10 +255,10 @@ struct ThunderstormAIChatCompletionsClient: ThunderstormAIProviderClient {
                         searched = true
                         continuation.yield(.webSearch(query: nil))
                     }
-                    continuation.yield(.source(ThunderstormAISource(title: citation["title"]?.string ?? url, url: url)))
+                    continuation.yield(.source(VelaAISource(title: citation["title"]?.string ?? url, url: url)))
                 }
                 for call in delta?["tool_calls"]?.array ?? [] {
-                    let index = call["index"]?.thunderstormAIInt ?? 0
+                    let index = call["index"]?.velaAIInt ?? 0
                     var entry = calls[index] ?? (id: "", name: "", arguments: "")
                     if let id = call["id"]?.string, !id.isEmpty { entry.id = id }
                     if let name = call["function"]?["name"]?.string { entry.name += name }
@@ -277,7 +277,7 @@ struct ThunderstormAIChatCompletionsClient: ThunderstormAIProviderClient {
             }
             for index in calls.keys.sorted() {
                 guard let call = calls[index], !call.name.isEmpty else { continue }
-                continuation.yield(.toolCall(ThunderstormAIToolCall(
+                continuation.yield(.toolCall(VelaAIToolCall(
                     id: call.id.isEmpty ? "call_\(index)" : call.id,
                     name: call.name,
                     arguments: call.arguments.isEmpty ? "{}" : call.arguments
@@ -288,15 +288,15 @@ struct ThunderstormAIChatCompletionsClient: ThunderstormAIProviderClient {
         }
     }
 
-    private func requestBody(model: String, messages: [ThunderstormAIMessage], options: ThunderstormAIOptions) -> ThunderstormJSON {
-        var list: [ThunderstormJSON] = []
+    private func requestBody(model: String, messages: [VelaAIMessage], options: VelaAIOptions) -> VelaJSON {
+        var list: [VelaJSON] = []
         if let system = options.systemPrompt, !system.isEmpty {
             list.append(.object(["role": .string("system"), "content": .string(system)]))
         }
         for message in messages {
             switch message.role {
             case .user:
-                var parts: [ThunderstormJSON] = []
+                var parts: [VelaJSON] = []
                 var text = message.text
                 for attachment in message.attachments {
                     switch attachment.kind {
@@ -304,7 +304,7 @@ struct ThunderstormAIChatCompletionsClient: ThunderstormAIProviderClient {
                         if let data = attachment.data() {
                             parts.append(.object([
                                 "type": .string("image_url"),
-                                "image_url": .object(["url": .string(ThunderstormAIDataURL.make(mimeType: attachment.mimeType, data: data))]),
+                                "image_url": .object(["url": .string(VelaAIDataURL.make(mimeType: attachment.mimeType, data: data))]),
                             ]))
                         }
                     case .pdf where capabilities.contains(.pdfs) && isOpenRouter:
@@ -313,7 +313,7 @@ struct ThunderstormAIChatCompletionsClient: ThunderstormAIProviderClient {
                                 "type": .string("file"),
                                 "file": .object([
                                     "filename": .string(attachment.name),
-                                    "file_data": .string(ThunderstormAIDataURL.make(mimeType: "application/pdf", data: data)),
+                                    "file_data": .string(VelaAIDataURL.make(mimeType: "application/pdf", data: data)),
                                 ]),
                             ]))
                         }
@@ -329,7 +329,7 @@ struct ThunderstormAIChatCompletionsClient: ThunderstormAIProviderClient {
                     list.append(.object(["role": .string("user"), "content": .array(parts)]))
                 }
             case .assistant:
-                var entry: [String: ThunderstormJSON] = [
+                var entry: [String: VelaJSON] = [
                     "role": .string("assistant"),
                     "content": message.text.isEmpty && !message.toolCalls.isEmpty ? .null : .string(message.text),
                 ]
@@ -352,7 +352,7 @@ struct ThunderstormAIChatCompletionsClient: ThunderstormAIProviderClient {
             }
         }
 
-        var body: [String: ThunderstormJSON] = [
+        var body: [String: VelaJSON] = [
             "model": .string(model),
             "messages": .array(list),
             "stream": .bool(true),
@@ -374,7 +374,7 @@ struct ThunderstormAIChatCompletionsClient: ThunderstormAIProviderClient {
         }
         if isOpenRouter {
             if capabilities.contains(.reasoningEffort) {
-                var reasoning: [String: ThunderstormJSON] = [:]
+                var reasoning: [String: VelaJSON] = [:]
                 if options.reasoningEffort != .automatic { reasoning["effort"] = .string(options.reasoningEffort.rawValue) }
                 body["reasoning"] = .object(reasoning)
             }
@@ -391,7 +391,7 @@ struct ThunderstormAIChatCompletionsClient: ThunderstormAIProviderClient {
 /// Splits text that carries its reasoning between <think> and </think>
 /// (what local reasoning models do) into reasoning and answer, across
 /// chunk boundaries.
-struct ThunderstormAIThinkTagSplitter: Sendable {
+struct VelaAIThinkTagSplitter: Sendable {
     struct Piece: Sendable {
         let text: String
         let isReasoning: Bool

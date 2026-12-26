@@ -1,10 +1,10 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormRowActions.swift
+//  VelaRowActions.swift
 //  Droppy
 //
 //  ⌘K actions a feature adds to launcher rows without editing the model's
-//  menu builder (`ThunderstormSearchModel.actionMenuItems(for:)`). Each
+//  menu builder (`VelaSearchModel.actionMenuItems(for:)`). Each
 //  contributor says where its rows go, and may withdraw standard actions
 //  that do not fit a row, such as the file actions on an app bundle.
 //
@@ -12,7 +12,7 @@ import DroppyKit
 import Foundation
 
 /// Where a contributor's actions sit in a row's ⌘K menu.
-enum ThunderstormRowActionPlacement: Int, CaseIterable, Sendable {
+enum VelaRowActionPlacement: Int, CaseIterable, Sendable {
     /// Right after Open, Browse, Show in Finder and the other ways to open
     /// or look at the row.
     case primary
@@ -26,13 +26,13 @@ enum ThunderstormRowActionPlacement: Int, CaseIterable, Sendable {
 }
 
 @MainActor
-enum ThunderstormRowActions {
-    typealias Contributor = @MainActor (ThunderstormSearchResult, ThunderstormSearchModel) -> [ThunderstormMenuItem]
-    typealias Suppressor = @MainActor (ThunderstormSearchResult) -> Set<String>
+enum VelaRowActions {
+    typealias Contributor = @MainActor (VelaSearchResult, VelaSearchModel) -> [VelaMenuItem]
+    typealias Suppressor = @MainActor (VelaSearchResult) -> Set<String>
 
     private struct Registration {
         let id: String
-        let placement: ThunderstormRowActionPlacement
+        let placement: VelaRowActionPlacement
         let make: Contributor
     }
 
@@ -45,7 +45,7 @@ enum ThunderstormRowActions {
     /// set `startsSection` when it opens a new group.
     static func register(
         id: String,
-        placement: ThunderstormRowActionPlacement,
+        placement: VelaRowActionPlacement,
         _ make: @escaping Contributor
     ) {
         contributors.removeAll { $0.id == id }
@@ -61,17 +61,17 @@ enum ThunderstormRowActions {
     /// Every contributed action for `result` at `placement`, in registration
     /// order.
     static func items(
-        at placement: ThunderstormRowActionPlacement,
-        for result: ThunderstormSearchResult,
-        model: ThunderstormSearchModel
-    ) -> [ThunderstormMenuItem] {
+        at placement: VelaRowActionPlacement,
+        for result: VelaSearchResult,
+        model: VelaSearchModel
+    ) -> [VelaMenuItem] {
         contributors
             .filter { $0.placement == placement }
             .flatMap { $0.make(result, model) }
     }
 
     /// The menu item ids no row of this kind should offer.
-    static func suppressedIDs(for result: ThunderstormSearchResult) -> Set<String> {
+    static func suppressedIDs(for result: VelaSearchResult) -> Set<String> {
         suppressors.reduce(into: Set<String>()) { $0.formUnion($1.suppress(result)) }
     }
 }

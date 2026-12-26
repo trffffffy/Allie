@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionDeveloper.swift
+//  VelaExtensionDeveloper.swift
 //  Droppy
 //
 //  Developer mode for extensions, behind its switch on the Extensions page:
@@ -30,8 +30,8 @@ import Foundation
 import OSLog
 
 @MainActor
-final class ThunderstormExtensionDeveloper: ObservableObject {
-    static let shared = ThunderstormExtensionDeveloper()
+final class VelaExtensionDeveloper: ObservableObject {
+    static let shared = VelaExtensionDeveloper()
 
     struct LinkedFolder: Codable, Identifiable, Hashable {
         var id: String { path }
@@ -73,7 +73,7 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
     /// Staging folders an interrupted build left behind.
     @Published private(set) var leftovers: [URL] = []
 
-    private static let file = ThunderstormJSONFile<StoredFile>(name: "ExtensionDeveloper.json")
+    private static let file = VelaJSONFile<StoredFile>(name: "ExtensionDeveloper.json")
     /// esbuild, pinned: the bundler a source build uses.
     private static let esbuildVersion = "0.24.2"
     /// The linked folders' file events, while developer mode is on.
@@ -87,7 +87,7 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
     private var signatures: [String: Double] = [:]
     private var activeBuilds = 0
     private var observers: [NSObjectProtocol] = []
-    private let log = Logger(subsystem: "app.getdroppy.Droppy", category: "thunderstorm-extensions")
+    private let log = Logger(subsystem: "app.getdroppy.Droppy", category: "vela-extensions")
 
     private init() {
         let stored = Self.file.load() ?? StoredFile()
@@ -98,33 +98,33 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
     // MARK: - Places
 
     nonisolated static var buildsDirectory: URL {
-        ThunderstormExtensionRuntime.baseDirectory.appendingPathComponent("Builds", isDirectory: true)
+        VelaExtensionRuntime.baseDirectory.appendingPathComponent("Builds", isDirectory: true)
     }
 
     nonisolated static var stagingDirectory: URL {
-        ThunderstormExtensionRuntime.baseDirectory.appendingPathComponent("Staging", isDirectory: true)
+        VelaExtensionRuntime.baseDirectory.appendingPathComponent("Staging", isDirectory: true)
     }
 
     nonisolated static var registriesDirectory: URL {
-        ThunderstormExtensionRuntime.baseDirectory.appendingPathComponent("Registries", isDirectory: true)
+        VelaExtensionRuntime.baseDirectory.appendingPathComponent("Registries", isDirectory: true)
     }
 
     nonisolated static var buildToolsDirectory: URL {
-        ThunderstormExtensionRuntime.runtimeDirectory.appendingPathComponent("build-tools", isDirectory: true)
+        VelaExtensionRuntime.runtimeDirectory.appendingPathComponent("build-tools", isDirectory: true)
     }
 
     // MARK: - Lifecycle
 
-    /// From `ThunderstormBootstrap`: watches the linked folders while
+    /// From `VelaBootstrap`: watches the linked folders while
     /// developer mode is on.
     func start() {
         guard observers.isEmpty else { return }
         observers.append(NotificationCenter.default.addObserver(
-            forName: ThunderstormExtensionConfiguration.didChange,
+            forName: VelaExtensionConfiguration.didChange,
             object: nil,
             queue: .main
         ) { _ in
-            withMainThreadIsolation { ThunderstormExtensionDeveloper.shared.updateWatching() }
+            withMainThreadIsolation { VelaExtensionDeveloper.shared.updateWatching() }
         })
         updateWatching()
     }
@@ -133,7 +133,7 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
     /// and there are folders, coalesced to a second; nothing runs while
     /// nothing changes. Follows the folder list as it changes.
     private func updateWatching() {
-        let paths = ThunderstormExtensionConfiguration.shared.isDeveloperMode ? folders.map(\.path) : []
+        let paths = VelaExtensionConfiguration.shared.isDeveloperMode ? folders.map(\.path) : []
         guard paths != watchedPaths else { return }
         stopWatching()
         watchedPaths = paths
@@ -173,7 +173,7 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
                 }
             }
             guard matters else { return }
-            withMainThreadIsolation { ThunderstormExtensionDeveloper.shared.foldersChanged() }
+            withMainThreadIsolation { VelaExtensionDeveloper.shared.foldersChanged() }
         }
         guard let stream = FSEventStreamCreate(
             kCFAllocatorDefault,
@@ -207,30 +207,30 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
     /// The linked folders as installed extensions, while developer mode is
     /// on. Read from disk, so the store can ask before anything else is set
     /// up.
-    static func linkedExtensions() -> [ThunderstormInstalledExtension] {
-        guard UserDefaults.standard.bool(forKey: ThunderstormExtensionConfiguration.developerModeKey) else { return [] }
+    static func linkedExtensions() -> [VelaInstalledExtension] {
+        guard UserDefaults.standard.bool(forKey: VelaExtensionConfiguration.developerModeKey) else { return [] }
         let decoder = JSONDecoder()
-        return (file.load()?.folders ?? []).compactMap { folder -> ThunderstormInstalledExtension? in
+        return (file.load()?.folders ?? []).compactMap { folder -> VelaInstalledExtension? in
             let source = URL(fileURLWithPath: folder.path, isDirectory: true)
             guard let manifest = manifest(in: source, decoder: decoder) else { return nil }
             let id = "dev." + manifest.name
             let directory = folder.isSource ? buildsDirectory.appendingPathComponent(id, isDirectory: true) : source
             guard FileManager.default.fileExists(atPath: directory.appendingPathComponent("package.json").path) else { return nil }
             let built = folder.isSource ? (self.manifest(in: directory, decoder: decoder) ?? manifest) : manifest
-            var installedExtension = ThunderstormInstalledExtension(id: id, directory: directory, manifest: built, listing: nil)
+            var installedExtension = VelaInstalledExtension(id: id, directory: directory, manifest: built, listing: nil)
             installedExtension.isDevelopment = true
             installedExtension.sourceFolder = source
             return installedExtension
         }
     }
 
-    nonisolated private static func manifest(in folder: URL, decoder: JSONDecoder = JSONDecoder()) -> ThunderstormExtensionManifest? {
+    nonisolated private static func manifest(in folder: URL, decoder: JSONDecoder = JSONDecoder()) -> VelaExtensionManifest? {
         guard let data = try? Data(contentsOf: folder.appendingPathComponent("package.json")) else { return nil }
-        return try? decoder.decode(ThunderstormExtensionManifest.self, from: data)
+        return try? decoder.decode(VelaExtensionManifest.self, from: data)
     }
 
     /// Whether every command's compiled script sits beside `package.json`.
-    nonisolated private static func isBuilt(_ folder: URL, _ manifest: ThunderstormExtensionManifest) -> Bool {
+    nonisolated private static func isBuilt(_ folder: URL, _ manifest: VelaExtensionManifest) -> Bool {
         !manifest.commands.isEmpty && manifest.commands.allSatisfy {
             FileManager.default.fileExists(atPath: folder.appendingPathComponent($0.name + ".js").path)
         }
@@ -272,12 +272,12 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
         if isSource {
             await buildLinked(url)
         } else {
-            ThunderstormExtensionStore.shared.reload()
+            VelaExtensionStore.shared.reload()
         }
     }
 
     /// Stops running a linked folder. The folder itself is not touched.
-    func unlink(_ installedExtension: ThunderstormInstalledExtension) {
+    func unlink(_ installedExtension: VelaInstalledExtension) {
         guard let source = installedExtension.sourceFolder else { return }
         unlink(path: source.path)
     }
@@ -293,18 +293,18 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
         }
         persist()
         updateWatching()
-        ThunderstormExtensionStore.shared.reload()
+        VelaExtensionStore.shared.reload()
     }
 
     /// A linked folder's commands lose their aliases, hotkeys, favourites,
     /// hidden states and learned ranking when the folder is unlinked. The
     /// entry store keeps them while developer mode is off or the folder
-    /// cannot be read (`ThunderstormEntryStore.pruneRemovedLibraryEntries`),
+    /// cannot be read (`VelaEntryStore.pruneRemovedLibraryEntries`),
     /// so unlinking is where they go. Read before the link and its build are.
     private func forgetEntries(ofLinkedFolderAt path: String) {
         let extensionID: String
         let commandNames: [String]
-        if let linked = ThunderstormExtensionStore.shared.installed.first(where: {
+        if let linked = VelaExtensionStore.shared.installed.first(where: {
             $0.isDevelopment && $0.sourceFolder?.path == path
         }) {
             extensionID = linked.id
@@ -316,9 +316,9 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
             return
         }
         for name in commandNames {
-            let entryID = ThunderstormEntryID.command("extension:" + extensionID + "/" + name)
-            ThunderstormEntryStore.shared.forget(entryID)
-            ThunderstormUsageStore.shared.forget(identifiers: [entryID])
+            let entryID = VelaEntryID.command("extension:" + extensionID + "/" + name)
+            VelaEntryStore.shared.forget(entryID)
+            VelaUsageStore.shared.forget(identifiers: [entryID])
         }
     }
 
@@ -329,7 +329,7 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
         do {
             try await build(source: url, into: Self.buildsDirectory.appendingPathComponent("dev." + manifest.name, isDirectory: true))
             buildStates[url.path] = nil
-            ThunderstormExtensionStore.shared.reload()
+            VelaExtensionStore.shared.reload()
         } catch {
             buildStates[url.path] = .failed(Self.message(error))
         }
@@ -343,7 +343,7 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
             for folder in current {
                 let url = URL(fileURLWithPath: folder.path)
                 let signature = await Self.signature(of: url)
-                guard ThunderstormExtensionConfiguration.shared.isDeveloperMode,
+                guard VelaExtensionConfiguration.shared.isDeveloperMode,
                       self.folders.contains(folder) else { continue }
                 guard let previous = self.signatures[folder.path] else {
                     self.signatures[folder.path] = signature
@@ -355,13 +355,13 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
                     guard self.buildStates[folder.path] != .building else { continue }
                     await self.buildLinked(url)
                 } else {
-                    ThunderstormExtensionStore.shared.reload()
+                    VelaExtensionStore.shared.reload()
                 }
             }
             self.isChecking = false
             if self.needsAnotherCheck {
                 self.needsAnotherCheck = false
-                if ThunderstormExtensionConfiguration.shared.isDeveloperMode, !self.folders.isEmpty {
+                if VelaExtensionConfiguration.shared.isDeveloperMode, !self.folders.isEmpty {
                     self.checkForChanges()
                 }
             }
@@ -487,9 +487,9 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
     func install(_ registryExtension: RegistryExtension) async {
         registryStates[registryExtension.id] = .building
         do {
-            if !ThunderstormExtensionRuntime.shared.isReady {
-                await ThunderstormExtensionRuntime.shared.install()
-                guard ThunderstormExtensionRuntime.shared.isReady else {
+            if !VelaExtensionRuntime.shared.isReady {
+                await VelaExtensionRuntime.shared.install()
+                guard VelaExtensionRuntime.shared.isReady else {
                     throw DeveloperError(message: String(localized: "The extension runtime could not be installed."))
                 }
             }
@@ -498,14 +498,14 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
                 throw DeveloperError(message: String(localized: "The folder needs a package.json that lists the extension's commands."))
             }
             let owner = (package["owner"] as? String) ?? (package["author"] as? String) ?? "source"
-            let destination = ThunderstormExtensionStore.installedDirectory
+            let destination = VelaExtensionStore.installedDirectory
                 .appendingPathComponent(owner + "." + registryExtension.name, isDirectory: true)
             try await build(source: registryExtension.folder, into: destination) { output in
                 try? Data(registryExtension.folder.path.utf8)
-                    .write(to: output.appendingPathComponent(ThunderstormExtensionStore.sourceMarkerName))
+                    .write(to: output.appendingPathComponent(VelaExtensionStore.sourceMarkerName))
             }
             registryStates[registryExtension.id] = nil
-            ThunderstormExtensionStore.shared.reload()
+            VelaExtensionStore.shared.reload()
         } catch {
             registryStates[registryExtension.id] = .failed(Self.message(error))
         }
@@ -553,7 +553,7 @@ final class ThunderstormExtensionDeveloper: ObservableObject {
     /// the output before it moves.
     private func build(source: URL, into destination: URL, finish: (@Sendable (URL) -> Void)? = nil) async throws {
         activeBuilds += 1
-        let runtime = ThunderstormExtensionRuntime.shared
+        let runtime = VelaExtensionRuntime.shared
         guard runtime.isReady, let node = runtime.nodeURL else {
             activeBuilds -= 1
             refreshLeftovers()

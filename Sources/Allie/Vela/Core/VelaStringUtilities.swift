@@ -1,7 +1,7 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
-enum ThunderstormStringUtilities {
+enum VelaStringUtilities {
     static func normalized(_ value: String) -> String {
         value
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)

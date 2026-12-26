@@ -1,15 +1,15 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormEntryStore.swift
+//  VelaEntryStore.swift
 //  Droppy
 //
 //  What the user told the launcher about each entry, kept by entry id
-//  (`ThunderstormEntryID`): its alias, whether it is hidden from search, and
+//  (`VelaEntryID`): its alias, whether it is hidden from search, and
 //  its hotkey. One store and one migration, so every entry type has all of
-//  it. Favourites keep their own order (`ThunderstormFavoritesStore`, keyed
-//  by the same ids) and learned ranking stays in `ThunderstormUsageStore`.
+//  it. Favourites keep their own order (`VelaFavoritesStore`, keyed
+//  by the same ids) and learned ranking stays in `VelaUsageStore`.
 //
-//  Kept as one JSON file in Thunderstorm's folder, written on each change.
+//  Kept as one JSON file in Vela's folder, written on each change.
 //  The first launch with this store reads the app aliases and the command
 //  hotkeys out of their old places and leaves those places as they were,
 //  so an older Droppy still finds its own.
@@ -19,7 +19,7 @@ import AppKit
 import Combine
 import Foundation
 
-struct ThunderstormEntryRecord: Codable, Equatable {
+struct VelaEntryRecord: Codable, Equatable {
     /// The first is the alias the row shows. A new assignment keeps one; a
     /// migrated app that had several keeps them all.
     var aliases: [String] = []
@@ -51,7 +51,7 @@ struct ThunderstormEntryRecord: Codable, Equatable {
 }
 
 /// How a typed query meets an alias. Ordered weakest to strongest.
-enum ThunderstormAliasMatch: Int, Comparable {
+enum VelaAliasMatch: Int, Comparable {
     /// The query is inside the alias: ranks like any other name.
     case contains
     /// The query starts a word of the alias: ranks like any other name.
@@ -65,11 +65,11 @@ enum ThunderstormAliasMatch: Int, Comparable {
 }
 
 @MainActor
-final class ThunderstormEntryStore: ObservableObject {
-    static let shared = ThunderstormEntryStore()
+final class VelaEntryStore: ObservableObject {
+    static let shared = VelaEntryStore()
 
     /// Posted after every change. The launcher re-runs what it shows.
-    static let didChange = Notification.Name("ThunderstormEntryStore.didChange")
+    static let didChange = Notification.Name("VelaEntryStore.didChange")
 
     /// Aliases are short labels, not sentences. Longer input is cut rather
     /// than refused so the field never fights the user.
@@ -77,12 +77,12 @@ final class ThunderstormEntryStore: ObservableObject {
 
     private struct StoredFile: Codable {
         var version = 1
-        var records: [String: ThunderstormEntryRecord] = [:]
+        var records: [String: VelaEntryRecord] = [:]
     }
 
-    private static let file = ThunderstormJSONFile<StoredFile>(name: "Entries.json")
+    private static let file = VelaJSONFile<StoredFile>(name: "Entries.json")
 
-    @Published private(set) var records: [String: ThunderstormEntryRecord] = [:]
+    @Published private(set) var records: [String: VelaEntryRecord] = [:]
 
     /// Normalized alias -> the entry it belongs to. Built from `records`.
     private var aliasOwners: [String: String] = [:]
@@ -102,19 +102,19 @@ final class ThunderstormEntryStore: ObservableObject {
         // A deleted quicklink, snippet, script or extension takes its alias,
         // hidden state and hotkey with it.
         libraryObserver = NotificationCenter.default.addObserver(
-            forName: ThunderstormLibrary.didChange,
+            forName: VelaLibrary.didChange,
             object: nil,
             queue: .main
         ) { _ in
             withMainThreadIsolation {
-                ThunderstormEntryStore.shared.pruneRemovedLibraryEntries()
+                VelaEntryStore.shared.pruneRemovedLibraryEntries()
             }
         }
     }
 
     // MARK: - Reading
 
-    func record(for entryID: String) -> ThunderstormEntryRecord? {
+    func record(for entryID: String) -> VelaEntryRecord? {
         records[entryID]
     }
 
@@ -158,7 +158,7 @@ final class ThunderstormEntryStore: ObservableObject {
 
     /// The entry a whole alias belongs to.
     func entryID(forAlias alias: String) -> String? {
-        let normalized = ThunderstormStringUtilities.normalized(alias)
+        let normalized = VelaStringUtilities.normalized(alias)
         guard !normalized.isEmpty else { return nil }
         return aliasOwners[normalized]
     }
@@ -166,7 +166,7 @@ final class ThunderstormEntryStore: ObservableObject {
     /// Path-free alias map for the app index: app entry id -> aliases.
     func appAliasMap() -> [String: [String]] {
         var map: [String: [String]] = [:]
-        for (entryID, record) in records where !record.aliases.isEmpty && ThunderstormEntryID.kind(of: entryID) == .app {
+        for (entryID, record) in records where !record.aliases.isEmpty && VelaEntryID.kind(of: entryID) == .app {
             map[entryID] = record.aliases
         }
         return map
@@ -174,16 +174,16 @@ final class ThunderstormEntryStore: ObservableObject {
 
     /// The best way each aliased entry meets `normalizedQuery`. Scattered
     /// letters never match an alias.
-    func aliasMatches(forNormalizedQuery normalizedQuery: String) -> [String: ThunderstormAliasMatch] {
+    func aliasMatches(forNormalizedQuery normalizedQuery: String) -> [String: VelaAliasMatch] {
         guard !normalizedQuery.isEmpty, !aliasOwners.isEmpty else { return [:] }
-        var matches: [String: ThunderstormAliasMatch] = [:]
+        var matches: [String: VelaAliasMatch] = [:]
         for (alias, entryID) in aliasOwners {
-            let match: ThunderstormAliasMatch
+            let match: VelaAliasMatch
             if alias == normalizedQuery {
                 match = .exact
             } else if alias.hasPrefix(normalizedQuery) {
                 match = .prefix
-            } else if ThunderstormStringUtilities.containsWordPrefix(alias, query: normalizedQuery) {
+            } else if VelaStringUtilities.containsWordPrefix(alias, query: normalizedQuery) {
                 match = .wordPrefix
             } else if alias.contains(normalizedQuery) {
                 match = .contains
@@ -207,7 +207,7 @@ final class ThunderstormEntryStore: ObservableObject {
         while index < trimmedLeading.endIndex {
             if trimmedLeading[index].isWhitespace {
                 let head = String(trimmedLeading[..<index])
-                if let owner = aliasOwners[ThunderstormStringUtilities.normalized(head)] {
+                if let owner = aliasOwners[VelaStringUtilities.normalized(head)] {
                     let remainder = String(trimmedLeading[index...]).trimmingCharacters(in: .whitespaces)
                     best = (owner, head, remainder)
                 }
@@ -233,7 +233,7 @@ final class ThunderstormEntryStore: ObservableObject {
     @discardableResult
     func setAlias(_ alias: String, for entryID: String, title: String?, takingOver: Bool = false) -> AliasAssignment {
         let cleaned = Self.sanitizedAlias(alias)
-        var record = records[entryID] ?? ThunderstormEntryRecord()
+        var record = records[entryID] ?? VelaEntryRecord()
         if cleaned.isEmpty {
             guard !record.aliases.isEmpty else { return .unchanged }
             record.aliases = []
@@ -242,11 +242,11 @@ final class ThunderstormEntryStore: ObservableObject {
         }
         if record.aliases == [cleaned] { return .unchanged }
 
-        let normalized = ThunderstormStringUtilities.normalized(cleaned)
+        let normalized = VelaStringUtilities.normalized(cleaned)
         if let owner = aliasOwners[normalized], owner != entryID {
             guard takingOver else { return .conflict(ownerEntryID: owner) }
             if var ownerRecord = records[owner] {
-                ownerRecord.aliases.removeAll { ThunderstormStringUtilities.normalized($0) == normalized }
+                ownerRecord.aliases.removeAll { VelaStringUtilities.normalized($0) == normalized }
                 records[owner] = ownerRecord.isEmpty ? nil : ownerRecord
             }
         }
@@ -266,18 +266,18 @@ final class ThunderstormEntryStore: ObservableObject {
         let cleaned = Self.sanitizedAlias(new)
         guard !cleaned.isEmpty else { return .unchanged }
         guard cleaned != old else { return .unchanged }
-        let normalized = ThunderstormStringUtilities.normalized(cleaned)
+        let normalized = VelaStringUtilities.normalized(cleaned)
         if let owner = aliasOwners[normalized], owner != entryID {
             guard takingOver else { return .conflict(ownerEntryID: owner) }
             if var ownerRecord = records[owner] {
-                ownerRecord.aliases.removeAll { ThunderstormStringUtilities.normalized($0) == normalized }
+                ownerRecord.aliases.removeAll { VelaStringUtilities.normalized($0) == normalized }
                 records[owner] = ownerRecord.isEmpty ? nil : ownerRecord
             }
         }
         record.aliases[index] = cleaned
         // Two spellings of one alias on one entry say the same thing once.
         var seen = Set<String>()
-        record.aliases = record.aliases.filter { seen.insert(ThunderstormStringUtilities.normalized($0)).inserted }
+        record.aliases = record.aliases.filter { seen.insert(VelaStringUtilities.normalized($0)).inserted }
         store(record, for: entryID)
         return .assigned
     }
@@ -304,7 +304,7 @@ final class ThunderstormEntryStore: ObservableObject {
     // MARK: - Hidden
 
     func setHidden(_ hidden: Bool, for entryID: String, title: String?) {
-        var record = records[entryID] ?? ThunderstormEntryRecord()
+        var record = records[entryID] ?? VelaEntryRecord()
         guard record.isHidden != hidden else { return }
         record.isHidden = hidden
         if hidden, let title, !title.isEmpty { record.title = title }
@@ -314,9 +314,9 @@ final class ThunderstormEntryStore: ObservableObject {
     // MARK: - Hotkeys
 
     /// The hotkey hangs off the entry like everything else here; the
-    /// Shortcuts page records it (`ThunderstormCommandHotkeys`).
+    /// Shortcuts page records it (`VelaCommandHotkeys`).
     func setHotkey(_ hotkey: SavedShortcut?, for entryID: String, title: String? = nil) {
-        var record = records[entryID] ?? ThunderstormEntryRecord()
+        var record = records[entryID] ?? VelaEntryRecord()
         guard record.hotkey != hotkey else { return }
         record.hotkey = hotkey
         if let title, !title.isEmpty { record.title = title }
@@ -328,7 +328,7 @@ final class ThunderstormEntryStore: ObservableObject {
     /// The entry itself is gone (deleted, uninstalled): everything kept for
     /// it goes too, its favourite included.
     func forget(_ entryID: String) {
-        ThunderstormFavoritesStore.shared.forget(entryID)
+        VelaFavoritesStore.shared.forget(entryID)
         guard records[entryID] != nil else { return }
         records[entryID] = nil
         rebuildIndexes()
@@ -342,13 +342,13 @@ final class ThunderstormEntryStore: ObservableObject {
     func pruneRemovedLibraryEntries() {
         var removed: [String] = []
         for entryID in records.keys {
-            guard let commandID = ThunderstormEntryID.commandID(of: entryID),
+            guard let commandID = VelaEntryID.commandID(of: entryID),
                   Self.isRemovedLibraryCommand(commandID) else { continue }
             removed.append(entryID)
         }
-        let favorites = ThunderstormFavoritesStore.shared
+        let favorites = VelaFavoritesStore.shared
         for key in favorites.keys {
-            guard let commandID = ThunderstormEntryID.commandID(of: key),
+            guard let commandID = VelaEntryID.commandID(of: key),
                   Self.isRemovedLibraryCommand(commandID) else { continue }
             favorites.forget(key)
         }
@@ -359,19 +359,19 @@ final class ThunderstormEntryStore: ObservableObject {
     }
 
     /// The id prefix of an extension linked in developer mode
-    /// (`ThunderstormExtensionDeveloper.linkedExtensions`).
+    /// (`VelaExtensionDeveloper.linkedExtensions`).
     private static let developmentExtensionIDPrefix = "dev."
 
     private static func isRemovedLibraryCommand(_ commandID: String) -> Bool {
         if commandID.hasPrefix("quicklink:") {
             let payload = String(commandID.dropFirst("quicklink:".count))
             guard let id = UUID(uuidString: payload) else { return false }
-            return !ThunderstormQuicklinkStore.shared.quicklinks.contains { $0.id == id }
+            return !VelaQuicklinkStore.shared.quicklinks.contains { $0.id == id }
         }
         if commandID.hasPrefix("snippet:") {
             let payload = String(commandID.dropFirst("snippet:".count))
             guard let id = UUID(uuidString: payload) else { return false }
-            return !ThunderstormSnippetStore.shared.snippets.contains { $0.id == id }
+            return !VelaSnippetStore.shared.snippets.contains { $0.id == id }
         }
         if commandID.hasPrefix("script:") {
             let path = String(commandID.dropFirst("script:".count))
@@ -380,16 +380,16 @@ final class ThunderstormEntryStore: ObservableObject {
             return fileManager.fileExists(atPath: folder) && !fileManager.fileExists(atPath: path)
         }
         if commandID.hasPrefix("extension:"),
-           commandID != ThunderstormExtensionCommandProvider.storeCommandID,
-           commandID != ThunderstormExtensionCommandProvider.importCommandID {
+           commandID != VelaExtensionCommandProvider.storeCommandID,
+           commandID != VelaExtensionCommandProvider.importCommandID {
             // A folder added in developer mode is listed only while developer
             // mode is on and its folder reads: switched off, or on a disk that
             // is not mounted, its commands are not gone. Unlinking it forgets
-            // them itself (`ThunderstormExtensionStore.uninstall`).
+            // them itself (`VelaExtensionStore.uninstall`).
             if commandID.dropFirst("extension:".count).hasPrefix(Self.developmentExtensionIDPrefix) {
                 return false
             }
-            return ThunderstormExtensionCommandProvider.shared.resolve(commandID) == nil
+            return VelaExtensionCommandProvider.shared.resolve(commandID) == nil
         }
         return false
     }
@@ -398,21 +398,21 @@ final class ThunderstormEntryStore: ObservableObject {
 
     /// Every record, for a backup. Hotkeys are device-specific chords but
     /// travel with the rest; the backup decides what it keeps.
-    func exportRecords() -> [String: ThunderstormEntryRecord] {
+    func exportRecords() -> [String: VelaEntryRecord] {
         records
     }
 
     /// Adds records from a backup without replacing anything set here: an
     /// alias another entry already has is skipped, hidden states and
     /// hotkeys only fill what is empty.
-    func importRecords(_ incoming: [String: ThunderstormEntryRecord]) {
+    func importRecords(_ incoming: [String: VelaEntryRecord]) {
         var changed = false
         for (entryID, record) in incoming {
-            var current = records[entryID] ?? ThunderstormEntryRecord()
+            var current = records[entryID] ?? VelaEntryRecord()
             for alias in record.aliases {
-                let normalized = ThunderstormStringUtilities.normalized(Self.sanitizedAlias(alias))
+                let normalized = VelaStringUtilities.normalized(Self.sanitizedAlias(alias))
                 guard !normalized.isEmpty, aliasOwners[normalized] == nil,
-                      !current.aliases.contains(where: { ThunderstormStringUtilities.normalized($0) == normalized }) else { continue }
+                      !current.aliases.contains(where: { VelaStringUtilities.normalized($0) == normalized }) else { continue }
                 current.aliases.append(Self.sanitizedAlias(alias))
                 aliasOwners[normalized] = entryID
                 changed = true
@@ -435,7 +435,7 @@ final class ThunderstormEntryStore: ObservableObject {
 
     // MARK: - Storage
 
-    private func store(_ record: ThunderstormEntryRecord, for entryID: String) {
+    private func store(_ record: VelaEntryRecord, for entryID: String) {
         records[entryID] = record.isEmpty ? nil : record
         rebuildIndexes()
         persist()
@@ -449,7 +449,7 @@ final class ThunderstormEntryStore: ObservableObject {
         for entryID in records.keys.sorted() {
             guard let record = records[entryID] else { continue }
             for alias in record.aliases {
-                let normalized = ThunderstormStringUtilities.normalized(alias)
+                let normalized = VelaStringUtilities.normalized(alias)
                 guard !normalized.isEmpty, owners[normalized] == nil else { continue }
                 owners[normalized] = entryID
             }
@@ -469,18 +469,18 @@ final class ThunderstormEntryStore: ObservableObject {
 
     /// The app aliases (by bundle path) and the command hotkeys (by command
     /// id) from before this store, moved onto entry ids.
-    private static func migratedRecords() -> [String: ThunderstormEntryRecord] {
-        var records: [String: ThunderstormEntryRecord] = [:]
+    private static func migratedRecords() -> [String: VelaEntryRecord] {
+        var records: [String: VelaEntryRecord] = [:]
         let defaults = UserDefaults.standard
 
-        if let data = defaults.data(forKey: AppPreferenceKey.thunderstormAppAliases),
-           let aliases = try? JSONDecoder().decode([ThunderstormAppAlias].self, from: data) {
+        if let data = defaults.data(forKey: AppPreferenceKey.velaAppAliases),
+           let aliases = try? JSONDecoder().decode([VelaAppAlias].self, from: data) {
             for entry in aliases {
                 let path = entry.path.trimmingCharacters(in: .whitespacesAndNewlines)
                 let alias = sanitizedAlias(entry.alias)
                 guard !path.isEmpty, !alias.isEmpty else { continue }
-                let entryID = ThunderstormEntryID.app(path: path)
-                var record = records[entryID] ?? ThunderstormEntryRecord()
+                let entryID = VelaEntryID.app(path: path)
+                var record = records[entryID] ?? VelaEntryRecord()
                 guard !record.aliases.contains(where: { $0.caseInsensitiveCompare(alias) == .orderedSame }) else { continue }
                 record.aliases.append(alias)
                 record.title = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
@@ -488,11 +488,11 @@ final class ThunderstormEntryStore: ObservableObject {
             }
         }
 
-        if let data = defaults.data(forKey: ThunderstormCommandHotkeys.storageKey),
+        if let data = defaults.data(forKey: VelaCommandHotkeys.storageKey),
            let hotkeys = try? JSONDecoder().decode([String: SavedShortcut].self, from: data) {
             for (commandID, hotkey) in hotkeys {
-                let entryID = ThunderstormEntryID.command(commandID)
-                var record = records[entryID] ?? ThunderstormEntryRecord()
+                let entryID = VelaEntryID.command(commandID)
+                var record = records[entryID] ?? VelaEntryRecord()
                 record.hotkey = hotkey
                 records[entryID] = record
             }
@@ -502,9 +502,9 @@ final class ThunderstormEntryStore: ObservableObject {
 }
 
 /// What the launcher says after an entry changed: "Hidden from search", with
-/// an Undo while it shows (`ThunderstormSearchModel.entryFeedback`). The view
+/// an Undo while it shows (`VelaSearchModel.entryFeedback`). The view
 /// draws it as the status pill.
-struct ThunderstormEntryFeedback: Identifiable, Equatable {
+struct VelaEntryFeedback: Identifiable, Equatable {
     let id = UUID()
     let message: String
     let symbolName: String

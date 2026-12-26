@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionImages.swift
+//  VelaExtensionImages.swift
 //  Droppy
 //
 //  The pictures extension commands draw (asset files, `data:` images and web
@@ -26,10 +26,10 @@ import ImageIO
 import Observation
 import SwiftUI
 
-/// One decoded picture in `ThunderstormExtensionImageCache`: where it comes
+/// One decoded picture in `VelaExtensionImageCache`: where it comes
 /// from and the size it was decoded at. Plain values, so they are the same
 /// on every thread.
-private struct ThunderstormExtensionImageKey: Hashable, Sendable {
+private struct VelaExtensionImageKey: Hashable, Sendable {
     enum Source: Hashable, Sendable {
         case file(URL)
         /// A `data:` image by the digest of its text, so the cache never
@@ -46,28 +46,28 @@ private struct ThunderstormExtensionImageKey: Hashable, Sendable {
 }
 
 /// `NSCache` wants an object key; this one compares by its key's value.
-private final class ThunderstormExtensionImageKeyBox: NSObject {
-    let key: ThunderstormExtensionImageKey
-    init(_ key: ThunderstormExtensionImageKey) { self.key = key }
+private final class VelaExtensionImageKeyBox: NSObject {
+    let key: VelaExtensionImageKey
+    init(_ key: VelaExtensionImageKey) { self.key = key }
     override var hash: Int { key.hashValue }
-    override func isEqual(_ object: Any?) -> Bool { (object as? ThunderstormExtensionImageKeyBox)?.key == key }
+    override func isEqual(_ object: Any?) -> Bool { (object as? VelaExtensionImageKeyBox)?.key == key }
 }
 
 /// What one decode reads.
-private enum ThunderstormExtensionImageWork: Sendable {
+private enum VelaExtensionImageWork: Sendable {
     case file(URL)
     case data(String)
     case remote(URL)
 }
 
 @MainActor
-final class ThunderstormExtensionImageCache {
-    static let shared = ThunderstormExtensionImageCache()
+final class VelaExtensionImageCache {
+    static let shared = VelaExtensionImageCache()
 
     /// Posted on the main thread when images asked for have landed, at most
     /// once per main-queue turn. The Command Center tiles and an open menu
     /// redraw on it; view bodies follow `signal` instead.
-    static let didLoadImages = Notification.Name("ThunderstormExtensionImageCache.didLoadImages")
+    static let didLoadImages = Notification.Name("VelaExtensionImageCache.didLoadImages")
 
     /// The URL fragment `getFavicon` marks its `/favicon.ico` source with.
     nonisolated static let faviconMarker = "droppy-favicon"
@@ -86,9 +86,9 @@ final class ThunderstormExtensionImageCache {
     /// Retina Mac) never caches a soft picture.
     private(set) var screenScale: CGFloat
 
-    private typealias Key = ThunderstormExtensionImageKey
-    private typealias KeyBox = ThunderstormExtensionImageKeyBox
-    private typealias Work = ThunderstormExtensionImageWork
+    private typealias Key = VelaExtensionImageKey
+    private typealias KeyBox = VelaExtensionImageKeyBox
+    private typealias Work = VelaExtensionImageWork
 
     private struct Pending {
         let id: UUID
@@ -108,13 +108,13 @@ final class ThunderstormExtensionImageCache {
     private let cache: NSCache<KeyBox, NSImage> = {
         let cache = NSCache<KeyBox, NSImage>()
         cache.countLimit = 256
-        cache.totalCostLimit = ThunderstormExtensionImageCache.costLimit
+        cache.totalCostLimit = VelaExtensionImageCache.costLimit
         return cache
     }()
     private let dataCache: NSCache<KeyBox, NSImage> = {
         let cache = NSCache<KeyBox, NSImage>()
         cache.countLimit = 48
-        cache.totalCostLimit = ThunderstormExtensionImageCache.dataCostLimit
+        cache.totalCostLimit = VelaExtensionImageCache.dataCostLimit
         return cache
     }()
     private var inFlight: [Key: Pending] = [:]
@@ -130,7 +130,7 @@ final class ThunderstormExtensionImageCache {
             queue: .main
         ) { _ in
             withMainThreadIsolation {
-                ThunderstormExtensionImageCache.shared.screenScale = ThunderstormExtensionImageCache.currentScreenScale()
+                VelaExtensionImageCache.shared.screenScale = VelaExtensionImageCache.currentScreenScale()
             }
         }
     }
@@ -142,7 +142,7 @@ final class ThunderstormExtensionImageCache {
     /// Pixels for the longest side of an image shown `points` large, or as
     /// wide as the launcher when its frame decides.
     func pixels(forPoints points: CGFloat?) -> Int {
-        let side = points ?? ThunderstormStyle.Metric.windowWidth
+        let side = points ?? VelaStyle.Metric.windowWidth
         return max(1, Int((side * screenScale).rounded(.up)))
     }
 
@@ -239,7 +239,7 @@ final class ThunderstormExtensionImageCache {
         let scale = screenScale
         let task = Task { [weak self] () -> NSImage? in
             let image = await Task.detached(priority: .userInitiated) {
-                await ThunderstormExtensionImageCache.perform(work, pixels: pixels, scale: scale)
+                await VelaExtensionImageCache.perform(work, pixels: pixels, scale: scale)
             }.value
             guard let self, self.inFlight[key]?.id == id else { return image }
             self.inFlight.removeValue(forKey: key)
@@ -267,10 +267,10 @@ final class ThunderstormExtensionImageCache {
         isWakeScheduled = true
         DispatchQueue.main.async {
             withMainThreadIsolation {
-                let cache = ThunderstormExtensionImageCache.shared
+                let cache = VelaExtensionImageCache.shared
                 cache.isWakeScheduled = false
                 cache.signal.revision &+= 1
-                NotificationCenter.default.post(name: ThunderstormExtensionImageCache.didLoadImages, object: nil)
+                NotificationCenter.default.post(name: VelaExtensionImageCache.didLoadImages, object: nil)
             }
         }
     }
@@ -413,8 +413,8 @@ final class ThunderstormExtensionImageCache {
 /// An extension's image, drawn from the cache above: what is cached draws
 /// at once, the rest (and a web image's fallback while it loads) a frame or
 /// two later, never decoded in the body.
-struct ThunderstormExtensionImageView: View {
-    let image: ThunderstormExtensionImage
+struct VelaExtensionImageView: View {
+    let image: VelaExtensionImage
     /// A fixed square size, or nil to fit the frame.
     let size: CGFloat?
     /// The longest side the image can be shown at, in points, when `size` is
@@ -427,10 +427,10 @@ struct ThunderstormExtensionImageView: View {
             Image(systemName: name)
                 .resizable()
                 .scaledToFit()
-                .foregroundStyle(tint ?? ThunderstormStyle.Ink.secondary)
+                .foregroundStyle(tint ?? VelaStyle.Ink.secondary)
                 .padding((size ?? 24) * 0.12)
         case .file(let url, let tint, let circle):
-            let cache = ThunderstormExtensionImageCache.shared
+            let cache = VelaExtensionImageCache.shared
             if let nsImage = cache.image(file: url, pixels: cache.pixels(forPoints: size ?? maxSide)) {
                 bitmap(nsImage, tint: tint, circle: circle)
             } else {
@@ -440,7 +440,7 @@ struct ThunderstormExtensionImageView: View {
             if let nsImage = remoteImage(url) {
                 bitmap(nsImage, tint: nil, circle: circle)
             } else if let fallback {
-                ThunderstormExtensionImageView(image: fallback, size: size, maxSide: maxSide)
+                VelaExtensionImageView(image: fallback, size: size, maxSide: maxSide)
             } else {
                 Color.clear
             }
@@ -460,7 +460,7 @@ struct ThunderstormExtensionImageView: View {
     }
 
     private func remoteImage(_ url: URL) -> NSImage? {
-        let cache = ThunderstormExtensionImageCache.shared
+        let cache = VelaExtensionImageCache.shared
         let pixels = cache.pixels(forPoints: size ?? maxSide)
         // A `data:` image is decoded, not fetched: a command that animates
         // one (a speed test's meter) sends a new one every render.
@@ -487,12 +487,12 @@ struct ThunderstormExtensionImageView: View {
 
 /// A store listing's icon, from the web through the same cache: a puzzle
 /// piece until it lands, or when the listing has none.
-struct ThunderstormStoreListingIcon: View {
+struct VelaStoreListingIcon: View {
     let url: URL?
     let side: CGFloat
 
     var body: some View {
-        let cache = ThunderstormExtensionImageCache.shared
+        let cache = VelaExtensionImageCache.shared
         if let url, let image = cache.image(remote: url, pixels: cache.pixels(forPoints: side)) {
             Image(nsImage: image)
                 .resizable()

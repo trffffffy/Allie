@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormEntrySections.swift
+//  VelaEntrySections.swift
 //  Droppy
 //
 //  The launcher's list in titled sections:
@@ -24,77 +24,77 @@ import Foundation
 /// A titled run of rows in the launcher's list: `model.results[range]`
 /// under `title`. The view draws a heading per section; `id` is unique
 /// within one list, so it can key the heading row.
-struct ThunderstormListSection: Identifiable, Equatable, Sendable {
+struct VelaListSection: Identifiable, Equatable, Sendable {
     let id: String
     let title: String
     let range: Range<Int>
 }
 
 /// One section the launcher can list as a whole.
-struct ThunderstormEntrySection {
+struct VelaEntrySection {
     let id: String
     /// The heading, in the app's language.
     let title: () -> String
     /// What else typing lists it: English and other names people use.
     let englishNames: [String]
     /// The switch on the Search results page it answers to, if any.
-    let owner: ThunderstormSearchSourceOwner?
+    let owner: VelaSearchSourceOwner?
     /// Whether the Search results page offers it for the empty launcher.
     let isOfferedInIdleList: Bool
     /// Every entry in it, unsorted; hidden entries are taken out after.
-    let rows: @MainActor (ThunderstormSearchService) async -> [ThunderstormSearchResult]
+    let rows: @MainActor (VelaSearchService) async -> [VelaSearchResult]
     /// Lists the rows in the order `rows` gives them instead of
     /// alphabetically (meetings, by time).
     var keepsOrder = false
 }
 
 @MainActor
-enum ThunderstormEntrySections {
+enum VelaEntrySections {
     // MARK: - Registry
 
-    private static var registered: [ThunderstormEntrySection] = []
-    private static var idleLeading: [@MainActor () -> (id: String, title: String, rows: [ThunderstormSearchResult])?] = []
+    private static var registered: [VelaEntrySection] = []
+    private static var idleLeading: [@MainActor () -> (id: String, title: String, rows: [VelaSearchResult])?] = []
 
     /// Adds a section a package owns. Its id must be new.
-    static func register(_ section: ThunderstormEntrySection) {
+    static func register(_ section: VelaEntrySection) {
         guard !all.contains(where: { $0.id == section.id }) else { return }
         registered.append(section)
     }
 
     /// Adds a card section above everything in the empty launcher; the
     /// closure returns nil while there is nothing to show.
-    static func registerIdleLeading(_ provider: @escaping @MainActor () -> (id: String, title: String, rows: [ThunderstormSearchResult])?) {
+    static func registerIdleLeading(_ provider: @escaping @MainActor () -> (id: String, title: String, rows: [VelaSearchResult])?) {
         idleLeading.append(provider)
     }
 
-    static var all: [ThunderstormEntrySection] {
+    static var all: [VelaEntrySection] {
         builtIn + registered
     }
 
     /// The sections the Search results page can add to the empty launcher,
     /// in the order they appear there.
-    static var idleOptional: [ThunderstormEntrySection] {
+    static var idleOptional: [VelaEntrySection] {
         all.filter(\.isOfferedInIdleList)
     }
 
     /// The section a query names exactly, if its switch is on.
-    static func section(named query: String) -> ThunderstormEntrySection? {
-        let normalized = ThunderstormStringUtilities.normalized(query)
+    static func section(named query: String) -> VelaEntrySection? {
+        let normalized = VelaStringUtilities.normalized(query)
         guard normalized.count >= 3 else { return nil }
-        let sources = ThunderstormSearchSources.shared
+        let sources = VelaSearchSources.shared
         return all.first { section in
             guard sources.allows(section.owner) else { return false }
             let names = [section.title()] + section.englishNames
-            return names.contains { ThunderstormStringUtilities.normalized($0) == normalized }
+            return names.contains { VelaStringUtilities.normalized($0) == normalized }
         }
     }
 
     /// A section's rows as the list shows them: no hidden entries, nothing a
     /// switch took out, one row per entry, alphabetical.
-    static func listedRows(of section: ThunderstormEntrySection, service: ThunderstormSearchService) async -> [ThunderstormSearchResult] {
+    static func listedRows(of section: VelaEntrySection, service: VelaSearchService) async -> [VelaSearchResult] {
         let rows = await section.rows(service)
-        let store = ThunderstormEntryStore.shared
-        let sources = ThunderstormSearchSources.shared
+        let store = VelaEntryStore.shared
+        let sources = VelaSearchSources.shared
         var seen = Set<String>()
         let listed = sources.filter(rows)
             .filter { row in
@@ -109,18 +109,18 @@ enum ThunderstormEntrySections {
 
     /// The cards registered for the top of the empty launcher, that have
     /// something to show now.
-    static func idleLeadingSections() -> [(id: String, title: String, rows: [ThunderstormSearchResult])] {
+    static func idleLeadingSections() -> [(id: String, title: String, rows: [VelaSearchResult])] {
         idleLeading.compactMap { $0() }.filter { !$0.rows.isEmpty }
     }
 
     // MARK: - Built-in sections
 
-    private static func commands(withPrefix prefix: String) -> [ThunderstormSearchResult] {
-        ThunderstormCommandCatalog.shared.descriptors(withIDPrefix: prefix).map { ThunderstormEntryResolver.commandRow($0) }
+    private static func commands(withPrefix prefix: String) -> [VelaSearchResult] {
+        VelaCommandCatalog.shared.descriptors(withIDPrefix: prefix).map { VelaEntryResolver.commandRow($0) }
     }
 
-    private static let builtIn: [ThunderstormEntrySection] = [
-        ThunderstormEntrySection(
+    private static let builtIn: [VelaEntrySection] = [
+        VelaEntrySection(
             id: "applications",
             title: { String(localized: "Applications") },
             englishNames: ["Applications", "Apps"],
@@ -128,15 +128,15 @@ enum ThunderstormEntrySections {
             isOfferedInIdleList: false,
             rows: { service in await service.allApplications() }
         ),
-        ThunderstormEntrySection(
+        VelaEntrySection(
             id: "systemSettings",
             title: { String(localized: "System Settings") },
             englishNames: ["System Settings", "System Preferences"],
             owner: .category(.systemSettings),
             isOfferedInIdleList: false,
-            rows: { _ in MacSystemSettingsCatalog.allEntries.map { ThunderstormEntryResolver.settingsRow($0) } }
+            rows: { _ in MacSystemSettingsCatalog.allEntries.map { VelaEntryResolver.settingsRow($0) } }
         ),
-        ThunderstormEntrySection(
+        VelaEntrySection(
             id: "systemCommands",
             title: { String(localized: "System commands") },
             englishNames: ["System commands", "System actions"],
@@ -144,7 +144,7 @@ enum ThunderstormEntrySections {
             isOfferedInIdleList: true,
             rows: { _ in commands(withPrefix: "system.") }
         ),
-        ThunderstormEntrySection(
+        VelaEntrySection(
             id: "quicklinks",
             title: { String(localized: "Quicklinks") },
             englishNames: ["Quicklinks"],
@@ -152,7 +152,7 @@ enum ThunderstormEntrySections {
             isOfferedInIdleList: true,
             rows: { _ in commands(withPrefix: "quicklink:") }
         ),
-        ThunderstormEntrySection(
+        VelaEntrySection(
             id: "snippets",
             title: { String(localized: "Snippets") },
             englishNames: ["Snippets"],
@@ -160,7 +160,7 @@ enum ThunderstormEntrySections {
             isOfferedInIdleList: true,
             rows: { _ in commands(withPrefix: "snippet:") }
         ),
-        ThunderstormEntrySection(
+        VelaEntrySection(
             id: "scripts",
             title: { String(localized: "Script commands") },
             englishNames: ["Script commands", "Scripts"],
@@ -168,7 +168,7 @@ enum ThunderstormEntrySections {
             isOfferedInIdleList: false,
             rows: { _ in commands(withPrefix: "script:") }
         ),
-        ThunderstormEntrySection(
+        VelaEntrySection(
             id: "appleShortcuts",
             title: { String(localized: "Apple Shortcuts") },
             englishNames: ["Apple Shortcuts"],
@@ -176,7 +176,7 @@ enum ThunderstormEntrySections {
             isOfferedInIdleList: false,
             rows: { _ in commands(withPrefix: "shortcut:") }
         ),
-        ThunderstormEntrySection(
+        VelaEntrySection(
             id: "windowManagement",
             title: { String(localized: "Window management") },
             englishNames: ["Window management", "Window Snap"],
@@ -184,7 +184,7 @@ enum ThunderstormEntrySections {
             isOfferedInIdleList: true,
             rows: { _ in commands(withPrefix: "windowSnap.") }
         ),
-        ThunderstormEntrySection(
+        VelaEntrySection(
             id: "extensions",
             title: { String(localized: "Extensions") },
             englishNames: ["Extensions"],
@@ -199,10 +199,10 @@ enum ThunderstormEntrySections {
 
 /// What the empty launcher shows besides Favourites and Applications, set on
 /// the Search results page.
-enum ThunderstormIdleListPreferences {
-    static let suggestionsKey = "thunderstormIdleSuggestions"
-    static let sectionsKey = "thunderstormIdleSections"
-    static let didChange = Notification.Name("ThunderstormIdleListPreferences.didChange")
+enum VelaIdleListPreferences {
+    static let suggestionsKey = "velaIdleSuggestions"
+    static let sectionsKey = "velaIdleSections"
+    static let didChange = Notification.Name("VelaIdleListPreferences.didChange")
 
     static var showsSuggestions: Bool {
         get { UserDefaults.standard.object(forKey: suggestionsKey) as? Bool ?? true }
@@ -229,7 +229,7 @@ enum ThunderstormIdleListPreferences {
 /// and lately, weighted to what is opened at this time of day. Worked out on
 /// this Mac from the launcher's own usage records.
 @MainActor
-enum ThunderstormSuggestions {
+enum VelaSuggestions {
     static let count = 5
 
     /// - Parameters:
@@ -237,27 +237,27 @@ enum ThunderstormSuggestions {
     ///   - applications: the app rows in hand, by row id.
     static func rows(
         excluding: Set<String>,
-        applications: [String: ThunderstormSearchResult]
-    ) -> [ThunderstormSearchResult] {
-        let store = ThunderstormEntryStore.shared
-        let sources = ThunderstormSearchSources.shared
-        let catalog = ThunderstormCommandCatalog.shared
-        var picked: [ThunderstormSearchResult] = []
+        applications: [String: VelaSearchResult]
+    ) -> [VelaSearchResult] {
+        let store = VelaEntryStore.shared
+        let sources = VelaSearchSources.shared
+        let catalog = VelaCommandCatalog.shared
+        var picked: [VelaSearchResult] = []
         var seen = excluding
 
-        for candidate in ThunderstormUsageStore.shared.suggestionScores() {
+        for candidate in VelaUsageStore.shared.suggestionScores() {
             guard picked.count < count else { break }
             let identifier = candidate.identifier
-            let row: ThunderstormSearchResult?
+            let row: VelaSearchResult?
             if let app = applications[identifier] {
                 row = app
-            } else if let commandID = ThunderstormEntryID.commandID(of: identifier) {
+            } else if let commandID = VelaEntryID.commandID(of: identifier) {
                 // The Mac's own power commands are never offered unasked.
                 guard !commandID.hasPrefix("system."), catalog.hasCommand(commandID) else { continue }
-                row = ThunderstormEntryResolver.row(for: identifier)
-            } else if ThunderstormEntryID.kind(of: identifier) == .setting
-                        || ThunderstormEntryID.kind(of: identifier) == .integration {
-                row = ThunderstormEntryResolver.row(for: identifier)
+                row = VelaEntryResolver.row(for: identifier)
+            } else if VelaEntryID.kind(of: identifier) == .setting
+                        || VelaEntryID.kind(of: identifier) == .integration {
+                row = VelaEntryResolver.row(for: identifier)
             } else {
                 row = nil
             }

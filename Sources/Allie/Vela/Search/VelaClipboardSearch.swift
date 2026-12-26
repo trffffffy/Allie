@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormClipboardSearch.swift
+//  VelaClipboardSearch.swift
 //  Droppy
 //
 //  What the launcher's Clipboard screen lists, and in what order: pinned
@@ -19,9 +19,9 @@ import DroppyKit
 import Foundation
 
 /// The type filter, the tag filter and the words typed.
-struct ThunderstormClipboardQuery: Equatable, Sendable {
+struct VelaClipboardQuery: Equatable, Sendable {
     var text: String = ""
-    var kind: ThunderstormClipboardKind?
+    var kind: VelaClipboardKind?
     var tagID: UUID?
     var searchesRecognizedText = false
 
@@ -31,7 +31,7 @@ struct ThunderstormClipboardQuery: Equatable, Sendable {
 }
 
 /// The screen's rows, in sections.
-struct ThunderstormClipboardListing: Sendable {
+struct VelaClipboardListing: Sendable {
     struct Section: Identifiable, Sendable {
         enum Kind: Sendable {
             case pinned
@@ -43,36 +43,36 @@ struct ThunderstormClipboardListing: Sendable {
         let id: String
         let title: String
         let kind: Kind
-        let matches: [ThunderstormClipboardMatch]
+        let matches: [VelaClipboardMatch]
     }
 
     let sections: [Section]
     /// Every row, top to bottom, for the arrow keys.
-    let rows: [ThunderstormClipboardMatch]
+    let rows: [VelaClipboardMatch]
     /// How many entries the history holds, whatever the filters let through.
     let historyCount: Int
 
-    static let empty = ThunderstormClipboardListing(sections: [], rows: [], historyCount: 0)
+    static let empty = VelaClipboardListing(sections: [], rows: [], historyCount: 0)
 
-    init(sections: [Section], rows: [ThunderstormClipboardMatch]? = nil, historyCount: Int) {
+    init(sections: [Section], rows: [VelaClipboardMatch]? = nil, historyCount: Int) {
         self.sections = sections
         self.rows = rows ?? sections.flatMap(\.matches)
         self.historyCount = historyCount
     }
 
     /// The pinned rows in their order, for ⌘1 to ⌘0.
-    var pinnedRows: [ThunderstormClipboardMatch] {
+    var pinnedRows: [VelaClipboardMatch] {
         sections.first { $0.kind == .pinned }?.matches ?? []
     }
 
     /// The newest entry that is not pinned or a favorite: where the
     /// highlight starts.
-    var newestRow: ThunderstormClipboardMatch? {
+    var newestRow: VelaClipboardMatch? {
         sections.first { $0.kind == .day }?.matches.first ?? rows.first
     }
 }
 
-enum ThunderstormClipboardSearch {
+enum VelaClipboardSearch {
     /// A copy of what the search reads, taken on the main thread.
     struct Inputs: Sendable {
         let history: [ClipboardItem]
@@ -80,7 +80,7 @@ enum ThunderstormClipboardSearch {
         let tagsEnabled: Bool
         let pinnedBeforeFavorites: Bool
         /// Text recognized in copied PDFs and image files, by entry id
-        /// (`ThunderstormClipboardTextIndex`). Images copied as pictures
+        /// (`VelaClipboardTextIndex`). Images copied as pictures
         /// carry theirs on the entry (`ClipboardItem.ocrText`).
         let recognizedText: [UUID: String]
     }
@@ -93,15 +93,15 @@ enum ThunderstormClipboardSearch {
     // MARK: - Listing
 
     nonisolated static func listing(
-        for query: ThunderstormClipboardQuery,
+        for query: VelaClipboardQuery,
         inputs: Inputs,
         now: Date = Date(),
         calendar: Calendar = .current
-    ) -> ThunderstormClipboardListing {
+    ) -> VelaClipboardListing {
         let words = query.trimmedText
             .split(whereSeparator: \.isWhitespace)
             .map(String.init)
-        let fuzzyNeedle = ThunderstormStringUtilities.normalized(query.trimmedText)
+        let fuzzyNeedle = VelaStringUtilities.normalized(query.trimmedText)
 
         var pinned: [Entry] = []
         var favorites: [Entry] = []
@@ -115,7 +115,7 @@ enum ThunderstormClipboardSearch {
             // passes it is that type. Without one, only a row that is listed
             // works it out (`RowFormatter.match`), so a search never reads
             // the clips it passes over.
-            if let wanted = query.kind, ThunderstormClipboardKind.kind(of: item) != wanted { continue }
+            if let wanted = query.kind, VelaClipboardKind.kind(of: item) != wanted { continue }
             let entry = Entry(item: item, filteredKind: query.kind)
 
             if !words.isEmpty {
@@ -140,15 +140,15 @@ enum ThunderstormClipboardSearch {
         close.sort(by: byDate)
 
         let formatter = RowFormatter(now: now, calendar: calendar, inputs: inputs)
-        var sections: [ThunderstormClipboardListing.Section] = []
+        var sections: [VelaClipboardListing.Section] = []
 
-        let pinnedSection = ThunderstormClipboardListing.Section(
+        let pinnedSection = VelaClipboardListing.Section(
             id: "pinned",
             title: String(localized: "Pinned"),
             kind: .pinned,
             matches: pinned.map { formatter.match(for: $0, showsDay: true) }
         )
-        let favoritesSection = ThunderstormClipboardListing.Section(
+        let favoritesSection = VelaClipboardListing.Section(
             id: "favorites",
             title: String(localized: "Favorites"),
             kind: .favorites,
@@ -161,10 +161,10 @@ enum ThunderstormClipboardSearch {
 
         // One section per day, newest first.
         var currentDay: Date?
-        var dayRows: [ThunderstormClipboardMatch] = []
+        var dayRows: [VelaClipboardMatch] = []
         func closeDay() {
             guard let day = currentDay, !dayRows.isEmpty else { return }
-            sections.append(ThunderstormClipboardListing.Section(
+            sections.append(VelaClipboardListing.Section(
                 id: "day-\(Int(day.timeIntervalSinceReferenceDate))",
                 title: formatter.dayTitle(for: day),
                 kind: .day,
@@ -184,7 +184,7 @@ enum ThunderstormClipboardSearch {
         closeDay()
 
         if !close.isEmpty {
-            sections.append(ThunderstormClipboardListing.Section(
+            sections.append(VelaClipboardListing.Section(
                 id: "close-matches",
                 title: String(localized: "Close matches"),
                 kind: .closeMatches,
@@ -192,7 +192,7 @@ enum ThunderstormClipboardSearch {
             ))
         }
 
-        return ThunderstormClipboardListing(sections: sections, historyCount: inputs.history.count)
+        return VelaClipboardListing(sections: sections, historyCount: inputs.history.count)
     }
 
     /// An entry, with what it is when the type filter already worked that
@@ -201,11 +201,11 @@ enum ThunderstormClipboardSearch {
         let item: ClipboardItem
         /// The type filter's kind, which every entry that passed it has;
         /// nil without a filter.
-        let filteredKind: ThunderstormClipboardKind?
+        let filteredKind: VelaClipboardKind?
 
         /// What the entry is. Read once per listed row.
-        var kind: ThunderstormClipboardKind? {
-            filteredKind ?? ThunderstormClipboardKind.kind(of: item)
+        var kind: VelaClipboardKind? {
+            filteredKind ?? VelaClipboardKind.kind(of: item)
         }
     }
 
@@ -216,7 +216,7 @@ enum ThunderstormClipboardSearch {
     nonisolated static func matchesEveryWord(
         _ words: [String],
         item: ClipboardItem,
-        query: ThunderstormClipboardQuery,
+        query: VelaClipboardQuery,
         inputs: Inputs
     ) -> Bool {
         let fields = searchableFields(of: item, query: query, inputs: inputs)
@@ -229,7 +229,7 @@ enum ThunderstormClipboardSearch {
     /// is found by its app and its name only, never by what it holds.
     nonisolated static func searchableFields(
         of item: ClipboardItem,
-        query: ThunderstormClipboardQuery,
+        query: VelaClipboardQuery,
         inputs: Inputs
     ) -> [String] {
         var fields: [String] = []
@@ -268,10 +268,10 @@ enum ThunderstormClipboardSearch {
             if let source = item.sourceApp { candidates.append(source) }
         }
         for candidate in candidates {
-            let value = ThunderstormStringUtilities.normalized(String(candidate.prefix(120)))
+            let value = VelaStringUtilities.normalized(String(candidate.prefix(120)))
             guard !value.isEmpty else { continue }
-            if ThunderstormFuzzyMatch.isOneTypoMatch(value, query: needle)
-                || ThunderstormFuzzyMatch.isScatteredMatch(value, query: needle) {
+            if VelaFuzzyMatch.isOneTypoMatch(value, query: needle)
+                || VelaFuzzyMatch.isScatteredMatch(value, query: needle) {
                 return true
             }
         }
@@ -314,14 +314,14 @@ enum ThunderstormClipboardSearch {
 
         /// `showsDay`: the row is not under its day's heading (pinned,
         /// favorites, close matches), so it says which day too.
-        func match(for entry: Entry, showsDay: Bool) -> ThunderstormClipboardMatch {
+        func match(for entry: Entry, showsDay: Bool) -> VelaClipboardMatch {
             let item = entry.item
             // Worked out once per row: the subtitle, the type filter, Open
             // and the preview all read this one answer.
             let kind = entry.kind
-            return ThunderstormClipboardMatch(
+            return VelaClipboardMatch(
                 item: item,
-                title: ThunderstormClipboardSearch.title(for: item),
+                title: VelaClipboardSearch.title(for: item),
                 subtitle: subtitle(for: item, kind: kind, showsDay: showsDay),
                 accessoryText: nil,
                 kind: kind,
@@ -335,14 +335,14 @@ enum ThunderstormClipboardSearch {
             )
         }
 
-        private func subtitle(for item: ClipboardItem, kind: ThunderstormClipboardKind?, showsDay: Bool) -> String {
+        private func subtitle(for item: ClipboardItem, kind: VelaClipboardKind?, showsDay: Bool) -> String {
             var parts: [String] = []
             // Only a colour is read again, and a colour is a short text.
-            if !item.isConcealed, kind == .color, let color = ThunderstormClipboardService.colorValue(of: item) {
+            if !item.isConcealed, kind == .color, let color = VelaClipboardService.colorValue(of: item) {
                 let written = item.content?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
                 parts.append(contentsOf: [color.hex, color.rgb].filter { $0.lowercased() != written }.prefix(1))
             } else {
-                parts.append(ThunderstormClipboardSearch.typeLabel(forKind: kind))
+                parts.append(VelaClipboardSearch.typeLabel(forKind: kind))
             }
             if inputs.tagsEnabled, let tagID = item.tagId, let name = inputs.tagNames[tagID] {
                 parts.append(name)
@@ -383,8 +383,8 @@ enum ThunderstormClipboardSearch {
     }
 
     /// What kind of entry it is, in a word, for a kind already worked out
-    /// (`ThunderstormClipboardMatch.kind`).
-    nonisolated static func typeLabel(forKind kind: ThunderstormClipboardKind?) -> String {
+    /// (`VelaClipboardMatch.kind`).
+    nonisolated static func typeLabel(forKind kind: VelaClipboardKind?) -> String {
         switch kind {
         case .text: return String(localized: "Text")
         case .link: return String(localized: "Link")

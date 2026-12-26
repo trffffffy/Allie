@@ -1,13 +1,13 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormQuicklinks.swift
+//  VelaQuicklinks.swift
 //  Droppy
 //
-//  Quicklinks: a named link, opened from Thunderstorm. A link is a web
+//  Quicklinks: a named link, opened from Vela. A link is a web
 //  address, a file or folder, an app's own link (`obsidian://…`) or a host
 //  and port (`localhost:3000`), and may carry placeholders
-//  (`ThunderstormPlaceholders`): "wiki thunderstorm" opens a Wikipedia
-//  search for thunderstorm, and a quicklink with several named arguments
+//  (`VelaPlaceholders`): "wiki vela" opens a Wikipedia
+//  search for vela, and a quicklink with several named arguments
 //  asks for each in the argument bar. A quicklink can open with a chosen
 //  app, wear its site's icon or a symbol, be pinned to the top of the list,
 //  and stand in as a fallback for any query the launcher has no good answer
@@ -18,7 +18,7 @@ import AppKit
 import Combine
 import Foundation
 
-struct ThunderstormQuicklink: Codable, Identifiable, Hashable {
+struct VelaQuicklink: Codable, Identifiable, Hashable {
     /// What `{selection}` becomes when nothing is selected.
     enum SelectionFallback: String, Codable, CaseIterable, Sendable {
         /// Ask for it in the argument bar.
@@ -130,21 +130,21 @@ struct ThunderstormQuicklink: Codable, Identifiable, Hashable {
 
     /// Whether the link asks for anything in the argument bar (its own
     /// placeholders; a nested snippet's are counted where the store is at
-    /// hand, `ThunderstormQuicklinkOpener.arguments(for:)`).
-    var takesArgument: Bool { ThunderstormPlaceholders.takesArguments(link) }
+    /// hand, `VelaQuicklinkOpener.arguments(for:)`).
+    var takesArgument: Bool { VelaPlaceholders.takesArguments(link) }
 
     var isPinned: Bool { pinnedAt != nil }
 
     /// The id its command, hotkey, alias and favourite are kept under.
-    var commandID: String { ThunderstormQuicklinkStore.commandID(for: id) }
+    var commandID: String { VelaQuicklinkStore.commandID(for: id) }
 }
 
 @MainActor
-final class ThunderstormQuicklinkStore: ObservableObject {
-    static let shared = ThunderstormQuicklinkStore()
+final class VelaQuicklinkStore: ObservableObject {
+    static let shared = VelaQuicklinkStore()
 
-    @Published private(set) var quicklinks: [ThunderstormQuicklink]
-    private let file = ThunderstormJSONFile<[ThunderstormQuicklink]>(name: "quicklinks.json")
+    @Published private(set) var quicklinks: [VelaQuicklink]
+    private let file = VelaJSONFile<[VelaQuicklink]>(name: "quicklinks.json")
     /// New quicklinks nothing has been typed into yet: kept for their page,
     /// never written to the library until they hold a name or a link.
     private var unsavedBlankIDs: Set<UUID> = []
@@ -158,24 +158,24 @@ final class ThunderstormQuicklinkStore: ObservableObject {
     }
 
     /// The quicklink behind a command id, its argument part ignored.
-    func quicklink(forCommandID commandID: String) -> ThunderstormQuicklink? {
-        let base = ThunderstormEntryID.baseCommandID(commandID)
+    func quicklink(forCommandID commandID: String) -> VelaQuicklink? {
+        let base = VelaEntryID.baseCommandID(commandID)
         guard base.hasPrefix("quicklink:"), let id = UUID(uuidString: String(base.dropFirst("quicklink:".count))) else {
             return nil
         }
         return quicklink(id: id)
     }
 
-    func quicklink(id: UUID) -> ThunderstormQuicklink? {
+    func quicklink(id: UUID) -> VelaQuicklink? {
         quicklinks.first { $0.id == id }
     }
 
     /// Pinned first, in the order they were pinned, then by name.
-    var sorted: [ThunderstormQuicklink] {
+    var sorted: [VelaQuicklink] {
         quicklinks.sorted(by: Self.listOrder)
     }
 
-    nonisolated static func listOrder(_ lhs: ThunderstormQuicklink, _ rhs: ThunderstormQuicklink) -> Bool {
+    nonisolated static func listOrder(_ lhs: VelaQuicklink, _ rhs: VelaQuicklink) -> Bool {
         switch (lhs.pinnedAt, rhs.pinnedAt) {
         case let (left?, right?): return left < right
         case (.some, nil): return true
@@ -184,12 +184,12 @@ final class ThunderstormQuicklinkStore: ObservableObject {
         }
     }
 
-    private static func isBlank(_ quicklink: ThunderstormQuicklink) -> Bool {
+    private static func isBlank(_ quicklink: VelaQuicklink) -> Bool {
         quicklink.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && quicklink.link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    func save(_ quicklink: ThunderstormQuicklink) {
+    func save(_ quicklink: VelaQuicklink) {
         let isNew: Bool
         if let index = quicklinks.firstIndex(where: { $0.id == quicklink.id }) {
             quicklinks[index] = quicklink
@@ -211,10 +211,10 @@ final class ThunderstormQuicklinkStore: ObservableObject {
     /// Adds every one of `incoming` at once: one library write and one
     /// change announced, however many there are. A backup uses it; one save
     /// each rewrote the whole library file per quicklink.
-    func insert(_ incoming: [ThunderstormQuicklink]) {
+    func insert(_ incoming: [VelaQuicklink]) {
         guard !incoming.isEmpty else { return }
         var taken = Set(quicklinks.map(\.id))
-        var added: [ThunderstormQuicklink] = []
+        var added: [VelaQuicklink] = []
         for var quicklink in incoming {
             if taken.contains(quicklink.id) { quicklink.id = UUID() }
             taken.insert(quicklink.id)
@@ -225,10 +225,10 @@ final class ThunderstormQuicklinkStore: ObservableObject {
     }
 
     /// Deletes it. Its alias, hidden state, hotkey and favourite go with it
-    /// (`ThunderstormEntryStore.pruneRemovedLibraryEntries`).
+    /// (`VelaEntryStore.pruneRemovedLibraryEntries`).
     func delete(_ id: UUID) {
         quicklinks.removeAll { $0.id == id }
-        ThunderstormQuicklinkIcons.shared.forget(id)
+        VelaQuicklinkIcons.shared.forget(id)
         // Never written anywhere: only the page's copy goes.
         if unsavedBlankIDs.remove(id) != nil { return }
         persist()
@@ -237,7 +237,7 @@ final class ThunderstormQuicklinkStore: ObservableObject {
     /// A copy under a new id, so nothing kept for the original (its hotkey,
     /// alias, pin) comes along.
     @discardableResult
-    func duplicate(_ id: UUID) -> ThunderstormQuicklink? {
+    func duplicate(_ id: UUID) -> VelaQuicklink? {
         guard let original = quicklink(id: id) else { return nil }
         var copy = original
         copy.id = UUID()
@@ -259,12 +259,12 @@ final class ThunderstormQuicklinkStore: ObservableObject {
     /// Whether it shows up in the launcher's own search (the entry is not
     /// hidden). Its hotkey, alias and favourite work either way.
     func isShownInSearch(_ id: UUID) -> Bool {
-        !ThunderstormEntryStore.shared.isHidden(ThunderstormEntryID.command(Self.commandID(for: id)))
+        !VelaEntryStore.shared.isHidden(VelaEntryID.command(Self.commandID(for: id)))
     }
 
     func setShownInSearch(_ shown: Bool, for id: UUID) {
         let title = quicklink(id: id)?.name
-        ThunderstormEntryStore.shared.setHidden(!shown, for: ThunderstormEntryID.command(Self.commandID(for: id)), title: title)
+        VelaEntryStore.shared.setHidden(!shown, for: VelaEntryID.command(Self.commandID(for: id)), title: title)
         objectWillChange.send()
     }
 
@@ -273,10 +273,10 @@ final class ThunderstormQuicklinkStore: ObservableObject {
     /// go in at once (`insert`, which gives a taken id a new one): one
     /// library write and one change, where each used to redraw every list
     /// that shows quicklinks.
-    func add(importing incoming: [ThunderstormQuicklink]) -> (added: Int, skipped: Int) {
+    func add(importing incoming: [VelaQuicklink]) -> (added: Int, skipped: Int) {
         var names = Set(quicklinks.map { $0.name.lowercased() })
         var links = Set(quicklinks.map { $0.link.trimmingCharacters(in: .whitespaces) })
-        var fresh: [ThunderstormQuicklink] = []
+        var fresh: [VelaQuicklink] = []
         var skipped = 0
         for quicklink in incoming {
             let name = quicklink.name.lowercased()
@@ -295,13 +295,13 @@ final class ThunderstormQuicklinkStore: ObservableObject {
 
     /// What the library file, a backup and the readable copy hold: every
     /// quicklink but the new ones nothing has been typed into yet.
-    var storedQuicklinks: [ThunderstormQuicklink] {
+    var storedQuicklinks: [VelaQuicklink] {
         unsavedBlankIDs.isEmpty ? quicklinks : quicklinks.filter { !unsavedBlankIDs.contains($0.id) }
     }
 
     private func persist() {
         file.save(storedQuicklinks)
-        ThunderstormLibrary.notifyChanged()
+        VelaLibrary.notifyChanged()
     }
 
     /// "Name copy", then "Name copy 2" and on.
@@ -317,7 +317,7 @@ final class ThunderstormQuicklinkStore: ObservableObject {
 // MARK: - Opening
 
 @MainActor
-enum ThunderstormQuicklinkOpener {
+enum VelaQuicklinkOpener {
     enum LinkKind {
         case path
         case web
@@ -325,12 +325,12 @@ enum ThunderstormQuicklinkOpener {
     }
 
     /// The arguments a quicklink asks for, nested snippets included.
-    static func arguments(for quicklink: ThunderstormQuicklink) -> [ThunderstormPlaceholderArgument] {
-        ThunderstormPlaceholders.arguments(in: quicklink.link) { ThunderstormSnippetStore.shared.placeholderText(named: $0) }
+    static func arguments(for quicklink: VelaQuicklink) -> [VelaPlaceholderArgument] {
+        VelaPlaceholders.arguments(in: quicklink.link) { VelaSnippetStore.shared.placeholderText(named: $0) }
     }
 
-    static func usesSelection(_ quicklink: ThunderstormQuicklink) -> Bool {
-        ThunderstormPlaceholders.usesSelection(quicklink.link) { ThunderstormSnippetStore.shared.placeholderText(named: $0) }
+    static func usesSelection(_ quicklink: VelaQuicklink) -> Bool {
+        VelaPlaceholders.usesSelection(quicklink.link) { VelaSnippetStore.shared.placeholderText(named: $0) }
     }
 
     nonisolated static func isPath(_ link: String) -> Bool {
@@ -411,18 +411,18 @@ enum ThunderstormQuicklinkOpener {
     /// Opens `quicklink` with these argument values (by argument key). A
     /// `{selection}` with nothing selected uses the clipboard or asks,
     /// whichever the quicklink says.
-    static func open(_ quicklink: ThunderstormQuicklink, arguments: [String: String], selection: String? = nil) {
+    static func open(_ quicklink: VelaQuicklink, arguments: [String: String], selection: String? = nil) {
         let linkKind = Self.kind(of: quicklink.link)
-        var context = ThunderstormPlaceholderContext(target: linkKind == .path ? .text : .link)
+        var context = VelaPlaceholderContext(target: linkKind == .path ? .text : .link)
         context.arguments = arguments
         if let selection {
             context.selection = { selection }
         } else if usesSelection(quicklink) {
-            let selected = ThunderstormPlaceholderSources.selectedText() ?? ""
+            let selected = VelaPlaceholderSources.selectedText() ?? ""
             if selected.isEmpty {
                 switch quicklink.selectionFallback {
                 case .clipboard:
-                    let clipboard = ThunderstormPlaceholderSources.clipboardText(offset: 0)
+                    let clipboard = VelaPlaceholderSources.clipboardText(offset: 0)
                     context.selection = { clipboard }
                 case .ask:
                     askForSelection(quicklink, arguments: arguments)
@@ -432,10 +432,10 @@ enum ThunderstormQuicklinkOpener {
                 context.selection = { selected }
             }
         }
-        let filled = ThunderstormPlaceholders.render(quicklink.link, context: context).text
+        let filled = VelaPlaceholders.render(quicklink.link, context: context).text
         switch target(forFilledLink: filled, kind: linkKind) {
         case .failure(let reason):
-            ThunderstormStatus.failure(reason)
+            VelaStatus.failure(reason)
         case .url(let url):
             open(url, with: quicklink.preferredAppBundleID)
         }
@@ -452,17 +452,17 @@ enum ThunderstormQuicklinkOpener {
 
     /// Nothing was selected and the quicklink asks: the launcher opens on
     /// its own with one field for the text.
-    private static func askForSelection(_ quicklink: ThunderstormQuicklink, arguments: [String: String]) {
-        let request = ThunderstormArgumentRequest(
+    private static func askForSelection(_ quicklink: VelaQuicklink, arguments: [String: String]) {
+        let request = VelaArgumentRequest(
             commandID: quicklink.commandID,
             title: quicklink.name,
-            symbolName: ThunderstormQuicklinkProvider.symbol(for: quicklink),
-            arguments: [ThunderstormArgument(id: "selection", placeholder: String(localized: "Selected text"))],
+            symbolName: VelaQuicklinkProvider.symbol(for: quicklink),
+            arguments: [VelaArgument(id: "selection", placeholder: String(localized: "Selected text"))],
             actionTitle: String(localized: "Open")
         ) { values in
-            ThunderstormQuicklinkOpener.open(quicklink, arguments: arguments, selection: values["selection"])
+            VelaQuicklinkOpener.open(quicklink, arguments: arguments, selection: values["selection"])
         }
-        ThunderstormWindowController.shared.presentArguments(request, standalone: true)
+        VelaWindowController.shared.presentArguments(request, standalone: true)
     }
 
     /// The app a quicklink opens with, by bundle id, from a name, a bundle
@@ -494,8 +494,8 @@ enum ThunderstormQuicklinkOpener {
 // MARK: - The launcher's commands
 
 @MainActor
-final class ThunderstormQuicklinkProvider: ThunderstormLibraryProvider {
-    static let shared = ThunderstormQuicklinkProvider()
+final class VelaQuicklinkProvider: VelaLibraryProvider {
+    static let shared = VelaQuicklinkProvider()
     let commandPrefix = "quicklink"
 
     /// Opens the list of every quicklink.
@@ -503,11 +503,11 @@ final class ThunderstormQuicklinkProvider: ThunderstormLibraryProvider {
     /// Opens the quicklink editor.
     static let createCommandID = "quicklink:create"
 
-    private var store: ThunderstormQuicklinkStore { .shared }
+    private var store: VelaQuicklinkStore { .shared }
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         var descriptors = [
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.searchCommandID,
                 title: String(localized: "Search Quicklinks"),
                 subtitle: String(localized: "Quicklinks"),
@@ -516,7 +516,7 @@ final class ThunderstormQuicklinkProvider: ThunderstormLibraryProvider {
                 keywords: ["quicklinks", "links", "bookmarks", "browse quicklinks", "manage quicklinks"],
                 rankingBias: 30
             ),
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.createCommandID,
                 title: String(localized: "Create Quicklink"),
                 subtitle: String(localized: "Quicklinks"),
@@ -529,7 +529,7 @@ final class ThunderstormQuicklinkProvider: ThunderstormLibraryProvider {
         for quicklink in store.quicklinks where quicklink.isActive && !quicklink.name.isEmpty {
             var keywords = [quicklink.keyword].filter { !$0.isEmpty }
             if let host = Self.host(of: quicklink.link) { keywords.append(host) }
-            descriptors.append(ThunderstormCommandDescriptor(
+            descriptors.append(VelaCommandDescriptor(
                 id: quicklink.commandID,
                 title: quicklink.name,
                 subtitle: String(localized: "Quicklink"),
@@ -542,8 +542,8 @@ final class ThunderstormQuicklinkProvider: ThunderstormLibraryProvider {
         return descriptors
     }
 
-    func queryResults(for query: String) -> [ThunderstormSearchResult] {
-        var rows: [ThunderstormSearchResult] = []
+    func queryResults(for query: String) -> [VelaSearchResult] {
+        var rows: [VelaSearchResult] = []
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return [] }
         let usable = store.quicklinks.filter { $0.isActive && !$0.name.isEmpty }
@@ -551,8 +551,8 @@ final class ThunderstormQuicklinkProvider: ThunderstormLibraryProvider {
         // "keyword rest" or "Name rest": a quicklink with one argument, that
         // argument filled. One with more opens the argument bar instead.
         // A quicklink marked as a fallback is offered by the fallbacks
-        // registry (`ThunderstormFallbacks`), not here.
-        if let split = ThunderstormLibraryScoring.splitArgument(trimmed) {
+        // registry (`VelaFallbacks`), not here.
+        if let split = VelaLibraryScoring.splitArgument(trimmed) {
             for quicklink in usable where matchesHead(split.head, quicklink) {
                 guard let argument = singleArgument(of: quicklink) else { continue }
                 rows.append(argumentRow(quicklink, argument: argument, value: split.rest, score: 2600))
@@ -565,10 +565,10 @@ final class ThunderstormQuicklinkProvider: ThunderstormLibraryProvider {
         // Outside the launcher (a hotkey, a droplet launcher): the screen
         // opens on its own.
         if commandID == Self.searchCommandID {
-            return { ThunderstormWindowController.shared.toggleStandaloneScreen(id: ThunderstormQuicklinkBrowserScreen.screenID) }
+            return { VelaWindowController.shared.toggleStandaloneScreen(id: VelaQuicklinkBrowserScreen.screenID) }
         }
         if commandID == Self.createCommandID {
-            return { ThunderstormLibraryEditors.presentQuicklinkEditor() }
+            return { VelaLibraryEditors.presentQuicklinkEditor() }
         }
         let payload = self.payload(of: commandID)
         let parts = payload.split(separator: "|", maxSplits: 1).map(String.init)
@@ -579,33 +579,33 @@ final class ThunderstormQuicklinkProvider: ThunderstormLibraryProvider {
             typed[argument.key] = parts[1].removingPercentEncoding ?? parts[1]
         }
         let values = typed
-        let arguments = ThunderstormQuicklinkOpener.arguments(for: quicklink)
+        let arguments = VelaQuicklinkOpener.arguments(for: quicklink)
         if values.isEmpty, arguments.contains(where: { $0.defaultValue == nil }),
            let request = argumentRequest(for: commandID) {
             // Run with nothing typed (a hotkey, a droplet launcher): ask.
-            return { ThunderstormWindowController.shared.presentArguments(request, standalone: true) }
+            return { VelaWindowController.shared.presentArguments(request, standalone: true) }
         }
-        return { ThunderstormQuicklinkOpener.open(quicklink, arguments: values) }
+        return { VelaQuicklinkOpener.open(quicklink, arguments: values) }
     }
 
-    private func matchesHead(_ head: String, _ quicklink: ThunderstormQuicklink) -> Bool {
-        let normalizedHead = ThunderstormStringUtilities.normalized(head)
+    private func matchesHead(_ head: String, _ quicklink: VelaQuicklink) -> Bool {
+        let normalizedHead = VelaStringUtilities.normalized(head)
         if !quicklink.keyword.isEmpty,
-           ThunderstormStringUtilities.normalized(quicklink.keyword) == normalizedHead { return true }
-        return ThunderstormStringUtilities.normalized(quicklink.name) == normalizedHead
+           VelaStringUtilities.normalized(quicklink.keyword) == normalizedHead { return true }
+        return VelaStringUtilities.normalized(quicklink.name) == normalizedHead
     }
 
-    private func singleArgument(of quicklink: ThunderstormQuicklink) -> ThunderstormPlaceholderArgument? {
-        let arguments = ThunderstormQuicklinkOpener.arguments(for: quicklink)
+    private func singleArgument(of quicklink: VelaQuicklink) -> VelaPlaceholderArgument? {
+        let arguments = VelaQuicklinkOpener.arguments(for: quicklink)
         return arguments.count == 1 ? arguments[0] : nil
     }
 
     private func argumentRow(
-        _ quicklink: ThunderstormQuicklink,
-        argument: ThunderstormPlaceholderArgument,
+        _ quicklink: VelaQuicklink,
+        argument: VelaPlaceholderArgument,
         value: String,
         score: Double
-    ) -> ThunderstormSearchResult {
+    ) -> VelaSearchResult {
         let encodedValue = value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? value
         return .libraryCommand(
             id: "\(quicklink.commandID)|\(encodedValue)",
@@ -619,9 +619,9 @@ final class ThunderstormQuicklinkProvider: ThunderstormLibraryProvider {
 
     /// The symbol a quicklink's row falls back on (its picked symbol, or
     /// one for its kind of link).
-    static func symbol(for quicklink: ThunderstormQuicklink) -> String {
+    static func symbol(for quicklink: VelaQuicklink) -> String {
         if let symbol = quicklink.symbolName, !symbol.isEmpty { return symbol }
-        switch ThunderstormQuicklinkOpener.kind(of: quicklink.link) {
+        switch VelaQuicklinkOpener.kind(of: quicklink.link) {
         case .path: return "folder"
         case .app: return "app.badge"
         case .web: return quicklink.takesArgument ? "magnifyingglass.circle" : "link"
@@ -630,7 +630,7 @@ final class ThunderstormQuicklinkProvider: ThunderstormLibraryProvider {
 
     /// "github.com" for a web link, nil for anything else.
     static func host(of link: String) -> String? {
-        guard ThunderstormQuicklinkOpener.kind(of: link) == .web else { return nil }
+        guard VelaQuicklinkOpener.kind(of: link) == .web else { return nil }
         let trimmed = link.trimmingCharacters(in: .whitespaces)
         let withScheme = trimmed.contains("://") ? trimmed : "https://" + trimmed
         // The host is read before any placeholder, which may not parse.
@@ -640,45 +640,45 @@ final class ThunderstormQuicklinkProvider: ThunderstormLibraryProvider {
     }
 }
 
-extension ThunderstormQuicklinkProvider: ThunderstormArgumentProviding {
-    func argumentRequest(for commandID: String) -> ThunderstormArgumentRequest? {
+extension VelaQuicklinkProvider: VelaArgumentProviding {
+    func argumentRequest(for commandID: String) -> VelaArgumentRequest? {
         // "quicklink:<id>|<argument>" already carries its value.
         guard !commandID.contains("|"),
               let quicklink = store.quicklink(forCommandID: commandID), quicklink.isActive else { return nil }
-        let arguments = ThunderstormQuicklinkOpener.arguments(for: quicklink)
+        let arguments = VelaQuicklinkOpener.arguments(for: quicklink)
         guard !arguments.isEmpty else { return nil }
-        return ThunderstormArgumentRequest(
+        return VelaArgumentRequest(
             commandID: quicklink.commandID,
             title: quicklink.name,
             symbolName: Self.symbol(for: quicklink),
-            arguments: ThunderstormPlaceholders.argumentFields(arguments, fallbackPlaceholder: String(localized: "Query")),
+            arguments: VelaPlaceholders.argumentFields(arguments, fallbackPlaceholder: String(localized: "Query")),
             actionTitle: String(localized: "Open")
         ) { values in
-            ThunderstormQuicklinkOpener.open(
+            VelaQuicklinkOpener.open(
                 quicklink,
-                arguments: ThunderstormPlaceholders.argumentValues(from: values, for: arguments)
+                arguments: VelaPlaceholders.argumentValues(from: values, for: arguments)
             )
         }
     }
 
     func argumentCommandID(forKeyword keyword: String) -> String? {
-        let typed = ThunderstormStringUtilities.normalized(keyword)
+        let typed = VelaStringUtilities.normalized(keyword)
         guard !typed.isEmpty,
               let quicklink = store.quicklinks.first(where: {
-                  $0.isActive && !$0.keyword.isEmpty && ThunderstormStringUtilities.normalized($0.keyword) == typed
+                  $0.isActive && !$0.keyword.isEmpty && VelaStringUtilities.normalized($0.keyword) == typed
               }),
-              !ThunderstormQuicklinkOpener.arguments(for: quicklink).isEmpty else { return nil }
+              !VelaQuicklinkOpener.arguments(for: quicklink).isEmpty else { return nil }
         return quicklink.commandID
     }
 }
 
-extension ThunderstormQuicklinkProvider: ThunderstormPanelCommandProviding {
+extension VelaQuicklinkProvider: VelaPanelCommandProviding {
     func panelAction(for commandID: String) -> (@MainActor () -> Void)? {
         switch commandID {
         case Self.searchCommandID:
-            return { ThunderstormWindowController.shared.push(ThunderstormQuicklinkBrowserScreen()) }
+            return { VelaWindowController.shared.push(VelaQuicklinkBrowserScreen()) }
         case Self.createCommandID:
-            return { ThunderstormLibraryEditors.presentQuicklinkEditor() }
+            return { VelaLibraryEditors.presentQuicklinkEditor() }
         default:
             return nil
         }
@@ -696,8 +696,8 @@ extension ThunderstormQuicklinkProvider: ThunderstormPanelCommandProviding {
 /// scheme no app opens, a site without one) is remembered as such until the
 /// quicklink changes, instead of being looked up again on every redraw.
 @MainActor
-final class ThunderstormQuicklinkIcons: ObservableObject {
-    static let shared = ThunderstormQuicklinkIcons()
+final class VelaQuicklinkIcons: ObservableObject {
+    static let shared = VelaQuicklinkIcons()
 
     /// Moves each time a fetched icon lands.
     @Published private(set) var revision = 0
@@ -708,17 +708,17 @@ final class ThunderstormQuicklinkIcons: ObservableObject {
 
     /// The icon for a quicklink command's row, or nil for its symbol.
     func icon(forCommandID commandID: String) -> NSImage? {
-        guard let quicklink = ThunderstormQuicklinkStore.shared.quicklink(forCommandID: commandID) else { return nil }
+        guard let quicklink = VelaQuicklinkStore.shared.quicklink(forCommandID: commandID) else { return nil }
         return icon(for: quicklink)
     }
 
-    func icon(for quicklink: ThunderstormQuicklink) -> NSImage? {
+    func icon(for quicklink: VelaQuicklink) -> NSImage? {
         if let symbol = quicklink.symbolName, !symbol.isEmpty { return nil }
         let key = cacheKey(for: quicklink)
         if let icon = icons[key] { return icon }
         guard !misses.contains(key) else { return nil }
         let link = quicklink.link.trimmingCharacters(in: .whitespacesAndNewlines)
-        switch ThunderstormQuicklinkOpener.kind(of: link) {
+        switch VelaQuicklinkOpener.kind(of: link) {
         case .path:
             guard !link.contains("{") else { return nil }
             let path: String
@@ -744,7 +744,7 @@ final class ThunderstormQuicklinkIcons: ObservableObject {
             icons[key] = icon
             return icon
         case .web:
-            guard let host = ThunderstormQuicklinkProvider.host(of: link) else {
+            guard let host = VelaQuicklinkProvider.host(of: link) else {
                 misses.insert(key)
                 return nil
             }
@@ -766,7 +766,7 @@ final class ThunderstormQuicklinkIcons: ObservableObject {
         misses = misses.filter { !$0.hasPrefix(prefix) }
     }
 
-    private func cacheKey(for quicklink: ThunderstormQuicklink) -> String {
+    private func cacheKey(for quicklink: VelaQuicklink) -> String {
         quicklink.id.uuidString + "|" + quicklink.link
     }
 

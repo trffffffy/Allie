@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormClipboardRow.swift
+//  VelaClipboardRow.swift
 //  Droppy
 //
 //  One entry in the Clipboard screen's list: its icon (the picture itself, a
@@ -14,8 +14,8 @@ import SwiftUI
 
 /// Equatable on what it draws, so a selection step redraws the two rows it
 /// moves between, not every row on screen.
-struct ThunderstormClipboardRow: View, Equatable {
-    let match: ThunderstormClipboardMatch
+struct VelaClipboardRow: View, Equatable {
+    let match: VelaClipboardMatch
     /// Highlighted, or selected along with the highlight.
     let isSelected: Bool
     /// The highlight itself, when several are selected.
@@ -24,12 +24,12 @@ struct ThunderstormClipboardRow: View, Equatable {
     var pinnedSlot: Int?
 
     @AppStorage(AppPreferenceKey.clipboardTagsEnabled) private var tagsEnabled = PreferenceDefault.clipboardTagsEnabled
-    @State private var loadedIcon: ThunderstormLoadedIcon?
+    @State private var loadedIcon: VelaLoadedIcon?
     /// Hover lives on the row, so a pointer sweep repaints only the rows
     /// entering and leaving, and only while the pointer moves.
     @State private var hovered = false
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.match == rhs.match
@@ -75,7 +75,7 @@ struct ThunderstormClipboardRow: View, Equatable {
             }
 
             if let pinnedSlot {
-                ThunderstormClipboardSlotCaps(slot: pinnedSlot)
+                VelaClipboardSlotCaps(slot: pinnedSlot)
             }
         }
         .padding(.horizontal, Style.Gap.standard)
@@ -85,7 +85,7 @@ struct ThunderstormClipboardRow: View, Equatable {
             RoundedRectangle(cornerRadius: Style.Corner.listRow, style: .continuous)
                 .fill(backgroundFill)
         )
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .task(id: match.id) {
@@ -93,12 +93,12 @@ struct ThunderstormClipboardRow: View, Equatable {
             let capturedMatch = match
             // A cached icon already drew on the first frame (`resolvedIcon`);
             // only a genuine miss loads, and only then does the row redraw.
-            guard ThunderstormIconProvider.shared.iconIfAvailable(for: capturedMatch) == nil else { return }
-            guard let image = try? await ThunderstormIconProvider.shared.loadIcon(for: capturedMatch) else {
+            guard VelaIconProvider.shared.iconIfAvailable(for: capturedMatch) == nil else { return }
+            guard let image = try? await VelaIconProvider.shared.loadIcon(for: capturedMatch) else {
                 return
             }
             guard !Task.isCancelled, match.id == identity else { return }
-            loadedIcon = ThunderstormLoadedIcon(identity: identity, image: image)
+            loadedIcon = VelaLoadedIcon(identity: identity, image: image)
         }
     }
 
@@ -112,28 +112,28 @@ struct ThunderstormClipboardRow: View, Equatable {
 
     private var resolvedIcon: NSImage {
         if match.item.isConcealed {
-            return ThunderstormIconProvider.shared.placeholderIcon(for: match)
+            return VelaIconProvider.shared.placeholderIcon(for: match)
         }
         if let loadedIcon, loadedIcon.identity == match.id {
             return loadedIcon.image
         }
-        return ThunderstormIconProvider.shared.iconIfAvailable(for: match)
-            ?? ThunderstormIconProvider.shared.placeholderIcon(for: match)
+        return VelaIconProvider.shared.iconIfAvailable(for: match)
+            ?? VelaIconProvider.shared.placeholderIcon(for: match)
     }
 }
 
 /// A pinned entry's ⌘1…⌘0 while ⌘ is held. Only these observe the key
 /// (and nothing else of the pointer), so pressing it redraws them, not
 /// every row.
-private struct ThunderstormClipboardSlotCaps: View {
+private struct VelaClipboardSlotCaps: View {
     let slot: Int
 
-    @ObservedObject private var command = ThunderstormPointerState.shared.command
+    @ObservedObject private var command = VelaPointerState.shared.command
 
     var body: some View {
         if command.isHeld {
-            ThunderstormKeyCaps(
-                caps: ["⌘", String(ThunderstormSearchModel.quickOpenKey(for: slot))],
+            VelaKeyCaps(
+                caps: ["⌘", String(VelaSearchModel.quickOpenKey(for: slot))],
                 style: .filled
             )
         }

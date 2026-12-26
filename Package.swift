@@ -20,8 +20,7 @@ let package = Package(
             name: "Allie",
             dependencies: [
                 "MusiqueBridge",
-                .product(name: "AllieKit", package: "AllieKit"),
-                .product(name: "DroppyKit", package: "AllieKit")
+                .product(name: "AllieKit", package: "AllieKit")
             ],
             path: "Sources/Allie",
             swiftSettings: [.swiftLanguageMode(.v5)],

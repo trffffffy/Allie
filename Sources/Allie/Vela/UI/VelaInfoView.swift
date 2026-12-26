@@ -1,19 +1,19 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormInfoView.swift
+//  VelaInfoView.swift
 //  Droppy
 //
-//  Thunderstorm extension info sheet with shortcut and mode configuration
+//  Vela extension info sheet with shortcut and mode configuration
 //
 
 import SwiftUI
 import AppKit
 
 @MainActor
-struct ThunderstormInfoView: View {
-    private let settingsAnchorID = extensionDetailSettingsAnchorID(for: "thunderstorm")
+struct VelaInfoView: View {
+    private let settingsAnchorID = extensionDetailSettingsAnchorID(for: "vela")
     @Environment(\.settingsNativeForm) private var isNativeForm
-    @AppStorage(ThunderstormWindowMode.compactKey)
+    @AppStorage(VelaWindowMode.compactKey)
     private var compactWindow = false
 
     var installCount: Int?
@@ -51,12 +51,12 @@ struct ThunderstormInfoView: View {
             settingsSection
                 .id(settingsAnchorID)
 
-            ThunderstormSettingsCategoryLinks()
+            VelaSettingsCategoryLinks()
         }
         .droppyExtensionDetailContainer(defaultWidth: 450, cornerRadius: DroppyRadius.xl)
     }
 
-    /// The same page for the hosts that are not a Form: Thunderstorm's own
+    /// The same page for the hosts that are not a Form: Vela's own
     /// detail surface in the launcher, where a category link opens its page
     /// in the Settings window.
     private var fullDetailBody: some View {
@@ -71,7 +71,7 @@ struct ThunderstormInfoView: View {
                     settingsSection
                         .id(settingsAnchorID)
 
-                    ThunderstormSettingsCategoryLinks()
+                    VelaSettingsCategoryLinks()
                 }
                 .padding(.horizontal, DroppySettingsLayoutMetrics.pageHorizontalInset)
                 .padding(.vertical, DroppySettingsLayoutMetrics.pageVerticalInset)
@@ -86,10 +86,10 @@ struct ThunderstormInfoView: View {
             installCount: installCount,
             analyticsDisabled: AnalyticsService.shared.isDisabled,
             categoryLabel: String(localized: "Productivity"),
-            categoryColor: ExtensionType.thunderstorm.categoryColor,
+            categoryColor: ExtensionType.vela.categoryColor,
             subtitleColor: AdaptiveColors.secondaryTextAuto
         ) {
-            ExtensionType.thunderstorm.iconView(size: 64, cornerRadius: DroppyRadius.large)
+            ExtensionType.vela.iconView(size: 64, cornerRadius: DroppyRadius.large)
         }
     }
 
@@ -99,7 +99,7 @@ struct ThunderstormInfoView: View {
     /// categories, as DropClip's page opens.
     private var settingsSection: some View {
         DropletSettingsCard {
-            ShortcutsSettingsLinkRow(sectionID: "shortcuts-thunderstorm")
+            ShortcutsSettingsLinkRow(sectionID: "shortcuts-vela")
             settingsCompactVisualPickerRow(
                 title: String(localized: "Window"),
                 infoTip: String(localized: "Open as the search bar alone, with results appearing once you type."),
@@ -120,7 +120,7 @@ struct ThunderstormInfoView: View {
                     }
                 }
             }
-            .settingsSearchAnchor("droplet-thunderstorm-window")
+            .settingsSearchAnchor("droplet-vela-window")
             // "Return copies clipboard items" lives on the Clipboard page.
         }
     }

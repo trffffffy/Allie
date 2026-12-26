@@ -1,5 +1,5 @@
 import AppKit
-import DroppyKit
+import AllieKit
 import SwiftUI
 
 // MARK: - Extension registry & types
@@ -61,7 +61,7 @@ enum ExtensionType: String, CaseIterable, Identifiable, Codable, Hashable, Senda
     case ghostscriptPDFCompression
     case fileConverter
     case appleMusic
-    case thunderstorm
+    case vela
     case kaset
     case notes
     case obsidian
@@ -106,7 +106,7 @@ enum ExtensionType: String, CaseIterable, Identifiable, Codable, Hashable, Senda
         case .ghostscriptPDFCompression: return "PDF Compression"
         case .fileConverter: return "File Converter"
         case .appleMusic: return "Apple Music"
-        case .thunderstorm: return "Vela"
+        case .vela: return "Vela"
         case .kaset: return "Kaset"
         case .notes: return "Notes"
         case .obsidian: return "Obsidian"
@@ -151,7 +151,7 @@ enum ExtensionType: String, CaseIterable, Identifiable, Codable, Hashable, Senda
         case .ghostscriptPDFCompression: return "doc.richtext"
         case .fileConverter: return "arrow.triangle.2.circlepath"
         case .appleMusic: return "music.note.list"
-        case .thunderstorm: return "bolt.fill"
+        case .vela: return "bolt.fill"
         case .kaset: return "cassette"
         case .notes: return "note.text"
         case .obsidian: return "hexagon"
@@ -601,9 +601,9 @@ final class DropletHUDPresenter {
 
 enum CommandCenterTileKindID: Hashable, Sendable {
     case builtIn(String)
-    case thunderstormMenuBar(String)
+    case velaMenuBar(String)
 
-    static let thunderstormMenuBarPrefix = "thunderstorm.menuBar."
+    static let velaMenuBarPrefix = "vela.menuBar."
 }
 
 enum CommandCenterTileCategory: String, Sendable {
@@ -714,7 +714,7 @@ final class CommandCenterController {
     }
 }
 
-struct ThunderstormMenuBarCommandTile: View {
+struct VelaMenuBarCommandTile: View {
     let key: String
     let title: String
     let extensionTitle: String

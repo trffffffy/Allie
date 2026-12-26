@@ -2,64 +2,112 @@ import AppKit
 import CoreAudio
 import SwiftUI
 
-// MARK: - Standalone Lock Screen Music Widget (Compact & Expanded)
+// MARK: - Shared Lock Screen Design Tokens
 
-private struct LockLyricLine: Identifiable {
+enum LockScreenDesign {
+    static let compactWidth: CGFloat = 356
+    static let compactCornerRadius: CGFloat = 26
+    static let expandedCornerRadius: CGFloat = 26
+    static let artworkCornerRadius: CGFloat = 22
+    static let compactArtworkSide: CGFloat = 44
+    static let compactArtworkRadius: CGFloat = 10
+    static let expandedArtworkMaxSide: CGFloat = 310
+    static let controlHitSize: CGFloat = 36
+    static let primaryControlHitSize: CGFloat = 42
+    static let lyricsSpacing: CGFloat = 14
+    static let lyricsLookahead: Double = 0.18
+
+    static let titleFont = Font.system(size: 14, weight: .semibold)
+    static let artistFont = Font.system(size: 12, weight: .medium)
+    static let timeFont = Font.system(size: 10.5, weight: .medium).monospacedDigit()
+    static let lyricActiveFont = Font.system(size: 22, weight: .bold, design: .rounded)
+    static let lyricInactiveFont = Font.system(size: 18, weight: .semibold, design: .rounded)
+
+    static let springTransition = Animation.spring(response: 0.38, dampingFraction: 0.86)
+    static let pressSpring = Animation.spring(response: 0.22, dampingFraction: 0.72)
+    static let lyricScroll = Animation.easeInOut(duration: 0.36)
+}
+
+// MARK: - Lyrics Model, Cache & Pure Logic (Testable)
+
+struct LockLyricLine: Identifiable, Equatable {
     let id: Int
     let time: Double?
     let text: String
 }
 
-/// Simple in-memory cache so toggling compact <-> expanded never re-fetches lyrics.
-@MainActor
-private final class LockScreenLyricsCache {
-    static let shared = LockScreenLyricsCache()
-    private var entries: [String: [LockLyricLine]] = [:]
+enum LockScreenLyricsLogic {
+    private static let timestampPattern = try? NSRegularExpression(
+        pattern: #"^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*"#
+    )
 
-    func lines(for key: String) -> [LockLyricLine]? { entries[key] }
-    func store(_ lines: [LockLyricLine], for key: String) {
-        if entries.count > 40 { entries.removeAll() }
-        entries[key] = lines
-    }
-}
-
-/// Large clock and date kept available for any other Lock Screen views that reference it.
-struct LockScreenClockView: View {
-    let width: CGFloat
-    let height: CGFloat
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let date = context.date
-            VStack(spacing: 2) {
-                Text(date, format: .dateTime.hour().minute())
-                    .font(.system(size: min(92, height * 1.1), weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .monospacedDigit()
-                    .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
-                Text(date, format: .dateTime.weekday(.wide).month(.wide).day())
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.75))
+    static func parse(_ source: String) -> [LockLyricLine] {
+        source.components(separatedBy: .newlines).enumerated().compactMap { index, raw in
+            let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty else { return nil }
+            guard let regex = timestampPattern,
+                  let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
+                  let minuteRange = Range(match.range(at: 1), in: value),
+                  let secondRange = Range(match.range(at: 2), in: value),
+                  let minutes = Double(value[minuteRange]), let seconds = Double(value[secondRange]),
+                  let textRange = Range(match.range, in: value) else {
+                return LockLyricLine(id: index, time: nil, text: value)
             }
-            .frame(width: width, height: height)
+            var fraction = 0.0
+            if match.range(at: 3).location != NSNotFound,
+               let range = Range(match.range(at: 3), in: value),
+               let digits = Double("0.\(value[range])") {
+                fraction = digits
+            }
+            let text = String(value[textRange.upperBound...]).trimmingCharacters(in: .whitespaces)
+            return text.isEmpty ? nil : LockLyricLine(id: index, time: minutes * 60 + seconds + fraction, text: text)
         }
     }
+
+    static func activeLineIndex(in lines: [LockLyricLine], at seconds: Double,
+                                lookahead: Double = LockScreenDesign.lyricsLookahead) -> Int {
+        guard !lines.isEmpty else { return 0 }
+        let t = seconds + lookahead
+        return lines.lastIndex(where: { ($0.time ?? .infinity) <= t }) ?? 0
+    }
 }
 
+@MainActor
+final class LockScreenLyricsCache {
+    static let shared = LockScreenLyricsCache()
+    private var entries: [String: [LockLyricLine]] = [:]
+    private let maxEntries: Int
+
+    init(maxEntries: Int = 40) {
+        self.maxEntries = maxEntries
+    }
+
+    func lines(for key: String) -> [LockLyricLine]? { entries[key] }
+
+    func store(_ lines: [LockLyricLine], for key: String) {
+        if entries.count >= maxEntries && entries[key] == nil {
+            entries.removeAll()
+        }
+        entries[key] = lines
+    }
+
+    var count: Int { entries.count }
+    func clear() { entries.removeAll() }
+}
+
+// MARK: - Synchronized Lyrics View
+
 /// Synchronized lyrics view for the expanded Lock Screen Music Widget.
-/// Fetches from LRCLIB with proper User-Agent, integer duration, URLComponents encoding,
-/// cleaned-title fallback search, in-memory caching, and exponential backoff retries.
+/// Clicking any timed line seeks directly to that line.
 struct LockScreenLyricsView: View {
     let media: MediaController
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var lines: [LockLyricLine] = []
     @State private var isLoading = false
     @State private var status: String?
     @State private var loadedKey = ""
 
-    private static let timestampPattern = try? NSRegularExpression(
-        pattern: #"^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*"#
-    )
     private static let retryDelays: [TimeInterval] = [1.5, 4, 8]
 
     var body: some View {
@@ -122,10 +170,10 @@ struct LockScreenLyricsView: View {
     @ViewBuilder private var synced: some View {
         if media.isPlaying && hasTimestamps {
             TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
-                linesView(active: activeLine(at: media.elapsed(at: timeline.date)))
+                linesView(active: LockScreenLyricsLogic.activeLineIndex(in: lines, at: media.elapsed(at: timeline.date)))
             }
         } else if hasTimestamps {
-            linesView(active: activeLine(at: media.elapsed(at: .now)))
+            linesView(active: LockScreenLyricsLogic.activeLineIndex(in: lines, at: media.elapsed(at: .now)))
         } else {
             plainLinesView
         }
@@ -136,14 +184,14 @@ struct LockScreenLyricsView: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(lines) { line in
                     Text(line.text)
-                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                        .font(LockScreenDesign.lyricInactiveFont)
                         .foregroundStyle(.white.opacity(0.88))
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(.vertical, 24)
-            .padding(.horizontal, 6)
+            .padding(.vertical, 36)
+            .padding(.horizontal, 4)
         }
         .scrollIndicators(.hidden)
         .mask(verticalFadeMask)
@@ -152,22 +200,27 @@ struct LockScreenLyricsView: View {
     private func linesView(active: Int) -> some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical) {
-                LazyVStack(alignment: .leading, spacing: 14) {
+                LazyVStack(alignment: .leading, spacing: LockScreenDesign.lyricsSpacing) {
                     ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
                         let isActive = (index == active)
+                        let distance = abs(index - active)
                         Text(line.text)
-                            .font(.system(size: isActive ? 21 : 17,
-                                          weight: isActive ? .bold : .semibold,
-                                          design: .rounded))
-                            .foregroundStyle(.white.opacity(opacity(for: index, active: active)))
-                            .blur(radius: isActive ? 0 : min(1.2, CGFloat(abs(index - active)) * 0.28))
+                            .font(isActive ? LockScreenDesign.lyricActiveFont : LockScreenDesign.lyricInactiveFont)
+                            .foregroundStyle(.white.opacity(isActive ? 1.0 : max(0.24, 0.62 - Double(distance) * 0.14)))
+                            .blur(radius: isActive ? 0 : min(1.3, CGFloat(distance) * 0.30))
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                if let time = line.time {
+                                    media.seek(to: time)
+                                }
+                            }
                             .id(line.id)
                     }
                 }
-                .padding(.vertical, 92)
-                .padding(.horizontal, 6)
+                .padding(.vertical, 96)
+                .padding(.horizontal, 4)
             }
             .scrollIndicators(.hidden)
             .mask(verticalFadeMask)
@@ -176,8 +229,12 @@ struct LockScreenLyricsView: View {
             }
             .onChange(of: active) { _, next in
                 guard lines.indices.contains(next), lines[next].time != nil else { return }
-                withAnimation(.easeInOut(duration: 0.36)) {
+                if reduceMotion {
                     proxy.scrollTo(lines[next].id, anchor: .center)
+                } else {
+                    withAnimation(LockScreenDesign.lyricScroll) {
+                        proxy.scrollTo(lines[next].id, anchor: .center)
+                    }
                 }
             }
         }
@@ -192,16 +249,6 @@ struct LockScreenLyricsView: View {
             .init(color: .white.opacity(0.45), location: 0.90),
             .init(color: .clear, location: 1),
         ], startPoint: .top, endPoint: .bottom)
-    }
-
-    private func opacity(for index: Int, active: Int) -> Double {
-        let distance = abs(index - active)
-        return distance == 0 ? 1.0 : max(0.24, 0.62 - Double(distance) * 0.14)
-    }
-
-    private func activeLine(at seconds: Double) -> Int {
-        let t = seconds + 0.18
-        return lines.lastIndex(where: { ($0.time ?? .infinity) <= t }) ?? 0
     }
 
     @MainActor
@@ -237,9 +284,7 @@ struct LockScreenLyricsView: View {
         }
         guard !Task.isCancelled else { return }
         isLoading = false
-        if lines.isEmpty {
-            status = "Lyrics unavailable"
-        }
+        if lines.isEmpty { status = "Lyrics unavailable" }
     }
 
     private static func cleanedTitle(_ title: String) -> String {
@@ -263,7 +308,6 @@ struct LockScreenLyricsView: View {
         let trimmedArtist = artist.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty else { return nil }
 
-        // 1. Exact lookup with integer duration (LRCLIB expects whole seconds).
         if var components = URLComponents(string: "https://lrclib.net/api/get") {
             var items = [
                 URLQueryItem(name: "track_name", value: trimmedTitle),
@@ -277,15 +321,13 @@ struct LockScreenLyricsView: View {
                 items.append(URLQueryItem(name: "duration", value: String(Int(duration.rounded()))))
             }
             components.queryItems = items
-            if let url = components.url, let record = await get(url) {
-                if let text = record.syncedLyrics ?? record.plainLyrics {
-                    let parsed = parse(text)
-                    if !parsed.isEmpty { return parsed }
-                }
+            if let url = components.url, let record = await get(url),
+               let text = record.syncedLyrics ?? record.plainLyrics {
+                let parsed = LockScreenLyricsLogic.parse(text)
+                if !parsed.isEmpty { return parsed }
             }
         }
 
-        // 2. Search fallback with raw query, then cleaned title.
         let clean = cleanedTitle(trimmedTitle)
         let queries = [
             "\(trimmedTitle) \(trimmedArtist)",
@@ -297,13 +339,12 @@ struct LockScreenLyricsView: View {
             guard var components = URLComponents(string: "https://lrclib.net/api/search") else { continue }
             components.queryItems = [URLQueryItem(name: "q", value: q)]
             guard let url = components.url, let results = await getSearch(url) else { continue }
-            // Prefer synced lyrics over plain lyrics.
             if let synced = results.first(where: { !($0.syncedLyrics ?? "").isEmpty })?.syncedLyrics {
-                let parsed = parse(synced)
+                let parsed = LockScreenLyricsLogic.parse(synced)
                 if !parsed.isEmpty { return parsed }
             }
             if let plain = results.first(where: { !($0.plainLyrics ?? "").isEmpty })?.plainLyrics {
-                let parsed = parse(plain)
+                let parsed = LockScreenLyricsLogic.parse(plain)
                 if !parsed.isEmpty { return parsed }
             }
         }
@@ -335,72 +376,46 @@ struct LockScreenLyricsView: View {
               let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
         return try? JSONDecoder().decode([Record].self, from: data)
     }
-
-    private static func parse(_ source: String) -> [LockLyricLine] {
-        source.components(separatedBy: .newlines).enumerated().compactMap { index, raw in
-            let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !value.isEmpty else { return nil }
-            guard let regex = timestampPattern,
-                  let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
-                  let minuteRange = Range(match.range(at: 1), in: value),
-                  let secondRange = Range(match.range(at: 2), in: value),
-                  let minutes = Double(value[minuteRange]), let seconds = Double(value[secondRange]),
-                  let textRange = Range(match.range, in: value) else {
-                return LockLyricLine(id: index, time: nil, text: value)
-            }
-            var fraction = 0.0
-            if match.range(at: 3).location != NSNotFound,
-               let range = Range(match.range(at: 3), in: value),
-               let digits = Double("0.\(value[range])") {
-                fraction = digits
-            }
-            let text = String(value[textRange.upperBound...]).trimmingCharacters(in: .whitespaces)
-            return text.isEmpty ? nil : LockLyricLine(id: index, time: minutes * 60 + seconds + fraction, text: text)
-        }
-    }
 }
 
-/// Compact or expanded standalone Lock Screen Music Widget card.
-/// Never occupies the full screen or covers the wallpaper / native password field.
+// MARK: - Lock Screen Music Widget View (Compact & Expanded)
+
 struct LockScreenNowPlayingPanelView: View {
     let media: MediaController
     let presentation: LockScreenMusicPresentation
     let onTogglePresentation: () -> Void
     let onCollapse: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
     @State private var dragFraction: Double?
     @State private var heldFraction: Double?
     @State private var holdTask: Task<Void, Never>?
     @State private var volume: Double = 0.7
     @State private var supportsVolume = true
+    @State private var isFavorite = false
+    @State private var outputDevices: [AudioOutputDevice] = []
+    @State private var currentOutputID: AudioDeviceID = 0
 
-    private var settings: LockScreenSettings { AppSettings.shared.lockScreenSettings }
     private var isExpanded: Bool { presentation == .expanded }
 
     var body: some View {
         Group {
             if isExpanded {
-                expandedCard
+                expandedLayout
             } else {
                 compactCard
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            if !isExpanded {
-                cardBackground
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: isExpanded ? 0 : 24, style: .continuous))
-        .overlay {
-            if !isExpanded {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(.white.opacity(0.14), lineWidth: 0.9)
-            }
-        }
         .environment(\.controlActiveState, .active)
         .environment(\.colorScheme, .dark)
-        .onAppear { syncVolume() }
+        .onAppear {
+            syncVolume()
+            refreshOutputs()
+            syncFavorite()
+        }
         .onDisappear {
             holdTask?.cancel()
             holdTask = nil
@@ -408,27 +423,29 @@ struct LockScreenNowPlayingPanelView: View {
         .onChange(of: media.trackKey) { _, _ in
             dragFraction = nil
             heldFraction = nil
+            syncFavorite()
         }
     }
 
-    // MARK: - Compact Mode (Default, Dynamic Island-sized)
+    // MARK: - Compact Mode (Near-black card, no visible gray border)
 
     private var compactCard: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                artworkView(side: 40, cornerRadius: 9)
+            HStack(spacing: 11) {
+                artworkTile(side: LockScreenDesign.compactArtworkSide,
+                            radius: LockScreenDesign.compactArtworkRadius)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(media.hasMedia ? media.title : "Not Playing")
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(LockScreenDesign.titleFont)
                         .foregroundStyle(.white)
                     Text(media.hasMedia ? media.artist : "Play something to see it here")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.62))
+                        .font(LockScreenDesign.artistFont)
+                        .foregroundStyle(.white.opacity(0.60))
                 }
                 .lineLimit(1)
 
-                Spacer(minLength: 6)
+                Spacer(minLength: 8)
 
                 LightweightNowPlayingEqualizerView(
                     isPlaying: media.isPlaying,
@@ -441,87 +458,74 @@ struct LockScreenNowPlayingPanelView: View {
             .contentShape(Rectangle())
             .onTapGesture { onTogglePresentation() }
 
-            progressRow(compact: true)
+            progressRow
 
+            // Symmetrical bottom row: Expand | Prev | Play/Pause | Next | Output
             HStack(spacing: 0) {
-                Color.clear.frame(width: 28)
-                Spacer(minLength: 10)
-                HStack(spacing: 28) {
-                    Button { media.previous() } label: {
-                        Image(systemName: "backward.fill").font(.system(size: 16, weight: .semibold))
-                    }
-                    .buttonStyle(.plain)
+                LockScreenControlButton(
+                    systemName: "arrow.up.left.and.arrow.down.right",
+                    iconSize: 13,
+                    weight: .semibold,
+                    hitSize: LockScreenDesign.controlHitSize,
+                    tint: .white.opacity(0.75),
+                    help: "Expand player",
+                    action: onTogglePresentation
+                )
 
-                    Button { media.togglePlayPause() } label: {
-                        Image(systemName: media.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 20, weight: .semibold))
-                            .contentTransition(.symbolEffect(.replace))
-                    }
-                    .buttonStyle(.plain)
+                Spacer(minLength: 4)
 
-                    Button { media.next() } label: {
-                        Image(systemName: "forward.fill").font(.system(size: 16, weight: .semibold))
-                    }
-                    .buttonStyle(.plain)
-                }
-                .foregroundStyle(.white)
-                .disabled(!media.hasMedia)
-                .opacity(media.hasMedia ? 1 : 0.4)
-                Spacer(minLength: 10)
-                Button { media.openSourceApp() } label: {
-                    Image(systemName: "desktopcomputer")
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.68))
-                        .frame(width: 28, height: 24)
-                }
-                .buttonStyle(.plain)
-                .disabled(media.bundleID.isEmpty)
-                .help("Open in player")
+                transportControls(primarySize: 21, secondarySize: 16)
+
+                Spacer(minLength: 4)
+
+                outputDeviceMenu(iconSize: 14)
             }
         }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 12)
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .onTapGesture { onTogglePresentation() }
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+        .background(compactCardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: LockScreenDesign.compactCornerRadius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: LockScreenDesign.compactCornerRadius, style: .continuous))
         .accessibilityLabel("Lock Screen Music Widget")
-        .accessibilityHint("Click to expand artwork, lyrics, and volume controls")
     }
 
-    // MARK: - Expanded Mode (Matches Reference: Floating Artwork + Synced Lyrics above Compact Player Pill)
+    // MARK: - Expanded Mode (Large artwork left, bold lyrics right, centered pill below)
 
-    private var expandedCard: some View {
-        VStack(spacing: 26) {
-            // Top area: Large rounded artwork on left + synchronized lyrics on right
-            HStack(alignment: .center, spacing: 44) {
-                artworkView(side: 304, cornerRadius: 24)
-                    .shadow(color: .black.opacity(0.55), radius: 34, y: 16)
-                    .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .onTapGesture { onCollapse() }
-                    .help("Return to Compact Mode")
+    private var expandedLayout: some View {
+        GeometryReader { proxy in
+            let availableHeight = max(220, proxy.size.height - 178)
+            let artSide = min(LockScreenDesign.expandedArtworkMaxSide, availableHeight)
 
-                LockScreenLyricsView(media: media)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 304)
+            VStack(spacing: 22) {
+                HStack(alignment: .center, spacing: 40) {
+                    artworkTile(side: artSide, radius: LockScreenDesign.artworkCornerRadius)
+                        .contentShape(RoundedRectangle(cornerRadius: LockScreenDesign.artworkCornerRadius, style: .continuous))
+                        .onTapGesture { onCollapse() }
+                        .help("Return to Compact Mode")
+
+                    LockScreenLyricsView(media: media)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: artSide)
+                }
+                .padding(.horizontal, 12)
+
+                expandedControlsCard
+                    .frame(width: 372)
             }
-            .padding(.horizontal, 18)
-
-            // Bottom floating compact player pill (matches Blinding Lights reference pill)
-            expandedPlayerPill
-                .frame(width: 340)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         }
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
 
-    private var expandedPlayerPill: some View {
-        VStack(spacing: 9) {
+    private var expandedControlsCard: some View {
+        VStack(spacing: 8) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(media.hasMedia ? media.title : "Not Playing")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(LockScreenDesign.titleFont)
                         .foregroundStyle(.white)
                     Text(media.hasMedia ? media.artist : "")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(LockScreenDesign.artistFont)
                         .foregroundStyle(.white.opacity(0.62))
                 }
                 .lineLimit(1)
@@ -535,84 +539,132 @@ struct LockScreenNowPlayingPanelView: View {
                     barWidth: 2
                 )
                 .frame(width: 22, height: 14)
+
+                LockScreenControlButton(
+                    systemName: "arrow.down.right.and.arrow.up.left",
+                    iconSize: 12,
+                    weight: .semibold,
+                    hitSize: 30,
+                    tint: .white.opacity(0.72),
+                    help: "Return to Compact Mode",
+                    action: onCollapse
+                )
             }
 
-            progressRow(compact: true)
+            progressRow
 
+            // Symmetrical row: Favorite | Prev | Play/Pause | Next | Output
             HStack(spacing: 0) {
-                Button(action: onCollapse) {
-                    Image(systemName: "arrow.down.right.and.arrow.up.left")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.72))
-                        .frame(width: 28, height: 24)
-                }
-                .buttonStyle(.plain)
-                .help("Return to Compact Mode")
-                .accessibilityLabel("Collapse to Compact Mode")
+                LockScreenControlButton(
+                    systemName: isFavorite ? "star.fill" : "star",
+                    iconSize: 14,
+                    weight: .medium,
+                    hitSize: LockScreenDesign.controlHitSize,
+                    tint: isFavorite ? Color(red: 0.96, green: 0.65, blue: 0.14) : .white.opacity(0.75),
+                    help: isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                    action: toggleFavorite
+                )
 
-                Spacer(minLength: 8)
+                Spacer(minLength: 4)
 
-                HStack(spacing: 26) {
-                    Button { media.previous() } label: {
-                        Image(systemName: "backward.fill").font(.system(size: 17, weight: .semibold))
-                    }
-                    .buttonStyle(.plain)
+                transportControls(primarySize: 22, secondarySize: 16)
 
-                    Button { media.togglePlayPause() } label: {
-                        Image(systemName: media.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 22, weight: .semibold))
-                            .contentTransition(.symbolEffect(.replace))
-                    }
-                    .buttonStyle(.plain)
+                Spacer(minLength: 4)
 
-                    Button { media.next() } label: {
-                        Image(systemName: "forward.fill").font(.system(size: 17, weight: .semibold))
-                    }
-                    .buttonStyle(.plain)
-                }
-                .foregroundStyle(.white)
-                .disabled(!media.hasMedia)
-                .opacity(media.hasMedia ? 1 : 0.4)
-
-                Spacer(minLength: 8)
-
-                Button { media.openSourceApp() } label: {
-                    Image(systemName: "headphones")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.72))
-                        .frame(width: 28, height: 24)
-                }
-                .buttonStyle(.plain)
-                .disabled(media.bundleID.isEmpty)
-                .help("Open in player")
+                outputDeviceMenu(iconSize: 14)
             }
 
             if supportsVolume {
                 volumeRow
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
-        .background(cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(.white.opacity(0.14), lineWidth: 0.9)
-        )
-        .shadow(color: .black.opacity(0.42), radius: 22, y: 10)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+        .background(compactCardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: LockScreenDesign.expandedCornerRadius, style: .continuous))
     }
 
-    // MARK: - Subviews
+    // MARK: - Shared Controls
 
-    private func artworkView(side: CGFloat, cornerRadius: CGFloat) -> some View {
+    private func transportControls(primarySize: CGFloat, secondarySize: CGFloat) -> some View {
+        HStack(spacing: 14) {
+            LockScreenControlButton(
+                systemName: "backward.fill",
+                iconSize: secondarySize,
+                weight: .semibold,
+                hitSize: LockScreenDesign.controlHitSize,
+                tint: .white,
+                help: "Previous"
+            ) { media.previous() }
+
+            LockScreenControlButton(
+                systemName: media.isPlaying ? "pause.fill" : "play.fill",
+                iconSize: primarySize,
+                weight: .semibold,
+                hitSize: LockScreenDesign.primaryControlHitSize,
+                tint: .white,
+                help: media.isPlaying ? "Pause" : "Play"
+            ) { media.togglePlayPause() }
+            .contentTransition(.symbolEffect(.replace))
+
+            LockScreenControlButton(
+                systemName: "forward.fill",
+                iconSize: secondarySize,
+                weight: .semibold,
+                hitSize: LockScreenDesign.controlHitSize,
+                tint: .white,
+                help: "Next"
+            ) { media.next() }
+        }
+        .disabled(!media.hasMedia)
+        .opacity(media.hasMedia ? 1 : 0.4)
+    }
+
+    private func outputDeviceMenu(iconSize: CGFloat) -> some View {
+        Menu {
+            if outputDevices.isEmpty {
+                Text("No output devices")
+            } else {
+                ForEach(outputDevices, id: \.id) { device in
+                    Button {
+                        AudioOutputController.setDefaultOutput(device.id)
+                        currentOutputID = device.id
+                        syncVolume()
+                    } label: {
+                        HStack {
+                            Text(device.name)
+                            if device.id == currentOutputID {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            }
+            Divider()
+            Button("Refresh Devices") { refreshOutputs() }
+        } label: {
+            Image(systemName: isExpanded ? "headphones" : "desktopcomputer")
+                .font(.system(size: iconSize, weight: .medium))
+                .foregroundStyle(.white.opacity(0.75))
+                .frame(width: LockScreenDesign.controlHitSize, height: LockScreenDesign.controlHitSize)
+                .contentShape(Circle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Audio Output")
+    }
+
+    private func artworkTile(side: CGFloat, radius: CGFloat) -> some View {
         Group {
             if let image = media.artwork {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
             } else {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(.white.opacity(0.12))
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(Color.white.opacity(0.10))
                     .overlay {
                         Image(systemName: "music.note")
                             .font(.system(size: side * 0.34, weight: .semibold))
@@ -621,48 +673,30 @@ struct LockScreenNowPlayingPanelView: View {
             }
         }
         .frame(width: side, height: side)
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(.white.opacity(0.12), lineWidth: 0.7)
-        )
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 
-    private var cardBackground: some View {
-        let shape = RoundedRectangle(cornerRadius: isExpanded ? 28 : 24, style: .continuous)
+    /// Near-black card fading slightly translucent at the bottom, with NO visible gray border.
+    private var compactCardBackground: some View {
+        let baseColor = Color(nsColor: media.artworkPalette.baseColor)
         return ZStack {
-            switch settings.widgetAppearanceStyle {
-            case .ultraThinMaterial:
-                shape.fill(.ultraThinMaterial)
-            case .ultraThickMaterial:
-                shape.fill(.ultraThickMaterial)
-            case .liquidGlass:
-                if #available(macOS 26.0, *) {
-                    shape.fill(.ultraThinMaterial)
-                        .overlay(shape.fill(.white.opacity(0.06)))
-                } else {
-                    shape.fill(.ultraThinMaterial)
-                        .overlay(shape.fill(.white.opacity(0.06)))
-                }
+            if reduceTransparency {
+                Color(white: 0.07)
+            } else {
+                LinearGradient(
+                    stops: [
+                        .init(color: Color.black.opacity(0.92), location: 0.0),
+                        .init(color: Color.black.opacity(0.84), location: 0.52),
+                        .init(color: baseColor.opacity(0.62), location: 1.0),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
             }
-
-            // Subtle artwork-matched ambient tint strictly inside the widget card.
-            if let image = media.artwork {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .blur(radius: 44)
-                    .scaleEffect(1.25)
-                    .opacity(isExpanded ? 0.38 : 0.28)
-            }
-            LinearGradient(
-                colors: [.black.opacity(0.28), .black.opacity(0.52)],
-                startPoint: .top, endPoint: .bottom
-            )
         }
     }
 
-    private func progressRow(compact: Bool) -> some View {
+    private var progressRow: some View {
         TimelineView(.periodic(from: .now, by: media.isPlaying ? 0.5 : 10)) { timeline in
             let duration = max(media.duration, 0)
             let elapsed: Double = {
@@ -673,17 +707,22 @@ struct LockScreenNowPlayingPanelView: View {
             let fraction = duration > 0 ? min(max(elapsed / duration, 0), 1) : 0
             HStack(spacing: 8) {
                 Text(Self.format(elapsed))
-                    .font(.system(size: compact ? 10 : 10.5, weight: .medium).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.58))
-                    .frame(width: 32, alignment: .leading)
+                    .font(LockScreenDesign.timeFont)
+                    .foregroundStyle(.white.opacity(0.56))
+                    .frame(width: 34, alignment: .leading)
 
-                LocalLockScrubBar(fraction: fraction, onScrub: { dragFraction = $0 }, onCommit: commitSeek)
-                    .frame(height: 12)
+                LockScreenScrubBar(
+                    fraction: fraction,
+                    showsKnob: true,
+                    onScrub: { dragFraction = $0 },
+                    onCommit: commitSeek
+                )
+                .frame(height: 14)
 
                 Text("-" + Self.format(max(duration - elapsed, 0)))
-                    .font(.system(size: compact ? 10 : 10.5, weight: .medium).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.58))
-                    .frame(width: 36, alignment: .trailing)
+                    .font(LockScreenDesign.timeFont)
+                    .foregroundStyle(.white.opacity(0.56))
+                    .frame(width: 38, alignment: .trailing)
             }
         }
         .disabled(!media.hasMedia)
@@ -694,18 +733,45 @@ struct LockScreenNowPlayingPanelView: View {
         HStack(spacing: 8) {
             Image(systemName: volume <= 0.01 ? "speaker.slash.fill" : "speaker.fill")
                 .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.65))
-            LocalLockScrubBar(
+                .foregroundStyle(.white.opacity(0.60))
+            LockScreenScrubBar(
                 fraction: volume,
+                showsKnob: false,
                 onScrub: { setSystemVolume($0) },
                 onCommit: { setSystemVolume($0) }
             )
-            .frame(height: 12)
+            .frame(height: 14)
             Image(systemName: "speaker.wave.3.fill")
                 .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.65))
+                .foregroundStyle(.white.opacity(0.60))
         }
-        .padding(.top, 2)
+    }
+
+    // MARK: - Actions
+
+    private static let favoritesDefaultsKey = "Allie.LockScreen.Favorites"
+
+    private func syncFavorite() {
+        let saved = Set(UserDefaults.standard.stringArray(forKey: Self.favoritesDefaultsKey) ?? [])
+        isFavorite = media.hasMedia && saved.contains(media.trackKey)
+    }
+
+    private func toggleFavorite() {
+        guard media.hasMedia else { return }
+        var saved = Set(UserDefaults.standard.stringArray(forKey: Self.favoritesDefaultsKey) ?? [])
+        if saved.contains(media.trackKey) {
+            saved.remove(media.trackKey)
+            isFavorite = false
+        } else {
+            saved.insert(media.trackKey)
+            isFavorite = true
+        }
+        UserDefaults.standard.set(Array(saved), forKey: Self.favoritesDefaultsKey)
+    }
+
+    private func refreshOutputs() {
+        outputDevices = AudioOutputController.outputDevices()
+        currentOutputID = AudioOutputController.defaultOutputID()
     }
 
     private func syncVolume() {
@@ -745,38 +811,91 @@ struct LockScreenNowPlayingPanelView: View {
     }
 }
 
-/// Scrub bar that tracks the pointer instantly, with a thicker bar while dragging.
-private struct LocalLockScrubBar: View {
+// MARK: - Unified Interactive Button & Scrub Bar
+
+private struct LockScreenControlButton: View {
+    let systemName: String
+    let iconSize: CGFloat
+    let weight: Font.Weight
+    let hitSize: CGFloat
+    let tint: Color
+    let help: String
+    let action: () -> Void
+
+    @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: iconSize, weight: weight))
+                .foregroundStyle(tint)
+                .frame(width: hitSize, height: hitSize)
+                .background(Circle().fill(Color.white.opacity(isHovered ? 0.14 : 0)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(LockScreenPressButtonStyle(reduceMotion: reduceMotion))
+        .onHover { isHovered = $0 }
+        .help(help)
+    }
+}
+
+private struct LockScreenPressButtonStyle: ButtonStyle {
+    let reduceMotion: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? (reduceMotion ? 1 : 0.90) : 1)
+            .animation(reduceMotion ? nil : LockScreenDesign.pressSpring, value: configuration.isPressed)
+    }
+}
+
+private struct LockScreenScrubBar: View {
     let fraction: Double
+    let showsKnob: Bool
     let onScrub: (Double) -> Void
     let onCommit: (Double) -> Void
-    @State private var dragging = false
+
+    @State private var isDragging = false
+    @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geometry in
             let width = max(geometry.size.width, 1)
             let shown = min(max(fraction, 0), 1)
-            let height: CGFloat = dragging ? 6 : 3.5
+            let active = isDragging || isHovered
+            let trackHeight: CGFloat = active ? 5.5 : 3.5
+            let knobSize: CGFloat = active ? 10 : 7
+            let filledWidth = max(trackHeight, width * shown)
+
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.22))
-                Capsule().fill(.white.opacity(0.95))
-                    .frame(width: max(height, width * shown))
+                Capsule().fill(Color.white.opacity(0.22))
+                    .frame(height: trackHeight)
+                Capsule().fill(Color.white.opacity(0.95))
+                    .frame(width: filledWidth, height: trackHeight)
+                if showsKnob {
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: knobSize, height: knobSize)
+                        .offset(x: min(max(0, width * shown - knobSize / 2), width - knobSize))
+                }
             }
-            .frame(height: height)
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
+            .onHover { isHovered = $0 }
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
-                        dragging = true
+                        isDragging = true
                         onScrub(min(max(value.location.x / width, 0), 1))
                     }
                     .onEnded { value in
-                        dragging = false
+                        isDragging = false
                         onCommit(min(max(value.location.x / width, 0), 1))
                     }
             )
-            .animation(.snappy(duration: 0.18), value: dragging)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: active)
         }
     }
 }

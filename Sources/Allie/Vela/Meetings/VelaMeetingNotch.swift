@@ -1,5 +1,5 @@
 //
-//  ThunderstormMeetingNotch.swift
+//  VelaMeetingNotch.swift
 //  Droppy
 //
 //  The next meeting at a glance, in the notch: as a meeting's join card
@@ -20,20 +20,20 @@
 //
 
 import AppKit
-import DroppyKit
+import AllieKit
 import SwiftUI
 
 @MainActor
-enum ThunderstormMeetingNotch {
+enum VelaMeetingNotch {
     /// The slot's owner. Built in, so no droplet can collide with it.
-    static let ownerID = DropletID("droppy.thunderstorm.meetings")
-    private static var pending: ThunderstormMeeting?
+    static let ownerID = DropletID("droppy.vela.meetings")
+    private static var pending: VelaMeeting?
     private static var waitTask: Task<Void, Never>?
     private static var sequence = 0
 
     /// Shows the card for `meeting` on a free notch, waiting up to a minute
     /// for one, and never once the meeting has started.
-    static func announce(_ meeting: ThunderstormMeeting) {
+    static func announce(_ meeting: VelaMeeting) {
         pending = meeting
         guard waitTask == nil else { return }
         waitTask = Task { @MainActor in
@@ -60,13 +60,13 @@ enum ThunderstormMeetingNotch {
         }
     }
 
-    private static func currentAnnouncement(_ meeting: ThunderstormMeeting) -> ThunderstormMeeting? {
+    private static func currentAnnouncement(_ meeting: VelaMeeting) -> VelaMeeting? {
         let now = Date.now
-        guard ThunderstormMeetings.shared.isActive,
-              ThunderstormMeetingsSettings.notchStyle != .off,
-              let current = ThunderstormMeetings.shared.meeting(forKey: meeting.key),
+        guard VelaMeetings.shared.isActive,
+              VelaMeetingsSettings.notchStyle != .off,
+              let current = VelaMeetings.shared.meeting(forKey: meeting.key),
               current.start > now,
-              current.isInJoinWindow(at: now, lead: ThunderstormMeetingsSettings.leadTime) else { return nil }
+              current.isInJoinWindow(at: now, lead: VelaMeetingsSettings.leadTime) else { return nil }
         return current
     }
 
@@ -79,14 +79,14 @@ enum ThunderstormMeetingNotch {
         return !DroppyState.shared.isExpanded(for: DropletSurfaceDisplay.underCursor)
     }
 
-    private static func show(_ meeting: ThunderstormMeeting) {
+    private static func show(_ meeting: VelaMeeting) {
         guard let meeting = currentAnnouncement(meeting) else { return }
-        let style = ThunderstormMeetingsSettings.notchStyle
+        let style = VelaMeetingsSettings.notchStyle
         guard style != .off else { return }
         let displayID = DropletSurfaceDisplay.underCursor
         let minutes = max(1, Int((meeting.start.timeIntervalSinceNow / 60).rounded(.up)))
         let countdown = String(localized: "\(minutes) min")
-        let time = ThunderstormMeetingRow.timeRange(start: meeting.start, end: meeting.end)
+        let time = VelaMeetingRow.timeRange(start: meeting.start, end: meeting.end)
         let title = style == .title ? meeting.title : String(localized: "Next meeting")
         let color = meeting.colorHex.flatMap { NSColor(hex: $0) }.map(Color.init(nsColor:)) ?? Color.accentColor
         let symbol = meeting.hasLink ? "video.fill" : "calendar"
@@ -97,12 +97,12 @@ enum ThunderstormMeetingNotch {
             priority: .normal,
             accessibilityLabel: title + ", " + countdown + ", " + time,
             isExpanded: true,
-            expandedContentHeight: ThunderstormMeetingNotchCard.contentHeight,
+            expandedContentHeight: VelaMeetingNotchCard.contentHeight,
             content: {
-                ThunderstormMeetingNotchStrip(symbol: symbol, color: color, countdown: countdown)
+                VelaMeetingNotchStrip(symbol: symbol, color: color, countdown: countdown)
             },
             expanded: {
-                ThunderstormMeetingNotchCard(
+                VelaMeetingNotchCard(
                     symbol: symbol,
                     color: color,
                     title: title,
@@ -114,7 +114,7 @@ enum ThunderstormMeetingNotch {
     }
 }
 
-private struct ThunderstormMeetingNotchStrip: View {
+private struct VelaMeetingNotchStrip: View {
     let symbol: String
     let color: Color
     let countdown: String
@@ -135,7 +135,7 @@ private struct ThunderstormMeetingNotchStrip: View {
     }
 }
 
-private struct ThunderstormMeetingNotchCard: View {
+private struct VelaMeetingNotchCard: View {
     static let contentHeight: CGFloat = 48
 
     let symbol: String

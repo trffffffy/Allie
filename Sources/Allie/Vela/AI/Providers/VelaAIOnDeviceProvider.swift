@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIOnDeviceProvider.swift
+//  VelaAIOnDeviceProvider.swift
 //  Droppy
 //
 //  The model on this Mac, through Apple's Foundation Models framework:
@@ -10,7 +10,7 @@ import DroppyKit
 //
 //  The on-device model has a small context. The new message, its files and
 //  the instructions always go whole, and a request where they alone do not
-//  fit is refused before it is sent (`ThunderstormAI.prepare`), with how to
+//  fit is refused before it is sent (`VelaAI.prepare`), with how to
 //  choose another model; earlier turns fill what room is left, newest first.
 //
 
@@ -19,7 +19,7 @@ import Foundation
 import FoundationModels
 #endif
 
-enum ThunderstormAIOnDevice {
+enum VelaAIOnDevice {
     enum Status: Equatable, Sendable {
         case available
         case deviceNotEligible
@@ -64,11 +64,11 @@ enum ThunderstormAIOnDevice {
     static let promptBudget = 10_000
 }
 
-struct ThunderstormAIOnDeviceClient: ThunderstormAIProviderClient {
+struct VelaAIOnDeviceClient: VelaAIProviderClient {
     /// For a refusal that names it.
     var modelName = "Apple Intelligence"
 
-    func stream(model: String, messages: [ThunderstormAIMessage], options: ThunderstormAIOptions) -> AsyncThrowingStream<ThunderstormAIStreamEvent, Error> {
+    func stream(model: String, messages: [VelaAIMessage], options: VelaAIOptions) -> AsyncThrowingStream<VelaAIStreamEvent, Error> {
         let modelName = self.modelName
         return makeStream { continuation in
             #if canImport(FoundationModels)
@@ -77,7 +77,7 @@ struct ThunderstormAIOnDeviceClient: ThunderstormAIProviderClient {
                 return
             }
             #endif
-            throw ThunderstormAIError(kind: .unavailable, message: ThunderstormAIOnDevice.statusText)
+            throw VelaAIError(kind: .unavailable, message: VelaAIOnDevice.statusText)
         }
     }
 
@@ -86,7 +86,7 @@ struct ThunderstormAIOnDeviceClient: ThunderstormAIProviderClient {
     /// main actor before anything is sent: a text file counts by its size
     /// (never shorter than its text), and a PDF's text is only read when
     /// the request goes, where an overflow is still caught.
-    static func requiredLength(messages: [ThunderstormAIMessage], systemPrompt: String?) -> Int {
+    static func requiredLength(messages: [VelaAIMessage], systemPrompt: String?) -> Int {
         var length = systemPrompt?.utf8.count ?? 0
         guard let last = messages.last(where: { $0.role == .user }) else { return length }
         length += last.text.utf8.count
@@ -98,15 +98,15 @@ struct ThunderstormAIOnDeviceClient: ThunderstormAIProviderClient {
     }
 
     /// Whether the new message has files a refusal can tell the user to
-    /// take off (`ThunderstormAIError.tooLong`).
-    static func newMessageHasAttachments(_ messages: [ThunderstormAIMessage]) -> Bool {
+    /// take off (`VelaAIError.tooLong`).
+    static func newMessageHasAttachments(_ messages: [VelaAIMessage]) -> Bool {
         !(messages.last(where: { $0.role == .user })?.attachments.isEmpty ?? true)
     }
 
     /// The conversation as one prompt: the latest turns that fit, oldest
     /// first, then the new message whole. `budget` nil sends every turn (a
     /// command-line tool with a large context remembers the first one).
-    static func prompt(from messages: [ThunderstormAIMessage], budget: Int? = ThunderstormAIOnDevice.promptBudget, reserved: Int = 0) -> String {
+    static func prompt(from messages: [VelaAIMessage], budget: Int? = VelaAIOnDevice.promptBudget, reserved: Int = 0) -> String {
         guard let lastIndex = messages.lastIndex(where: { $0.role == .user }) else { return "" }
         let last = messages[lastIndex]
         var latest = last.text
@@ -138,13 +138,13 @@ struct ThunderstormAIOnDeviceClient: ThunderstormAIProviderClient {
     #if canImport(FoundationModels)
     @available(macOS 26.0, *)
     private static func respond(
-        messages: [ThunderstormAIMessage],
-        options: ThunderstormAIOptions,
+        messages: [VelaAIMessage],
+        options: VelaAIOptions,
         modelName: String,
-        into continuation: AsyncThrowingStream<ThunderstormAIStreamEvent, Error>.Continuation
+        into continuation: AsyncThrowingStream<VelaAIStreamEvent, Error>.Continuation
     ) async throws {
         guard SystemLanguageModel.default.availability == .available else {
-            throw ThunderstormAIError(kind: .unavailable, message: ThunderstormAIOnDevice.statusText)
+            throw VelaAIError(kind: .unavailable, message: VelaAIOnDevice.statusText)
         }
         let instructions: String? = (options.systemPrompt?.isEmpty == false) ? options.systemPrompt : nil
         let session = LanguageModelSession(instructions: instructions)
@@ -175,17 +175,17 @@ struct ThunderstormAIOnDeviceClient: ThunderstormAIProviderClient {
             // A PDF's text, or a language that takes more tokens per
             // character, can still overflow what the size check let through.
             if case .exceededContextWindowSize = error {
-                throw ThunderstormAIError.tooLong(
+                throw VelaAIError.tooLong(
                     for: modelName,
                     hint: options.modelSwitchHint,
                     hasAttachments: newMessageHasAttachments(messages)
                 )
             }
-            throw ThunderstormAIError(kind: .provider, message: String(localized: "The on-device model could not answer: \(error.localizedDescription)"))
+            throw VelaAIError(kind: .provider, message: String(localized: "The on-device model could not answer: \(error.localizedDescription)"))
         } catch {
-            throw ThunderstormAIError(kind: .provider, message: String(localized: "The on-device model could not answer: \(error.localizedDescription)"))
+            throw VelaAIError(kind: .provider, message: String(localized: "The on-device model could not answer: \(error.localizedDescription)"))
         }
-        continuation.yield(.finished(ThunderstormAIFinish()))
+        continuation.yield(.finished(VelaAIFinish()))
     }
     #endif
 }

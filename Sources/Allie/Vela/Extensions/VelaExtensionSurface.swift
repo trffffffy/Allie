@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormExtensionSurface.swift
+//  VelaExtensionSurface.swift
 //  Droppy
 //
 //  An extension command drawn inside the launcher, in the launcher's own
@@ -13,8 +13,8 @@ import DroppyKit
 import AppKit
 import SwiftUI
 
-struct ThunderstormExtensionSurface: View {
-    @ObservedObject var session: ThunderstormExtensionSession
+struct VelaExtensionSurface: View {
+    @ObservedObject var session: VelaExtensionSession
     let onOpenActions: () -> Void
 
     var body: some View {
@@ -22,11 +22,11 @@ struct ThunderstormExtensionSurface: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             if let toast = session.toast {
-                ThunderstormExtensionToastView(toast: toast) { action in
+                VelaExtensionToastView(toast: toast) { action in
                     session.performToastAction(action)
                 }
-                .padding(.leading, ThunderstormStyle.Metric.footerCircle + ThunderstormStyle.Gap.standard * 2)
-                .frame(height: ThunderstormStyle.Metric.footerHeight)
+                .padding(.leading, VelaStyle.Metric.footerCircle + VelaStyle.Gap.standard * 2)
+                .frame(height: VelaStyle.Metric.footerHeight)
                 .transition(.opacity)
             }
         }
@@ -36,37 +36,37 @@ struct ThunderstormExtensionSurface: View {
     @ViewBuilder
     private var content: some View {
         if let failure = session.failure {
-            ThunderstormExtensionFailureView(title: session.title, message: failure)
+            VelaExtensionFailureView(title: session.title, message: failure)
         } else if let screen = session.screen {
             switch screen.type {
             case "list":
-                ThunderstormExtensionListView(session: session, screen: screen, onOpenActions: onOpenActions)
+                VelaExtensionListView(session: session, screen: screen, onOpenActions: onOpenActions)
             case "grid":
-                ThunderstormExtensionGridView(session: session, screen: screen, onOpenActions: onOpenActions)
+                VelaExtensionGridView(session: session, screen: screen, onOpenActions: onOpenActions)
             case "detail":
-                ThunderstormExtensionDetailView(
+                VelaExtensionDetailView(
                     node: screen,
                     assets: session.installedExtension.assetsDirectory,
                     scroll: session.detailScroll
                 )
             case "form":
-                ThunderstormExtensionFormView(session: session, screen: screen)
+                VelaExtensionFormView(session: session, screen: screen)
             default:
-                ThunderstormEmptyResults(text: String(localized: "This command has nothing to show."), symbolName: "puzzlepiece.extension")
+                VelaEmptyResults(text: String(localized: "This command has nothing to show."), symbolName: "puzzlepiece.extension")
             }
         } else if session.isNoView {
-            ThunderstormEmptyResults(text: String(localized: "Running \(session.title)…"), isSearching: true)
+            VelaEmptyResults(text: String(localized: "Running \(session.title)…"), isSearching: true)
         } else {
-            ThunderstormEmptyResults(text: String(localized: "Opening \(session.title)…"), isSearching: true)
+            VelaEmptyResults(text: String(localized: "Opening \(session.title)…"), isSearching: true)
         }
     }
 }
 
 // MARK: - List
 
-private struct ThunderstormExtensionListView: View {
-    @ObservedObject var session: ThunderstormExtensionSession
-    let screen: ThunderstormExtensionNode
+private struct VelaExtensionListView: View {
+    @ObservedObject var session: VelaExtensionSession
+    let screen: VelaExtensionNode
     let onOpenActions: () -> Void
 
     private var assets: URL { session.installedExtension.assetsDirectory }
@@ -76,9 +76,9 @@ private struct ThunderstormExtensionListView: View {
             if screen.bool("isShowingDetail") == true {
                 HStack(spacing: 0) {
                     rows
-                        .frame(width: ThunderstormStyle.Metric.windowWidth * 0.4)
+                        .frame(width: VelaStyle.Metric.windowWidth * 0.4)
                     Divider().opacity(0.5)
-                    ThunderstormExtensionDetailView(node: session.selectedItem?.slot("detail"), assets: assets)
+                    VelaExtensionDetailView(node: session.selectedItem?.slot("detail"), assets: assets)
                 }
             } else {
                 rows
@@ -86,7 +86,7 @@ private struct ThunderstormExtensionListView: View {
         }
         .overlay(alignment: .top) {
             if screen.bool("isLoading") == true {
-                ThunderstormExtensionLoadingBar()
+                VelaExtensionLoadingBar()
             }
         }
     }
@@ -102,32 +102,32 @@ private struct ThunderstormExtensionListView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(sections.enumerated()), id: \.offset) { index, section in
                             if let title = section.title, !title.isEmpty {
-                                ThunderstormSectionHeader(title: title, isFirst: index == 0)
+                                VelaSectionHeader(title: title, isFirst: index == 0)
                             }
                             ForEach(section.items) { item in
                                 let key = session.itemKey(item)
-                                ThunderstormExtensionItemRow(
+                                VelaExtensionItemRow(
                                     item: item,
                                     assets: assets,
                                     isSelected: key == session.selectedItemID,
                                     compact: screen.bool("isShowingDetail") == true
                                 )
-                                .frame(height: ThunderstormLayout.resultsRowHeight)
+                                .frame(height: VelaLayout.resultsRowHeight)
                                 .id(key)
                                 .onTapGesture {
                                     session.select(key)
                                     if let primary = session.primaryAction { session.perform(primary) }
                                 }
-                                .thunderstormRightClick {
+                                .velaRightClick {
                                     session.select(key)
                                     onOpenActions()
                                 }
                             }
                         }
                     }
-                    .padding(.horizontal, ThunderstormStyle.Gap.standard)
-                    .padding(.top, ThunderstormStyle.Gap.tight)
-                    .padding(.bottom, ThunderstormStyle.Metric.footerHeight)
+                    .padding(.horizontal, VelaStyle.Gap.standard)
+                    .padding(.top, VelaStyle.Gap.tight)
+                    .padding(.bottom, VelaStyle.Metric.footerHeight)
                 }
                 .scrollIndicators(.hidden)
                 .onChange(of: session.navigationTick) { _, _ in
@@ -141,17 +141,17 @@ private struct ThunderstormExtensionListView: View {
     @ViewBuilder
     private var emptyView: some View {
         if let empty = screen.content.first(where: { $0.type == "list-empty-view" }) {
-            ThunderstormExtensionEmptyView(node: empty, assets: assets)
+            VelaExtensionEmptyView(node: empty, assets: assets)
         } else if screen.bool("isLoading") == true {
-            ThunderstormEmptyResults(text: String(localized: "Loading…"), isSearching: true)
+            VelaEmptyResults(text: String(localized: "Loading…"), isSearching: true)
         } else {
-            ThunderstormEmptyResults(text: String(localized: "No results"))
+            VelaEmptyResults(text: String(localized: "No results"))
         }
     }
 }
 
-private struct ThunderstormExtensionItemRow: View {
-    let item: ThunderstormExtensionNode
+private struct VelaExtensionItemRow: View {
+    let item: VelaExtensionNode
     let assets: URL
     let isSelected: Bool
     var compact = false
@@ -162,67 +162,67 @@ private struct ThunderstormExtensionItemRow: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let icon = ThunderstormExtensionTooltip.split(item["icon"])
-        HStack(spacing: ThunderstormStyle.Gap.relaxed) {
-            ThunderstormExtensionImageView(
-                image: ThunderstormExtensionImage.resolve(icon.value, assets: assets, appearanceIsDark: colorScheme == .dark),
-                size: ThunderstormStyle.Metric.listIcon
+        let icon = VelaExtensionTooltip.split(item["icon"])
+        HStack(spacing: VelaStyle.Gap.relaxed) {
+            VelaExtensionImageView(
+                image: VelaExtensionImage.resolve(icon.value, assets: assets, appearanceIsDark: colorScheme == .dark),
+                size: VelaStyle.Metric.listIcon
             )
-            .frame(width: ThunderstormStyle.Metric.listIcon, height: ThunderstormStyle.Metric.listIcon)
+            .frame(width: VelaStyle.Metric.listIcon, height: VelaStyle.Metric.listIcon)
             .help(Text(verbatim: icon.tooltip ?? ""))
 
             Text(verbatim: item.string("title") ?? "")
-                .font(ThunderstormStyle.Fonts.listTitle)
-                .foregroundStyle(ThunderstormStyle.Ink.primary)
+                .font(VelaStyle.Fonts.listTitle)
+                .foregroundStyle(VelaStyle.Ink.primary)
                 .lineLimit(1)
-                .help(Text(verbatim: ThunderstormExtensionTooltip.split(item["title"]).tooltip ?? ""))
+                .help(Text(verbatim: VelaExtensionTooltip.split(item["title"]).tooltip ?? ""))
 
             if !compact, let subtitle = item.string("subtitle"), !subtitle.isEmpty {
                 Text(verbatim: subtitle)
-                    .font(ThunderstormStyle.Fonts.listTitle)
-                    .foregroundStyle(ThunderstormStyle.Ink.tertiary)
+                    .font(VelaStyle.Fonts.listTitle)
+                    .foregroundStyle(VelaStyle.Ink.tertiary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .layoutPriority(-1)
-                    .help(Text(verbatim: ThunderstormExtensionTooltip.split(item["subtitle"]).tooltip ?? ""))
+                    .help(Text(verbatim: VelaExtensionTooltip.split(item["subtitle"]).tooltip ?? ""))
             }
 
-            Spacer(minLength: ThunderstormStyle.Gap.standard)
+            Spacer(minLength: VelaStyle.Gap.standard)
 
             if !compact {
-                ThunderstormExtensionAccessories(accessories: item["accessories"]?.array ?? [], assets: assets)
+                VelaExtensionAccessories(accessories: item["accessories"]?.array ?? [], assets: assets)
             }
         }
-        .padding(.horizontal, ThunderstormStyle.Gap.standard)
-        .padding(.vertical, ThunderstormStyle.Gap.snug)
+        .padding(.horizontal, VelaStyle.Gap.standard)
+        .padding(.vertical, VelaStyle.Gap.snug)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.listRow, style: .continuous)
-                .fill(isSelected ? ThunderstormStyle.Ink.selectedRow : (hovered ? ThunderstormStyle.Ink.hoveredRow : .clear))
+            RoundedRectangle(cornerRadius: VelaStyle.Corner.listRow, style: .continuous)
+                .fill(isSelected ? VelaStyle.Ink.selectedRow : (hovered ? VelaStyle.Ink.hoveredRow : .clear))
         )
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
     }
 }
 
 /// A title, subtitle or icon that comes as `{ value, tooltip }`.
-enum ThunderstormExtensionTooltip {
-    static func split(_ json: ThunderstormJSON?) -> (value: ThunderstormJSON?, tooltip: String?) {
+enum VelaExtensionTooltip {
+    static func split(_ json: VelaJSON?) -> (value: VelaJSON?, tooltip: String?) {
         guard let json, let object = json.object, object["tooltip"] != nil,
               let value = object["value"] else { return (json, nil) }
         return (value, object["tooltip"]?.string)
     }
 }
 
-private struct ThunderstormExtensionAccessories: View {
-    let accessories: [ThunderstormJSON]
+private struct VelaExtensionAccessories: View {
+    let accessories: [VelaJSON]
     let assets: URL
     /// The launcher's resolved appearance picks an extension's light or dark
     /// icon and colour variants (they defaulted to dark in every appearance).
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        HStack(spacing: ThunderstormStyle.Gap.standard) {
+        HStack(spacing: VelaStyle.Gap.standard) {
             ForEach(Array(accessories.prefix(4).enumerated()), id: \.offset) { _, accessory in
                 accessoryView(accessory)
                     .help(accessory["tooltip"]?.string ?? "")
@@ -234,15 +234,15 @@ private struct ThunderstormExtensionAccessories: View {
     private var isDark: Bool { colorScheme == .dark }
 
     @ViewBuilder
-    private func accessoryView(_ accessory: ThunderstormJSON) -> some View {
-        HStack(spacing: ThunderstormStyle.Gap.tight) {
+    private func accessoryView(_ accessory: VelaJSON) -> some View {
+        HStack(spacing: VelaStyle.Gap.tight) {
             if let icon = accessory["icon"], !icon.isNull {
-                ThunderstormExtensionImageView(image: ThunderstormExtensionImage.resolve(icon, assets: assets, appearanceIsDark: isDark), size: 14)
+                VelaExtensionImageView(image: VelaExtensionImage.resolve(icon, assets: assets, appearanceIsDark: isDark), size: 14)
                     .frame(width: 14, height: 14)
             }
             if let tag = accessory["tag"], !tag.isNull {
                 let value = tag["value"] ?? tag
-                let color = ThunderstormExtensionColor.resolve(tag["color"], appearanceIsDark: isDark) ?? .secondary
+                let color = VelaExtensionColor.resolve(tag["color"], appearanceIsDark: isDark) ?? .secondary
                 Text(verbatim: Self.text(value))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(color)
@@ -252,18 +252,18 @@ private struct ThunderstormExtensionAccessories: View {
             } else if let date = accessory["date"], !date.isNull {
                 let value = date["value"] ?? date
                 Text(verbatim: value.date.map(Self.relative) ?? "")
-                    .font(ThunderstormStyle.Fonts.listAccessory)
-                    .foregroundStyle(ThunderstormExtensionColor.resolve(date["color"], appearanceIsDark: isDark) ?? ThunderstormStyle.Ink.secondary)
+                    .font(VelaStyle.Fonts.listAccessory)
+                    .foregroundStyle(VelaExtensionColor.resolve(date["color"], appearanceIsDark: isDark) ?? VelaStyle.Ink.secondary)
             } else if let text = accessory["text"], !text.isNull {
                 let value = text["value"] ?? text
                 Text(verbatim: Self.text(value))
-                    .font(ThunderstormStyle.Fonts.listAccessory)
-                    .foregroundStyle(ThunderstormExtensionColor.resolve(text["color"], appearanceIsDark: isDark) ?? ThunderstormStyle.Ink.secondary)
+                    .font(VelaStyle.Fonts.listAccessory)
+                    .foregroundStyle(VelaExtensionColor.resolve(text["color"], appearanceIsDark: isDark) ?? VelaStyle.Ink.secondary)
             }
         }
     }
 
-    static func text(_ value: ThunderstormJSON) -> String {
+    static func text(_ value: VelaJSON) -> String {
         if let date = value.date, value["$date"] != nil { return relative(date) }
         return value.string ?? ""
     }
@@ -275,41 +275,41 @@ private struct ThunderstormExtensionAccessories: View {
     }
 }
 
-private struct ThunderstormExtensionEmptyView: View {
-    let node: ThunderstormExtensionNode
+private struct VelaExtensionEmptyView: View {
+    let node: VelaExtensionNode
     let assets: URL
     /// The launcher's resolved appearance picks an extension's light or dark
     /// icon and colour variants (they defaulted to dark in every appearance).
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        VStack(spacing: ThunderstormStyle.Gap.relaxed) {
-            let image = ThunderstormExtensionImage.resolve(node["icon"], assets: assets, appearanceIsDark: colorScheme == .dark)
+        VStack(spacing: VelaStyle.Gap.relaxed) {
+            let image = VelaExtensionImage.resolve(node["icon"], assets: assets, appearanceIsDark: colorScheme == .dark)
             if image != .none {
-                ThunderstormExtensionImageView(image: image, size: 40)
+                VelaExtensionImageView(image: image, size: 40)
                     .frame(width: 40, height: 40)
             }
             if let title = node.string("title"), !title.isEmpty {
                 Text(verbatim: title)
                     .font(.headline)
-                    .foregroundStyle(ThunderstormStyle.Ink.primary)
+                    .foregroundStyle(VelaStyle.Ink.primary)
             }
             if let description = node.string("description"), !description.isEmpty {
                 Text(verbatim: description)
-                    .font(ThunderstormStyle.Fonts.listAccessory)
-                    .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                    .font(VelaStyle.Fonts.listAccessory)
+                    .foregroundStyle(VelaStyle.Ink.secondary)
                     .multilineTextAlignment(.center)
             }
         }
-        .padding(ThunderstormStyle.Gap.wide)
+        .padding(VelaStyle.Gap.wide)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
 /// A hairline under the search bar with a highlight sweeping along it
 /// while the command loads: the whole width, no track, nothing to read.
-private struct ThunderstormExtensionLoadingBar: View {
-    @EnvironmentObject private var surfaceArrival: ThunderstormSurfaceArrival
+private struct VelaExtensionLoadingBar: View {
+    @EnvironmentObject private var surfaceArrival: VelaSurfaceArrival
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var startedAt = Date.now
 
@@ -320,7 +320,7 @@ private struct ThunderstormExtensionLoadingBar: View {
                 let span = width * 0.3
                 let phase = context.date.timeIntervalSince(startedAt).truncatingRemainder(dividingBy: 1.1) / 1.1
                 LinearGradient(
-                    colors: [.clear, ThunderstormStyle.Ink.secondary, .clear],
+                    colors: [.clear, VelaStyle.Ink.secondary, .clear],
                     startPoint: .leading,
                     endPoint: .trailing
                 )
@@ -341,8 +341,8 @@ private struct ThunderstormExtensionLoadingBar: View {
 /// launcher's search bar: the chosen value in the header chip's shape. A
 /// click or ⌘P opens its values in the launcher's own menu, which the keys
 /// drive like ⌘K's.
-struct ThunderstormExtensionHeaderDropdown: View {
-    @ObservedObject var session: ThunderstormExtensionSession
+struct VelaExtensionHeaderDropdown: View {
+    @ObservedObject var session: VelaExtensionSession
     let isOpen: Bool
     let action: () -> Void
 
@@ -351,27 +351,27 @@ struct ThunderstormExtensionHeaderDropdown: View {
     var body: some View {
         if session.searchBarDropdown != nil, let title = session.dropdownTitle {
             Button(action: action) {
-                HStack(spacing: ThunderstormStyle.Gap.snug) {
+                HStack(spacing: VelaStyle.Gap.snug) {
                     Text(verbatim: title)
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(ThunderstormStyle.Ink.primary)
+                        .foregroundStyle(VelaStyle.Ink.primary)
                         .lineLimit(1)
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                        .foregroundStyle(VelaStyle.Ink.secondary)
                 }
-                .padding(.horizontal, ThunderstormStyle.Gap.relaxed)
-                .padding(.vertical, ThunderstormStyle.Gap.snug)
+                .padding(.horizontal, VelaStyle.Gap.relaxed)
+                .padding(.vertical, VelaStyle.Gap.snug)
                 .background(
-                    RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.footerButton, style: .continuous)
-                        .fill(isOpen || hovered ? ThunderstormStyle.Ink.hoveredRow : ThunderstormStyle.Ink.controlFill)
+                    RoundedRectangle(cornerRadius: VelaStyle.Corner.footerButton, style: .continuous)
+                        .fill(isOpen || hovered ? VelaStyle.Ink.hoveredRow : VelaStyle.Ink.controlFill)
                 )
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .thunderstormArmedHover($hovered)
+            .velaArmedHover($hovered)
             .help(Text(verbatim: (session.searchBarDropdown?.string("tooltip")).map { $0 + " (⌘P)" } ?? "⌘P"))
-            .padding(.leading, ThunderstormStyle.Gap.standard)
+            .padding(.leading, VelaStyle.Gap.standard)
             .fixedSize()
         }
     }
@@ -379,36 +379,36 @@ struct ThunderstormExtensionHeaderDropdown: View {
 
 // MARK: - Grid
 
-private struct ThunderstormExtensionGridView: View {
-    @ObservedObject var session: ThunderstormExtensionSession
-    let screen: ThunderstormExtensionNode
+private struct VelaExtensionGridView: View {
+    @ObservedObject var session: VelaExtensionSession
+    let screen: VelaExtensionNode
     let onOpenActions: () -> Void
 
     private var assets: URL { session.installedExtension.assetsDirectory }
 
     var body: some View {
         let sections = session.sections
-        let columns = Array(repeating: GridItem(.flexible(), spacing: ThunderstormStyle.Gap.standard), count: max(session.gridColumns, 1))
-        // The dropdown is the launcher's search bar's (`ThunderstormExtensionHeaderDropdown`).
+        let columns = Array(repeating: GridItem(.flexible(), spacing: VelaStyle.Gap.standard), count: max(session.gridColumns, 1))
+        // The dropdown is the launcher's search bar's (`VelaExtensionHeaderDropdown`).
         VStack(spacing: 0) {
             if sections.isEmpty {
                 if let empty = screen.content.first(where: { $0.type == "grid-empty-view" }) {
-                    ThunderstormExtensionEmptyView(node: empty, assets: assets)
+                    VelaExtensionEmptyView(node: empty, assets: assets)
                 } else {
-                    ThunderstormEmptyResults(text: screen.bool("isLoading") == true ? String(localized: "Loading…") : String(localized: "No results"), isSearching: screen.bool("isLoading") == true)
+                    VelaEmptyResults(text: screen.bool("isLoading") == true ? String(localized: "Loading…") : String(localized: "No results"), isSearching: screen.bool("isLoading") == true)
                 }
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        VStack(alignment: .leading, spacing: ThunderstormStyle.Gap.standard) {
+                        VStack(alignment: .leading, spacing: VelaStyle.Gap.standard) {
                             ForEach(Array(sections.enumerated()), id: \.offset) { index, section in
                                 if let title = section.title, !title.isEmpty {
-                                    ThunderstormSectionHeader(title: title, isFirst: index == 0)
+                                    VelaSectionHeader(title: title, isFirst: index == 0)
                                 }
-                                LazyVGrid(columns: columns, spacing: ThunderstormStyle.Gap.standard) {
+                                LazyVGrid(columns: columns, spacing: VelaStyle.Gap.standard) {
                                     ForEach(section.items) { item in
                                         let key = session.itemKey(item)
-                                        ThunderstormExtensionGridCell(
+                                        VelaExtensionGridCell(
                                             item: item,
                                             assets: assets,
                                             isSelected: key == session.selectedItemID,
@@ -420,7 +420,7 @@ private struct ThunderstormExtensionGridView: View {
                                             session.select(key)
                                             if let primary = session.primaryAction { session.perform(primary) }
                                         }
-                                        .thunderstormRightClick {
+                                        .velaRightClick {
                                             session.select(key)
                                             onOpenActions()
                                         }
@@ -428,9 +428,9 @@ private struct ThunderstormExtensionGridView: View {
                                 }
                             }
                         }
-                        .padding(.horizontal, ThunderstormStyle.Gap.loose)
-                        .padding(.top, ThunderstormStyle.Gap.tight)
-                        .padding(.bottom, ThunderstormStyle.Metric.footerHeight)
+                        .padding(.horizontal, VelaStyle.Gap.loose)
+                        .padding(.top, VelaStyle.Gap.tight)
+                        .padding(.bottom, VelaStyle.Metric.footerHeight)
                     }
                     .scrollIndicators(.hidden)
                     .onChange(of: session.navigationTick) { _, _ in
@@ -443,7 +443,7 @@ private struct ThunderstormExtensionGridView: View {
         // Still loading while it already shows cells: the sweep says so.
         .overlay(alignment: .top) {
             if screen.bool("isLoading") == true, !sections.isEmpty {
-                ThunderstormExtensionLoadingBar()
+                VelaExtensionLoadingBar()
             }
         }
     }
@@ -452,7 +452,7 @@ private struct ThunderstormExtensionGridView: View {
     /// or its height for a tall cell. Images decode at this size.
     private var imageSide: CGFloat {
         let columns = CGFloat(max(session.gridColumns, 1))
-        let width = (ThunderstormStyle.Metric.windowWidth - ThunderstormStyle.Gap.loose * 2) / columns
+        let width = (VelaStyle.Metric.windowWidth - VelaStyle.Gap.loose * 2) / columns
         return width * max(1, 1 / aspectRatio)
     }
 
@@ -471,8 +471,8 @@ private struct ThunderstormExtensionGridView: View {
     }
 }
 
-private struct ThunderstormExtensionGridCell: View {
-    let item: ThunderstormExtensionNode
+private struct VelaExtensionGridCell: View {
+    let item: VelaExtensionNode
     let assets: URL
     let isSelected: Bool
     let aspectRatio: CGFloat
@@ -484,48 +484,48 @@ private struct ThunderstormExtensionGridCell: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ThunderstormStyle.Gap.tight) {
+        VStack(alignment: .leading, spacing: VelaStyle.Gap.tight) {
             ZStack {
-                RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.listRow, style: .continuous)
-                    .fill(ThunderstormStyle.Ink.controlFill)
+                RoundedRectangle(cornerRadius: VelaStyle.Corner.listRow, style: .continuous)
+                    .fill(VelaStyle.Ink.controlFill)
                 contentImage
-                    .padding(ThunderstormStyle.Gap.standard)
+                    .padding(VelaStyle.Gap.standard)
             }
             .aspectRatio(aspectRatio, contentMode: .fit)
             .overlay(
-                RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.listRow, style: .continuous)
+                RoundedRectangle(cornerRadius: VelaStyle.Corner.listRow, style: .continuous)
                     .strokeBorder(Color.accentColor, lineWidth: isSelected ? 3 : 0)
             )
             .background(
-                RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.listRow, style: .continuous)
-                    .fill(hovered && !isSelected ? ThunderstormStyle.Ink.hoveredRow : .clear)
+                RoundedRectangle(cornerRadius: VelaStyle.Corner.listRow, style: .continuous)
+                    .fill(hovered && !isSelected ? VelaStyle.Ink.hoveredRow : .clear)
             )
             if let title = item.string("title"), !title.isEmpty {
                 Text(verbatim: title)
                     .font(.caption.weight(isSelected ? .semibold : .regular))
-                    .foregroundStyle(ThunderstormStyle.Ink.primary)
+                    .foregroundStyle(VelaStyle.Ink.primary)
                     .lineLimit(1)
             }
             if let subtitle = item.string("subtitle"), !subtitle.isEmpty {
                 Text(verbatim: subtitle)
                     .font(.caption2)
-                    .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                    .foregroundStyle(VelaStyle.Ink.secondary)
                     .lineLimit(1)
             }
         }
         .contentShape(Rectangle())
-        .thunderstormArmedHover($hovered)
+        .velaArmedHover($hovered)
     }
 
     @ViewBuilder
     private var contentImage: some View {
         let content = item["content"]
-        if let color = content?["color"], let resolved = ThunderstormExtensionColor.resolve(color, appearanceIsDark: colorScheme == .dark) {
-            RoundedRectangle(cornerRadius: ThunderstormStyle.Corner.thumbnail, style: .continuous).fill(resolved)
+        if let color = content?["color"], let resolved = VelaExtensionColor.resolve(color, appearanceIsDark: colorScheme == .dark) {
+            RoundedRectangle(cornerRadius: VelaStyle.Corner.thumbnail, style: .continuous).fill(resolved)
         } else {
             let value = content?["value"] ?? content
-            ThunderstormExtensionImageView(
-                image: ThunderstormExtensionImage.resolve(value, assets: assets, appearanceIsDark: colorScheme == .dark),
+            VelaExtensionImageView(
+                image: VelaExtensionImage.resolve(value, assets: assets, appearanceIsDark: colorScheme == .dark),
                 size: nil,
                 maxSide: imageSide
             )
@@ -535,32 +535,32 @@ private struct ThunderstormExtensionGridCell: View {
 
 // MARK: - Detail
 
-struct ThunderstormExtensionDetailView: View {
-    let node: ThunderstormExtensionNode?
+struct VelaExtensionDetailView: View {
+    let node: VelaExtensionNode?
     let assets: URL
-    /// ↑ and ↓ on a detail page (`ThunderstormExtensionSession.scrollDetail`).
-    var scroll = ThunderstormExtensionSession.DetailScroll(tick: 0, delta: 0)
+    /// ↑ and ↓ on a detail page (`VelaExtensionSession.scrollDetail`).
+    var scroll = VelaExtensionSession.DetailScroll(tick: 0, delta: 0)
 
     var body: some View {
         if let node {
             HStack(alignment: .top, spacing: 0) {
                 ScrollView {
-                    ThunderstormExtensionMarkdown(markdown: node.string("markdown") ?? "", assets: assets)
-                        .padding(.horizontal, ThunderstormStyle.Gap.wide)
-                        .padding(.top, ThunderstormStyle.Gap.standard)
-                        .padding(.bottom, ThunderstormStyle.Metric.footerHeight)
+                    VelaExtensionMarkdown(markdown: node.string("markdown") ?? "", assets: assets)
+                        .padding(.horizontal, VelaStyle.Gap.wide)
+                        .padding(.top, VelaStyle.Gap.standard)
+                        .padding(.bottom, VelaStyle.Metric.footerHeight)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(ThunderstormExtensionScrollProbe(scroll: scroll))
+                        .background(VelaExtensionScrollProbe(scroll: scroll))
                 }
                 .scrollIndicators(.hidden)
                 if let metadata = node.slot("metadata") {
                     Divider().opacity(0.5)
-                    ThunderstormExtensionMetadataView(node: metadata, assets: assets)
+                    VelaExtensionMetadataView(node: metadata, assets: assets)
                         .frame(width: 240)
                 }
             }
             .overlay(alignment: .top) {
-                if node.bool("isLoading") == true { ThunderstormExtensionLoadingBar() }
+                if node.bool("isLoading") == true { VelaExtensionLoadingBar() }
             }
         } else {
             Color.clear
@@ -570,8 +570,8 @@ struct ThunderstormExtensionDetailView: View {
 
 /// Scrolls the scroll view it sits in when the keys ask, by the points they
 /// ask for, with the clip view's own animation.
-private struct ThunderstormExtensionScrollProbe: NSViewRepresentable {
-    let scroll: ThunderstormExtensionSession.DetailScroll
+private struct VelaExtensionScrollProbe: NSViewRepresentable {
+    let scroll: VelaExtensionSession.DetailScroll
 
     func makeNSView(context: Context) -> ProbeView { ProbeView() }
 
@@ -602,8 +602,8 @@ private struct ThunderstormExtensionScrollProbe: NSViewRepresentable {
     }
 }
 
-private struct ThunderstormExtensionMetadataView: View {
-    let node: ThunderstormExtensionNode
+private struct VelaExtensionMetadataView: View {
+    let node: VelaExtensionNode
     let assets: URL
     /// The launcher's resolved appearance picks an extension's light or dark
     /// icon and colour variants (they defaulted to dark in every appearance).
@@ -611,33 +611,33 @@ private struct ThunderstormExtensionMetadataView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: ThunderstormStyle.Gap.relaxed) {
+            VStack(alignment: .leading, spacing: VelaStyle.Gap.relaxed) {
                 ForEach(node.content) { entry in
                     row(entry)
                 }
             }
-            .padding(ThunderstormStyle.Gap.loose)
-            .padding(.bottom, ThunderstormStyle.Metric.footerHeight)
+            .padding(VelaStyle.Gap.loose)
+            .padding(.bottom, VelaStyle.Metric.footerHeight)
         }
         .scrollIndicators(.hidden)
     }
 
     @ViewBuilder
-    private func row(_ entry: ThunderstormExtensionNode) -> some View {
+    private func row(_ entry: VelaExtensionNode) -> some View {
         switch entry.type {
         case "metadata-separator":
             Divider().opacity(0.5)
         case "metadata-label":
             VStack(alignment: .leading, spacing: 2) {
                 caption(entry.string("title"))
-                HStack(spacing: ThunderstormStyle.Gap.tight) {
-                    let icon = ThunderstormExtensionImage.resolve(entry["icon"], assets: assets, appearanceIsDark: colorScheme == .dark)
+                HStack(spacing: VelaStyle.Gap.tight) {
+                    let icon = VelaExtensionImage.resolve(entry["icon"], assets: assets, appearanceIsDark: colorScheme == .dark)
                     if icon != .none {
-                        ThunderstormExtensionImageView(image: icon, size: 14).frame(width: 14, height: 14)
+                        VelaExtensionImageView(image: icon, size: 14).frame(width: 14, height: 14)
                     }
                     Text(verbatim: entry.string("text") ?? "")
                         .font(.callout)
-                        .foregroundStyle(ThunderstormExtensionColor.resolve(entry["text"]?["color"], appearanceIsDark: colorScheme == .dark) ?? ThunderstormStyle.Ink.primary)
+                        .foregroundStyle(VelaExtensionColor.resolve(entry["text"]?["color"], appearanceIsDark: colorScheme == .dark) ?? VelaStyle.Ink.primary)
                         .textSelection(.enabled)
                 }
             }
@@ -652,9 +652,9 @@ private struct ThunderstormExtensionMetadataView: View {
         case "metadata-tag-list":
             VStack(alignment: .leading, spacing: 4) {
                 caption(entry.string("title"))
-                ThunderstormExtensionFlow(spacing: 4) {
+                VelaExtensionFlow(spacing: 4) {
                     ForEach(entry.content) { tag in
-                        let color = ThunderstormExtensionColor.resolve(tag["color"], appearanceIsDark: colorScheme == .dark) ?? .secondary
+                        let color = VelaExtensionColor.resolve(tag["color"], appearanceIsDark: colorScheme == .dark) ?? .secondary
                         Text(verbatim: tag.string("text") ?? "")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(color)
@@ -672,12 +672,12 @@ private struct ThunderstormExtensionMetadataView: View {
     private func caption(_ text: String?) -> some View {
         Text(verbatim: text ?? "")
             .font(.caption)
-            .foregroundStyle(ThunderstormStyle.Ink.secondary)
+            .foregroundStyle(VelaStyle.Ink.secondary)
     }
 }
 
 /// Lays tags out in rows that wrap.
-private struct ThunderstormExtensionFlow: Layout {
+private struct VelaExtensionFlow: Layout {
     var spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -721,7 +721,7 @@ private struct ThunderstormExtensionFlow: Layout {
 /// Block-level Markdown for detail pages: headings, paragraphs, lists,
 /// quotes, code, images, rules. Inline styling and links come from
 /// Foundation's own Markdown parser.
-struct ThunderstormExtensionMarkdown: View {
+struct VelaExtensionMarkdown: View {
     let markdown: String
     let assets: URL
 
@@ -737,7 +737,7 @@ struct ThunderstormExtensionMarkdown: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ThunderstormStyle.Gap.standard) {
+        VStack(alignment: .leading, spacing: VelaStyle.Gap.standard) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 view(for: block)
             }
@@ -758,27 +758,27 @@ struct ThunderstormExtensionMarkdown: View {
                 .fixedSize(horizontal: false, vertical: true)
         case .bullet(let text, let ordered):
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(verbatim: ordered ?? "•").foregroundStyle(ThunderstormStyle.Ink.secondary)
+                Text(verbatim: ordered ?? "•").foregroundStyle(VelaStyle.Ink.secondary)
                 inline(text).fixedSize(horizontal: false, vertical: true)
             }
         case .quote(let text):
-            HStack(spacing: ThunderstormStyle.Gap.standard) {
-                RoundedRectangle(cornerRadius: 1).fill(ThunderstormStyle.Ink.outline).frame(width: 3)
-                inline(text).foregroundStyle(ThunderstormStyle.Ink.secondary)
+            HStack(spacing: VelaStyle.Gap.standard) {
+                RoundedRectangle(cornerRadius: 1).fill(VelaStyle.Ink.outline).frame(width: 3)
+                inline(text).foregroundStyle(VelaStyle.Ink.secondary)
             }
         case .code(let code):
             ScrollView(.horizontal, showsIndicators: false) {
                 Text(verbatim: code)
                     .font(.system(.callout, design: .monospaced))
-                    .padding(ThunderstormStyle.Gap.relaxed)
+                    .padding(VelaStyle.Gap.relaxed)
             }
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ThunderstormStyle.Ink.controlFill))
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(VelaStyle.Ink.controlFill))
         case .image(let source, _):
             // As large as the page allows, unless the command asked for a
             // size; never wider than the page.
             let size = Self.requestedSize(source)
-            ThunderstormExtensionImageView(
-                image: ThunderstormExtensionImage.resolve(.string(Self.strippingSizeQuery(source)), assets: assets),
+            VelaExtensionImageView(
+                image: VelaExtensionImage.resolve(.string(Self.strippingSizeQuery(source)), assets: assets),
                 size: nil
             )
             .frame(maxWidth: size.width ?? .infinity, maxHeight: size.height)
@@ -795,7 +795,7 @@ struct ThunderstormExtensionMarkdown: View {
     private func table(header: [String], rows: [[String]]) -> some View {
         let columns = max(header.count, rows.map(\.count).max() ?? 0)
         return ScrollView(.horizontal, showsIndicators: false) {
-            Grid(alignment: .leading, horizontalSpacing: ThunderstormStyle.Gap.loose, verticalSpacing: ThunderstormStyle.Gap.snug) {
+            Grid(alignment: .leading, horizontalSpacing: VelaStyle.Gap.loose, verticalSpacing: VelaStyle.Gap.snug) {
                 GridRow {
                     ForEach(0..<columns, id: \.self) { column in
                         inline(header.indices.contains(column) ? header[column] : "")
@@ -813,9 +813,9 @@ struct ThunderstormExtensionMarkdown: View {
                     }
                 }
             }
-            .padding(ThunderstormStyle.Gap.relaxed)
+            .padding(VelaStyle.Gap.relaxed)
         }
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ThunderstormStyle.Ink.controlFill))
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(VelaStyle.Ink.controlFill))
     }
 
     /// "| a | b |" → ["a", "b"].
@@ -955,9 +955,9 @@ struct ThunderstormExtensionMarkdown: View {
 
 // MARK: - Form
 
-private struct ThunderstormExtensionFormView: View {
-    @ObservedObject var session: ThunderstormExtensionSession
-    let screen: ThunderstormExtensionNode
+private struct VelaExtensionFormView: View {
+    @ObservedObject var session: VelaExtensionSession
+    let screen: VelaExtensionNode
 
     /// Mirrors `session.focusedFormFieldID` both ways: the keys move it
     /// there, a click moves it here.
@@ -968,18 +968,18 @@ private struct ThunderstormExtensionFormView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: ThunderstormStyle.Gap.relaxed) {
+            VStack(alignment: .leading, spacing: VelaStyle.Gap.relaxed) {
                 ForEach(screen.content) { field in
                     fieldRow(field)
                 }
             }
             // One centred column: labels right-aligned against the fields,
             // the fields no wider than a form's field reads.
-            .frame(maxWidth: Self.labelWidth + ThunderstormStyle.Gap.loose + Self.fieldWidth)
+            .frame(maxWidth: Self.labelWidth + VelaStyle.Gap.loose + Self.fieldWidth)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, ThunderstormStyle.Gap.wide)
-            .padding(.top, ThunderstormStyle.Gap.loose)
-            .padding(.bottom, ThunderstormStyle.Metric.footerHeight + ThunderstormStyle.Gap.standard)
+            .padding(.horizontal, VelaStyle.Gap.wide)
+            .padding(.top, VelaStyle.Gap.loose)
+            .padding(.bottom, VelaStyle.Metric.footerHeight + VelaStyle.Gap.standard)
         }
         .scrollIndicators(.hidden)
         .onAppear {
@@ -993,19 +993,19 @@ private struct ThunderstormExtensionFormView: View {
             if let id, session.focusedFormFieldID != id { session.focusedFormFieldID = id }
         }
         .overlay(alignment: .top) {
-            if screen.bool("isLoading") == true { ThunderstormExtensionLoadingBar() }
+            if screen.bool("isLoading") == true { VelaExtensionLoadingBar() }
         }
     }
 
     @ViewBuilder
-    private func fieldRow(_ field: ThunderstormExtensionNode) -> some View {
+    private func fieldRow(_ field: VelaExtensionNode) -> some View {
         switch field.type {
         case "form-separator":
             Divider().opacity(0.5)
         case "form-description":
             labelled(field.string("title")) {
                 Text(verbatim: field.string("text") ?? "")
-                    .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                    .foregroundStyle(VelaStyle.Ink.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         case "form-link":
@@ -1019,7 +1019,7 @@ private struct ThunderstormExtensionFormView: View {
                     if let error = field.string("error"), !error.isEmpty {
                         Text(verbatim: error).font(.caption).foregroundStyle(.red)
                     } else if let info = field.string("info"), !info.isEmpty {
-                        Text(verbatim: info).font(.caption).foregroundStyle(ThunderstormStyle.Ink.tertiary)
+                        Text(verbatim: info).font(.caption).foregroundStyle(VelaStyle.Ink.tertiary)
                     }
                 }
             }
@@ -1027,10 +1027,10 @@ private struct ThunderstormExtensionFormView: View {
     }
 
     private func labelled<Content: View>(_ title: String?, @ViewBuilder content: () -> Content) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: ThunderstormStyle.Gap.loose) {
+        HStack(alignment: .firstTextBaseline, spacing: VelaStyle.Gap.loose) {
             Text(verbatim: title ?? "")
                 .font(.system(size: 13))
-                .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                .foregroundStyle(VelaStyle.Ink.secondary)
                 .lineLimit(2)
                 .multilineTextAlignment(.trailing)
                 .frame(width: Self.labelWidth, alignment: .trailing)
@@ -1040,7 +1040,7 @@ private struct ThunderstormExtensionFormView: View {
         }
     }
 
-    private func stringBinding(_ field: ThunderstormExtensionNode) -> Binding<String> {
+    private func stringBinding(_ field: VelaExtensionNode) -> Binding<String> {
         Binding(
             get: { session.formValues[field.string("id") ?? ""]?.string ?? "" },
             set: { session.setFormValue(.string($0), for: field) }
@@ -1048,7 +1048,7 @@ private struct ThunderstormExtensionFormView: View {
     }
 
     @ViewBuilder
-    private func control(_ field: ThunderstormExtensionNode) -> some View {
+    private func control(_ field: VelaExtensionNode) -> some View {
         let id = field.string("id") ?? ""
         switch field.type {
         case "form-textfield":
@@ -1089,9 +1089,9 @@ private struct ThunderstormExtensionFormView: View {
             .labelsHidden()
             .fixedSize()
         case "form-tagpicker":
-            ThunderstormExtensionTagPicker(session: session, field: field)
+            VelaExtensionTagPicker(session: session, field: field)
         case "form-filepicker":
-            ThunderstormExtensionFilePicker(session: session, field: field)
+            VelaExtensionFilePicker(session: session, field: field)
         default:
             EmptyView()
         }
@@ -1102,9 +1102,9 @@ private struct ThunderstormExtensionFormView: View {
     }
 }
 
-private struct ThunderstormExtensionTagPicker: View {
-    @ObservedObject var session: ThunderstormExtensionSession
-    let field: ThunderstormExtensionNode
+private struct VelaExtensionTagPicker: View {
+    @ObservedObject var session: VelaExtensionSession
+    let field: VelaExtensionNode
 
     private var selected: [String] {
         session.formValues[field.string("id") ?? ""]?.array?.compactMap(\.string) ?? []
@@ -1133,17 +1133,17 @@ private struct ThunderstormExtensionTagPicker: View {
     }
 }
 
-private struct ThunderstormExtensionFilePicker: View {
-    @ObservedObject var session: ThunderstormExtensionSession
-    let field: ThunderstormExtensionNode
+private struct VelaExtensionFilePicker: View {
+    @ObservedObject var session: VelaExtensionSession
+    let field: VelaExtensionNode
 
     var body: some View {
         let paths = session.formValues[field.string("id") ?? ""]?.array?.compactMap(\.string) ?? []
-        HStack(spacing: ThunderstormStyle.Gap.standard) {
+        HStack(spacing: VelaStyle.Gap.standard) {
             Button(String(localized: "Choose…")) { choose() }
             if !paths.isEmpty {
                 Text(verbatim: paths.map { ($0 as NSString).lastPathComponent }.joined(separator: ", "))
-                    .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                    .foregroundStyle(VelaStyle.Ink.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -1158,7 +1158,7 @@ private struct ThunderstormExtensionFilePicker: View {
         // A level set on the panel does not hold: its modal session puts it
         // at the modal panel level, under the launcher. The launcher steps
         // below it instead while it is up.
-        let response = ThunderstormWindowController.shared.withLauncherBelowModalLevel {
+        let response = VelaWindowController.shared.withLauncherBelowModalLevel {
             panel.runModal()
         }
         guard response == .OK else { return }
@@ -1168,12 +1168,12 @@ private struct ThunderstormExtensionFilePicker: View {
 
 // MARK: - Feedback
 
-private struct ThunderstormExtensionToastView: View {
-    let toast: ThunderstormExtensionSession.Toast
-    let onAction: (ThunderstormExtensionSession.Toast.Action) -> Void
+private struct VelaExtensionToastView: View {
+    let toast: VelaExtensionSession.Toast
+    let onAction: (VelaExtensionSession.Toast.Action) -> Void
 
     var body: some View {
-        HStack(spacing: ThunderstormStyle.Gap.snug) {
+        HStack(spacing: VelaStyle.Gap.snug) {
             switch toast.style {
             case "ANIMATED":
                 ProgressView().controlSize(.small)
@@ -1183,13 +1183,13 @@ private struct ThunderstormExtensionToastView: View {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
             }
             Text(verbatim: toast.title)
-                .font(ThunderstormStyle.Fonts.footer)
-                .foregroundStyle(ThunderstormStyle.Ink.primary)
+                .font(VelaStyle.Fonts.footer)
+                .foregroundStyle(VelaStyle.Ink.primary)
                 .lineLimit(1)
             if let message = toast.message, !message.isEmpty {
                 Text(verbatim: message)
-                    .font(ThunderstormStyle.Fonts.footer)
-                    .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                    .font(VelaStyle.Fonts.footer)
+                    .foregroundStyle(VelaStyle.Ink.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
@@ -1201,21 +1201,21 @@ private struct ThunderstormExtensionToastView: View {
                     Text(verbatim: action.title)
                 }
                 .buttonStyle(.plain)
-                .font(ThunderstormStyle.Fonts.footer)
+                .font(VelaStyle.Fonts.footer)
                 .foregroundStyle(Color.accentColor)
-                .help(Text(verbatim: ThunderstormExtensionAction.describe(shortcut: action.shortcut) ?? ""))
+                .help(Text(verbatim: VelaExtensionAction.describe(shortcut: action.shortcut) ?? ""))
             }
         }
         .frame(maxWidth: 380, alignment: .leading)
     }
 }
 
-private struct ThunderstormExtensionFailureView: View {
+private struct VelaExtensionFailureView: View {
     let title: String
     let message: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ThunderstormStyle.Gap.relaxed) {
+        VStack(alignment: .leading, spacing: VelaStyle.Gap.relaxed) {
             Label {
                 Text(String(localized: "\(title) could not run"))
                     .font(.headline)
@@ -1225,37 +1225,37 @@ private struct ThunderstormExtensionFailureView: View {
             ScrollView {
                 Text(verbatim: message)
                     .font(.system(.callout, design: .monospaced))
-                    .foregroundStyle(ThunderstormStyle.Ink.secondary)
+                    .foregroundStyle(VelaStyle.Ink.secondary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(ThunderstormStyle.Gap.wide)
-        .padding(.bottom, ThunderstormStyle.Metric.footerHeight)
+        .padding(VelaStyle.Gap.wide)
+        .padding(.bottom, VelaStyle.Metric.footerHeight)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
 // MARK: - Images
 
-// `ThunderstormExtensionImageView` and its cache: ThunderstormExtensionImages.swift.
+// `VelaExtensionImageView` and its cache: VelaExtensionImages.swift.
 
 // MARK: - Menu and shortcuts
 
-enum ThunderstormExtensionMenu {
+enum VelaExtensionMenu {
     /// Posted when a submenu opens or closes from the ⌘K menu: the launcher
-    /// opens the menu again on the new level (`ThunderstormView`).
-    static let reopenRequest = Notification.Name("ThunderstormExtensionMenu.reopenRequest")
+    /// opens the menu again on the new level (`VelaView`).
+    static let reopenRequest = Notification.Name("VelaExtensionMenu.reopenRequest")
 
     /// The ⌘K menu for what the command highlights: the open submenu's level
     /// (with Back first), else the panel's first level with its submenus as
     /// rows of their own, then the toast's actions while one is up.
     @MainActor
-    static func items(for session: ThunderstormExtensionSession) -> [ThunderstormMenuItem] {
+    static func items(for session: VelaExtensionSession) -> [VelaMenuItem] {
         let isForm = session.screen?.type == "form"
         if let submenu = session.openedSubmenu {
             var items = [
-                ThunderstormMenuItem(
+                VelaMenuItem(
                     id: "extension-submenu-back",
                     title: String(localized: "Back"),
                     symbolName: "chevron.left"
@@ -1264,13 +1264,13 @@ enum ThunderstormExtensionMenu {
                     NotificationCenter.default.post(name: reopenRequest, object: nil)
                 },
             ]
-            items += rows(ThunderstormExtensionAction.entries(submenu), session: session, isForm: isForm, isFirstLevel: false, startsWithSection: true)
+            items += rows(VelaExtensionAction.entries(submenu), session: session, isForm: isForm, isFirstLevel: false, startsWithSection: true)
             return items
         }
-        var items = rows(ThunderstormExtensionAction.entries(session.actionPanel), session: session, isForm: isForm, isFirstLevel: true, startsWithSection: false)
+        var items = rows(VelaExtensionAction.entries(session.actionPanel), session: session, isForm: isForm, isFirstLevel: true, startsWithSection: false)
         if let toast = session.toast {
             for (index, action) in [toast.primary, toast.secondary].compactMap({ $0 }).enumerated() {
-                items.append(ThunderstormMenuItem(
+                items.append(VelaMenuItem(
                     id: "extension-toast-\(index)",
                     title: action.title,
                     symbolName: "bell",
@@ -1289,11 +1289,11 @@ enum ThunderstormExtensionMenu {
     /// its own, so "Copy as…" shortcuts work without opening the submenu.
     /// The ⌘K menu itself still shows one level (`items(for:)`).
     @MainActor
-    static func chordItems(for session: ThunderstormExtensionSession) -> [ThunderstormMenuItem] {
+    static func chordItems(for session: VelaExtensionSession) -> [VelaMenuItem] {
         var chords = Self.items(for: session)
         let listed = Set(chords.map(\.id))
         let isForm = session.screen?.type == "form"
-        for action in ThunderstormExtensionAction.allActions(session.actionPanel)
+        for action in VelaExtensionAction.allActions(session.actionPanel)
         where !listed.contains(action.id) && action.node["shortcut"] != nil {
             chords.append(Self.item(for: action, isPrimary: false, isSecondary: false, startsSection: false, isForm: isForm) { [weak session] in
                 session?.perform(action)
@@ -1304,14 +1304,14 @@ enum ThunderstormExtensionMenu {
 
     @MainActor
     private static func rows(
-        _ entries: [ThunderstormExtensionAction.Entry],
-        session: ThunderstormExtensionSession,
+        _ entries: [VelaExtensionAction.Entry],
+        session: VelaExtensionSession,
         isForm: Bool,
         isFirstLevel: Bool,
         startsWithSection: Bool
-    ) -> [ThunderstormMenuItem] {
+    ) -> [VelaMenuItem] {
         var actionCount = 0
-        var rows: [ThunderstormMenuItem] = []
+        var rows: [VelaMenuItem] = []
         for (index, entry) in entries.enumerated() {
             let startsSection = index == 0 ? startsWithSection : entry.section != entries[index - 1].section
             switch entry {
@@ -1327,7 +1327,7 @@ enum ThunderstormExtensionMenu {
                 })
                 actionCount += 1
             case .submenu(let node, _):
-                rows.append(ThunderstormMenuItem(
+                rows.append(VelaMenuItem(
                     id: node.id,
                     title: (node.string("title") ?? String(localized: "More")) + " …",
                     symbolName: submenuSymbol(node),
@@ -1344,13 +1344,13 @@ enum ThunderstormExtensionMenu {
 
     @MainActor
     static func item(
-        for action: ThunderstormExtensionAction,
+        for action: VelaExtensionAction,
         isPrimary: Bool,
         isSecondary: Bool,
         startsSection: Bool,
         isForm: Bool = false,
         perform: @escaping @MainActor () -> Void
-    ) -> ThunderstormMenuItem {
+    ) -> VelaMenuItem {
         // A form keeps ↵ for its fields and submits on ⌘↵.
         let shortcutCaps: [String]?
         if isPrimary {
@@ -1360,7 +1360,7 @@ enum ThunderstormExtensionMenu {
         } else {
             shortcutCaps = caps(for: action.node["shortcut"])
         }
-        return ThunderstormMenuItem(
+        return VelaMenuItem(
             id: action.id,
             title: action.title,
             symbolName: symbol(for: action),
@@ -1373,8 +1373,8 @@ enum ThunderstormExtensionMenu {
 
     /// Key caps for a declared shortcut, one cap per modifier and one for the
     /// key ("⌘", "⇧", "Space").
-    static func caps(for shortcut: ThunderstormJSON?) -> [String]? {
-        guard let described = ThunderstormExtensionAction.describe(shortcut: shortcut), !described.isEmpty else { return nil }
+    static func caps(for shortcut: VelaJSON?) -> [String]? {
+        guard let described = VelaExtensionAction.describe(shortcut: shortcut), !described.isEmpty else { return nil }
         let modifierGlyphs: Set<Character> = ["⌃", "⌥", "⇧", "⌘"]
         var caps: [String] = []
         var rest = Substring(described)
@@ -1386,15 +1386,15 @@ enum ThunderstormExtensionMenu {
         return caps
     }
 
-    private static func submenuSymbol(_ node: ThunderstormExtensionNode) -> String {
-        if case .symbol(let name, _) = ThunderstormExtensionImage.resolve(node["icon"], assets: URL(fileURLWithPath: "/")) {
+    private static func submenuSymbol(_ node: VelaExtensionNode) -> String {
+        if case .symbol(let name, _) = VelaExtensionImage.resolve(node["icon"], assets: URL(fileURLWithPath: "/")) {
             return name
         }
         return "chevron.right"
     }
 
-    private static func symbol(for action: ThunderstormExtensionAction) -> String {
-        if case .symbol(let name, _) = ThunderstormExtensionImage.resolve(action.node["icon"], assets: URL(fileURLWithPath: "/")) {
+    private static func symbol(for action: VelaExtensionAction) -> String {
+        if case .symbol(let name, _) = VelaExtensionImage.resolve(action.node["icon"], assets: URL(fileURLWithPath: "/")) {
             return name
         }
         switch action.kind {
@@ -1416,12 +1416,12 @@ enum ThunderstormExtensionMenu {
 /// The command's own key equivalents while it is on screen: every shortcut
 /// an action declares, a submenu's actions included. ↵ and ⌘↵ are the
 /// launcher's key monitor's.
-struct ThunderstormExtensionShortcutButtons: View {
-    @ObservedObject var session: ThunderstormExtensionSession
+struct VelaExtensionShortcutButtons: View {
+    @ObservedObject var session: VelaExtensionSession
     let beforePerforming: () -> Void
 
     var body: some View {
-        let actions = ThunderstormExtensionAction.allActions(session.actionPanel)
+        let actions = VelaExtensionAction.allActions(session.actionPanel)
         Group {
             ForEach(actions.filter { Self.keyboardShortcut(for: $0) != nil }) { action in
                 if let shortcut = Self.keyboardShortcut(for: action) {
@@ -1435,7 +1435,7 @@ struct ThunderstormExtensionShortcutButtons: View {
         }
     }
 
-    static func keyboardShortcut(for action: ThunderstormExtensionAction) -> KeyboardShortcut? {
+    static func keyboardShortcut(for action: VelaExtensionAction) -> KeyboardShortcut? {
         guard let json = action.node["shortcut"] else { return nil }
         let value = json["macOS"] ?? json
         guard let key = value["key"]?.string else { return nil }

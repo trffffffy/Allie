@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormWindowSwitcher.swift
+//  VelaWindowSwitcher.swift
 //  Droppy
 //
 //  Every window on the Mac, for the window switcher (Switch Windows) and
@@ -32,7 +32,7 @@ import AppKit
 import Foundation
 
 /// One window the switcher lists.
-struct ThunderstormSwitcherWindow: Identifiable, Hashable, Sendable {
+struct VelaSwitcherWindow: Identifiable, Hashable, Sendable {
     let window: WindowSnapWindow
     let appName: String
     let bundleID: String
@@ -66,11 +66,11 @@ struct ThunderstormSwitcherWindow: Identifiable, Hashable, Sendable {
 // MARK: - Reading the windows
 
 @MainActor
-final class ThunderstormWindowSwitcherInventory {
-    static let shared = ThunderstormWindowSwitcherInventory()
+final class VelaWindowSwitcherInventory {
+    static let shared = VelaWindowSwitcherInventory()
 
     /// The last read, in the switcher's order.
-    private(set) var latest: [ThunderstormSwitcherWindow] = []
+    private(set) var latest: [VelaSwitcherWindow] = []
     private(set) var latestAt: Date?
 
     /// The app that was in front last, Droppy aside: the one the launcher
@@ -85,7 +85,7 @@ final class ThunderstormWindowSwitcherInventory {
     private var observers: [NSObjectProtocol] = []
     /// The read under way, the quality of service it runs at, and its place
     /// in start order (`readCount`).
-    private var inFlight: (task: Task<[ThunderstormSwitcherWindow], Never>, qos: DispatchQoS, number: Int)?
+    private var inFlight: (task: Task<[VelaSwitcherWindow], Never>, qos: DispatchQoS, number: Int)?
     /// Reads started so far: each read's number.
     private var readCount = 0
     /// The newest read that has landed. A read started before it and landing
@@ -111,7 +111,7 @@ final class ThunderstormWindowSwitcherInventory {
             let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
             withMainThreadIsolation {
                 guard let pid else { return }
-                ThunderstormWindowSwitcherInventory.shared.noteActivated(pid)
+                VelaWindowSwitcherInventory.shared.noteActivated(pid)
             }
         })
         observers.append(center.addObserver(
@@ -122,7 +122,7 @@ final class ThunderstormWindowSwitcherInventory {
             let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
             withMainThreadIsolation {
                 guard let pid else { return }
-                ThunderstormWindowSwitcherInventory.shared.forget(pid: pid)
+                VelaWindowSwitcherInventory.shared.forget(pid: pid)
             }
         })
         observers.append(center.addObserver(
@@ -131,7 +131,7 @@ final class ThunderstormWindowSwitcherInventory {
             queue: .main
         ) { _ in
             withMainThreadIsolation {
-                ThunderstormWindowSwitcherInventory.shared.scheduleSpaceScan()
+                VelaWindowSwitcherInventory.shared.scheduleSpaceScan()
             }
         })
         if let front = NSWorkspace.shared.frontmostApplication {
@@ -150,7 +150,7 @@ final class ThunderstormWindowSwitcherInventory {
     func prefetchForLauncher() {
         guard inFlight == nil else { return }
         if let latestAt, Date().timeIntervalSince(latestAt) < Self.launcherReadFreshness { return }
-        guard ThunderstormSearchSources.shared.isEnabled(.library), AXIsProcessTrusted() else { return }
+        guard VelaSearchSources.shared.isEnabled(.library), AXIsProcessTrusted() else { return }
         Task { _ = await self.refresh(qos: .utility) }
     }
 
@@ -161,7 +161,7 @@ final class ThunderstormWindowSwitcherInventory {
     /// however urgently it is awaited. It starts its own read instead, and
     /// whichever started last is the one `latest` keeps.
     @discardableResult
-    func refresh(qos: DispatchQoS = .userInitiated) async -> [ThunderstormSwitcherWindow] {
+    func refresh(qos: DispatchQoS = .userInitiated) async -> [VelaSwitcherWindow] {
         if let inFlight, inFlight.qos == qos || inFlight.qos == .userInitiated {
             return await inFlight.task.value
         }
@@ -202,8 +202,8 @@ final class ThunderstormWindowSwitcherInventory {
     /// windows are noted a moment later, so they can be reached from other
     /// Spaces. Past that, a Space change reads nothing.
     private func scheduleSpaceScan() {
-        guard ThunderstormNavigationSettings.windowSwitcherWasUsed,
-              ThunderstormWindowController.isOn,
+        guard VelaNavigationSettings.windowSwitcherWasUsed,
+              VelaWindowController.isOn,
               AXIsProcessTrusted() else { return }
         spaceScan?.cancel()
         spaceScan = Task { [weak self] in
@@ -215,16 +215,16 @@ final class ThunderstormWindowSwitcherInventory {
 
     // MARK: Reading
 
-    private func read(qos: DispatchQoS, number: Int) async -> [ThunderstormSwitcherWindow] {
+    private func read(qos: DispatchQoS, number: Int) async -> [VelaSwitcherWindow] {
         guard AXIsProcessTrusted() else {
             latest = []
             latestAt = nil
             return []
         }
-        let apps = ThunderstormWindowInventory.runningApps()
+        let apps = VelaWindowInventory.runningApps()
         let candidates = Array(seen.keys)
-        let result = await ThunderstormNavigationWork.run(qos: qos) {
-            ThunderstormWindowSwitcherReader.read(apps: apps, seen: candidates)
+        let result = await VelaNavigationWork.run(qos: qos) {
+            VelaWindowSwitcherReader.read(apps: apps, seen: candidates)
         }
         // A read started after this one has landed already: its windows are
         // the newer, so this one's are dropped.
@@ -238,16 +238,16 @@ final class ThunderstormWindowSwitcherInventory {
         for (index, pid) in result.onScreenOrder.enumerated() where rank[pid] == nil {
             rank[pid] = 1_000 + index
         }
-        var appsByPID: [pid_t: (app: ThunderstormRunningApp, launchRank: Int)] = [:]
+        var appsByPID: [pid_t: (app: VelaRunningApp, launchRank: Int)] = [:]
         for (index, app) in apps.enumerated() where appsByPID[app.pid] == nil {
             appsByPID[app.pid] = (app, 10_000 + index)
         }
 
-        var ordered: [(item: ThunderstormSwitcherWindow, rank: Int, z: Int)] = []
+        var ordered: [(item: VelaSwitcherWindow, rank: Int, z: Int)] = []
         for found in result.windows {
             guard let entry = appsByPID[found.info.window.pid] else { continue }
             let app = entry.app
-            let item = ThunderstormSwitcherWindow(
+            let item = VelaSwitcherWindow(
                 window: found.info.window,
                 appName: app.name,
                 bundleID: app.bundleID,
@@ -284,13 +284,13 @@ final class ThunderstormWindowSwitcherInventory {
         // same windows in a new order (an app came to the front since) find
         // the same rows, and searching again for them would re-run every
         // stage of the search for nothing.
-        let lateRowsQuery = ThunderstormMenuSearchProvider.launcherQueryForLateRows
-        let rowsBefore = lateRowsQuery.map { ThunderstormWindowSwitcherProvider.shared.queryResults(for: $0) }
+        let lateRowsQuery = VelaMenuSearchProvider.launcherQueryForLateRows
+        let rowsBefore = lateRowsQuery.map { VelaWindowSwitcherProvider.shared.queryResults(for: $0) }
         latest = windows
         latestAt = now
         if let lateRowsQuery, let rowsBefore,
-           Set(ThunderstormWindowSwitcherProvider.shared.queryResults(for: lateRowsQuery)) != Set(rowsBefore) {
-            ThunderstormMenuSearchProvider.requeryLauncherForLateRows()
+           Set(VelaWindowSwitcherProvider.shared.queryResults(for: lateRowsQuery)) != Set(rowsBefore) {
+            VelaMenuSearchProvider.requeryLauncherForLateRows()
         }
         return windows
     }
@@ -306,7 +306,7 @@ final class ThunderstormWindowSwitcherInventory {
 /// The Accessibility half of a read, off the main thread: each app's
 /// windows at once (a slow app holds up only its own), then the windows
 /// seen before that were not listed this time.
-enum ThunderstormWindowSwitcherReader {
+enum VelaWindowSwitcherReader {
     struct Found: Sendable {
         let info: WindowSnapWindowInfo
         /// Its place among its app's windows, front to back.
@@ -329,11 +329,11 @@ enum ThunderstormWindowSwitcherReader {
     /// the rest without that burst.
     private static let lanes = 3
 
-    static func read(apps: [ThunderstormRunningApp], seen: [WindowSnapWindow]) -> Result {
-        let slots = ThunderstormWindowSwitcherSlots(count: apps.count)
+    static func read(apps: [VelaRunningApp], seen: [WindowSnapWindow]) -> Result {
+        let slots = VelaWindowSwitcherSlots(count: apps.count)
         let lanes = min(Self.lanes, apps.count)
         if lanes > 0 {
-            // Inherits the caller's quality of service (`ThunderstormNavigationWork.run(qos:)`).
+            // Inherits the caller's quality of service (`VelaNavigationWork.run(qos:)`).
             DispatchQueue.concurrentPerform(iterations: lanes) { lane in
                 for index in stride(from: lane, to: apps.count, by: lanes) {
                     var found: [Found] = []
@@ -381,21 +381,21 @@ enum ThunderstormWindowSwitcherReader {
 }
 
 /// Each app's windows, filled in from several threads at once.
-private final class ThunderstormWindowSwitcherSlots: @unchecked Sendable {
+private final class VelaWindowSwitcherSlots: @unchecked Sendable {
     private let lock = NSLock()
-    private var slots: [[ThunderstormWindowSwitcherReader.Found]]
+    private var slots: [[VelaWindowSwitcherReader.Found]]
 
     init(count: Int) {
         slots = Array(repeating: [], count: count)
     }
 
-    func set(_ found: [ThunderstormWindowSwitcherReader.Found], at index: Int) {
+    func set(_ found: [VelaWindowSwitcherReader.Found], at index: Int) {
         lock.lock()
         slots[index] = found
         lock.unlock()
     }
 
-    var all: [[ThunderstormWindowSwitcherReader.Found]] {
+    var all: [[VelaWindowSwitcherReader.Found]] {
         lock.lock()
         defer { lock.unlock() }
         return slots
@@ -405,7 +405,7 @@ private final class ThunderstormWindowSwitcherSlots: @unchecked Sendable {
 // MARK: - Switching
 
 @MainActor
-enum ThunderstormWindowSwitching {
+enum VelaWindowSwitching {
     /// Brings `item` to the front: un-minimized, its app unhidden and
     /// active, macOS moving to its Space. With the launcher up, the
     /// launcher steps aside once the app is in front, so the foreground
@@ -413,18 +413,18 @@ enum ThunderstormWindowSwitching {
     /// over. A pill says so when the app has quit or the window has closed;
     /// `completion` hears whether it switched.
     static func switchTo(
-        _ item: ThunderstormSwitcherWindow,
+        _ item: VelaSwitcherWindow,
         completion: (@MainActor (Bool) -> Void)? = nil
     ) {
         guard let app = NSRunningApplication(processIdentifier: item.pid), !app.isTerminated else {
-            ThunderstormWindowSwitcherInventory.shared.forget(pid: item.pid)
-            ThunderstormStatus.failure(String(localized: "\(item.appName) has quit."))
+            VelaWindowSwitcherInventory.shared.forget(pid: item.pid)
+            VelaStatus.failure(String(localized: "\(item.appName) has quit."))
             completion?(false)
             return
         }
         let window = item.window
         Task { @MainActor in
-            let isOpen = await ThunderstormNavigationWork.run { () -> Bool in
+            let isOpen = await VelaNavigationWork.run { () -> Bool in
                 guard WindowSnapEngine.info(window) != nil else { return false }
                 if WindowSnapEngine.isMinimized(window) {
                     WindowSnapEngine.setMinimized(window, false)
@@ -433,8 +433,8 @@ enum ThunderstormWindowSwitching {
                 return true
             }
             guard isOpen else {
-                ThunderstormWindowSwitcherInventory.shared.forget(window)
-                ThunderstormStatus.failure(String(localized: "That window was closed."))
+                VelaWindowSwitcherInventory.shared.forget(window)
+                VelaStatus.failure(String(localized: "That window was closed."))
                 completion?(false)
                 return
             }
@@ -447,18 +447,18 @@ enum ThunderstormWindowSwitching {
     }
 
     /// Minimizes the window, or brings a minimized one back.
-    static func setMinimized(_ item: ThunderstormSwitcherWindow, _ minimized: Bool) async {
+    static func setMinimized(_ item: VelaSwitcherWindow, _ minimized: Bool) async {
         let window = item.window
-        await ThunderstormNavigationWork.run {
+        await VelaNavigationWork.run {
             WindowSnapEngine.setMinimized(window, minimized)
         }
     }
 
     /// Presses the window's close button, as a click on it would: the app
     /// asks about unsaved changes itself. False when it has none.
-    static func close(_ item: ThunderstormSwitcherWindow) async -> Bool {
+    static func close(_ item: VelaSwitcherWindow) async -> Bool {
         let window = item.window
-        return await ThunderstormNavigationWork.run { () -> Bool in
+        return await VelaNavigationWork.run { () -> Bool in
             guard let button = WindowSnapEngine.element(window.element, kAXCloseButtonAttribute) else { return false }
             let error = AXUIElementPerformAction(button, kAXPressAction as CFString)
             return error == .success || error == .cannotComplete
@@ -466,13 +466,13 @@ enum ThunderstormWindowSwitching {
     }
 
     private static func activate(_ app: NSRunningApplication) {
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         guard controller.isVisible, !controller.isClosing else {
             app.activate()
             return
         }
-        ThunderstormActivationWait.shared.wait(for: app.processIdentifier, timeout: 0.6) {
-            ThunderstormWindowController.shared.close(resetting: true)
+        VelaActivationWait.shared.wait(for: app.processIdentifier, timeout: 0.6) {
+            VelaWindowController.shared.close(resetting: true)
         }
         NSApp.yieldActivation(to: app)
         app.activate()
@@ -483,8 +483,8 @@ enum ThunderstormWindowSwitching {
 /// runs what was waiting on it. One wait at a time; a new one runs the
 /// previous one's work first.
 @MainActor
-final class ThunderstormActivationWait {
-    static let shared = ThunderstormActivationWait()
+final class VelaActivationWait {
+    static let shared = VelaActivationWait()
 
     private var observer: NSObjectProtocol?
     private var pendingPID: pid_t?
@@ -507,11 +507,11 @@ final class ThunderstormActivationWait {
             let activated = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
             withMainThreadIsolation {
                 guard let activated else { return }
-                ThunderstormActivationWait.shared.appActivated(activated)
+                VelaActivationWait.shared.appActivated(activated)
             }
         }
         MainThreadDispatch.asyncAfter(.now() + timeout) {
-            let wait = ThunderstormActivationWait.shared
+            let wait = VelaActivationWait.shared
             guard wait.generation == token else { return }
             wait.finish()
         }
@@ -539,8 +539,8 @@ final class ThunderstormActivationWait {
 /// Switch Windows as a command, and open windows as rows of root search,
 /// found by their title or their app's name.
 @MainActor
-final class ThunderstormWindowSwitcherProvider: ThunderstormLibraryProvider, ThunderstormPanelCommandProviding {
-    static let shared = ThunderstormWindowSwitcherProvider()
+final class VelaWindowSwitcherProvider: VelaLibraryProvider, VelaPanelCommandProviding {
+    static let shared = VelaWindowSwitcherProvider()
 
     static let switcherCommandID = "window:switcher"
     /// A window's row in root search: `window:item|<window id>`.
@@ -553,9 +553,9 @@ final class ThunderstormWindowSwitcherProvider: ThunderstormLibraryProvider, Thu
 
     private init() {}
 
-    var commandDescriptors: [ThunderstormCommandDescriptor] {
+    var commandDescriptors: [VelaCommandDescriptor] {
         [
-            ThunderstormCommandDescriptor(
+            VelaCommandDescriptor(
                 id: Self.switcherCommandID,
                 title: String(localized: "Switch Windows"),
                 subtitle: String(localized: "Windows"),
@@ -567,13 +567,13 @@ final class ThunderstormWindowSwitcherProvider: ThunderstormLibraryProvider, Thu
         ]
     }
 
-    func queryResults(for query: String) -> [ThunderstormSearchResult] {
-        guard ThunderstormStringUtilities.normalized(query).count >= 2 else { return [] }
-        let windows = ThunderstormWindowSwitcherInventory.shared.latest
+    func queryResults(for query: String) -> [VelaSearchResult] {
+        guard VelaStringUtilities.normalized(query).count >= 2 else { return [] }
+        let windows = VelaWindowSwitcherInventory.shared.latest
         guard !windows.isEmpty else { return [] }
-        var rows: [ThunderstormSearchResult] = []
+        var rows: [VelaSearchResult] = []
         for window in windows {
-            let score = ThunderstormLibraryScoring.score(
+            let score = VelaLibraryScoring.score(
                 title: window.displayTitle,
                 keywords: [window.appName],
                 query: query
@@ -594,26 +594,26 @@ final class ThunderstormWindowSwitcherProvider: ThunderstormLibraryProvider, Thu
     func action(for commandID: String) -> (@MainActor @Sendable () -> Void)? {
         if commandID == Self.switcherCommandID {
             return {
-                ThunderstormWindowController.shared.toggleStandaloneScreen(id: ThunderstormWindowSwitcherScreen.screenID)
+                VelaWindowController.shared.toggleStandaloneScreen(id: VelaWindowSwitcherScreen.screenID)
             }
         }
         guard let item = window(forCommandID: commandID) else { return nil }
-        return { ThunderstormWindowSwitching.switchTo(item) }
+        return { VelaWindowSwitching.switchTo(item) }
     }
 
     /// Return in the launcher: the switcher slides in, or the window comes
     /// forward with the launcher up until its app is in front.
     func panelAction(for commandID: String) -> (@MainActor () -> Void)? {
         if commandID == Self.switcherCommandID {
-            return { ThunderstormWindowController.shared.push(ThunderstormWindowSwitcherScreen()) }
+            return { VelaWindowController.shared.push(VelaWindowSwitcherScreen()) }
         }
         guard let item = window(forCommandID: commandID) else { return nil }
-        return { ThunderstormWindowSwitching.switchTo(item) }
+        return { VelaWindowSwitching.switchTo(item) }
     }
 
-    private func window(forCommandID commandID: String) -> ThunderstormSwitcherWindow? {
+    private func window(forCommandID commandID: String) -> VelaSwitcherWindow? {
         guard commandID.hasPrefix(Self.rowPrefix) else { return nil }
         let id = String(commandID.dropFirst(Self.rowPrefix.count))
-        return ThunderstormWindowSwitcherInventory.shared.latest.first { $0.id == id }
+        return VelaWindowSwitcherInventory.shared.latest.first { $0.id == id }
     }
 }

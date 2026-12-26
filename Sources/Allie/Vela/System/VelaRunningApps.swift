@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormRunningApps.swift
+//  VelaRunningApps.swift
 //  Droppy
 //
 //  Which applications are running, by bundle path: read once with one walk
@@ -17,7 +17,7 @@ import DroppyKit
 //  (its row kept its dot, ⌘K kept offering Quit).
 //
 //  The launcher's rows draw their running dot from here, each through its
-//  own small object (`ThunderstormRunningFlag`), so an app launching or
+//  own small object (`VelaRunningFlag`), so an app launching or
 //  quitting redraws that one dot and leaves the list alone.
 //
 
@@ -26,7 +26,7 @@ import Combine
 
 /// Whether one application is running, for the one row dot that draws it.
 @MainActor
-final class ThunderstormRunningFlag: ObservableObject {
+final class VelaRunningFlag: ObservableObject {
     @Published fileprivate(set) var isRunning: Bool
 
     fileprivate init(isRunning: Bool) {
@@ -35,15 +35,15 @@ final class ThunderstormRunningFlag: ObservableObject {
 }
 
 @MainActor
-final class ThunderstormRunningApps {
-    static let shared = ThunderstormRunningApps()
+final class VelaRunningApps {
+    static let shared = VelaRunningApps()
 
     /// Each running process's bundle path. Nil until first asked for.
     private var pathsByPID: [pid_t: String]?
     /// Running processes that have no bundle path, so each is asked once.
     private var pathlessPIDs: Set<pid_t> = []
     private var cachedPaths: Set<String>?
-    private var flags: [String: ThunderstormRunningFlag] = [:]
+    private var flags: [String: VelaRunningFlag] = [:]
     private var runningApplicationsObservation: NSKeyValueObservation?
 
     private init() {}
@@ -60,7 +60,7 @@ final class ThunderstormRunningApps {
 
     /// Every running application's standardized bundle path.
     var paths: Set<String> {
-        guard ThunderstormWindowController.isOn else { return [] }
+        guard VelaWindowController.isOn else { return [] }
         if let cachedPaths { return cachedPaths }
         let paths = Set(seededPathsByPID().values)
         cachedPaths = paths
@@ -73,10 +73,10 @@ final class ThunderstormRunningApps {
     }
 
     /// The flag a row's dot observes for the application at `path`.
-    func flag(forPath path: String) -> ThunderstormRunningFlag {
+    func flag(forPath path: String) -> VelaRunningFlag {
         _ = seededPathsByPID()
         if let flag = flags[path] { return flag }
-        let flag = ThunderstormRunningFlag(isRunning: paths.contains(path))
+        let flag = VelaRunningFlag(isRunning: paths.contains(path))
         flags[path] = flag
         return flag
     }
@@ -84,7 +84,7 @@ final class ThunderstormRunningApps {
     /// The one walk, the first time anything asks. The list is watched from
     /// the same moment, so nothing that starts after it is missed.
     private func seededPathsByPID() -> [pid_t: String] {
-        guard ThunderstormWindowController.isOn else { return [:] }
+        guard VelaWindowController.isOn else { return [:] }
         if let pathsByPID { return pathsByPID }
         if runningApplicationsObservation == nil {
             runningApplicationsObservation = Self.observeRunningApplications()
@@ -126,10 +126,10 @@ final class ThunderstormRunningApps {
                 delta = .unknown
             }
             if Thread.isMainThread {
-                withMainThreadIsolation { ThunderstormRunningApps.shared.apply(delta) }
+                withMainThreadIsolation { VelaRunningApps.shared.apply(delta) }
             } else {
                 DispatchQueue.main.async {
-                    withMainThreadIsolation { ThunderstormRunningApps.shared.apply(delta) }
+                    withMainThreadIsolation { VelaRunningApps.shared.apply(delta) }
                 }
             }
         }

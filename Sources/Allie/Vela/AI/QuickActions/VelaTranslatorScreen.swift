@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormTranslatorScreen.swift
+//  VelaTranslatorScreen.swift
 //  Droppy
 //
 //  The translator: Translate run with nothing selected, or ⌘K Translate on
@@ -20,7 +20,7 @@ import Combine
 import SwiftUI
 
 @MainActor
-final class ThunderstormTranslatorScreen: ThunderstormScreen {
+final class VelaTranslatorScreen: VelaScreen {
     static let screenID = "ai.translator"
 
     enum Phase: Equatable {
@@ -32,15 +32,15 @@ final class ThunderstormTranslatorScreen: ThunderstormScreen {
 
     @Published private(set) var translation = ""
     @Published private(set) var phase: Phase = .idle
-    @Published private(set) var plan: ThunderstormTranslation.Plan?
+    @Published private(set) var plan: VelaTranslation.Plan?
     /// Who translated: "On this Mac", or a model's name.
     @Published private(set) var engineName = ""
     /// Chosen here; nil follows Settings and the text.
     @Published private(set) var chosenTarget: Locale.Language?
     @Published private(set) var chosenSource: Locale.Language?
-    @Published private(set) var languages: [Locale.Language] = ThunderstormTranslation.commonIdentifiers.map { Locale.Language(identifier: $0) }
+    @Published private(set) var languages: [Locale.Language] = VelaTranslation.commonIdentifiers.map { Locale.Language(identifier: $0) }
 
-    let translationQueue = ThunderstormTranslationQueue()
+    let translationQueue = VelaTranslationQueue()
     private var pending: Task<Void, Never>?
     private var modelTask: Task<Void, Never>?
     private var modelPublishTask: Task<Void, Never>?
@@ -55,7 +55,7 @@ final class ThunderstormTranslatorScreen: ThunderstormScreen {
             searchPlaceholder: String(localized: "Type or paste text to translate…")
         )
         Task { @MainActor [weak self] in
-            let languages = await ThunderstormTranslation.languages()
+            let languages = await VelaTranslation.languages()
             self?.languages = languages
         }
         if let text, !text.isEmpty {
@@ -66,13 +66,13 @@ final class ThunderstormTranslatorScreen: ThunderstormScreen {
     /// Opens the translator: over what the launcher shows, or on its own
     /// when the launcher is closed.
     static func open(text: String? = nil) {
-        let controller = ThunderstormWindowController.shared
+        let controller = VelaWindowController.shared
         if controller.isVisible, !controller.isClosing {
-            controller.push(ThunderstormTranslatorScreen(text: text))
+            controller.push(VelaTranslatorScreen(text: text))
             return
         }
-        controller.showStandalone(key: ThunderstormHotkeysFeature.screenPrefix + screenID) { _ in
-            controller.palette.push(ThunderstormTranslatorScreen(text: text))
+        controller.showStandalone(key: VelaHotkeysFeature.screenPrefix + screenID) { _ in
+            controller.palette.push(VelaTranslatorScreen(text: text))
         }
     }
 
@@ -104,30 +104,30 @@ final class ThunderstormTranslatorScreen: ThunderstormScreen {
     }
 
     private func translate(_ text: String, generation: Int) async {
-        let plan = ThunderstormTranslation.plan(for: text, target: chosenTarget, source: chosenSource)
+        let plan = VelaTranslation.plan(for: text, target: chosenTarget, source: chosenSource)
         self.plan = plan
         phase = .translating
-        let engine = await ThunderstormTranslation.engine(for: text, source: plan.source, target: plan.target)
+        let engine = await VelaTranslation.engine(for: text, source: plan.source, target: plan.target)
         guard !Task.isCancelled, generation == self.generation else { return }
         switch engine {
         case .onDevice:
             engineName = String(localized: "On this Mac")
-            translationQueue.job = ThunderstormTranslationJob(text: text, source: plan.source, target: plan.target) { [weak self] result in
+            translationQueue.job = VelaTranslationJob(text: text, source: plan.source, target: plan.target) { [weak self] result in
                 guard let self, generation == self.generation else { return }
                 switch result {
                 case .success(let output):
                     if let source = output.source {
-                        ThunderstormTranslationSettings.shared.noteSource(source)
+                        VelaTranslationSettings.shared.noteSource(source)
                         self.plan?.source = source
                     }
                     self.translation = output.text
                     self.phase = .done
                 case .failure(let error):
-                    if ThunderstormTranslation.shouldUseModel(after: error),
-                       case .model(let model) = ThunderstormTranslation.fallbackEngine() {
+                    if VelaTranslation.shouldUseModel(after: error),
+                       case .model(let model) = VelaTranslation.fallbackEngine() {
                         self.translateWithModel(text, into: plan.target, model: model, generation: generation)
                     } else if !(error is CancellationError) {
-                        self.phase = .failed(ThunderstormQuickActions.message(for: error))
+                        self.phase = .failed(VelaQuickActions.message(for: error))
                     }
                 }
             }
@@ -138,11 +138,11 @@ final class ThunderstormTranslatorScreen: ThunderstormScreen {
         }
     }
 
-    private func translateWithModel(_ text: String, into target: Locale.Language, model: ThunderstormAIModel, generation: Int) {
+    private func translateWithModel(_ text: String, into target: Locale.Language, model: VelaAIModel, generation: Int) {
         engineName = model.name
         translation = ""
         modelOutput = ""
-        let stream = ThunderstormTranslation.modelStream(text, into: target, model: model)
+        let stream = VelaTranslation.modelStream(text, into: target, model: model)
         modelTask = Task { @MainActor [weak self] in
             do {
                 for try await delta in stream {
@@ -151,7 +151,7 @@ final class ThunderstormTranslatorScreen: ThunderstormScreen {
                 }
                 guard !Task.isCancelled, let self, generation == self.generation else { return }
                 self.cancelModelPublication()
-                self.translation = ThunderstormQuickActionPrompts.finished(self.modelOutput, source: text)
+                self.translation = VelaQuickActionPrompts.finished(self.modelOutput, source: text)
                 self.modelOutput = ""
                 self.modelTask = nil
                 self.phase = .done
@@ -162,7 +162,7 @@ final class ThunderstormTranslatorScreen: ThunderstormScreen {
                 self.modelOutput = ""
                 self.modelTask = nil
                 guard !(error is CancellationError) else { return }
-                self.phase = .failed(ThunderstormQuickActions.message(for: error))
+                self.phase = .failed(VelaQuickActions.message(for: error))
             }
         }
     }
@@ -185,7 +185,7 @@ final class ThunderstormTranslatorScreen: ThunderstormScreen {
     }
 
     private func publishModelOutput() {
-        let text = ThunderstormQuickActionPrompts.streamingText(modelOutput)
+        let text = VelaQuickActionPrompts.streamingText(modelOutput)
         if text != translation { translation = text }
     }
 
@@ -213,7 +213,7 @@ final class ThunderstormTranslatorScreen: ThunderstormScreen {
 
     // MARK: Doing
 
-    func choose(_ language: Locale.Language?, for side: ThunderstormTranslatorLanguageScreen.Side) {
+    func choose(_ language: Locale.Language?, for side: VelaTranslatorLanguageScreen.Side) {
         switch side {
         case .source: chosenSource = language
         case .target: chosenTarget = language
@@ -223,10 +223,10 @@ final class ThunderstormTranslatorScreen: ThunderstormScreen {
 
     func swapLanguages() {
         guard let plan else {
-            ThunderstormStatus.neutral(String(localized: "Type something to translate first."))
+            VelaStatus.neutral(String(localized: "Type something to translate first."))
             return
         }
-        chosenTarget = plan.source ?? ThunderstormTranslationSettings.shared.target
+        chosenTarget = plan.source ?? VelaTranslationSettings.shared.target
         chosenSource = plan.target
         if !translation.isEmpty, phase == .done {
             // `query` asks for a new translation itself.
@@ -242,15 +242,15 @@ final class ThunderstormTranslatorScreen: ThunderstormScreen {
         pasteboard.clearContents()
         pasteboard.setString(translation, forType: .string)
         HapticFeedback.copy()
-        ThunderstormWindowController.shared.close()
-        ThunderstormStatus.success(String(localized: "Translation copied"))
+        VelaWindowController.shared.close()
+        VelaStatus.success(String(localized: "Translation copied"))
     }
 
     func pasteTranslation() {
         let text = translation
         guard !text.isEmpty else { return }
-        ThunderstormWindowController.shared.dismissForExternalAction {
-            ThunderstormTextInsertion.paste(text)
+        VelaWindowController.shared.dismissForExternalAction {
+            VelaTextInsertion.paste(text)
         }
     }
 
@@ -261,84 +261,84 @@ final class ThunderstormTranslatorScreen: ThunderstormScreen {
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
         HapticFeedback.copy()
-        ThunderstormStatus.success(String(localized: "Original copied"))
+        VelaStatus.success(String(localized: "Original copied"))
     }
 
-    func chooseLanguage(_ side: ThunderstormTranslatorLanguageScreen.Side) {
-        ThunderstormWindowController.shared.palette.push(ThunderstormTranslatorLanguageScreen(side: side, translator: self))
+    func chooseLanguage(_ side: VelaTranslatorLanguageScreen.Side) {
+        VelaWindowController.shared.palette.push(VelaTranslatorLanguageScreen(side: side, translator: self))
     }
 
     // MARK: Screen
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormTranslatorView(screen: self))
+        AnyView(VelaTranslatorView(screen: self))
     }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         guard !translation.isEmpty else { return nil }
-        return ThunderstormMenuItem(id: "translator.copy", title: String(localized: "Copy Translation"), symbolName: "doc.on.doc", shortcut: ["↵"]) { [weak self] in
+        return VelaMenuItem(id: "translator.copy", title: String(localized: "Copy Translation"), symbolName: "doc.on.doc", shortcut: ["↵"]) { [weak self] in
             self?.copyTranslation()
         }
     }
 
     override var actionsTitle: String? { String(localized: "Translate") }
 
-    override var actions: [ThunderstormMenuItem] {
-        var menu: [ThunderstormMenuItem] = []
+    override var actions: [VelaMenuItem] {
+        var menu: [VelaMenuItem] = []
         if let primary = primaryAction { menu.append(primary) }
         if !translation.isEmpty {
-            menu.append(ThunderstormMenuItem(
+            menu.append(VelaMenuItem(
                 id: "translator.paste",
                 title: String(localized: "Paste Translation"),
                 symbolName: "doc.on.clipboard",
-                chord: ThunderstormKeyChord(.returnKey, [.command])
+                chord: VelaKeyChord(.returnKey, [.command])
             ) { [weak self] in
                 self?.pasteTranslation()
             })
         }
-        menu.append(ThunderstormMenuItem(
+        menu.append(VelaMenuItem(
             id: "translator.swap",
             title: String(localized: "Swap Languages"),
             symbolName: "arrow.left.arrow.right",
             startsSection: true,
-            chord: ThunderstormKeyChord("s", [.command])
+            chord: VelaKeyChord("s", [.command])
         ) { [weak self] in
             self?.swapLanguages()
         })
-        menu.append(ThunderstormMenuItem(
+        menu.append(VelaMenuItem(
             id: "translator.target",
             title: String(localized: "Translate Into…"),
             symbolName: "globe",
-            chord: ThunderstormKeyChord("l", [.command])
+            chord: VelaKeyChord("l", [.command])
         ) { [weak self] in
             self?.chooseLanguage(.target)
         })
-        menu.append(ThunderstormMenuItem(
+        menu.append(VelaMenuItem(
             id: "translator.source",
             title: String(localized: "Translate From…"),
             symbolName: "text.magnifyingglass",
-            chord: ThunderstormKeyChord("l", [.command, .shift])
+            chord: VelaKeyChord("l", [.command, .shift])
         ) { [weak self] in
             self?.chooseLanguage(.source)
         })
         if !query.isEmpty {
-            menu.append(ThunderstormMenuItem(
+            menu.append(VelaMenuItem(
                 id: "translator.copyOriginal",
                 title: String(localized: "Copy Original"),
                 symbolName: "doc.on.doc",
                 startsSection: true,
-                chord: ThunderstormKeyChord("c", [.command, .shift])
+                chord: VelaKeyChord("c", [.command, .shift])
             ) { [weak self] in
                 self?.copyOriginal()
             })
         }
-        menu.append(ThunderstormMenuItem(
+        menu.append(VelaMenuItem(
             id: "translator.settings",
             title: String(localized: "Quick Action Settings…"),
             symbolName: "gearshape",
             startsSection: true
         ) {
-            ThunderstormQuickActionsSettingsPage.open()
+            VelaQuickActionsSettingsPage.open()
         })
         return menu
     }
@@ -346,10 +346,10 @@ final class ThunderstormTranslatorScreen: ThunderstormScreen {
 
 // MARK: - The two columns
 
-private struct ThunderstormTranslatorView: View {
-    @ObservedObject var screen: ThunderstormTranslatorScreen
+private struct VelaTranslatorView: View {
+    @ObservedObject var screen: VelaTranslatorScreen
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         VStack(spacing: 0) {
@@ -374,7 +374,7 @@ private struct ThunderstormTranslatorView: View {
             statusLine
         }
         .padding(.bottom, Style.Metric.footerHeight)
-        .thunderstormTranslationTask(screen.translationQueue)
+        .velaTranslationTask(screen.translationQueue)
     }
 
     // MARK: Languages
@@ -412,16 +412,16 @@ private struct ThunderstormTranslatorView: View {
     }
 
     private var sourceTitle: String {
-        if let chosen = screen.chosenSource { return ThunderstormTranslation.displayName(chosen) }
+        if let chosen = screen.chosenSource { return VelaTranslation.displayName(chosen) }
         if let detected = screen.plan?.source {
-            return String(localized: "\(ThunderstormTranslation.displayName(detected)), detected")
+            return String(localized: "\(VelaTranslation.displayName(detected)), detected")
         }
         return String(localized: "Detect language")
     }
 
     private var targetTitle: String {
-        if let plan = screen.plan { return ThunderstormTranslation.displayName(plan.target) }
-        return ThunderstormTranslation.displayName(screen.chosenTarget ?? ThunderstormTranslationSettings.shared.target)
+        if let plan = screen.plan { return VelaTranslation.displayName(plan.target) }
+        return VelaTranslation.displayName(screen.chosenTarget ?? VelaTranslationSettings.shared.target)
     }
 
     private func languageMenu(
@@ -436,7 +436,7 @@ private struct ThunderstormTranslatorView: View {
                 Divider()
             }
             ForEach(options, id: \.minimalIdentifier) { language in
-                Button(ThunderstormTranslation.displayName(language)) { select(language) }
+                Button(VelaTranslation.displayName(language)) { select(language) }
             }
         } label: {
             HStack(spacing: Style.Gap.tight) {
@@ -504,7 +504,7 @@ private struct ThunderstormTranslatorView: View {
         HStack(spacing: Style.Gap.snug) {
             if let plan = screen.plan, plan.turnedAround, let source = plan.source {
                 Image(systemName: "arrow.uturn.left")
-                Text(verbatim: String(localized: "Already in \(ThunderstormTranslation.displayName(source)), so into \(ThunderstormTranslation.displayName(plan.target))."))
+                Text(verbatim: String(localized: "Already in \(VelaTranslation.displayName(source)), so into \(VelaTranslation.displayName(plan.target))."))
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -524,7 +524,7 @@ private struct ThunderstormTranslatorView: View {
 
 /// ⌘L and ⇧⌘L in the translator: every language, filtered as you type.
 @MainActor
-final class ThunderstormTranslatorLanguageScreen: ThunderstormScreen {
+final class VelaTranslatorLanguageScreen: VelaScreen {
     enum Side {
         case source
         case target
@@ -538,13 +538,13 @@ final class ThunderstormTranslatorLanguageScreen: ThunderstormScreen {
     }
 
     let side: Side
-    private weak var translator: ThunderstormTranslatorScreen?
+    private weak var translator: VelaTranslatorScreen?
     @Published private(set) var options: [Option] = []
     @Published private(set) var selectedID: String?
     @Published private(set) var revealToken = 0
     private var all: [Option] = []
 
-    init(side: Side, translator: ThunderstormTranslatorScreen) {
+    init(side: Side, translator: VelaTranslatorScreen) {
         self.side = side
         self.translator = translator
         super.init(
@@ -556,7 +556,7 @@ final class ThunderstormTranslatorLanguageScreen: ThunderstormScreen {
         build(from: translator.languages)
         selectedID = side == .source
             ? (translator.chosenSource?.minimalIdentifier ?? Self.detectID)
-            : (translator.plan?.target ?? translator.chosenTarget ?? ThunderstormTranslationSettings.shared.target).minimalIdentifier
+            : (translator.plan?.target ?? translator.chosenTarget ?? VelaTranslationSettings.shared.target).minimalIdentifier
         refresh()
     }
 
@@ -567,7 +567,7 @@ final class ThunderstormTranslatorLanguageScreen: ThunderstormScreen {
         if side == .source {
             options.append(Option(id: Self.detectID, title: String(localized: "Detect language"), language: nil))
         }
-        options += languages.map { Option(id: $0.minimalIdentifier, title: ThunderstormTranslation.displayName($0), language: $0) }
+        options += languages.map { Option(id: $0.minimalIdentifier, title: VelaTranslation.displayName($0), language: $0) }
         all = options
     }
 
@@ -602,20 +602,20 @@ final class ThunderstormTranslatorLanguageScreen: ThunderstormScreen {
     func choose(_ option: Option? = nil) {
         guard let option = option ?? selected else { return }
         let translator = self.translator
-        ThunderstormWindowController.shared.palette.pop()
+        VelaWindowController.shared.palette.pop()
         translator?.choose(option.language, for: side)
     }
 
     override func makeBody() -> AnyView {
-        AnyView(ThunderstormTranslatorLanguageView(screen: self))
+        AnyView(VelaTranslatorLanguageView(screen: self))
     }
 
     override func handleKey(_ event: NSEvent) -> Bool {
-        if ThunderstormKeyChord.nextRow.matches(event) {
+        if VelaKeyChord.nextRow.matches(event) {
             move(by: 1)
             return true
         }
-        if ThunderstormKeyChord.previousRow.matches(event) {
+        if VelaKeyChord.previousRow.matches(event) {
             move(by: -1)
             return true
         }
@@ -636,27 +636,27 @@ final class ThunderstormTranslatorLanguageScreen: ThunderstormScreen {
         }
     }
 
-    override var primaryAction: ThunderstormMenuItem? {
+    override var primaryAction: VelaMenuItem? {
         guard selected != nil else { return nil }
-        return ThunderstormMenuItem(id: "translator.useLanguage", title: String(localized: "Choose"), symbolName: "checkmark", shortcut: ["↵"]) { [weak self] in
+        return VelaMenuItem(id: "translator.useLanguage", title: String(localized: "Choose"), symbolName: "checkmark", shortcut: ["↵"]) { [weak self] in
             self?.choose()
         }
     }
 
-    override var actions: [ThunderstormMenuItem] {
+    override var actions: [VelaMenuItem] {
         primaryAction.map { [$0] } ?? []
     }
 }
 
-private struct ThunderstormTranslatorLanguageView: View {
-    @ObservedObject var screen: ThunderstormTranslatorLanguageScreen
+private struct VelaTranslatorLanguageView: View {
+    @ObservedObject var screen: VelaTranslatorLanguageScreen
 
-    private typealias Style = ThunderstormStyle
+    private typealias Style = VelaStyle
 
     var body: some View {
         Group {
             if screen.options.isEmpty {
-                ThunderstormEmptyResults(text: String(localized: "No languages match."), symbolName: "globe")
+                VelaEmptyResults(text: String(localized: "No languages match."), symbolName: "globe")
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -682,7 +682,7 @@ private struct ThunderstormTranslatorLanguageView: View {
         .padding(.bottom, Style.Metric.footerHeight)
     }
 
-    private func row(_ option: ThunderstormTranslatorLanguageScreen.Option) -> some View {
+    private func row(_ option: VelaTranslatorLanguageScreen.Option) -> some View {
         let isSelected = option.id == screen.selectedID
         return HStack(spacing: Style.Gap.standard) {
             Image(systemName: option.language == nil ? "wand.and.stars" : "globe")

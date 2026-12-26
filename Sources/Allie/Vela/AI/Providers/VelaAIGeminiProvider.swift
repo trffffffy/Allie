@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormAIGeminiProvider.swift
+//  VelaAIGeminiProvider.swift
 //  Droppy
 //
 //  Google's Gemini API (`models/{model}:streamGenerateContent?alt=sse`),
@@ -12,13 +12,13 @@ import DroppyKit
 
 import Foundation
 
-struct ThunderstormAIGeminiClient: ThunderstormAIProviderClient {
+struct VelaAIGeminiClient: VelaAIProviderClient {
     let baseURL: String
     let apiKey: String
     let providerName: String
-    let capabilities: ThunderstormAICapabilities
+    let capabilities: VelaAICapabilities
 
-    static func thinkingBudget(_ effort: ThunderstormAIReasoningEffort) -> Int? {
+    static func thinkingBudget(_ effort: VelaAIReasoningEffort) -> Int? {
         switch effort {
         case .automatic, .none: return nil
         case .minimal, .low: return 1024
@@ -27,26 +27,26 @@ struct ThunderstormAIGeminiClient: ThunderstormAIProviderClient {
         }
     }
 
-    func stream(model: String, messages: [ThunderstormAIMessage], options: ThunderstormAIOptions) -> AsyncThrowingStream<ThunderstormAIStreamEvent, Error> {
+    func stream(model: String, messages: [VelaAIMessage], options: VelaAIOptions) -> AsyncThrowingStream<VelaAIStreamEvent, Error> {
         makeStream { continuation in
             let path = "/models/" + (model.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? model)
                 + ":streamGenerateContent?alt=sse"
-            let request = ThunderstormAIHTTP.request(
-                try ThunderstormAIHTTP.url(baseURL, path),
+            let request = VelaAIHTTP.request(
+                try VelaAIHTTP.url(baseURL, path),
                 headers: ["x-goog-api-key": apiKey, "Accept": "text/event-stream"],
                 json: requestBody(messages: messages, options: options)
             )
-            var finish = ThunderstormAIFinish()
+            var finish = VelaAIFinish()
             var callIndex = 0
             var reportedSearch = false
             var sources: Set<String> = []
-            for try await chunk in ThunderstormAIHTTP.events(request, providerName: providerName) {
+            for try await chunk in VelaAIHTTP.events(request, providerName: providerName) {
                 if let message = chunk["error"]?["message"]?.string {
-                    throw ThunderstormAIError(kind: .provider, message: message)
+                    throw VelaAIError(kind: .provider, message: message)
                 }
                 if let usage = chunk["usageMetadata"] {
-                    finish.inputTokens = usage["promptTokenCount"]?.thunderstormAIInt ?? finish.inputTokens
-                    finish.outputTokens = usage["candidatesTokenCount"]?.thunderstormAIInt ?? finish.outputTokens
+                    finish.inputTokens = usage["promptTokenCount"]?.velaAIInt ?? finish.inputTokens
+                    finish.outputTokens = usage["candidatesTokenCount"]?.velaAIInt ?? finish.outputTokens
                 }
                 if chunk["promptFeedback"]?["blockReason"]?.string != nil {
                     finish.reason = .refused
@@ -56,10 +56,10 @@ struct ThunderstormAIGeminiClient: ThunderstormAIProviderClient {
                     if let call = part["functionCall"] {
                         let id = call["id"]?.string ?? "call_\(callIndex)"
                         callIndex += 1
-                        var toolCall = ThunderstormAIToolCall(
+                        var toolCall = VelaAIToolCall(
                             id: id,
                             name: call["name"]?.string ?? "",
-                            arguments: (call["args"] ?? .object([:])).thunderstormAIString()
+                            arguments: (call["args"] ?? .object([:])).velaAIString()
                         )
                         toolCall.signature = part["thoughtSignature"]?.string
                         continuation.yield(.toolCall(toolCall))
@@ -75,7 +75,7 @@ struct ThunderstormAIGeminiClient: ThunderstormAIProviderClient {
                     }
                     for source in grounding["groundingChunks"]?.array ?? [] {
                         guard let uri = source["web"]?["uri"]?.string, sources.insert(uri).inserted else { continue }
-                        continuation.yield(.source(ThunderstormAISource(title: source["web"]?["title"]?.string ?? uri, url: uri)))
+                        continuation.yield(.source(VelaAISource(title: source["web"]?["title"]?.string ?? uri, url: uri)))
                     }
                 }
                 switch candidate["finishReason"]?.string {
@@ -88,9 +88,9 @@ struct ThunderstormAIGeminiClient: ThunderstormAIProviderClient {
         }
     }
 
-    private func requestBody(messages: [ThunderstormAIMessage], options: ThunderstormAIOptions) -> ThunderstormJSON {
-        var contents: [(role: String, parts: [ThunderstormJSON])] = []
-        func append(_ role: String, _ parts: [ThunderstormJSON]) {
+    private func requestBody(messages: [VelaAIMessage], options: VelaAIOptions) -> VelaJSON {
+        var contents: [(role: String, parts: [VelaJSON])] = []
+        func append(_ role: String, _ parts: [VelaJSON]) {
             guard !parts.isEmpty else { return }
             if let last = contents.last, last.role == role {
                 contents[contents.count - 1].parts += parts
@@ -102,7 +102,7 @@ struct ThunderstormAIGeminiClient: ThunderstormAIProviderClient {
         for message in messages {
             switch message.role {
             case .user:
-                var parts: [ThunderstormJSON] = []
+                var parts: [VelaJSON] = []
                 var text = message.text
                 for attachment in message.attachments {
                     switch attachment.kind {
@@ -120,13 +120,13 @@ struct ThunderstormAIGeminiClient: ThunderstormAIProviderClient {
                 if !text.isEmpty || parts.isEmpty { parts.append(.object(["text": .string(text.isEmpty ? " " : text)])) }
                 append("user", parts)
             case .assistant:
-                var parts: [ThunderstormJSON] = []
+                var parts: [VelaJSON] = []
                 if !message.text.isEmpty { parts.append(.object(["text": .string(message.text)])) }
                 for call in message.toolCalls {
-                    var part: [String: ThunderstormJSON] = [
+                    var part: [String: VelaJSON] = [
                         "functionCall": .object([
                             "name": .string(call.name),
-                            "args": ThunderstormJSON.thunderstormAIParse(call.arguments),
+                            "args": VelaJSON.velaAIParse(call.arguments),
                         ]),
                     ]
                     if let signature = call.signature { part["thoughtSignature"] = .string(signature) }
@@ -144,17 +144,17 @@ struct ThunderstormAIGeminiClient: ThunderstormAIProviderClient {
         }
         if contents.first?.role == "model" { contents.removeFirst() }
 
-        var body: [String: ThunderstormJSON] = [
+        var body: [String: VelaJSON] = [
             "contents": .array(contents.map { .object(["role": .string($0.role), "parts": .array($0.parts)]) }),
         ]
         if let system = options.systemPrompt, !system.isEmpty {
             body["systemInstruction"] = .object(["parts": .array([.object(["text": .string(system)])])])
         }
-        var generation: [String: ThunderstormJSON] = [:]
+        var generation: [String: VelaJSON] = [:]
         if let temperature = options.temperature { generation["temperature"] = .number(temperature) }
         if let maxTokens = options.maxOutputTokens { generation["maxOutputTokens"] = .number(Double(maxTokens)) }
         if capabilities.contains(.reasoningEffort) {
-            var thinking: [String: ThunderstormJSON] = ["includeThoughts": .bool(true)]
+            var thinking: [String: VelaJSON] = ["includeThoughts": .bool(true)]
             if let budget = Self.thinkingBudget(options.reasoningEffort) {
                 thinking["thinkingBudget"] = .number(Double(budget))
             }
@@ -177,12 +177,12 @@ struct ThunderstormAIGeminiClient: ThunderstormAIProviderClient {
     }
 
     /// The part of JSON Schema Gemini's function declarations accept.
-    static func openAPISchema(_ schema: ThunderstormJSON) -> ThunderstormJSON {
+    static func openAPISchema(_ schema: VelaJSON) -> VelaJSON {
         let kept: Set<String> = ["type", "description", "properties", "required", "items", "enum", "format",
                                  "nullable", "anyOf", "minimum", "maximum", "minItems", "maxItems", "title"]
         switch schema {
         case .object(let fields):
-            var result: [String: ThunderstormJSON] = [:]
+            var result: [String: VelaJSON] = [:]
             for (key, value) in fields where kept.contains(key) {
                 switch key {
                 case "properties":

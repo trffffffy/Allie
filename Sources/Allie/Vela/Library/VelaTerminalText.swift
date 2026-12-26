@@ -1,6 +1,6 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormTerminalText.swift
+//  VelaTerminalText.swift
 //  Droppy
 //
 //  A command's output read the way a terminal reads it, a chunk at a time:
@@ -15,10 +15,10 @@ import DroppyKit
 //    lines, private modes) read and dropped, so no stray `[0K` reaches the
 //    window.
 //
-//  `ThunderstormTerminalBuffer` is not thread-safe: the queue that reads a
+//  `VelaTerminalBuffer` is not thread-safe: the queue that reads a
 //  command's pipe owns it. It hands back plain value lines
-//  (`ThunderstormTerminalLine`); the main actor turns them into attributed
-//  text (`ThunderstormTerminalRendering`).
+//  (`VelaTerminalLine`); the main actor turns them into attributed
+//  text (`VelaTerminalRendering`).
 //
 
 import AppKit
@@ -26,15 +26,15 @@ import Foundation
 
 // MARK: - Styles
 
-enum ThunderstormTerminalColor: Hashable, Sendable {
+enum VelaTerminalColor: Hashable, Sendable {
     /// 0 to 255: the 16 named colours, then the 6×6×6 cube, then greys.
     case palette(Int)
     case rgb(UInt8, UInt8, UInt8)
 }
 
-struct ThunderstormTerminalStyle: Hashable, Sendable {
-    var foreground: ThunderstormTerminalColor?
-    var background: ThunderstormTerminalColor?
+struct VelaTerminalStyle: Hashable, Sendable {
+    var foreground: VelaTerminalColor?
+    var background: VelaTerminalColor?
     var isBold = false
     var isDim = false
     var isItalic = false
@@ -42,36 +42,36 @@ struct ThunderstormTerminalStyle: Hashable, Sendable {
     var isInverse = false
     var isStruck = false
 
-    static let plain = ThunderstormTerminalStyle()
+    static let plain = VelaTerminalStyle()
 }
 
 /// A run of text in one style.
-struct ThunderstormTerminalRun: Hashable, Sendable {
+struct VelaTerminalRun: Hashable, Sendable {
     var text: String
-    var style: ThunderstormTerminalStyle
+    var style: VelaTerminalStyle
 }
 
 /// One line of output, without its line break.
-struct ThunderstormTerminalLine: Hashable, Sendable {
-    var runs: [ThunderstormTerminalRun]
+struct VelaTerminalLine: Hashable, Sendable {
+    var runs: [VelaTerminalRun]
 
     var plainText: String { runs.map(\.text).joined() }
     var isEmpty: Bool { runs.allSatisfy { $0.text.isEmpty } }
 }
 
 /// What a chunk of output changed.
-struct ThunderstormTerminalUpdate: Sendable {
+struct VelaTerminalUpdate: Sendable {
     /// The output was cleared (`clear`, ESC [2J) before the lines below.
     var clears = false
     /// Lines that ended, oldest first.
-    var committed: [ThunderstormTerminalLine] = []
+    var committed: [VelaTerminalLine] = []
     /// The line still being written, when it changed.
-    var current: ThunderstormTerminalLine?
+    var current: VelaTerminalLine?
 
     var isEmpty: Bool { !clears && committed.isEmpty && current == nil }
 
     /// `next` applied after this one.
-    mutating func merge(_ next: ThunderstormTerminalUpdate) {
+    mutating func merge(_ next: VelaTerminalUpdate) {
         if next.clears {
             self = next
             return
@@ -85,14 +85,14 @@ struct ThunderstormTerminalUpdate: Sendable {
 
 // MARK: - The reader
 
-final class ThunderstormTerminalBuffer {
+final class VelaTerminalBuffer {
     /// A line this long with no line break is ended where it stands, so a
     /// command that prints one enormous line still shows and still trims.
     static let maximumLineLength = 8_192
 
     private struct Cell {
         var text: String
-        var style: ThunderstormTerminalStyle
+        var style: VelaTerminalStyle
     }
 
     private enum State {
@@ -108,7 +108,7 @@ final class ThunderstormTerminalBuffer {
 
     private var cells: [Cell] = []
     private var cursor = 0
-    private var style = ThunderstormTerminalStyle.plain
+    private var style = VelaTerminalStyle.plain
     private var state = State.text
     /// The end of a multibyte character split across two reads.
     private var pendingBytes: [UInt8] = []
@@ -116,7 +116,7 @@ final class ThunderstormTerminalBuffer {
     private var joinsNext = false
 
     /// Reads `data` and says what changed.
-    func feed(_ data: Data) -> ThunderstormTerminalUpdate {
+    func feed(_ data: Data) -> VelaTerminalUpdate {
         var bytes = pendingBytes
         bytes.append(contentsOf: data)
         let complete = Self.completeUTF8Prefix(of: bytes)
@@ -126,15 +126,15 @@ final class ThunderstormTerminalBuffer {
     }
 
     /// The command ended: whatever was half written is flushed.
-    func finish() -> ThunderstormTerminalUpdate {
-        guard !pendingBytes.isEmpty else { return ThunderstormTerminalUpdate() }
+    func finish() -> VelaTerminalUpdate {
+        guard !pendingBytes.isEmpty else { return VelaTerminalUpdate() }
         let text = String(decoding: pendingBytes, as: UTF8.self)
         pendingBytes = []
         return read(text)
     }
 
-    private func read(_ text: String) -> ThunderstormTerminalUpdate {
-        var update = ThunderstormTerminalUpdate()
+    private func read(_ text: String) -> VelaTerminalUpdate {
+        var update = VelaTerminalUpdate()
         var currentChanged = false
 
         for scalar in text.unicodeScalars {
@@ -186,7 +186,7 @@ final class ThunderstormTerminalBuffer {
                     case .nothing: break
                     case .lineChanged: currentChanged = true
                     case .cleared:
-                        update = ThunderstormTerminalUpdate()
+                        update = VelaTerminalUpdate()
                         update.clears = true
                         currentChanged = true
                     }
@@ -248,16 +248,16 @@ final class ThunderstormTerminalBuffer {
         cursor += 1
     }
 
-    private func line() -> ThunderstormTerminalLine {
-        var runs: [ThunderstormTerminalRun] = []
+    private func line() -> VelaTerminalLine {
+        var runs: [VelaTerminalRun] = []
         for cell in cells {
             if let last = runs.indices.last, runs[last].style == cell.style {
                 runs[last].text += cell.text
             } else {
-                runs.append(ThunderstormTerminalRun(text: cell.text, style: cell.style))
+                runs.append(VelaTerminalRun(text: cell.text, style: cell.style))
             }
         }
-        return ThunderstormTerminalLine(runs: runs)
+        return VelaTerminalLine(runs: runs)
     }
 
     // MARK: Control sequences
@@ -341,7 +341,7 @@ final class ThunderstormTerminalBuffer {
             case 90...97: style.foreground = .palette(code - 90 + 8)
             case 100...107: style.background = .palette(code - 100 + 8)
             case 38, 48:
-                var color: ThunderstormTerminalColor?
+                var color: VelaTerminalColor?
                 if group.count > 1 {
                     // The colon form keeps the whole colour in this group.
                     if group[1] == 5, group.count > 2 {
@@ -378,7 +378,7 @@ final class ThunderstormTerminalBuffer {
         }
     }
 
-    private static func rgb(_ red: Int, _ green: Int, _ blue: Int) -> ThunderstormTerminalColor {
+    private static func rgb(_ red: Int, _ green: Int, _ blue: Int) -> VelaTerminalColor {
         .rgb(UInt8(clamping: red), UInt8(clamping: green), UInt8(clamping: blue))
     }
 
@@ -413,13 +413,13 @@ final class ThunderstormTerminalBuffer {
 /// Lines as attributed text in the output window's monospaced font, in
 /// colours that read on either appearance. Safe off the main thread: the
 /// queue that reads a command's output draws its lines too.
-enum ThunderstormTerminalRendering {
+enum VelaTerminalRendering {
     static let fontSize: CGFloat = 12
 
     static var regularFont: NSFont { .monospacedSystemFont(ofSize: fontSize, weight: .regular) }
     static var boldFont: NSFont { .monospacedSystemFont(ofSize: fontSize, weight: .bold) }
 
-    static func attributedString(for lines: [ThunderstormTerminalLine], trailingNewline: Bool) -> NSAttributedString {
+    static func attributedString(for lines: [VelaTerminalLine], trailingNewline: Bool) -> NSAttributedString {
         let result = NSMutableAttributedString()
         for (index, line) in lines.enumerated() {
             append(line, to: result)
@@ -430,7 +430,7 @@ enum ThunderstormTerminalRendering {
         return result
     }
 
-    static func attributedString(for line: ThunderstormTerminalLine) -> NSAttributedString {
+    static func attributedString(for line: VelaTerminalLine) -> NSAttributedString {
         let result = NSMutableAttributedString()
         append(line, to: result)
         return result
@@ -440,13 +440,13 @@ enum ThunderstormTerminalRendering {
         [.font: regularFont, .foregroundColor: NSColor.labelColor]
     }
 
-    private static func append(_ line: ThunderstormTerminalLine, to result: NSMutableAttributedString) {
+    private static func append(_ line: VelaTerminalLine, to result: NSMutableAttributedString) {
         for run in line.runs where !run.text.isEmpty {
             result.append(NSAttributedString(string: run.text, attributes: attributes(for: run.style)))
         }
     }
 
-    private static func attributes(for style: ThunderstormTerminalStyle) -> [NSAttributedString.Key: Any] {
+    private static func attributes(for style: VelaTerminalStyle) -> [NSAttributedString.Key: Any] {
         if style == .plain { return baseAttributes }
         var foreground = style.foreground.map(color(for:)) ?? NSColor.labelColor
         var background = style.background.map(color(for:))
@@ -477,7 +477,7 @@ enum ThunderstormTerminalRendering {
 
     /// The 16 named colours follow the appearance: the light palette is
     /// darker so yellow and white stay readable on a light window.
-    private static func color(for color: ThunderstormTerminalColor) -> NSColor {
+    private static func color(for color: VelaTerminalColor) -> NSColor {
         switch color {
         case .rgb(let red, let green, let blue):
             return NSColor(srgbRed: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: 1)
@@ -498,7 +498,7 @@ enum ThunderstormTerminalRendering {
         }
     }
 
-    nonisolated(unsafe) private static let named: [NSColor] = {
+    private static let named: [NSColor] = {
         // (dark appearance, light appearance) per colour, 0 to 15.
         let pairs: [(UInt32, UInt32)] = [
             (0x4D4D4D, 0x000000), (0xFF6B6B, 0xC4271F), (0x5FD07A, 0x1F8A3A), (0xE5C15A, 0x8F6A00),

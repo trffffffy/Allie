@@ -1,11 +1,11 @@
-import DroppyKit
+import AllieKit
 import Foundation
 
 /// How the panel opens. Full lists the favourites (pinned apps and commands)
 /// and then every app under an empty field; compact opens as the search bar
 /// alone and grows only once there is something to show.
-enum ThunderstormWindowMode {
-    static let compactKey = "thunderstormCompactWindow"
+enum VelaWindowMode {
+    static let compactKey = "velaCompactWindow"
 
     /// Compact, unless ↓ opened the list under the compact bar for this open
     /// (`beginTemporaryExpansion`).
@@ -31,7 +31,7 @@ enum ThunderstormWindowMode {
     }
 
     /// Return on a clipboard entry copies it instead of pasting it.
-    static let returnCopiesKey = "thunderstormClipboardReturnCopies"
+    static let returnCopiesKey = "velaClipboardReturnCopies"
 
     static var returnCopiesClipboardItems: Bool {
         UserDefaults.standard.bool(forKey: returnCopiesKey)

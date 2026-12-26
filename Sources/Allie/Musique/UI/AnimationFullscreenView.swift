@@ -7,6 +7,7 @@ struct AnimationFullscreenView: View {
     /// The desktop window owns a Space, so a stray click on a full screen of
     /// cover art must not end it — there the corner button and Esc are the way out.
     var dismissOnTap: Bool = false
+    var dismissHint: String = "Click to close"
     let onDismiss: () -> Void
     @State private var pendingClose: Task<Void, Never>?
 
@@ -113,11 +114,11 @@ struct AnimationFullscreenView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
                 if dismissOnTap {
-                    Text("กดเพื่อปิด")
+                    Text(dismissHint)
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.3))
+                        .foregroundStyle(.white.opacity(0.45))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .padding(.bottom, 12)
+                        .padding(.bottom, 18)
                         .allowsHitTesting(false)
                 }
             }

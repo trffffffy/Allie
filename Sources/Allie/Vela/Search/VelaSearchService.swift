@@ -1,17 +1,17 @@
-import DroppyKit
+import AllieKit
 import AppKit
 import Foundation
 
 /// Shorthand for the canonical usage-store key vocabulary. Boost lookups and
-/// `ThunderstormSearchResult.id` are built from the same functions so they
+/// `VelaSearchResult.id` are built from the same functions so they
 /// cannot drift apart the way they had.
-private typealias UsageKey = ThunderstormSearchResult.UsageIdentifier
+private typealias UsageKey = VelaSearchResult.UsageIdentifier
 
 /// Parses localized command templates around a runtime object without assuming
 /// that the verb comes first or that either side is separated by whitespace.
 /// Translators can place the `%@` object before or after the command phrase;
 /// the extracted app, disk, URL, or query always comes back verbatim.
-enum ThunderstormLocalizedIntentParsing {
+enum VelaLocalizedIntentParsing {
     static let objectMarker = "\u{F8FF}droppy-command-object\u{F8FF}"
 
     struct CommandPattern {
@@ -136,7 +136,7 @@ enum ThunderstormLocalizedIntentParsing {
 }
 
 @MainActor
-final class ThunderstormSearchService: NSObject {
+final class VelaSearchService: NSObject {
     private static let suspendDelayNanoseconds: UInt64 = 90_000_000_000
 
     private struct QueryContext: Sendable {
@@ -149,40 +149,40 @@ final class ThunderstormSearchService: NSObject {
         }
     }
 
-    private let searchIndex = ThunderstormSearchIndex()
-    private let pathIndex = ThunderstormPathIndex.shared
-    private let appIndex = ThunderstormAppIndex()
-    private let usageStore = ThunderstormUsageStore.shared
-    private let entryStore = ThunderstormEntryStore.shared
-    private let commandCatalog = ThunderstormCommandCatalog.shared
-    private let integrationCatalog = ThunderstormIntegrationCatalog.shared
-    private let dropletContentSearch = ThunderstormDropletContentSearch.shared
-    private let utilityIntentEngine = ThunderstormUtilityIntentEngine.shared
-    private let webIntentEngine = ThunderstormWebIntentEngine.shared
+    private let searchIndex = VelaSearchIndex()
+    private let pathIndex = VelaPathIndex.shared
+    private let appIndex = VelaAppIndex()
+    private let usageStore = VelaUsageStore.shared
+    private let entryStore = VelaEntryStore.shared
+    private let commandCatalog = VelaCommandCatalog.shared
+    private let integrationCatalog = VelaIntegrationCatalog.shared
+    private let dropletContentSearch = VelaDropletContentSearch.shared
+    private let utilityIntentEngine = VelaUtilityIntentEngine.shared
+    private let webIntentEngine = VelaWebIntentEngine.shared
     private lazy var quitTriggers = localizedAliases(["quit"])
     private lazy var ejectTriggers = localizedAliases(["eject"])
     private lazy var uninstallTriggers = localizedAliases(["uninstall"])
     private lazy var quitPatterns = [
-        ThunderstormLocalizedIntentParsing.CommandPattern(
+        VelaLocalizedIntentParsing.CommandPattern(
             localizedTemplate: String(
-                localized: "Quit \(ThunderstormLocalizedIntentParsing.objectMarker)",
-                comment: "Thunderstorm command pattern. The placeholder is the app to quit."
+                localized: "Quit \(VelaLocalizedIntentParsing.objectMarker)",
+                comment: "Vela command pattern. The placeholder is the app to quit."
             )
         )
     ]
     private lazy var ejectPatterns = [
-        ThunderstormLocalizedIntentParsing.CommandPattern(
+        VelaLocalizedIntentParsing.CommandPattern(
             localizedTemplate: String(
-                localized: "Eject \(ThunderstormLocalizedIntentParsing.objectMarker)",
-                comment: "Thunderstorm command pattern. The placeholder is the disk to eject."
+                localized: "Eject \(VelaLocalizedIntentParsing.objectMarker)",
+                comment: "Vela command pattern. The placeholder is the disk to eject."
             )
         )
     ]
     private lazy var uninstallPatterns = [
-        ThunderstormLocalizedIntentParsing.CommandPattern(
+        VelaLocalizedIntentParsing.CommandPattern(
             localizedTemplate: String(
-                localized: "Uninstall \(ThunderstormLocalizedIntentParsing.objectMarker)",
-                comment: "Thunderstorm command pattern. The placeholder is the app to uninstall."
+                localized: "Uninstall \(VelaLocalizedIntentParsing.objectMarker)",
+                comment: "Vela command pattern. The placeholder is the app to uninstall."
             )
         )
     ]
@@ -195,7 +195,7 @@ final class ThunderstormSearchService: NSObject {
     private var scopesChangeObserver: NSObjectProtocol?
     /// FSEvents on the application folders, so an install or a removal
     /// reaches the app index as it lands.
-    private var appFolderWatcher: ThunderstormAppFolderWatcher?
+    private var appFolderWatcher: VelaAppFolderWatcher?
     /// The walk after an install-set change, waiting for the change to settle.
     private var installSetRefreshTask: Task<Void, Never>?
     /// How long an install-set change waits for more of itself (a large app
@@ -293,12 +293,12 @@ final class ThunderstormSearchService: NSObject {
     ///
     /// The rows are made off the main thread: one per installed application
     /// (often several hundred), each with a path to shorten.
-    func allApplications() async -> [ThunderstormSearchResult] {
+    func allApplications() async -> [VelaSearchResult] {
         let runningPaths = runningApplicationPaths()
         let items = await appIndex.allApplications()
         return await Task.detached(priority: .userInitiated) {
             items.map { item in
-                ThunderstormSearchResult(
+                VelaSearchResult(
                     kind: .app,
                     title: item.title,
                     subtitle: Self.compactPath(URL(fileURLWithPath: item.path).deletingLastPathComponent()),
@@ -317,7 +317,7 @@ final class ThunderstormSearchService: NSObject {
         }.value
     }
 
-    func topApps(limit: Int) async -> [ThunderstormSearchResult] {
+    func topApps(limit: Int) async -> [VelaSearchResult] {
         let runningPaths = runningApplicationPaths()
 
         // Pre-compute boosts on the main actor. The app index will combine these
@@ -327,7 +327,7 @@ final class ThunderstormSearchService: NSObject {
         let items = await appIndex.topApps(limit: limit, boosts: boosts, runningPaths: runningPaths)
         return items.map { item in
             let isRunning = runningPaths.contains(item.path)
-            return ThunderstormSearchResult(
+            return VelaSearchResult(
                 kind: .app,
                 title: item.title,
                 subtitle: compactPath(URL(fileURLWithPath: item.path).deletingLastPathComponent()),
@@ -351,10 +351,10 @@ final class ThunderstormSearchService: NSObject {
     /// keystroke of a search, every folder navigation, and the idle listing.
     /// Rebuilding it walked every process and asked each for its bundle URL,
     /// a Launch Services round trip, and every app launching or quitting
-    /// threw the answer away. `ThunderstormRunningApps` walks once and keeps
+    /// threw the answer away. `VelaRunningApps` walks once and keeps
     /// the set current as applications start and quit.
     private func runningApplicationPaths() -> Set<String> {
-        ThunderstormRunningApps.shared.paths
+        VelaRunningApps.shared.paths
     }
 
     private func installAppChangeObservers() {
@@ -373,7 +373,7 @@ final class ThunderstormSearchService: NSObject {
                 Task(priority: .utility) { @MainActor [weak self] in
                     // Only an install or a removal changes what the idle
                     // listing lists; a running app's dot follows by itself
-                    // (`ThunderstormRunningApps`).
+                    // (`VelaRunningApps`).
                     guard await appIndex.invalidateIfInstallSetChanged(forBundlePath: bundlePath) else { return }
                     self?.installSetDidChange()
                 }
@@ -399,7 +399,7 @@ final class ThunderstormSearchService: NSObject {
     /// without a directory rescan.
     private func installAliasChangeObserver() {
         aliasChangeObserver = NotificationCenter.default.addObserver(
-            forName: ThunderstormEntryStore.didChange,
+            forName: VelaEntryStore.didChange,
             object: nil,
             queue: .main
         ) { [weak self] _ in
@@ -421,7 +421,7 @@ final class ThunderstormSearchService: NSObject {
     /// listing does not wait for it.
     private func installScopesChangeObserver() {
         scopesChangeObserver = NotificationCenter.default.addObserver(
-            forName: ThunderstormAppScopes.didChange,
+            forName: VelaAppScopes.didChange,
             object: nil,
             queue: .main
         ) { [weak self] _ in
@@ -438,7 +438,7 @@ final class ThunderstormSearchService: NSObject {
         }
     }
 
-    /// Watches the application folders (`ThunderstormAppFolderWatcher`):
+    /// Watches the application folders (`VelaAppFolderWatcher`):
     /// an app dragged into /Applications, installed by a package or the App
     /// Store, moved there from Downloads, removed or renamed reaches the app
     /// index within about a second. The index used to learn of an install
@@ -446,8 +446,8 @@ final class ThunderstormSearchService: NSObject {
     /// out of search, and out of the idle listing, until then.
     private func watchApplicationFolders() {
         appFolderWatcher?.stop()
-        let roots = ThunderstormAppScopes.current().map { $0.url.standardizedFileURL.path }
-        let watcher = ThunderstormAppFolderWatcher(roots: roots) { [weak self] folders, mustRescan in
+        let roots = VelaAppScopes.current().map { $0.url.standardizedFileURL.path }
+        let watcher = VelaAppFolderWatcher(roots: roots) { [weak self] folders, mustRescan in
             Task { @MainActor [weak self] in
                 self?.applicationFoldersChanged(folders, mustRescan: mustRescan)
             }
@@ -494,12 +494,12 @@ final class ThunderstormSearchService: NSObject {
     /// 3. final merge with Spotlight MDQuery
     func searchGlobally(
         text: String,
-        onEarlyResults: (@MainActor ([ThunderstormSearchResult]) -> Void)? = nil
-    ) async -> [ThunderstormSearchResult] {
-        // What the user switched off on Thunderstorm's settings page. Each
+        onEarlyResults: (@MainActor ([VelaSearchResult]) -> Void)? = nil
+    ) async -> [VelaSearchResult] {
+        // What the user switched off on Vela's settings page. Each
         // source below is filtered as it is produced, and a source switched
         // off as a whole is not run at all.
-        let sources = ThunderstormSearchSources.shared
+        let sources = VelaSearchSources.shared
 
         // "quit", "eject" and "uninstall" are the Mac's own commands: with
         // those switched off the words search like any other text.
@@ -521,10 +521,10 @@ final class ThunderstormSearchService: NSObject {
         let queryContext = makeQueryContext(for: text)
         guard !Task.isCancelled else { return [] }
         let learnedBoosts = usageStore.queryPickBoosts(for: queryContext.normalized)
-        // Hidden entries leave, aliases lift theirs (`ThunderstormEntryStore`).
+        // Hidden entries leave, aliases lift theirs (`VelaEntryStore`).
         let entryPass = makeEntryPass(for: text, normalizedQuery: queryContext.normalized, sources: sources)
         // What the Search results page leaves out of file results.
-        let exclusions = ThunderstormFileExclusions.matcher()
+        let exclusions = VelaFileExclusions.matcher()
 
         // Snapshot running apps once, before the async gap.
         let runningApplicationPaths = self.runningApplicationPaths()
@@ -543,7 +543,7 @@ final class ThunderstormSearchService: NSObject {
         let integrationResults = sources.filter(integrationCatalog.searchResults(matching: text, usageStore: usageStore))
         let webSearchResults = sources.isEnabled(.web)
             ? webIntentEngine.searchResults(for: text, usageStore: usageStore)
-            : ThunderstormWebIntentEngine.SearchOutput(priorityResults: [], trailingResults: [])
+            : VelaWebIntentEngine.SearchOutput(priorityResults: [], trailingResults: [])
         // System Settings pages, when their search forms are built: the
         // warm-up builds them off the main thread at launch and on every
         // open. A search that comes before that build has finished does not
@@ -745,18 +745,18 @@ final class ThunderstormSearchService: NSObject {
     /// Files and folders alone, for a launcher droplet that lists
     /// Droppy's results beside its own: the two stages `searchGlobally` runs
     /// for them, the in-memory path index first, which is what made
-    /// Thunderstorm answer files on the first keystroke, and Spotlight only
+    /// Vela answer files on the first keystroke, and Spotlight only
     /// when the index is not already confident, ranked by the same score.
     /// Apps are left out: the launcher indexes its own.
-    func searchFiles(text: String, limit: Int) async -> [ThunderstormSearchResult] {
-        let sources = ThunderstormSearchSources.shared
+    func searchFiles(text: String, limit: Int) async -> [VelaSearchResult] {
+        let sources = VelaSearchSources.shared
         let queryContext = makeQueryContext(for: text)
         guard !queryContext.isEmpty, sources.isEnabled(.files) else { return [] }
         let runningApplicationPaths = self.runningApplicationPaths()
         let pathBoosts = usageStore.fileBoosts()
 
-        let exclusions = ThunderstormFileExclusions.matcher()
-        func files(_ items: [ThunderstormIndexedItem]) -> [ThunderstormSearchResult] {
+        let exclusions = VelaFileExclusions.matcher()
+        func files(_ items: [VelaIndexedItem]) -> [VelaSearchResult] {
             Self.excludingFiles(sources.filter(items.map { item in
                 makeResult(from: item, queryContext: queryContext, runningApplicationPaths: runningApplicationPaths)
             }), exclusions)
@@ -770,7 +770,7 @@ final class ThunderstormSearchService: NSObject {
         // The same skip the built-in made, on the same evidence: confident app
         // hits count as well as confident files. Passing no apps here made the
         // launcher droplet run the computer-wide MDQuery (the long tail of
-        // every keystroke) far more often than Thunderstorm ever did, and
+        // every keystroke) far more often than Vela ever did, and
         // every Droppy row, clipboard, notes and settings included, waited on
         // it. The apps are only read for that decision; the droplet lists its
         // own.
@@ -800,8 +800,8 @@ final class ThunderstormSearchService: NSObject {
     /// (exact is 1600). Short queries stay on Spotlight — they under-specify.
     nonisolated private static func shouldSkipSpotlightEnrichment(
         queryLength: Int,
-        appResults: [ThunderstormSearchResult],
-        pathResults: [ThunderstormSearchResult]
+        appResults: [VelaSearchResult],
+        pathResults: [VelaSearchResult]
     ) -> Bool {
         guard queryLength >= 3 else { return false }
         // Measured without the app bonus (it used to be 110), so the category
@@ -817,7 +817,7 @@ final class ThunderstormSearchService: NSObject {
     /// The calculator and conversion answers, or none when the user switched
     /// them off. Skipped rather than filtered: a currency answer can wait on
     /// the network, and nobody asked for it.
-    private func utilityResults(for text: String, isEnabled: Bool) async -> [ThunderstormSearchResult] {
+    private func utilityResults(for text: String, isEnabled: Bool) async -> [VelaSearchResult] {
         guard isEnabled else { return [] }
         return await utilityIntentEngine.searchResults(for: text, usageStore: usageStore)
     }
@@ -826,13 +826,13 @@ final class ThunderstormSearchService: NSObject {
     /// pages switched off on the Search results page.
     private func systemSettingsRows(
         for matches: [MacSystemSettingsMatch],
-        sources: ThunderstormSearchSources
-    ) -> [ThunderstormSearchResult] {
+        sources: VelaSearchSources
+    ) -> [VelaSearchResult] {
         matches
             .filter { sources.allows(.systemSettingsPage($0.entry.id)) }
             .map { match in
                 let entry = match.entry
-                return ThunderstormSearchResult(
+                return VelaSearchResult(
                     kind: .settings,
                     title: entry.title,
                     subtitle: entry.subtitle,
@@ -851,15 +851,15 @@ final class ThunderstormSearchService: NSObject {
     }
 
     private func trimmedMergedResults(
-        priority: [ThunderstormSearchResult],
-        trailing: [ThunderstormSearchResult],
+        priority: [VelaSearchResult],
+        trailing: [VelaSearchResult],
         reservedTrailingSlots: Int,
         learnedBoosts: [String: Double] = [:],
         entryPass: EntryPass = .none
-    ) -> [ThunderstormSearchResult] {
+    ) -> [VelaSearchResult] {
         let priority = entryPass.isEmpty ? priority : applying(entryPass, to: priority)
         // What this query (or one it leads to) was answered with before, from
-        // every source alike (`ThunderstormUsageStore.queryPickBoosts`).
+        // every source alike (`VelaUsageStore.queryPickBoosts`).
         let learned = learnedBoosts.isEmpty ? priority : priority.map { result in
             guard let learned = learnedBoosts[result.id], learned > 0 else { return result }
             return result.replacing(score: result.score + learned)
@@ -879,10 +879,10 @@ final class ThunderstormSearchService: NSObject {
     /// text as its argument.
     private struct EntryPass {
         let hidden: Set<String>
-        let aliasMatches: [String: ThunderstormAliasMatch]
+        let aliasMatches: [String: VelaAliasMatch]
         /// Rows no source returned: entries named only by their alias, and
         /// the argument rows "alias text" makes.
-        let injected: [ThunderstormSearchResult]
+        let injected: [VelaSearchResult]
         /// The argument rows, which belong at the top and are never hidden.
         let pinnedRowIDs: Set<String>
 
@@ -902,29 +902,29 @@ final class ThunderstormSearchService: NSObject {
     private func makeEntryPass(
         for text: String,
         normalizedQuery: String,
-        sources: ThunderstormSearchSources
+        sources: VelaSearchSources
     ) -> EntryPass {
         guard entryStore.affectsSearch else { return .none }
         let matches = entryStore.aliasMatches(forNormalizedQuery: normalizedQuery)
-        var injected: [ThunderstormSearchResult] = []
+        var injected: [VelaSearchResult] = []
 
         // Applications come from the app index, which already matches their
         // aliases; every other kind of entry is found here by its alias.
-        for (entryID, match) in matches where ThunderstormEntryID.kind(of: entryID) != .app {
-            guard let row = ThunderstormEntryResolver.row(for: entryID) else { continue }
+        for (entryID, match) in matches where VelaEntryID.kind(of: entryID) != .app {
+            guard let row = VelaEntryResolver.row(for: entryID) else { continue }
             injected.append(row.replacing(score: Self.aliasNameScore(match) + usageStore.boost(for: row.id)))
         }
 
         var pinned: Set<String> = []
         if let argument = entryStore.aliasArgument(in: text), !argument.remainder.isEmpty,
-           let commandID = ThunderstormEntryID.commandID(of: argument.entryID),
-           let provider = ThunderstormLibrary.provider(for: commandID),
+           let commandID = VelaEntryID.commandID(of: argument.entryID),
+           let provider = VelaLibrary.provider(for: commandID),
            let descriptor = commandCatalog.descriptor(forCommandID: commandID) {
             // The query the entry's own keyword would have made.
-            let head = ThunderstormCommandHotkeys.shared.argumentPrefill(for: commandID) ?? (descriptor.title + " ")
+            let head = VelaCommandHotkeys.shared.argumentPrefill(for: commandID) ?? (descriptor.title + " ")
             for row in provider.queryResults(for: head + argument.remainder) {
                 guard let rowCommandID = row.commandID, rowCommandID != commandID,
-                      ThunderstormEntryID.baseCommandID(rowCommandID) == commandID else { continue }
+                      VelaEntryID.baseCommandID(rowCommandID) == commandID else { continue }
                 injected.append(row.replacing(score: Self.exactAliasBonus + row.score))
                 pinned.insert(row.id)
             }
@@ -938,8 +938,8 @@ final class ThunderstormSearchService: NSObject {
         )
     }
 
-    private func applying(_ pass: EntryPass, to results: [ThunderstormSearchResult]) -> [ThunderstormSearchResult] {
-        var output: [ThunderstormSearchResult] = []
+    private func applying(_ pass: EntryPass, to results: [VelaSearchResult]) -> [VelaSearchResult] {
+        var output: [VelaSearchResult] = []
         output.reserveCapacity(results.count + pass.injected.count)
         for result in results + pass.injected {
             if pass.pinnedRowIDs.contains(result.id) {
@@ -964,7 +964,7 @@ final class ThunderstormSearchService: NSObject {
 
     /// Where an entry found only by its alias ranks among names: the
     /// command catalog's own title tiers.
-    nonisolated private static func aliasNameScore(_ match: ThunderstormAliasMatch) -> Double {
+    nonisolated private static func aliasNameScore(_ match: VelaAliasMatch) -> Double {
         switch match {
         case .exact: return 1960
         case .prefix: return 1520
@@ -973,7 +973,7 @@ final class ThunderstormSearchService: NSObject {
         }
     }
 
-    nonisolated private static func aliasBonus(_ match: ThunderstormAliasMatch) -> Double {
+    nonisolated private static func aliasBonus(_ match: VelaAliasMatch) -> Double {
         switch match {
         case .exact: return exactAliasBonus
         case .prefix: return aliasPrefixBonus
@@ -983,9 +983,9 @@ final class ThunderstormSearchService: NSObject {
 
     /// Files and folders the Search results page leaves out.
     nonisolated private static func excludingFiles(
-        _ results: [ThunderstormSearchResult],
-        _ matcher: ThunderstormFileExclusionMatcher?
-    ) -> [ThunderstormSearchResult] {
+        _ results: [VelaSearchResult],
+        _ matcher: VelaFileExclusionMatcher?
+    ) -> [VelaSearchResult] {
         guard let matcher else { return results }
         return results.filter { result in
             guard result.kind == .file || result.kind == .folder, let url = result.url, url.isFileURL else { return true }
@@ -993,11 +993,11 @@ final class ThunderstormSearchService: NSObject {
         }
     }
 
-    private func isKeywordCommandShown(_ command: ThunderstormKeywordCommand) -> Bool {
+    private func isKeywordCommandShown(_ command: VelaKeywordCommand) -> Bool {
         !entryStore.isHidden(command.entryID)
     }
 
-    func browse(folder: URL, matching query: String) async -> ThunderstormFolderListing {
+    func browse(folder: URL, matching query: String) async -> VelaFolderListing {
         let queryContext = makeQueryContext(for: query)
         guard !Task.isCancelled else { return .empty }
         let runningApplicationPaths = self.runningApplicationPaths()
@@ -1010,13 +1010,13 @@ final class ThunderstormSearchService: NSObject {
         // rows on the main actor meant one synchronous stat + Launch Services
         // lookup per file, which froze the launcher's height spring on any large
         // folder.
-        let listingTask = Task.detached(priority: .userInitiated) { () -> ThunderstormFolderListing in
+        let listingTask = Task.detached(priority: .userInitiated) { () -> VelaFolderListing in
             guard !Task.isCancelled else { return .empty }
-            guard case let .success(urls) = ThunderstormFolderReader.readChildren(of: folderURL) else {
+            guard case let .success(urls) = VelaFolderReader.readChildren(of: folderURL) else {
                 return .unreadable
             }
 
-            var rows: [ThunderstormSearchResult] = []
+            var rows: [VelaSearchResult] = []
             rows.reserveCapacity(urls.count)
             for url in urls {
                 guard !Task.isCancelled else { return .empty }
@@ -1043,7 +1043,7 @@ final class ThunderstormSearchService: NSObject {
             } else {
                 rows.sort(by: Self.compareResults(_:_:))
             }
-            return ThunderstormFolderListing(results: rows, isUnreadable: false)
+            return VelaFolderListing(results: rows, isUnreadable: false)
         }
         let listing = await withTaskCancellationHandler {
             await listingTask.value
@@ -1055,10 +1055,10 @@ final class ThunderstormSearchService: NSObject {
     }
 
     private func makeResult(
-        from indexedItem: ThunderstormIndexedItem,
+        from indexedItem: VelaIndexedItem,
         queryContext: QueryContext,
         runningApplicationPaths: Set<String>
-    ) -> ThunderstormSearchResult {
+    ) -> VelaSearchResult {
         let url = URL(fileURLWithPath: indexedItem.path)
         let subtitle = compactPath(url.deletingLastPathComponent())
         let isRunning = indexedItem.kind == .app && runningApplicationPaths.contains(indexedItem.path)
@@ -1075,13 +1075,13 @@ final class ThunderstormSearchService: NSObject {
                 alternatives: indexedItem.alternativeNames,
                 foreign: indexedItem.foreignNames,
                 initials: indexedItem.kind == .app && indexedItem.initials.isEmpty
-                    ? ThunderstormFuzzyMatch.boundaryInitials(indexedItem.title)
+                    ? VelaFuzzyMatch.boundaryInitials(indexedItem.title)
                     : indexedItem.initials,
                 bundleIdentifier: indexedItem.bundleIdentifier
             )
         )
 
-        return ThunderstormSearchResult(
+        return VelaSearchResult(
             kind: indexedItem.kind,
             title: indexedItem.title,
             subtitle: subtitle,
@@ -1105,8 +1105,8 @@ final class ThunderstormSearchService: NSObject {
         for url: URL,
         queryContext: QueryContext,
         runningApplicationPaths: Set<String>,
-        boosts: ThunderstormPathBoosts
-    ) -> ThunderstormSearchResult? {
+        boosts: VelaPathBoosts
+    ) -> VelaSearchResult? {
         let standardizedURL = url.standardizedFileURL
         let path = standardizedURL.path
 
@@ -1121,14 +1121,14 @@ final class ThunderstormSearchService: NSObject {
         // listing prefetched these keys onto those URL instances, and
         // `standardizedFileURL` produces a fresh value whose cache is empty —
         // which refetched every key, `.localizedNameKey` included.
-        let values = try? url.resourceValues(forKeys: ThunderstormFolderReader.childResourceKeys)
+        let values = try? url.resourceValues(forKeys: VelaFolderReader.childResourceKeys)
 
         guard let values, !shouldHide(url: standardizedURL, values: values) else { return nil }
 
         let isApp = standardizedURL.pathExtension.lowercased() == "app"
         let isPackage = values.isPackage ?? false
         let isFolder = (values.isDirectory ?? false) && !isPackage && !isApp
-        let kind: ThunderstormResultKind = isApp ? .app : (isFolder ? .folder : .file)
+        let kind: VelaResultKind = isApp ? .app : (isFolder ? .folder : .file)
         let rawTitle = values.localizedName ?? standardizedURL.deletingPathExtension().lastPathComponent
         let title = isApp ? standardizedURL.deletingPathExtension().lastPathComponent : rawTitle
         let subtitle = compactPath(standardizedURL.deletingLastPathComponent())
@@ -1148,7 +1148,7 @@ final class ThunderstormSearchService: NSObject {
             return nil
         }
 
-        return ThunderstormSearchResult(
+        return VelaSearchResult(
             kind: kind,
             title: title,
             subtitle: subtitle,
@@ -1165,7 +1165,7 @@ final class ThunderstormSearchService: NSObject {
         )
     }
 
-    private func quitResults(for text: String) -> [ThunderstormSearchResult]? {
+    private func quitResults(for text: String) -> [VelaSearchResult]? {
         guard let appQuery = quitAppQuery(from: text) else { return nil }
         let queryContext = makeQueryContext(for: appQuery)
         let isAllQuery = isQuitAllToken(queryContext.normalized)
@@ -1188,7 +1188,7 @@ final class ThunderstormSearchService: NSObject {
             }
             .filter { listedBundleIdentifiers.insert($0.bundleIdentifier ?? "").inserted }
 
-        let results = runningApps.compactMap { application -> ThunderstormSearchResult? in
+        let results = runningApps.compactMap { application -> VelaSearchResult? in
             guard let bundleIdentifier = application.bundleIdentifier,
                   let bundleURL = application.bundleURL,
                   let appName = application.localizedName else {
@@ -1212,7 +1212,7 @@ final class ThunderstormSearchService: NSObject {
 
             guard listsEverything || score > 0 else { return nil }
 
-            return ThunderstormSearchResult(
+            return VelaSearchResult(
                 kind: .app,
                 title: appName,
                 subtitle: subtitle,
@@ -1248,14 +1248,14 @@ final class ThunderstormSearchService: NSObject {
         return sortedApps
     }
 
-    private func makeQuitAllResult(runningCount: Int, prominent: Bool) -> ThunderstormSearchResult {
-        ThunderstormSearchResult(
+    private func makeQuitAllResult(runningCount: Int, prominent: Bool) -> VelaSearchResult {
+        VelaSearchResult(
             kind: .command,
             title: String(localized: "Quit All Apps"),
             subtitle: String(
-                localized: "thunderstorm.quit-all.running-app-count",
+                localized: "vela.quit-all.running-app-count",
                 defaultValue: "Quit \(runningCount) running apps",
-                comment: "Thunderstorm action subtitle showing how many running apps will be quit."
+                comment: "Vela action subtitle showing how many running apps will be quit."
             ),
             detail: String(localized: "Quit every running application"),
             url: nil,
@@ -1286,7 +1286,7 @@ final class ThunderstormSearchService: NSObject {
     /// mounted, and this list replaces every other result. So "eje" found the
     /// command and one more "ct" lost it: with one disk or none mounted,
     /// "eject all" showed nothing but the fallbacks.
-    private func ejectResults(for text: String) -> [ThunderstormSearchResult]? {
+    private func ejectResults(for text: String) -> [VelaSearchResult]? {
         guard let query = ejectQuery(from: text) else { return nil }
         let queryContext = makeQueryContext(for: query)
         let isAllQuery = isEjectAllToken(queryContext.normalized)
@@ -1297,12 +1297,12 @@ final class ThunderstormSearchService: NSObject {
         // "eject disks"), so the command leads the list.
         let spellsEjectAll = listsEverything || isEjectAllSpelling(queryContext)
 
-        let keys = ThunderstormSystemActions.ejectableVolumeKeys
-        let volumes = ThunderstormSystemActions.ejectableVolumes()
+        let keys = VelaSystemActions.ejectableVolumeKeys
+        let volumes = VelaSystemActions.ejectableVolumes()
 
-        let results = volumes.compactMap { url -> ThunderstormSearchResult? in
+        let results = volumes.compactMap { url -> VelaSearchResult? in
             let values = try? url.resourceValues(forKeys: Set(keys))
-            let isNetwork = ThunderstormSystemActions.isNetworkVolume(values)
+            let isNetwork = VelaSystemActions.isNetworkVolume(values)
 
             let name = values?.volumeName ?? url.lastPathComponent
             let score = listsEverything
@@ -1318,7 +1318,7 @@ final class ThunderstormSearchService: NSObject {
                 )
             guard listsEverything || score > 0 else { return nil }
 
-            return ThunderstormSearchResult(
+            return VelaSearchResult(
                 kind: .command,
                 title: name,
                 subtitle: listsEverything
@@ -1344,7 +1344,7 @@ final class ThunderstormSearchService: NSObject {
         // The command is always in the list, whatever is mounted: first while
         // the text spells it, so Return keeps the row "eje" showed, and after
         // the disks a name picked out. With nothing to eject it says so
-        // itself (`ThunderstormSystemCommands`).
+        // itself (`VelaSystemCommands`).
         let ejectAll = ejectAllRow(diskCount: volumes.count, leads: spellsEjectAll).map { [$0] } ?? []
         let listed = spellsEjectAll ? ejectAll + sortedVolumes : sortedVolumes + ejectAll
         // A name no disk answers to ("eject backup" with no Backup mounted)
@@ -1359,17 +1359,17 @@ final class ThunderstormSearchService: NSObject {
     /// finds, with the same id, so the command is one row wherever it shows.
     /// Nil while it is hidden from search (Search results page) or switched
     /// off with the rest of its kind.
-    private func ejectAllRow(diskCount: Int, leads: Bool) -> ThunderstormSearchResult? {
+    private func ejectAllRow(diskCount: Int, leads: Bool) -> VelaSearchResult? {
         let commandID = Self.ejectAllCommandID
-        guard !entryStore.isHidden(ThunderstormEntryID.command(commandID)),
+        guard !entryStore.isHidden(VelaEntryID.command(commandID)),
               let row = commandCatalog.favoriteResult(forCommandID: commandID),
-              ThunderstormSearchSources.shared.allows(row) else { return nil }
+              VelaSearchSources.shared.allows(row) else { return nil }
         // How many disks Return ejects, once there are several to count.
         let subtitle = diskCount > 1
             ? String(
-                localized: "thunderstorm.eject-all.disk-count",
+                localized: "vela.eject-all.disk-count",
                 defaultValue: "Eject \(diskCount) disks",
-                comment: "Thunderstorm action subtitle showing how many mounted disks will be ejected."
+                comment: "Vela action subtitle showing how many mounted disks will be ejected."
             )
             : nil
         return row.replacing(subtitle: subtitle, score: leads ? 100_000 : 1)
@@ -1407,11 +1407,11 @@ final class ThunderstormSearchService: NSObject {
 
     // MARK: - Uninstall
 
-    private func uninstallResults(for text: String) -> [ThunderstormSearchResult]? {
+    private func uninstallResults(for text: String) -> [VelaSearchResult]? {
         guard let query = uninstallQuery(from: text) else { return nil }
         let queryContext = makeQueryContext(for: query)
 
-        let results = userInstalledApps().compactMap { url -> ThunderstormSearchResult? in
+        let results = userInstalledApps().compactMap { url -> VelaSearchResult? in
             let name = url.deletingPathExtension().lastPathComponent
             let score = query.isEmpty
                 ? 500 + usageStore.boost(for: UsageKey.command("uninstall:\(url.path)"))
@@ -1426,7 +1426,7 @@ final class ThunderstormSearchService: NSObject {
                 )
             guard query.isEmpty || score > 0 else { return nil }
 
-            return ThunderstormSearchResult(
+            return VelaSearchResult(
                 kind: .command,
                 title: name,
                 subtitle: query.isEmpty
@@ -1479,7 +1479,7 @@ final class ThunderstormSearchService: NSObject {
         subtitle: String,
         path: String,
         queryContext: QueryContext,
-        kind: ThunderstormResultKind,
+        kind: VelaResultKind,
         isRunning: Bool,
         identifier: String
     ) -> Double {
@@ -1502,7 +1502,7 @@ final class ThunderstormSearchService: NSObject {
         normalizedSubtitle: String,
         normalizedPath: String,
         queryContext: QueryContext,
-        kind: ThunderstormResultKind,
+        kind: VelaResultKind,
         isRunning: Bool,
         identifier: String,
         names: MatchNames = .none
@@ -1524,7 +1524,7 @@ final class ThunderstormSearchService: NSObject {
         subtitle: String,
         path: String,
         queryContext: QueryContext,
-        kind: ThunderstormResultKind,
+        kind: VelaResultKind,
         isRunning: Bool,
         usageBoost: Double
     ) -> Double {
@@ -1542,7 +1542,7 @@ final class ThunderstormSearchService: NSObject {
 
     /// The names besides its title a candidate answers to: the user's
     /// aliases and, for an application, its other names, its initials and
-    /// its bundle identifier (`ThunderstormAppIndex`).
+    /// its bundle identifier (`VelaAppIndex`).
     private struct MatchNames: Sendable {
         var aliases: [String] = []
         var alternatives: [String] = []
@@ -1559,7 +1559,7 @@ final class ThunderstormSearchService: NSObject {
 
     // Scoring tiers for global search results (applied to Spotlight-indexed items).
     // Higher tiers dominate: exact title > title prefix > word prefix > title contains > subtitle > path.
-    // Kind and running-state bonuses are small tie-breakers; usage boost from ThunderstormUsageStore
+    // Kind and running-state bonuses are small tie-breakers; usage boost from VelaUsageStore
     // adds recency and frequency bias on top.
     //
     // Pure and `nonisolated` so folder browsing can score thousands of entries
@@ -1570,7 +1570,7 @@ final class ThunderstormSearchService: NSObject {
         normalizedSubtitle: String,
         normalizedPath: String,
         queryContext: QueryContext,
-        kind: ThunderstormResultKind,
+        kind: VelaResultKind,
         isRunning: Bool,
         usageBoost: Double,
         names: MatchNames
@@ -1617,12 +1617,12 @@ final class ThunderstormSearchService: NSObject {
         }
         let hasNameDirectMatch = alternativeTierScore > 0 || foreignTierScore > 0 || bundleTierScore > 0
 
-        // Path-contains gates match ThunderstormPathIndex: short queries must
+        // Path-contains gates match VelaPathIndex: short queries must
         // not unlock a browse/Spotlight hit solely via a path substring.
         // Initials count at word boundaries and, for an app, inside CamelCase
         // ("gb" for GarageBand).
-        let hasInitialsMatch = ThunderstormStringUtilities.initialsMatch(normalizedTitle, query: normalizedQuery)
-            || (kind == .app && ThunderstormFuzzyMatch.initialsMatch(initials: names.initials, query: normalizedQuery))
+        let hasInitialsMatch = VelaStringUtilities.initialsMatch(normalizedTitle, query: normalizedQuery)
+            || (kind == .app && VelaFuzzyMatch.initialsMatch(initials: names.initials, query: normalizedQuery))
         let hasDirectMatch =
             hasAliasDirectMatch
             || hasNameDirectMatch
@@ -1725,16 +1725,16 @@ final class ThunderstormSearchService: NSObject {
         normalizedTitle: String,
         alternatives: [String],
         normalizedQuery: String,
-        kind: ThunderstormResultKind,
+        kind: VelaResultKind,
         usageBoost: Double
     ) -> Double {
         guard kind == .app else { return 0 }
         let habit = min(usageBoost, 40)
-        if ThunderstormFuzzyMatch.isOneTypoMatch(normalizedTitle, query: normalizedQuery)
-            || alternatives.contains(where: { ThunderstormFuzzyMatch.isOneTypoMatch($0, query: normalizedQuery) }) {
+        if VelaFuzzyMatch.isOneTypoMatch(normalizedTitle, query: normalizedQuery)
+            || alternatives.contains(where: { VelaFuzzyMatch.isOneTypoMatch($0, query: normalizedQuery) }) {
             return 300 + habit
         }
-        if ThunderstormFuzzyMatch.isScatteredMatch(normalizedTitle, query: normalizedQuery) {
+        if VelaFuzzyMatch.isScatteredMatch(normalizedTitle, query: normalizedQuery) {
             return 60 + habit
         }
         return 0
@@ -1751,7 +1751,7 @@ final class ThunderstormSearchService: NSObject {
         for name in names {
             var score = aliasDirectTierScore(name, normalizedQuery: normalizedQuery)
             if !name.contains(normalizedQuery),
-               ThunderstormStringUtilities.initialsMatch(name, query: normalizedQuery) {
+               VelaStringUtilities.initialsMatch(name, query: normalizedQuery) {
                 score += 1380
             }
             if score > 0 {
@@ -1791,11 +1791,11 @@ final class ThunderstormSearchService: NSObject {
     }
 
     /// What an app earns for being an app. Spotlight and Raycast put
-    /// applications first, and Thunderstorm did not: an app got 110 (180
+    /// applications first, and Vela did not: an app got 110 (180
     /// running) while a command or droplet scored its title tiers on a larger
     /// ladder (a title prefix is 3400 there against 2560 here), so typing
     /// "edge" listed a command whose keywords mention an edge above Microsoft
-    /// Edge (Reddit, 2026-09-29: "thunderstorm seems to not prioritise apps").
+    /// Edge (Reddit, 2026-09-29: "vela seems to not prioritise apps").
     /// 1300 clears the largest gap between the two ladders at a matching tier
     /// (1200, an exact title) and lets an app whose later word matches beat a
     /// file whose name starts with the query ("Microsoft Edge" 2680 against a
@@ -1827,11 +1827,11 @@ final class ThunderstormSearchService: NSObject {
     }
 
     nonisolated private static func compactPath(_ url: URL) -> String {
-        ThunderstormStringUtilities.compactPath(url)
+        VelaStringUtilities.compactPath(url)
     }
 
     nonisolated private static func containsWordPrefix(_ value: String, query: String) -> Bool {
-        ThunderstormStringUtilities.containsWordPrefix(value, query: query)
+        VelaStringUtilities.containsWordPrefix(value, query: query)
     }
 
     /// The whole-query tiers a single alias competes on. Shared by the match
@@ -1897,11 +1897,11 @@ final class ThunderstormSearchService: NSObject {
     /// Resolves a complete localized command pattern first, then retains the
     /// exact English/localized leading aliases for existing muscle memory.
     private func query(
-        matching patterns: [ThunderstormLocalizedIntentParsing.CommandPattern],
+        matching patterns: [VelaLocalizedIntentParsing.CommandPattern],
         orLeadingAny aliases: [String],
         in text: String
     ) -> String? {
-        ThunderstormLocalizedIntentParsing.object(
+        VelaLocalizedIntentParsing.object(
             in: text,
             matching: patterns,
             orLeadingAny: aliases
@@ -1917,12 +1917,12 @@ final class ThunderstormSearchService: NSObject {
     }
 
     nonisolated private static func normalized(_ value: String) -> String {
-        ThunderstormStringUtilities.normalized(value)
+        VelaStringUtilities.normalized(value)
     }
 
-    private func deduplicated(_ results: [ThunderstormSearchResult]) -> [ThunderstormSearchResult] {
+    private func deduplicated(_ results: [VelaSearchResult]) -> [VelaSearchResult] {
         var seen = Set<String>()
-        var deduped: [ThunderstormSearchResult] = []
+        var deduped: [VelaSearchResult] = []
 
         for result in results {
             guard seen.insert(result.id).inserted else { continue }
@@ -1947,10 +1947,10 @@ final class ThunderstormSearchService: NSObject {
     }
 
     nonisolated private static func isVisibleApplicationLink(url: URL, values: URLResourceValues) -> Bool {
-        ThunderstormApplicationVisibility.isVisibleApplicationLink(url: url, values: values)
+        VelaApplicationVisibility.isVisibleApplicationLink(url: url, values: values)
     }
 
-    nonisolated private static func compareResults(_ lhs: ThunderstormSearchResult, _ rhs: ThunderstormSearchResult) -> Bool {
+    nonisolated private static func compareResults(_ lhs: VelaSearchResult, _ rhs: VelaSearchResult) -> Bool {
         if lhs.score != rhs.score {
             return lhs.score > rhs.score
         }
@@ -1979,7 +1979,7 @@ final class ThunderstormSearchService: NSObject {
 
     /// Ties go to apps before commands, settings and droplets: the list a
     /// launcher is opened for. A calculator answer still leads.
-    nonisolated private static func kindPriority(_ kind: ThunderstormResultKind) -> Int {
+    nonisolated private static func kindPriority(_ kind: VelaResultKind) -> Int {
         switch kind {
         case .utility:
             return 7
@@ -2004,16 +2004,16 @@ final class ThunderstormSearchService: NSObject {
 /// The Mac's commands a search answers by its first word ("quit safari",
 /// "eject", "uninstall"), each with its own switch on the Search results
 /// page. Off, the word searches like any other text. Kept as entries
-/// (`ThunderstormEntryStore`, hidden), so the switch is the same "show in
+/// (`VelaEntryStore`, hidden), so the switch is the same "show in
 /// search" every other entry has.
-enum ThunderstormKeywordCommand: String, CaseIterable, Identifiable {
+enum VelaKeywordCommand: String, CaseIterable, Identifiable {
     case quitApps = "system.quitApps"
     case ejectDisks = "system.ejectDisks"
     case uninstallApps = "system.uninstallApps"
 
     var id: String { rawValue }
 
-    var entryID: String { ThunderstormEntryID.command(rawValue) }
+    var entryID: String { VelaEntryID.command(rawValue) }
 
     var title: String {
         switch self {

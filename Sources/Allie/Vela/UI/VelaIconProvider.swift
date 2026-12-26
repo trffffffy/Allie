@@ -1,15 +1,15 @@
 import AppKit
-import DroppyKit
+import AllieKit
 import SwiftUI
 
-struct ThunderstormLoadedIcon {
+struct VelaLoadedIcon {
     let identity: String
     let image: NSImage
 }
 
 @MainActor
-final class ThunderstormIconProvider {
-    static let shared = ThunderstormIconProvider()
+final class VelaIconProvider {
+    static let shared = VelaIconProvider()
 
     private let cache = NSCache<NSString, NSImage>()
     /// The background fill of row icons not cached yet
@@ -34,7 +34,7 @@ final class ThunderstormIconProvider {
     /// time, the decode and the rasterising off the main thread, so a row
     /// scrolled to later draws its icon on its first frame instead of a
     /// placeholder that swaps. A newer call replaces one still running.
-    func prewarmRowIcons(for results: [ThunderstormSearchResult]) {
+    func prewarmRowIcons(for results: [VelaSearchResult]) {
         let missing = results.filter { $0.url != nil && iconIfAvailable(for: $0) == nil }
         guard !missing.isEmpty else { return }
         prewarmTask?.cancel()
@@ -57,25 +57,25 @@ final class ThunderstormIconProvider {
 
     /// Returns immediately available icons without consulting Launch Services.
     /// Symbol-backed results remain synchronous because they do not touch disk.
-    func iconIfAvailable(for result: ThunderstormSearchResult) -> NSImage? {
+    func iconIfAvailable(for result: VelaSearchResult) -> NSImage? {
         // A colour card wears its colour, as a copied colour does.
         if result.kind == .utility,
-           ThunderstormCalcLabel(utilityIdentifier: result.utilityIdentifier) == .colour,
+           VelaCalcLabel(utilityIdentifier: result.utilityIdentifier) == .colour,
            let text = result.utilityCopyText,
-           let color = ThunderstormColorValue(parsing: text) {
+           let color = VelaColorValue(parsing: text) {
             return colorSwatchIcon(for: String(color.hex.prefix(7)))
         }
 
         // A System Settings page wears the icon System Settings gives it,
         // once drawn; until then the row shows the page's symbol.
         if let pageID = result.systemSettingsPageID {
-            return MacSystemSettingsPaneIcons.shared.cachedIcon(for: pageID, points: ThunderstormStyle.Metric.listIcon)
+            return MacSystemSettingsPaneIcons.shared.cachedIcon(for: pageID, points: VelaStyle.Metric.listIcon)
         }
 
         // An extension's command wears its own icon, its extension's or the
         // custom one; one still being read waits in `loadIcon`.
         if let commandID = result.commandID, commandID.hasPrefix("extension:") {
-            switch ThunderstormExtensionCommandProvider.shared.iconLookup(forCommandID: commandID) {
+            switch VelaExtensionCommandProvider.shared.iconLookup(forCommandID: commandID) {
             case .ready(let icon): return icon
             case .loading: return nil
             case .noIcon: break
@@ -92,21 +92,21 @@ final class ThunderstormIconProvider {
         // icon (or its installed bundle's), the one Settings and the Store
         // show, never the symbol.
         if let integrationID = result.integrationID,
-           let source = ThunderstormIntegrationCatalog.shared.descriptor(for: integrationID)?.iconSource,
+           let source = VelaIntegrationCatalog.shared.descriptor(for: integrationID)?.iconSource,
            let icon = catalogIcon(for: source) {
             return icon
         }
 
         // A quicklink wears its site's, file's or app's icon once known.
         if let commandID = result.commandID, commandID.hasPrefix("quicklink:"),
-           let icon = ThunderstormQuicklinkIcons.shared.icon(forCommandID: commandID) {
+           let icon = VelaQuicklinkIcons.shared.icon(forCommandID: commandID) {
             return icon
         }
 
         // A script or shell command wears its own icon (an emoji, an image
         // file, an https image); one still being read waits in `loadIcon`.
         if let commandID = result.commandID, commandID.hasPrefix("script:") || commandID.hasPrefix("shell:") {
-            switch ThunderstormCommandIcons.lookup(forCommandID: commandID) {
+            switch VelaCommandIcons.lookup(forCommandID: commandID) {
             case .ready(let icon): return icon
             case .loading: return nil
             case .noIcon: break
@@ -115,13 +115,13 @@ final class ThunderstormIconProvider {
 
         // A window command wears the region it puts the window in.
         if let commandID = result.commandID,
-           let icon = ThunderstormWindowIcons.icon(forCommandID: commandID) {
+           let icon = VelaWindowIcons.icon(forCommandID: commandID) {
             return icon
         }
 
         // Calendar, meetings and camera: a meeting wears its calendar's
         // colour.
-        if let icon = ThunderstormMeetingIcons.icon(forCommandID: result.commandID) {
+        if let icon = VelaMeetingIcons.icon(forCommandID: result.commandID) {
             return icon
         }
 
@@ -143,24 +143,24 @@ final class ThunderstormIconProvider {
         return nil
     }
 
-    func loadIcon(for result: ThunderstormSearchResult) async throws -> NSImage {
+    func loadIcon(for result: VelaSearchResult) async throws -> NSImage {
         try Task.checkCancellation()
         if let available = iconIfAvailable(for: result) {
             return available
         }
 
         if let pageID = result.systemSettingsPageID, let entry = MacSystemSettingsCatalog.entry(id: pageID) {
-            return await MacSystemSettingsPaneIcons.shared.icon(for: entry, points: ThunderstormStyle.Metric.listIcon)
+            return await MacSystemSettingsPaneIcons.shared.icon(for: entry, points: VelaStyle.Metric.listIcon)
         }
 
         if let commandID = result.commandID, commandID.hasPrefix("script:") || commandID.hasPrefix("shell:") {
-            if let icon = await ThunderstormCommandIcons.load(forCommandID: commandID) { return icon }
+            if let icon = await VelaCommandIcons.load(forCommandID: commandID) { return icon }
             return symbolIcon(named: result.symbolName ?? "terminal")
         }
 
         // An extension's icon file, found and decoded off the main thread.
         if let commandID = result.commandID, commandID.hasPrefix("extension:") {
-            if let icon = await ThunderstormExtensionCommandProvider.shared.loadIcon(forCommandID: commandID) { return icon }
+            if let icon = await VelaExtensionCommandProvider.shared.loadIcon(forCommandID: commandID) { return icon }
             return symbolIcon(named: result.symbolName ?? "puzzlepiece.extension")
         }
 
@@ -217,7 +217,7 @@ final class ThunderstormIconProvider {
     /// at the row's point size. Pixels stay inside Core Graphics: the image
     /// comes out of `makeImage()`, never from a pointer into the buffer.
     private nonisolated static func rasterizeRowIcon(_ source: NSImage) -> RasterizedIcon {
-        let points = ThunderstormStyle.Metric.listIcon
+        let points = VelaStyle.Metric.listIcon
         let side = Int(points * 2)
         let fallback = RasterizedIcon(image: unscaledCopy(of: source, points: points), cost: estimatedCost(for: source))
         var wanted = CGRect(x: 0, y: 0, width: side, height: side)
@@ -241,13 +241,13 @@ final class ThunderstormIconProvider {
         )
     }
 
-    func placeholderIcon(for result: ThunderstormSearchResult) -> NSImage {
+    func placeholderIcon(for result: VelaSearchResult) -> NSImage {
         symbolIcon(named: result.symbolName ?? result.kind.symbolName)
     }
 
     /// Returns cached or inexpensive clipboard icons without reading image files
     /// or asking Launch Services for a native file icon.
-    func iconIfAvailable(for match: ThunderstormClipboardMatch) -> NSImage? {
+    func iconIfAvailable(for match: VelaClipboardMatch) -> NSImage? {
         let key = "clipboard:\(match.item.id.uuidString)" as NSString
         if let cached = cache.object(forKey: key) {
             return cached
@@ -272,7 +272,7 @@ final class ThunderstormIconProvider {
         case .color:
             return colorSwatchIcon(for: match.item.content)
         case .text:
-            if let color = ThunderstormClipboardKind.cssColor(of: match.item) {
+            if let color = VelaClipboardKind.cssColor(of: match.item) {
                 return colorSwatchIcon(for: String(color.hex.prefix(7)))
             }
             return symbolIcon(named: "doc.on.clipboard")
@@ -281,7 +281,7 @@ final class ThunderstormIconProvider {
         }
     }
 
-    func loadIcon(for match: ThunderstormClipboardMatch) async throws -> NSImage {
+    func loadIcon(for match: VelaClipboardMatch) async throws -> NSImage {
         try Task.checkCancellation()
         if let available = iconIfAvailable(for: match) {
             return available
@@ -297,7 +297,7 @@ final class ThunderstormIconProvider {
             try Task.checkCancellation()
         case .file:
             if let path = match.item.content, !path.isEmpty {
-                image = try await ThumbnailCache.shared.loadNativeIconAsync(forPath: path)
+                image = await ThumbnailCache.shared.loadNativeIconAsync(forPath: path)
             } else {
                 image = symbolIcon(named: "doc")
             }
@@ -306,7 +306,7 @@ final class ThunderstormIconProvider {
         case .color:
             image = colorSwatchIcon(for: match.item.content)
         case .text:
-            if let color = ThunderstormClipboardKind.cssColor(of: match.item) {
+            if let color = VelaClipboardKind.cssColor(of: match.item) {
                 image = colorSwatchIcon(for: String(color.hex.prefix(7)))
             } else {
                 image = symbolIcon(named: "doc.on.clipboard")
@@ -323,7 +323,7 @@ final class ThunderstormIconProvider {
         return cachePreparedCopy(of: image, forKey: key)
     }
 
-    func placeholderIcon(for match: ThunderstormClipboardMatch) -> NSImage {
+    func placeholderIcon(for match: VelaClipboardMatch) -> NSImage {
         switch match.item.type {
         case .image:
             return symbolIcon(named: "photo")
@@ -334,7 +334,7 @@ final class ThunderstormIconProvider {
         case .color:
             return colorSwatchIcon(for: match.item.content)
         case .text:
-            if let color = ThunderstormClipboardKind.cssColor(of: match.item) {
+            if let color = VelaClipboardKind.cssColor(of: match.item) {
                 return colorSwatchIcon(for: String(color.hex.prefix(7)))
             }
             return symbolIcon(named: "doc.on.clipboard")
@@ -350,7 +350,7 @@ final class ThunderstormIconProvider {
         return image
     }
 
-    private func commandIcon(for command: ThunderstormCommand) -> NSImage {
+    private func commandIcon(for command: VelaCommand) -> NSImage {
         let key = "command:\(command.rawValue)" as NSString
         if let cached = cache.object(forKey: key) {
             return cached
@@ -372,16 +372,16 @@ final class ThunderstormIconProvider {
     /// style. The shared key also tracks the bundle and each completed render,
     /// so a previous-style picture cannot stay cached after its replacement.
     private func catalogIcon(for source: DropletIconSource) -> NSImage? {
-        let scheme: ColorScheme = ThunderstormWindowController.shared.launcherIsDark ? .dark : .light
+        let scheme: ColorScheme = VelaWindowController.shared.launcherIsDark ? .dark : .light
         guard let snapshotKey = DropletIconStore.shared.nsImageCacheKey(
-            for: source, pointSize: ThunderstormStyle.Metric.listIcon, scheme: scheme
+            for: source, pointSize: VelaStyle.Metric.listIcon, scheme: scheme
         ) else { return nil }
         let key = "catalog|\(snapshotKey)" as NSString
         if let cached = cache.object(forKey: key) {
             return cached
         }
         guard let image = DropletIconStore.shared.nsImage(
-            for: source, pointSize: ThunderstormStyle.Metric.listIcon, scheme: scheme
+            for: source, pointSize: VelaStyle.Metric.listIcon, scheme: scheme
         ) else {
             return nil
         }

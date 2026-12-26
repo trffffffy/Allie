@@ -1,10 +1,10 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormFavoritesStore.swift
+//  VelaFavoritesStore.swift
 //  Droppy
 //
 //  What is pinned to the top of the launcher's empty listing, in the order
-//  it was pinned or rearranged: any entry (`ThunderstormEntryID`), an
+//  it was pinned or rearranged: any entry (`VelaEntryID`), an
 //  application, a System Settings page, a command, a droplet's page.
 //
 
@@ -12,19 +12,19 @@ import Foundation
 import Combine
 
 @MainActor
-final class ThunderstormFavoritesStore: ObservableObject {
-    static let shared = ThunderstormFavoritesStore()
+final class VelaFavoritesStore: ObservableObject {
+    static let shared = VelaFavoritesStore()
 
     /// Every favourite by entry id. The readable backup copy watches it
-    /// (`ThunderstormLibraryBackup.mirroredDefaultsKeys`): nothing else says
+    /// (`VelaLibraryBackup.mirroredDefaultsKeys`): nothing else says
     /// when a favourite changes.
-    static let storageKey = "thunderstormFavoriteEntries"
+    static let storageKey = "velaFavoriteEntries"
     /// The list before entry ids: `url:<bundle path>` for an application,
     /// `command:<id>` for a command. Read once to carry those pins over and
     /// never written, so an older version still finds its own pins.
-    private static let previousKey = "thunderstormFavoriteKeys"
+    private static let previousKey = "velaFavoriteKeys"
     /// The applications-only list before that, bare bundle paths.
-    private static let legacyPathsKey = "thunderstormFavoriteApplicationPaths"
+    private static let legacyPathsKey = "velaFavoriteApplicationPaths"
 
     @Published private(set) var keys: [String] {
         didSet { UserDefaults.standard.set(keys, forKey: Self.storageKey) }
@@ -37,18 +37,18 @@ final class ThunderstormFavoritesStore: ObservableObject {
             return
         }
         var migrated: [String] = []
-        let filePrefix = ThunderstormSearchResult.UsageIdentifier.file(path: "")
+        let filePrefix = VelaSearchResult.UsageIdentifier.file(path: "")
         if let previous = defaults.stringArray(forKey: Self.previousKey) {
             for key in previous {
                 if key.hasPrefix(filePrefix) {
-                    migrated.append(ThunderstormEntryID.app(path: String(key.dropFirst(filePrefix.count))))
+                    migrated.append(VelaEntryID.app(path: String(key.dropFirst(filePrefix.count))))
                 } else {
                     migrated.append(key)
                 }
             }
         } else {
             for path in defaults.stringArray(forKey: Self.legacyPathsKey) ?? [] {
-                migrated.append(ThunderstormEntryID.app(path: path))
+                migrated.append(VelaEntryID.app(path: path))
             }
         }
         var seen = Set<String>()
@@ -59,10 +59,10 @@ final class ThunderstormFavoritesStore: ObservableObject {
 
     /// The pinned commands' ids, in pinned order.
     var commandIDs: [String] {
-        keys.compactMap(ThunderstormEntryID.commandID(of:))
+        keys.compactMap(VelaEntryID.commandID(of:))
     }
 
-    func isFavorite(_ result: ThunderstormSearchResult) -> Bool {
+    func isFavorite(_ result: VelaSearchResult) -> Bool {
         guard let key = Self.key(of: result) else { return false }
         return keys.contains(key)
     }
@@ -71,7 +71,7 @@ final class ThunderstormFavoritesStore: ObservableObject {
         keys.contains(entryID)
     }
 
-    func toggle(_ result: ThunderstormSearchResult) {
+    func toggle(_ result: VelaSearchResult) {
         guard let key = Self.key(of: result) else { return }
         if let existing = keys.firstIndex(of: key) {
             keys.remove(at: existing)
@@ -104,7 +104,7 @@ final class ThunderstormFavoritesStore: ObservableObject {
     /// from top to bottom, stopping at the ends. A pin that is not on screen
     /// (its droplet switched off) keeps its place and is never counted as a
     /// step.
-    func move(_ result: ThunderstormSearchResult, by delta: Int, visibleOrder: [String]) {
+    func move(_ result: VelaSearchResult, by delta: Int, visibleOrder: [String]) {
         guard let key = Self.key(of: result),
               let from = visibleOrder.firstIndex(of: key) else { return }
         let to = min(max(from + delta, 0), visibleOrder.count - 1)
@@ -121,12 +121,12 @@ final class ThunderstormFavoritesStore: ObservableObject {
     /// Forgets applications that are no longer installed. Anything else is
     /// kept while it cannot be shown (its droplet switched off, its
     /// extension being updated), so it comes back where it was; a deleted
-    /// quicklink or extension is forgotten by `ThunderstormEntryStore`.
+    /// quicklink or extension is forgotten by `VelaEntryStore`.
     func prune() {
         let fileManager = FileManager.default
         var kept: [String] = []
         for key in keys {
-            if let path = ThunderstormEntryID.appPath(of: key), !fileManager.fileExists(atPath: path) {
+            if let path = VelaEntryID.appPath(of: key), !fileManager.fileExists(atPath: path) {
                 continue
             }
             kept.append(key)
@@ -136,11 +136,11 @@ final class ThunderstormFavoritesStore: ObservableObject {
 
     /// Splits a listing into the favourites, in pinned order, and everything
     /// else in the order it came.
-    func ordered(_ results: [ThunderstormSearchResult]) -> (favorites: [ThunderstormSearchResult], rest: [ThunderstormSearchResult]) {
+    func ordered(_ results: [VelaSearchResult]) -> (favorites: [VelaSearchResult], rest: [VelaSearchResult]) {
         guard !keys.isEmpty else { return ([], results) }
         let pinned = Set(keys)
-        var favoriteByKey: [String: ThunderstormSearchResult] = [:]
-        var rest: [ThunderstormSearchResult] = []
+        var favoriteByKey: [String: VelaSearchResult] = [:]
+        var rest: [VelaSearchResult] = []
         for result in results {
             if let key = Self.key(of: result), pinned.contains(key), favoriteByKey[key] == nil {
                 favoriteByKey[key] = result
@@ -148,7 +148,7 @@ final class ThunderstormFavoritesStore: ObservableObject {
                 rest.append(result)
             }
         }
-        var favorites: [ThunderstormSearchResult] = []
+        var favorites: [VelaSearchResult] = []
         for key in keys {
             if let result = favoriteByKey[key] { favorites.append(result) }
         }
@@ -157,8 +157,8 @@ final class ThunderstormFavoritesStore: ObservableObject {
 
     /// The key `result` is pinned under: its entry id. Nil for a row that is
     /// not an entry (a file, an answer, a query-only row). Whether a row may
-    /// be pinned at all is `ThunderstormSearchModel.canFavorite`.
-    static func key(of result: ThunderstormSearchResult) -> String? {
+    /// be pinned at all is `VelaSearchModel.canFavorite`.
+    static func key(of result: VelaSearchResult) -> String? {
         result.entryID
     }
 }

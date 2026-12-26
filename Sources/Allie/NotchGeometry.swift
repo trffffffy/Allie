@@ -1,5 +1,5 @@
 import AppKit
-import DroppyKit
+import AllieKit
 import SwiftUI
 
 /// What a notch needs to know about the display it's on: whether there's a camera housing to cover,

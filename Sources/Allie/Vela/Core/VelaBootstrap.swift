@@ -1,12 +1,12 @@
-import DroppyKit
+import AllieKit
 //
-//  ThunderstormBootstrap.swift
+//  VelaBootstrap.swift
 //  Droppy
 //
 //  The one place every launcher feature registers itself: its screens
-//  (`ThunderstormScreens`), list sections (`ThunderstormEntrySections`), Tab
-//  modes (`ThunderstormTabModes`), argument resolvers (`ThunderstormArguments`)
-//  and row actions (`ThunderstormRowActions`). It runs once, before the first
+//  (`VelaScreens`), list sections (`VelaEntrySections`), Tab
+//  modes (`VelaTabModes`), argument resolvers (`VelaArguments`)
+//  and row actions (`VelaRowActions`). It runs once, before the first
 //  search model or hotkey needs any of them, and running it again does
 //  nothing.
 //
@@ -14,7 +14,7 @@ import DroppyKit
 import Foundation
 
 @MainActor
-enum ThunderstormBootstrap {
+enum VelaBootstrap {
     private static var didRun = false
 
     static func run() {
@@ -26,51 +26,51 @@ enum ThunderstormBootstrap {
         // each other's lines.
 
         // Hotkeys, triggers and deeplinks
-        ThunderstormHotkeysFeature.register()
+        VelaHotkeysFeature.register()
 
         // Apps and system actions
-        ThunderstormSystemCommands.register()
+        VelaSystemCommands.register()
 
         // Fallbacks and web
-        ThunderstormFallbacks.registerBuiltIns()
+        VelaFallbacks.registerBuiltIns()
 
         // Quicklinks and snippets
-        ThunderstormLibraryActions.register()
+        VelaLibraryActions.register()
 
         // Script and shell commands
-        ThunderstormShellCommandsFeature.register()
+        VelaShellCommandsFeature.register()
 
         // Clipboard
-        ThunderstormClipboardFeature.register()
+        VelaClipboardFeature.register()
 
         // File search
-        ThunderstormFileSearchFeature.register()
+        VelaFileSearchFeature.register()
 
         // Window management, layouts and workspaces
-        ThunderstormWindowsFeature.register()
+        VelaWindowsFeature.register()
 
         // Navigation
-        ThunderstormNavigationFeature.register()
+        VelaNavigationFeature.register()
 
         // Calculator, conversions and colours
-        ThunderstormCalculatorFeature.register()
+        VelaCalculatorFeature.register()
 
         // Notes and emoji
-        ThunderstormNotesFeature.register()
+        VelaNotesFeature.register()
 
         // Calendar, meetings and camera
-        ThunderstormMeetingsFeature.register()
+        VelaMeetingsFeature.register()
 
         // Extensions
-        ThunderstormExtensionsFeature.register()
+        VelaExtensionsFeature.register()
 
         // AI chat
-        ThunderstormAIFeature.register()
+        VelaAIFeature.register()
 
         // AI quick actions and translation
-        ThunderstormQuickActionsFeature.register()
+        VelaQuickActionsFeature.register()
 
         // Backup, import and sync
-        ThunderstormBackupFeature.register()
+        VelaBackupFeature.register()
     }
 }
