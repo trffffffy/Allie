@@ -19,12 +19,12 @@ Allie is a macOS application built with SwiftPM, SwiftUI, and AppKit. The app co
 | `Sources/Allie/LockScreen/` | Lock Screen manager, panel, settings, and sounds |
 | `Sources/Allie/LiveActivity/` | Live Activity center, detached minimal bubbles, and metaball bridge |
 | `Sources/Allie/Converter/` | Built-in File Converter used from the Shelf toolbar |
-| `Packages/AllieKit/` | Embedded local `AllieKit` & `DroppyKit` Swift package |
+| `Packages/AllieKit/` | Embedded local `AllieKit` Swift package |
 | `Resources/`, `Helper/` | App assets and the Objective-C media helper |
 
 ## Build flow
 
-`Package.swift` references the embedded local package at `Packages/AllieKit` (providing `AllieKit` and `DroppyKit`). SwiftPM builds the application and tests cleanly from a fresh clone. For the universal bundle, `build.sh` uses `scripts/build-sdk-framework.sh` to assemble the SDK framework for both architectures and combines the application slices with the app resources.
+`Package.swift` references the embedded local package at `Packages/AllieKit`. SwiftPM builds the application and tests cleanly from a fresh clone. For the universal bundle, `build.sh` uses `scripts/build-sdk-framework.sh` to assemble the SDK framework for both architectures and combines the application slices with the app resources.
 
 ## Working on large files
 
